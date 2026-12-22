@@ -1,0 +1,102 @@
+[submodule "projects/office/libreoffice"]
+	path = projects/office/libreoffice
+	url = https://github.com/LibreOffice/core.git
+[submodule "projects/office/onlyoffice"]
+	path = projects/office/onlyoffice
+	url = https://github.com/ONLYOFFICE/DocumentServer.git
+[submodule "projects/office/grist"]
+	path = projects/office/grist
+	url = https://github.com/gristlabs/grist-core.git
+[submodule "projects/shared-infrastructure/nextcloud"]
+	path = projects/shared-infrastructure/nextcloud
+	url = https://github.com/nextcloud/server.git
+[submodule "projects/office/drawio"]
+	path = projects/office/drawio
+	url = https://github.com/jgraph/drawio.git
+[submodule "projects/code/vscode"]
+	path = projects/code/vscode
+	url = https://github.com/microsoft/vscode.git
+[submodule "projects/code/theia"]
+	path = projects/code/theia
+	url = https://github.com/eclipse-theia/theia.git
+[submodule "projects/code/intellij-community"]
+	path = projects/code/intellij-community
+	url = https://github.com/JetBrains/intellij-community.git
+[submodule "projects/code/dotnet-sdk"]
+	path = projects/code/dotnet-sdk
+	url = https://github.com/dotnet/sdk.git
+[submodule "projects/code/gitea"]
+	path = projects/code/gitea
+	url = https://github.com/go-gitea/gitea.git
+[submodule "projects/design/gimp"]
+	path = projects/design/gimp
+	url = https://github.com/GNOME/gimp.git
+[submodule "projects/design/krita"]
+	path = projects/design/krita
+	url = https://github.com/KDE/krita.git
+[submodule "projects/design/inkscape"]
+	path = projects/design/inkscape
+	url = https://github.com/inkscape/inkscape.git
+[submodule "projects/design/scribus"]
+	path = projects/design/scribus
+	url = https://github.com/scribusproject/scribus.git
+[submodule "projects/design/penpot"]
+	path = projects/design/penpot
+	url = https://github.com/penpot/penpot.git
+[submodule "projects/architecture-drawing/librecad"]
+	path = projects/architecture-drawing/librecad
+	url = https://github.com/LibreCAD/LibreCAD.git
+[submodule "projects/architecture-drawing/freecad"]
+	path = projects/architecture-drawing/freecad
+	url = https://github.com/FreeCAD/FreeCAD.git
+[submodule "projects/architecture-drawing/ifcopenshell"]
+	path = projects/architecture-drawing/ifcopenshell
+	url = https://github.com/IfcOpenShell/IfcOpenShell.git
+[submodule "projects/architecture-drawing/dynamo"]
+	path = projects/architecture-drawing/dynamo
+	url = https://github.com/DynamoDS/Dynamo.git
+[submodule "projects/architecture-drawing/rhino3dm"]
+	path = projects/architecture-drawing/rhino3dm
+	url = https://github.com/mcneel/rhino3dm.git
+[submodule "projects/research/zotero"]
+	path = projects/research/zotero
+	url = https://github.com/zotero/zotero.git
+[submodule "projects/research/jabref"]
+	path = projects/research/jabref
+	url = https://github.com/JabRef/jabref.git
+[submodule "projects/research/pdfjs"]
+	path = projects/research/pdfjs
+	url = https://github.com/mozilla/pdf.js.git
+[submodule "projects/research/hypothesis"]
+	path = projects/research/hypothesis
+	url = https://github.com/hypothesis/client.git
+[submodule "projects/research/quarto"]
+	path = projects/research/quarto
+	url = https://github.com/quarto-dev/quarto-cli.git
+[submodule "projects/clinical/openemr"]
+	path = projects/clinical/openemr
+	url = https://github.com/openemr/openemr.git
+[submodule "projects/clinical/openmrs-core"]
+	path = projects/clinical/openmrs-core
+	url = https://github.com/openmrs/openmrs-core.git
+[submodule "projects/clinical/synthea"]
+	path = projects/clinical/synthea
+	url = https://github.com/synthetichealth/synthea.git
+[submodule "projects/clinical/openelis-global"]
+	path = projects/clinical/openelis-global
+	url = https://github.com/DIGI-UW/OpenELIS-Global-2.git
+[submodule "projects/clinical/orthanc"]
+	path = projects/clinical/orthanc
+	url = https://github.com/jodogne/OrthancMirror.git
+[submodule "projects/shared-infrastructure/keycloak"]
+	path = projects/shared-infrastructure/keycloak
+	url = https://github.com/keycloak/keycloak.git
+[submodule "projects/shared-infrastructure/syncthing"]
+	path = projects/shared-infrastructure/syncthing
+	url = https://github.com/syncthing/syncthing.git
+[submodule "projects/shared-infrastructure/node-red"]
+	path = projects/shared-infrastructure/node-red
+	url = https://github.com/node-red/node-red.git
+[submodule "projects/shared-infrastructure/restic"]
+	path = projects/shared-infrastructure/restic
+	url = https://github.com/restic/restic.git

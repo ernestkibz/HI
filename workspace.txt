@@ -1,0 +1,99 @@
+I'll keep it to **a maximum of five major open-source projects per workspace**, choosing projects that cover the essential professional capabilities rather than giving you dozens of alternatives.
+
+# **HI – Recommended core repositories**
+
+## **1. Office**
+
+| GitHub project                                                                    | Main capabilities                                                       |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [LibreOffice](https://github.com/LibreOffice/core?utm_source=chatgpt.com)         | Documents, spreadsheets, presentations, PDF and databases               |
+| [ONLYOFFICE](https://github.com/ONLYOFFICE/DocumentServer?utm_source=chatgpt.com) | Documents, spreadsheets, presentations, forms and collaborative editing |
+| [Grist](https://github.com/gristlabs/grist-core?utm_source=chatgpt.com)           | Advanced spreadsheets, relational databases and reporting               |
+| [Nextcloud](https://github.com/nextcloud/server?utm_source=chatgpt.com)           | Files, calendars, contacts, email and collaboration                     |
+| [Draw.io](https://github.com/jgraph/drawio?utm_source=chatgpt.com)                | Diagrams, flowcharts, process maps and visual planning                  |
+
+## **2. Code**
+
+| GitHub project                                                                                    | Main capabilities                                           |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| [VS Code / Code-OSS](https://github.com/microsoft/vscode?utm_source=chatgpt.com)                  | Code editing, extensions, debugging and project exploration |
+| [Eclipse Theia](https://github.com/eclipse-theia/theia?utm_source=chatgpt.com)                    | Customizable professional IDE platform                      |
+| [IntelliJ IDEA Community](https://github.com/JetBrains/intellij-community?utm_source=chatgpt.com) | Language IDEs and software development                      |
+| [.NET SDK](https://github.com/dotnet/sdk?utm_source=chatgpt.com)                                  | C#, .NET, building, compiling and project workflows         |
+| [Gitea](https://github.com/go-gitea/gitea?utm_source=chatgpt.com)                                 | Git repositories, branches, issues and code review          |
+
+## **3. Design**
+
+| GitHub project                                                              | Main capabilities                                        |
+| --------------------------------------------------------------------------- | -------------------------------------------------------- |
+| [GIMP](https://github.com/GNOME/gimp?utm_source=chatgpt.com)                | Photo editing, image manipulation and raster graphics    |
+| [Krita](https://github.com/KDE/krita?utm_source=chatgpt.com)                | Digital painting, illustration and animation             |
+| [Inkscape](https://github.com/inkscape/inkscape?utm_source=chatgpt.com)     | Vector illustration, SVG and typography                  |
+| [Scribus](https://github.com/scribusproject/scribus?utm_source=chatgpt.com) | Page layout, publishing and print design                 |
+| [Penpot](https://github.com/penpot/penpot?utm_source=chatgpt.com)           | Interface design, components and interactive prototyping |
+
+## **4. Architecture Drawing**
+
+| GitHub project                                                                               | Main capabilities                                     |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| [LibreCAD](https://github.com/LibreCAD/LibreCAD?utm_source=chatgpt.com)                      | 2D CAD drafting and technical drawings                |
+| [FreeCAD](https://github.com/FreeCAD/FreeCAD?utm_source=chatgpt.com)                         | Parametric 3D modelling and engineering               |
+| [IfcOpenShell / Bonsai](https://github.com/IfcOpenShell/IfcOpenShell?utm_source=chatgpt.com) | BIM, IFC authoring, model processing and coordination |
+| [Dynamo](https://github.com/DynamoDS/Dynamo?utm_source=chatgpt.com)                          | Visual programming and computational design           |
+| [rhino3dm](https://github.com/mcneel/rhino3dm?utm_source=chatgpt.com)                        | 3DM file reading, writing and exchange                |
+
+## **5. Research**
+
+| GitHub project                                                            | Main capabilities                                                 |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| [Zotero](https://github.com/zotero/zotero?utm_source=chatgpt.com)         | References, citations, research libraries and annotations         |
+| [JabRef](https://github.com/JabRef/jabref?utm_source=chatgpt.com)         | Bibliography and reference management                             |
+| [PDF.js](https://github.com/mozilla/pdf.js?utm_source=chatgpt.com)        | PDF viewing, rendering and navigation                             |
+| [Hypothesis](https://github.com/hypothesis/client?utm_source=chatgpt.com) | PDF and web annotations, highlighting and comments                |
+| [Quarto](https://github.com/quarto-dev/quarto-cli?utm_source=chatgpt.com) | Academic writing, scientific publishing and reproducible research |
+
+## **6. Clinical**
+
+| GitHub project                                                                                | Main capabilities                                            |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| [OpenEMR](https://github.com/openemr/openemr?utm_source=chatgpt.com)                          | Complete electronic health records and clinical workflows    |
+| [OpenMRS](https://github.com/openmrs/openmrs-core?utm_source=chatgpt.com)                     | Modular medical records and clinical information management  |
+| [Synthea](https://github.com/synthetichealth/synthea?utm_source=chatgpt.com)                  | Fictional patient generation and synthetic medical histories |
+| [OpenELIS Global](https://github.com/openelisglobal/openelis-global-2?utm_source=chatgpt.com) | Laboratory information management                            |
+| [Orthanc](https://github.com/OrthancServer/Orthanc?utm_source=chatgpt.com)                    | Medical imaging server and DICOM management                  |
+
+## **7. Shared HI infrastructure**
+
+| GitHub project                                                             | Main capabilities                                  |
+| -------------------------------------------------------------------------- | -------------------------------------------------- |
+| [Nextcloud](https://github.com/nextcloud/server?utm_source=chatgpt.com)    | File management, synchronization and collaboration |
+| [Keycloak](https://github.com/keycloak/keycloak?utm_source=chatgpt.com)    | Authentication, accounts, roles and permissions    |
+| [Syncthing](https://github.com/syncthing/syncthing?utm_source=chatgpt.com) | Local and device-to-device synchronization         |
+| [Node-RED](https://github.com/node-red/node-red?utm_source=chatgpt.com)    | Workflow automation and integrations               |
+| [Restic](https://github.com/restic/restic?utm_source=chatgpt.com)          | Backup and recovery                                |
+
+## **My recommendation**
+
+Core research shortlist
+
+These are the projects I'd investigate first when building HI:
+
+1. Office — LibreOffice and ONLYOFFICE.
+2. Code — Code-OSS and Eclipse Theia.
+3. Design — Penpot, GIMP and Krita.
+4. Architecture — FreeCAD and IfcOpenShell/Bonsai.
+5. Research — Zotero and PDF.js.
+6. Clinical — OpenEMR and Synthea.
+7. Infrastructure — Nextcloud and Keycloak.
+
+**Cost:** These are open-source projects, so their community source code can be obtained without purchasing a commercial license. However, licenses differ: for example, ONLYOFFICE DocumentServer uses AGPL-3.0, IfcOpenShell's core library uses LGPL, and Quarto 1.4 onward uses MIT.&#x20;
+
+[image](https://www.google.com/s2/favicons?domain=https://www.onlyoffice.com\&sz=32)
+
+ONLYOFFICE+3
+
+
+
+Some have commercial editions, hosting or paid support. HI should evaluate the exact edition and dependencies before adopting them.
+
+The important thing is that these 35 entries are the **shortlist**, not 35 applications HI must independently recreate.

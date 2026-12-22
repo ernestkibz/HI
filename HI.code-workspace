@@ -1,0 +1,19 @@
+{
+  "folders": [
+    { "name": "Office", "path": "projects/office" },
+    { "name": "Code", "path": "projects/code" },
+    { "name": "Design", "path": "projects/design" },
+    { "name": "Architecture Drawing", "path": "projects/architecture-drawing" },
+    { "name": "Research", "path": "projects/research" },
+    { "name": "Clinical", "path": "projects/clinical" },
+    { "name": "Shared Infrastructure", "path": "projects/shared-infrastructure" }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/.git": true
+    },
+    "search.exclude": {
+      "**/.git": true
+    }
+  }
+}

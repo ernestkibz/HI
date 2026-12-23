@@ -1,2 +1,9 @@
 Thumbs.db
 .DS_Store
+
+# HI desktop app build output and local dependencies
+app/node_modules/
+app/dist/
+app/src-tauri/target/
+app/src-tauri/gen/
+app/.shots/

@@ -1,0 +1,860 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { FileExplorer } from '../components/FileExplorer';
+import { PdfViewer } from '../components/PdfViewer';
+import { HistoryMenu } from '../components/HistoryMenu';
+import { EmptyState } from '../components/Common';
+import { Icon } from '../components/Icon';
+import { backend, fileExt, isTauri } from '../lib/backend';
+import { useApp } from '../lib/context';
+import { renderMarkdown } from '../lib/markdown';
+import {
+  EMPTY_REFERENCE,
+  formatCitation,
+  parseBibtex,
+  toBibtex,
+  type Reference,
+} from '../lib/bibtex';
+import type { FileEntry } from '../lib/types';
+
+type ResearchTool = 'references' | 'pdf' | 'writing';
+
+const TOOL_LIST: { id: ResearchTool; label: string; icon: 'book' | 'pdf' | 'edit'; hint: string }[] = [
+  { id: 'references', label: 'References', icon: 'book', hint: 'Reference library with citation formats' },
+  { id: 'pdf', label: 'PDF & annotations', icon: 'pdf', hint: 'Read PDFs and pin notes to pages' },
+  { id: 'writing', label: 'Writing', icon: 'edit', hint: 'Draft papers, cite references and export' },
+];
+
+interface Annotation {
+  id: string;
+  file: string;
+  page: number;
+  note: string;
+  created: number;
+}
+
+const REFERENCES_FILE = 'references.json';
+const ANNOTATIONS_FILE = 'annotations.json';
+
+function mergeRefs(existing: Reference[], incoming: Reference[]): Reference[] {
+  const map = new Map(existing.map((ref) => [ref.key, ref]));
+  for (const ref of incoming) {
+    let key = ref.key;
+    if (map.has(key) && map.get(key)?.title !== ref.title) {
+      let i = 2;
+      while (map.has(`${key}${i}`)) i += 1;
+      key = `${key}${i}`;
+    }
+    map.set(key, { ...ref, key });
+  }
+  return Array.from(map.values());
+}
+
+function uniqueName(files: FileEntry[], base: string, ext: string): string {
+  const names = new Set(files.map((f) => f.path));
+  if (!names.has(`${base}.${ext}`)) return `${base}.${ext}`;
+  for (let i = 2; i < 1000; i += 1) {
+    if (!names.has(`${base}-${i}.${ext}`)) return `${base}-${i}.${ext}`;
+  }
+  return `${base}-${Date.now()}.${ext}`;
+}
+
+export default function Research() {
+  const { filesByWorkspace, openRequest, consumeOpenRequest, openFile } = useApp();
+  const [tool, setTool] = useState<ResearchTool>('references');
+  const [pdfPath, setPdfPath] = useState<string | null>(null);
+  const [writePath, setWritePath] = useState<string | null>(null);
+
+  const files = filesByWorkspace.research || [];
+  const pdfs = useMemo(() => files.filter((f) => !f.isDir && fileExt(f.path) === 'pdf'), [files]);
+  const writables = useMemo(
+    () => files.filter((f) => !f.isDir && ['md', 'qmd', 'txt'].includes(fileExt(f.path))),
+    [files],
+  );
+
+  useEffect(() => {
+    if (openRequest && openRequest.workspace === 'research') {
+      const path = openRequest.path;
+      if (path) {
+        const ext = fileExt(path);
+        if (ext === 'pdf' || openRequest.tool === 'pdf') {
+          setPdfPath(path);
+          setTool('pdf');
+        } else if (['bib', 'json'].includes(ext) || openRequest.tool === 'references') {
+          setTool('references');
+        } else {
+          setWritePath(path);
+          setTool('writing');
+        }
+      } else if (openRequest.tool && TOOL_LIST.some((t) => t.id === openRequest.tool)) {
+        setTool(openRequest.tool as ResearchTool);
+      }
+      consumeOpenRequest();
+    }
+  }, [openRequest, consumeOpenRequest]);
+
+  return (
+    <div className="workspace">
+      <div className="ws-sidebar">
+        <FileExplorer
+          workspace="research"
+          onOpen={(path, forcedTool) => {
+            const ext = fileExt(path);
+            if (forcedTool === 'pdf' || ext === 'pdf') {
+              setPdfPath(path);
+              setTool('pdf');
+            } else if (['bib', 'json'].includes(ext)) {
+              setTool('references');
+            } else {
+              setWritePath(path);
+              setTool('writing');
+            }
+          }}
+          activePath={tool === 'pdf' ? pdfPath : tool === 'writing' ? writePath : null}
+        />
+        <div className="ws-sidebar-note">
+          <div className="eyebrow">Research workflow</div>
+          <p>Import BibTeX, read PDFs, pin page notes, then write with citations in one place.</p>
+          <button className="btn ghost small" onClick={() => openFile('research', undefined, 'references')}>
+            Open reference library <Icon name="chevron-right" size={12} />
+          </button>
+        </div>
+      </div>
+      <div className="ws-main">
+        <div className="tool-tabs">
+          {TOOL_LIST.map((item) => (
+            <button key={item.id} className={`tool-tab ${tool === item.id ? 'active' : ''}`} onClick={() => setTool(item.id)} title={item.hint}>
+              <Icon name={item.icon} size={15} />
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="tool-surface">
+          {tool === 'references' && <ReferencesTool workspace="research" />}
+          {tool === 'pdf' && (
+            <PdfLibraryTool
+              workspace="research"
+              pdfs={pdfs}
+              path={pdfPath}
+              onPick={setPdfPath}
+            />
+          )}
+          {tool === 'writing' && (
+            <WritingTool
+              workspace="research"
+              files={files}
+              writables={writables}
+              path={writePath}
+              onPick={setWritePath}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ----------------------------- References ---------------------------- */
+
+function ReferencesTool({ workspace }: { workspace: string }) {
+  const { notify, refreshWorkspaceFiles } = useApp();
+  const [refs, setRefs] = useState<Reference[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [query, setQuery] = useState('');
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [style, setStyle] = useState<'apa' | 'vancouver' | 'author-year'>('apa');
+  const [editing, setEditing] = useState<Reference | null>(null);
+  const [isNew, setIsNew] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const text = await backend.readWorkspaceText(workspace, REFERENCES_FILE);
+      const parsed = JSON.parse(text);
+      setRefs(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      // No library file yet: collect entries from .bib files in the workspace.
+      try {
+        const files = await backend.listWorkspaceFiles(workspace);
+        const bibs = files.filter((f) => !f.isDir && fileExt(f.path) === 'bib');
+        let merged: Reference[] = [];
+        for (const bib of bibs) {
+          try {
+            merged = mergeRefs(merged, parseBibtex(await backend.readWorkspaceText(workspace, bib.path)));
+          } catch {
+            /* skip unreadable bib */
+          }
+        }
+        setRefs(merged);
+      } catch {
+        setRefs([]);
+      }
+    } finally {
+      setLoaded(true);
+    }
+  }, [workspace]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const persist = async (next: Reference[]) => {
+    setRefs(next);
+    try {
+      await backend.writeWorkspaceText(workspace, REFERENCES_FILE, JSON.stringify(next, null, 2), true);
+      await refreshWorkspaceFiles(workspace);
+    } catch (err) {
+      notify('error', 'Could not save reference library', String(err));
+    }
+  };
+
+  const importBib = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const incoming = parseBibtex(await file.text());
+      if (!incoming.length) {
+        notify('info', 'Nothing imported', 'No BibTeX entries were found in that file.');
+        return;
+      }
+      const merged = mergeRefs(refs, incoming);
+      await persist(merged);
+      notify('success', 'References imported', `${incoming.length} entries added from ${file.name}`);
+    } catch (err) {
+      notify('error', 'Import failed', String(err));
+    }
+  };
+
+  const exportBib = async () => {
+    const content = toBibtex(refs);
+    if (isTauri) {
+      const dest = await backend.saveDialog('references.bib');
+      if (!dest) return;
+      await backend.writeWorkspaceText(workspace, 'exports/references.bib', content, false);
+      await backend.exportFromWorkspace(workspace, 'exports/references.bib', dest);
+      await refreshWorkspaceFiles(workspace);
+      notify('success', 'Bibliography exported', dest);
+    } else {
+      const blob = new Blob([content], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'references.bib';
+      link.click();
+      URL.revokeObjectURL(url);
+      notify('success', 'Bibliography exported', 'references.bib');
+    }
+  };
+
+  const copyCitation = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify('success', 'Citation copied', text.slice(0, 80));
+    } catch {
+      notify('info', 'Citation', text);
+    }
+  };
+
+  const saveReference = async () => {
+    if (!editing) return;
+    if (!editing.title.trim()) {
+      notify('error', 'Title is required', 'Add a title before saving.');
+      return;
+    }
+    const key = (editing.key || `ref${Date.now()}`).replace(/\s+/g, '');
+    const entry = { ...editing, key };
+    const exists = refs.some((r) => r.key === selectedKey && !isNew);
+    const next = exists ? refs.map((r) => (r.key === selectedKey ? entry : r)) : mergeRefs(refs, [entry]);
+    await persist(next);
+    setSelectedKey(key);
+    setEditing(null);
+    setIsNew(false);
+    notify('success', exists ? 'Reference updated' : 'Reference added', entry.title);
+  };
+
+  const deleteReference = async () => {
+    if (!selectedKey) return;
+    if (!window.confirm(`Delete reference "${selectedKey}" from the library?`)) return;
+    const next = refs.filter((r) => r.key !== selectedKey);
+    await persist(next);
+    setSelectedKey(null);
+    notify('success', 'Reference deleted', selectedKey);
+  };
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return refs;
+    return refs.filter((ref) =>
+      [ref.title, ref.authors, ref.year, ref.journal, ref.key, ref.doi].some((v) => v.toLowerCase().includes(q)),
+    );
+  }, [refs, query]);
+
+  const selected = refs.find((r) => r.key === selectedKey) || null;
+
+  if (!loaded) return <div className="pane-message">Opening reference library…</div>;
+
+  return (
+    <div className="references-tool">
+      <div className="split-list">
+        <div className="list-pane">
+          <div className="pane-toolbar">
+            <div className="search-field">
+              <Icon name="search" size={14} />
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search references" />
+            </div>
+          </div>
+          <div className="pane-actions">
+            <button
+              className="btn primary small"
+              onClick={() => {
+                setEditing({ ...EMPTY_REFERENCE, key: `ref${refs.length + 1}` });
+                setIsNew(true);
+              }}
+            >
+              <Icon name="plus" size={13} /> Add reference
+            </button>
+            <button className="btn ghost small" onClick={() => fileInputRef.current?.click()}>
+              <Icon name="upload" size={13} /> Import .bib
+            </button>
+            <button className="btn ghost small" onClick={exportBib} disabled={!refs.length}>
+              <Icon name="download" size={13} /> Export .bib
+            </button>
+            <input ref={fileInputRef} type="file" accept=".bib,.bibtex,text/plain" hidden onChange={importBib} />
+          </div>
+          <div className="list-scroll">
+            {filtered.length === 0 && (
+              <div className="list-empty">
+                {refs.length === 0 ? 'No references yet. Import a .bib file or add a reference.' : 'No references match this search.'}
+              </div>
+            )}
+            {filtered.map((ref) => (
+              <button
+                key={ref.key}
+                className={`list-item ${selectedKey === ref.key ? 'active' : ''}`}
+                onClick={() => setSelectedKey(ref.key)}
+              >
+                <span className="list-item-title">{ref.title || 'Untitled reference'}</span>
+                <span className="list-item-meta">
+                  {ref.authors.split(' and ')[0] || 'Unknown author'}
+                  {ref.year ? ` · ${ref.year}` : ''} · {ref.type}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="list-foot">{refs.length} references · saved in {REFERENCES_FILE}</div>
+        </div>
+
+        <div className="detail-pane">
+          {editing ? (
+            <div className="ref-form">
+              <div className="pane-heading">
+                <h3>{isNew ? 'Add reference' : 'Edit reference'}</h3>
+                <div className="toolbar-group">
+                  <button className="btn ghost small" onClick={() => { setEditing(null); setIsNew(false); }}>
+                    Cancel
+                  </button>
+                  <button className="btn primary small" onClick={saveReference}>
+                    Save reference
+                  </button>
+                </div>
+              </div>
+              <div className="form-grid">
+                {([
+                  ['key', 'Citation key'],
+                  ['type', 'Type (article, book, inproceedings…)'],
+                  ['title', 'Title'],
+                  ['authors', 'Authors (separate with "and")'],
+                  ['year', 'Year'],
+                  ['journal', 'Journal, book or publisher'],
+                  ['volume', 'Volume'],
+                  ['pages', 'Pages'],
+                  ['doi', 'DOI'],
+                  ['url', 'URL'],
+                ] as [keyof Reference, string][]).map(([field, label]) => (
+                  <label key={field} className={field === 'title' || field === 'authors' ? 'span-2' : ''}>
+                    <span>{label}</span>
+                    <input
+                      value={editing[field]}
+                      onChange={(event) => setEditing({ ...editing, [field]: event.target.value })}
+                    />
+                  </label>
+                ))}
+                <label className="span-2">
+                  <span>Abstract</span>
+                  <textarea
+                    rows={4}
+                    value={editing.abstract}
+                    onChange={(event) => setEditing({ ...editing, abstract: event.target.value })}
+                  />
+                </label>
+              </div>
+            </div>
+          ) : selected ? (
+            <div className="ref-detail">
+              <div className="pane-heading">
+                <div>
+                  <div className="eyebrow">{selected.type} · {selected.key}</div>
+                  <h2 className="serif">{selected.title || 'Untitled reference'}</h2>
+                  <p className="muted">{selected.authors || 'Unknown authors'}{selected.year ? ` · ${selected.year}` : ''}</p>
+                </div>
+                <div className="toolbar-group">
+                  <button
+                    className="btn ghost small"
+                    onClick={() => {
+                      setEditing({ ...selected });
+                      setIsNew(false);
+                    }}
+                  >
+                    <Icon name="edit" size={13} /> Edit
+                  </button>
+                  <button className="btn ghost small danger" onClick={deleteReference}>
+                    <Icon name="trash" size={13} /> Delete
+                  </button>
+                </div>
+              </div>
+              <dl className="meta-list">
+                {selected.journal && (<><dt>Published in</dt><dd>{selected.journal}</dd></>)}
+                {selected.volume && (<><dt>Volume</dt><dd>{selected.volume}</dd></>)}
+                {selected.pages && (<><dt>Pages</dt><dd>{selected.pages}</dd></>)}
+                {selected.doi && (<><dt>DOI</dt><dd>{selected.doi}</dd></>)}
+                {selected.url && (<><dt>URL</dt><dd>{selected.url}</dd></>)}
+              </dl>
+              {selected.abstract && (
+                <div className="abstract-box">
+                  <div className="eyebrow">Abstract</div>
+                  <p>{selected.abstract}</p>
+                </div>
+              )}
+              <div className="citation-panel">
+                <div className="pane-heading compact">
+                  <h3>Citation</h3>
+                  <div className="segmented">
+                    {(['apa', 'vancouver', 'author-year'] as const).map((item) => (
+                      <button key={item} className={style === item ? 'active' : ''} onClick={() => setStyle(item)}>
+                        {item === 'apa' ? 'APA' : item === 'vancouver' ? 'Vancouver' : 'In text'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="citation-text">{formatCitation(selected, style)}</div>
+                <button className="btn small" onClick={() => copyCitation(formatCitation(selected, style))}>
+                  Copy citation
+                </button>
+              </div>
+            </div>
+          ) : (
+            <EmptyState
+              icon="book"
+              title="Your reference library"
+              text="Select a reference to see its citation formats, or import a BibTeX file with the Import .bib button. BibTeX files already in this workspace are read automatically."
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* --------------------------- PDF & annotations ------------------------ */
+
+function PdfLibraryTool({
+  workspace,
+  pdfs,
+  path,
+  onPick,
+}: {
+  workspace: string;
+  pdfs: FileEntry[];
+  path: string | null;
+  onPick: (path: string | null) => void;
+}) {
+  const { notify, refreshWorkspaceFiles } = useApp();
+  const [base64, setBase64] = useState('');
+  const [annotations, setAnnotations] = useState<Annotation[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [gotoPage, setGotoPage] = useState<number | undefined>(undefined);
+  const [note, setNote] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!path && pdfs.length) onPick(pdfs[0].path);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pdfs, path]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const text = await backend.readWorkspaceText(workspace, ANNOTATIONS_FILE);
+        const parsed = JSON.parse(text);
+        if (Array.isArray(parsed)) setAnnotations(parsed);
+      } catch {
+        setAnnotations([]);
+      }
+    })();
+  }, [workspace]);
+
+  useEffect(() => {
+    if (!path) {
+      setBase64('');
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setGotoPage(undefined);
+    backend
+      .readWorkspaceBinary(workspace, path)
+      .then((data) => !cancelled && setBase64(data))
+      .catch((err) => !cancelled && notify('error', 'Could not open PDF', String(err)))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [workspace, path, notify]);
+
+  const persistAnnotations = async (next: Annotation[]) => {
+    setAnnotations(next);
+    try {
+      await backend.writeWorkspaceText(workspace, ANNOTATIONS_FILE, JSON.stringify(next, null, 2), true);
+      await refreshWorkspaceFiles(workspace);
+    } catch (err) {
+      notify('error', 'Could not save annotations', String(err));
+    }
+  };
+
+  const addAnnotation = async () => {
+    if (!path || !note.trim()) return;
+    const entry: Annotation = {
+      id: `a${Date.now()}`,
+      file: path,
+      page: currentPage,
+      note: note.trim(),
+      created: Date.now(),
+    };
+    await persistAnnotations([entry, ...annotations]);
+    setNote('');
+    notify('success', 'Page note saved', `${path} · page ${currentPage}`);
+  };
+
+  const removeAnnotation = async (id: string) => {
+    await persistAnnotations(annotations.filter((item) => item.id !== id));
+  };
+
+  const openAnnotation = (item: Annotation) => {
+    if (item.file !== path) onPick(item.file);
+    setGotoPage(item.page);
+  };
+
+  return (
+    <div className="pdf-library">
+      <div className="pdf-reader-pane">
+        {!path && (
+          <EmptyState icon="pdf" title="No PDFs in this workspace" text="Import a PDF with the upload button in the file list. Annotations stay in this workspace." />
+        )}
+        {path && (
+          <>
+            <div className="doc-title pdf-title">
+              <Icon name="pdf" size={15} />
+              <strong>{path}</strong>
+              {pdfs.length > 1 && (
+                <select className="select small" value={path} onChange={(event) => onPick(event.target.value)}>
+                  {pdfs.map((file) => (
+                    <option key={file.path} value={file.path}>
+                      {file.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <span className="muted small-text">Page {currentPage}</span>
+            </div>
+            {loading && <div className="pane-message">Loading PDF…</div>}
+            {!loading && base64 && (
+              <PdfViewer
+                base64={base64}
+                fileKey={path}
+                gotoPage={gotoPage}
+                onPageChange={(page) => setCurrentPage(page)}
+              />
+            )}
+          </>
+        )}
+      </div>
+      <div className="annotation-pane">
+        <div className="pane-heading compact">
+          <h3>Annotations</h3>
+          <span className="muted small-text">{annotations.length}</span>
+        </div>
+        {path && (
+          <div className="annotation-form">
+            <div className="annotation-target">Page {currentPage} · {path.split('/').pop()}</div>
+            <textarea
+              rows={3}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="Write a note about this page…"
+            />
+            <button className="btn primary small" onClick={addAnnotation} disabled={!note.trim()}>
+              Pin note to page {currentPage}
+            </button>
+          </div>
+        )}
+        <div className="annotation-list">
+          {annotations.length === 0 && <div className="list-empty">No annotations yet. Notes are pinned to the page you are viewing.</div>}
+          {annotations.map((item) => (
+            <div key={item.id} className={`annotation-card ${item.file === path ? '' : 'other-file'}`}>
+              <button className="annotation-body" onClick={() => openAnnotation(item)} title="Go to this page">
+                <span className="annotation-meta">
+                  {item.file.split('/').pop()} · page {item.page}
+                </span>
+                <span className="annotation-note">{item.note}</span>
+              </button>
+              <button className="icon-btn tiny" onClick={() => removeAnnotation(item.id)} title="Delete annotation">
+                <Icon name="trash" size={12} />
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="list-foot">Saved in {ANNOTATIONS_FILE}</div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------- Writing ------------------------------ */
+
+function WritingTool({
+  workspace,
+  files,
+  writables,
+  path,
+  onPick,
+}: {
+  workspace: string;
+  files: FileEntry[];
+  writables: FileEntry[];
+  path: string | null;
+  onPick: (path: string | null) => void;
+}) {
+  const { notify, refreshWorkspaceFiles, addRecent, engines } = useApp();
+  const [content, setContent] = useState('');
+  const [saved, setSaved] = useState('');
+  const [refs, setRefs] = useState<Reference[]>([]);
+  const [citeKey, setCiteKey] = useState('');
+  const [quartoLog, setQuartoLog] = useState('');
+  const [rendering, setRendering] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dirty = content !== saved;
+  const quarto = engines.find((engine) => engine.id === 'quarto');
+
+  const load = useCallback(async () => {
+    if (!path) return;
+    try {
+      const text = await backend.readWorkspaceText(workspace, path);
+      setContent(text);
+      setSaved(text);
+    } catch (err) {
+      notify('error', 'Could not open note', String(err));
+    }
+  }, [workspace, path, notify]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const parsed = JSON.parse(await backend.readWorkspaceText(workspace, REFERENCES_FILE));
+        if (Array.isArray(parsed)) setRefs(parsed);
+      } catch {
+        const found = writables.length >= 0 ? (await backend.listWorkspaceFiles(workspace)).filter((f) => !f.isDir && fileExt(f.path) === 'bib') : [];
+        let merged: Reference[] = [];
+        for (const bib of found) {
+          try {
+            merged = mergeRefs(merged, parseBibtex(await backend.readWorkspaceText(workspace, bib.path)));
+          } catch {
+            /* ignore */
+          }
+        }
+        setRefs(merged);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspace]);
+
+  const save = async () => {
+    if (!path || !dirty) return;
+    try {
+      await backend.writeWorkspaceText(workspace, path, content, true);
+      setSaved(content);
+      addRecent(workspace as never, path);
+      notify('success', 'Draft saved', path);
+    } catch (err) {
+      notify('error', 'Save failed', String(err));
+    }
+  };
+
+  const create = async () => {
+    const name = uniqueName(files, 'note', 'md');
+    try {
+      await backend.writeWorkspaceText(workspace, name, '# New research note\n\n', false);
+      await refreshWorkspaceFiles(workspace);
+      onPick(name);
+    } catch (err) {
+      notify('error', 'Could not create note', String(err));
+    }
+  };
+
+  const insertCitation = () => {
+    const ref = refs.find((item) => item.key === citeKey);
+    if (!ref) return;
+    const citation = formatCitation(ref, 'author-year');
+    const el = textareaRef.current;
+    if (!el) {
+      setContent((current) => `${current}${citation}`);
+      return;
+    }
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const next = `${content.slice(0, start)}${citation}${content.slice(end)}`;
+    setContent(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + citation.length, start + citation.length);
+    });
+  };
+
+  const exportHtml = async () => {
+    if (!path) return;
+    const title = (path.split('/').pop() || 'document').replace(/\.[^.]+$/, '');
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Georgia,serif;max-width:760px;margin:48px auto;line-height:1.6;color:#24211c;padding:0 20px}code{background:#f4efe4;padding:2px 5px;border-radius:4px}blockquote{border-left:3px solid #c9b48e;margin-left:0;padding-left:16px;color:#6b6355}</style></head><body>${renderMarkdown(content)}</body></html>`;
+    try {
+      if (isTauri) {
+        const rel = `exports/${title}.html`;
+        await backend.writeWorkspaceText(workspace, rel, html, false);
+        const dest = await backend.saveDialog(`${title}.html`);
+        if (dest) {
+          await backend.exportFromWorkspace(workspace, rel, dest);
+          await refreshWorkspaceFiles(workspace);
+          notify('success', 'HTML exported', dest);
+        }
+      } else {
+        const blob = new Blob([html], { type: 'text/html' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${title}.html`;
+        link.click();
+        URL.revokeObjectURL(url);
+        notify('success', 'HTML exported', `${title}.html`);
+      }
+    } catch (err) {
+      notify('error', 'Export failed', String(err));
+    }
+  };
+
+  const renderQuarto = async () => {
+    if (!path) return;
+    setRendering(true);
+    try {
+      const abs = await backend.workspaceFilePath(workspace, path);
+      const separator = abs.includes('\\') ? '\\' : '/';
+      const dir = abs.slice(0, abs.lastIndexOf(separator));
+      const result = await backend.runCommand(dir, `quarto render "${abs}"`);
+      setQuartoLog([result.stdout, result.stderr].filter(Boolean).join('\n'));
+      if (result.exitCode === 0) notify('success', 'Quarto render finished', path);
+      else notify('error', 'Quarto render failed', `Exit code ${result.exitCode}`);
+    } catch (err) {
+      setQuartoLog(String(err));
+      notify('error', 'Quarto render failed', String(err));
+    } finally {
+      setRendering(false);
+    }
+  };
+
+  if (!path) {
+    return (
+      <div className="writing-empty">
+        <EmptyState icon="edit" title="Start writing" text="Create a Markdown note or select a Markdown/Quarto file. Add references from your library, then export to HTML.">
+          <button className="btn primary" onClick={create}>
+            <Icon name="plus" size={14} /> New note
+          </button>
+        </EmptyState>
+        {writables.length > 0 && (
+          <div className="chip-row">
+            {writables.slice(0, 8).map((file) => (
+              <button key={file.path} className="chip" onClick={() => onPick(file.path)}>
+                {file.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="writing-tool">
+      <div className="editor-toolbar">
+        <div className="doc-title">
+          <Icon name="edit" size={15} />
+          <strong>{path}</strong>
+          {dirty && <span className="dirty-dot" title="Unsaved changes" />}
+        </div>
+        <div className="toolbar-group">
+          <select className="select small" value={citeKey} onChange={(event) => setCiteKey(event.target.value)} title="Choose a reference to cite">
+            <option value="">Cite reference…</option>
+            {refs.map((ref) => (
+              <option key={ref.key} value={ref.key}>
+                {ref.key} — {ref.title.slice(0, 40)}
+              </option>
+            ))}
+          </select>
+          <button className="btn ghost small" onClick={insertCitation} disabled={!citeKey}>
+            Insert citation
+          </button>
+          <HistoryMenu workspace={workspace} path={path} onRestored={load} />
+          <button className="btn ghost small" onClick={exportHtml}>
+            <Icon name="download" size={13} /> Export HTML
+          </button>
+          {quarto?.available ? (
+            <button className="btn ghost small" onClick={renderQuarto} disabled={rendering}>
+              <Icon name="play" size={13} /> {rendering ? 'Rendering…' : 'Render with Quarto'}
+            </button>
+          ) : (
+            <span className="muted small-text" title={quarto?.detail || 'Quarto CLI is not detected.'}>
+              Quarto CLI not detected
+            </span>
+          )}
+          <button className="btn primary small" onClick={save} disabled={!dirty}>
+            <Icon name="save" size={14} /> Save
+          </button>
+        </div>
+      </div>
+      <div className="writing-body">
+        <textarea
+          ref={textareaRef}
+          className="doc-textarea"
+          spellCheck={false}
+          value={content}
+          onChange={(event) => setContent(event.target.value)}
+          onKeyDown={(event) => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+              event.preventDefault();
+              save();
+            }
+          }}
+          placeholder="Write your paper or note in Markdown…"
+        />
+        <article className="doc-preview markdown-body" dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }} />
+      </div>
+      {quartoLog && (
+        <pre className="quarto-log">{quartoLog}</pre>
+      )}
+      <div className="editor-status">
+        <span>{content.trim() ? content.trim().split(/\s+/).length : 0} words</span>
+        <span>{refs.length} references available for citation</span>
+        <span>PDF.js reads PDFs · references from BibTeX · Quarto renders .qmd when installed</span>
+      </div>
+    </div>
+  );
+}

@@ -105,15 +105,24 @@ Status words used below:
 
 ### Licensing obligations
 
-- GPL/LGPL/AGPL projects remain separate sidecars or services in this
-  increment; HI does not redistribute their code in the app bundle. If HI
-  later bundles any of them, their source offer and notice obligations apply.
-- IfcOpenShell (LGPL) and rhino3dm (MIT) are used through Python packages
-  installed by the user. HI's own code does not link them statically.
+- In this increment, GPL/AGPL applications are connected as optional
+  sidecars or services; that describes the current architecture, not a blanket
+  legal conclusion. A separate process or service does not automatically
+  resolve whether two components form a covered combined work. Review the
+  actual code relationship, packaging, distribution and network-use model
+  before shipping or hosting a copyleft component.
+- LGPL components require their own analysis of the exact version, linking,
+  replacement/relinking, modification and source obligations. IfcOpenShell's
+  core is recorded as LGPL-3.0, while other components in the repository may
+  be GPL-3.0; identify the precise package and modules used.
+- rhino3dm is MIT. The current Python package integration does not make the
+  whole repository or all upstream dependencies part of HI-owned code.
 - draw.io is served from the pinned submodule, not copied into `app/dist`.
   The webapp remains under Apache-2.0 with its own notices in the submodule.
-- Monaco (MIT) and PDF.js (Apache-2.0) distribution notices are in their npm
-  packages; add a combined third-party notice file before shipping installers.
+- Monaco (MIT) and PDF.js (Apache-2.0) retain their package notices. The
+  initial notice index is in [`../THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md);
+  complete a full npm, Cargo, Python and bundled-asset license audit before
+  shipping installers.
 
 ### Platform, offline and security notes
 

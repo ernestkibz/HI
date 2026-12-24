@@ -1,6 +1,7 @@
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
@@ -15,6 +16,22 @@ fn now_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
+}
+
+fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(dst)?;
+    for entry in fs::read_dir(src)? {
+        let entry = entry?;
+        let ty = entry.file_type()?;
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        if ty.is_dir() {
+            copy_dir_all(&from, &to)?;
+        } else {
+            fs::copy(&from, &to)?;
+        }
+    }
+    Ok(())
 }
 
 fn repo_root() -> PathBuf {
@@ -487,6 +504,48 @@ fn export_from_workspace(
 }
 
 #[tauri::command]
+fn transfer_workspace_file(
+    app: tauri::AppHandle,
+    from_workspace: String,
+    from_path: String,
+    to_workspace: String,
+    to_path: Option<String>,
+) -> Result<String, String> {
+    let from_base = workspace_dir(&app, &from_workspace)?;
+    let to_base = workspace_dir(&app, &to_workspace)?;
+    let src = from_base.join(safe_rel(&from_path)?);
+    if !src.is_file() {
+        return Err("Source file not found.".into());
+    }
+    let desired = match to_path.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(value) => safe_rel(value)?,
+        None => {
+            let name = src
+                .file_name()
+                .and_then(|n| n.to_str())
+                .ok_or_else(|| "Invalid file name.".to_string())?;
+            safe_rel(name)?
+        }
+    };
+    let parent = desired.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let dest_dir = to_base.join(&parent);
+    fs::create_dir_all(&dest_dir).map_err(|e| e.to_string())?;
+    let file_name = desired
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| "Invalid file name.".to_string())?;
+    let final_name = if desired.exists() {
+        unique_name(&dest_dir, file_name)
+    } else {
+        file_name.to_string()
+    };
+    let rel = parent.join(&final_name);
+    let bytes = fs::read(&src).map_err(|e| format!("Could not read source file: {e}"))?;
+    write_bytes_inner(&to_base, &rel, &bytes, true)?;
+    Ok(rel.to_string_lossy().replace('\\', "/"))
+}
+
+#[tauri::command]
 fn workspace_file_path(
     app: tauri::AppHandle,
     workspace: String,
@@ -669,6 +728,121 @@ fn clip(text: &str, max: usize) -> String {
     format!("{}\n… output clipped at {} bytes", &text[..end], max)
 }
 
+fn git_run(dir: &str, args: &[&str]) -> Result<String, String> {
+    let output = Command::new("git")
+        .arg("-c")
+        .arg("core.longpaths=true")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GCM_INTERACTIVE", "never")
+        .output()
+        .map_err(|e| format!("Could not run git: {e}"))?;
+    if !output.status.success() {
+        let err = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        let out = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        return Err(if err.is_empty() { out } else { err });
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).to_string())
+}
+
+#[tauri::command]
+fn git_stage_all(path: String) -> Result<(), String> {
+    let dir = Path::new(&path);
+    if !dir.is_dir() {
+        return Err("Folder not found.".into());
+    }
+    git_run(&path, &["add", "-A"])?;
+    Ok(())
+}
+
+#[tauri::command]
+fn git_commit(path: String, message: String) -> Result<String, String> {
+    let dir = Path::new(&path);
+    if !dir.is_dir() {
+        return Err("Folder not found.".into());
+    }
+    let trimmed = message.trim();
+    if trimmed.is_empty() {
+        return Err("Enter a commit message.".into());
+    }
+    git_run(&path, &["commit", "-m", trimmed])?;
+    Ok(git_run(&path, &["log", "-1", "--oneline"])
+        .unwrap_or_else(|_| "Committed".into())
+        .trim()
+        .to_string())
+}
+
+#[tauri::command]
+fn git_diff(path: String, staged: bool) -> Result<String, String> {
+    let dir = Path::new(&path);
+    if !dir.is_dir() {
+        return Err("Folder not found.".into());
+    }
+    let mut args = vec!["diff", "--no-color"];
+    if staged {
+        args.push("--cached");
+    }
+    let diff = git_run(&path, &args)?;
+    Ok(clip(&diff, 120_000))
+}
+
+#[tauri::command]
+fn git_branches(path: String) -> Result<Vec<String>, String> {
+    let dir = Path::new(&path);
+    if !dir.is_dir() {
+        return Err("Folder not found.".into());
+    }
+    let out = git_run(&path, &["branch", "--format=%(refname:short)"])?;
+    Ok(out
+        .lines()
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty())
+        .collect())
+}
+
+fn validate_branch_name(path: &str, name: &str) -> Result<(), String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err("Enter a branch name.".into());
+    }
+    git_run(path, &["check-ref-format", "--branch", trimmed])?;
+    Ok(())
+}
+
+#[tauri::command]
+fn git_create_branch(path: String, name: String) -> Result<String, String> {
+    let dir = Path::new(&path);
+    if !dir.is_dir() {
+        return Err("Folder not found.".into());
+    }
+    let trimmed = name.trim();
+    validate_branch_name(&path, trimmed)?;
+    git_run(&path, &["checkout", "-b", trimmed])?;
+    Ok(git_run(&path, &["rev-parse", "--abbrev-ref", "HEAD"])
+        .unwrap_or_else(|_| trimmed.to_string())
+        .trim()
+        .to_string())
+}
+
+#[tauri::command]
+fn git_switch_branch(path: String, name: String) -> Result<String, String> {
+    let dir = Path::new(&path);
+    if !dir.is_dir() {
+        return Err("Folder not found.".into());
+    }
+    let trimmed = name.trim();
+    if trimmed.is_empty() {
+        return Err("Choose a branch.".into());
+    }
+    git_run(&path, &["checkout", trimmed])?;
+    Ok(git_run(&path, &["rev-parse", "--abbrev-ref", "HEAD"])
+        .unwrap_or_else(|_| trimmed.to_string())
+        .trim()
+        .to_string())
+}
+
 #[tauri::command]
 fn run_command(cwd: String, command: String) -> Result<CommandResult, String> {
     let dir = Path::new(&cwd);
@@ -773,6 +947,26 @@ fn probe_stdout(program: &str, args: &[&str]) -> Option<String> {
     } else {
         None
     }
+}
+
+fn find_sculta_binary() -> Option<String> {
+    if let Ok(path) = std::env::var("HI_SCULTA_BIN") {
+        if Path::new(&path).is_file() {
+            return Some(path);
+        }
+    }
+    if let Some(found) = which_binary("sculta") {
+        return Some(found);
+    }
+    let root = repo_root().join("projects/design/sculta");
+    let exe = if cfg!(windows) { "sculta.exe" } else { "sculta" };
+    for profile in ["release", "debug"] {
+        let candidate = root.join("target").join(profile).join(exe);
+        if candidate.is_file() {
+            return Some(candidate.to_string_lossy().to_string());
+        }
+    }
+    None
 }
 
 fn engine_from_binary(
@@ -1017,6 +1211,35 @@ fn detect_engines(app: tauri::AppHandle) -> Vec<EngineInfo> {
         "Install Node-RED (npm install -g node-red) or run it as a local service.",
     ));
 
+    // Sculta: pure-Rust 3D modelling and render engine (built from its pinned submodule or on PATH).
+    match find_sculta_binary() {
+        Some(command) => {
+            let version = probe_stdout(&command, &["--version"]).unwrap_or_default();
+            out.push(EngineInfo {
+                id: "sculta".into(),
+                name: "Sculta".into(),
+                project: "wrong-nebula/sculta".into(),
+                workspace: "design".into(),
+                kind: "binary".into(),
+                available: true,
+                version,
+                command,
+                detail: "3D modelling, rendering and CAD export engine detected.".into(),
+            });
+        }
+        None => out.push(EngineInfo {
+            id: "sculta".into(),
+            name: "Sculta".into(),
+            project: "wrong-nebula/sculta".into(),
+            workspace: "design".into(),
+            kind: "binary".into(),
+            available: false,
+            version: String::new(),
+            command: String::new(),
+            detail: "Build once: cd projects/design/sculta && cargo build --release -p sculta-cli (or put sculta on PATH).".into(),
+        }),
+    }
+
     // Desktop applications that can receive files from HI as sidecars.
     out.push(engine_from_binary(
         "soffice",
@@ -1167,6 +1390,275 @@ fn probe_url(url: String) -> Result<ProbeResult, String> {
             error: err.to_string(),
         }),
     }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BackupResult {
+    path: String,
+    files: u32,
+    bytes: u64,
+}
+
+fn zip_walk(
+    root: &Path,
+    dir: &Path,
+    prefix: &str,
+    writer: &mut zip::ZipWriter<fs::File>,
+    files: &mut u32,
+    bytes: &mut u64,
+) -> Result<(), String> {
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    let entries = fs::read_dir(dir).map_err(|e| e.to_string())?;
+    for entry in entries.filter_map(|e| e.ok()) {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        let rel = format!("{prefix}/{name}");
+        if path.is_dir() {
+            zip_walk(root, &path, &rel, writer, files, bytes)?;
+        } else if path.is_file() {
+            let data = fs::read(&path).map_err(|e| e.to_string())?;
+            writer
+                .start_file::<_, ()>(rel, options)
+                .map_err(|e| e.to_string())?;
+            writer.write_all(&data).map_err(|e| e.to_string())?;
+            *files += 1;
+            *bytes += data.len() as u64;
+        }
+    }
+    let _ = root;
+    Ok(())
+}
+
+#[tauri::command]
+fn create_backup(app: tauri::AppHandle, dest_path: String) -> Result<BackupResult, String> {
+    let root = workspaces_root(&app)?;
+    let dest = Path::new(&dest_path);
+    if let Some(parent) = dest.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let file = fs::File::create(dest).map_err(|e| format!("Could not create backup file: {e}"))?;
+    let mut writer = zip::ZipWriter::new(file);
+    let manifest = serde_json::json!({
+        "format": "hi-workspace-backup",
+        "version": 1,
+        "createdAt": chrono_like_now(),
+        "dataDir": root.to_string_lossy(),
+    });
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    writer
+        .start_file::<_, ()>("manifest.json", options)
+        .map_err(|e| e.to_string())?;
+    writer
+        .write_all(serde_json::to_string_pretty(&manifest).unwrap_or_default().as_bytes())
+        .map_err(|e| e.to_string())?;
+    let mut files = 0u32;
+    let mut bytes = 0u64;
+    zip_walk(&root, &root, "workspaces", &mut writer, &mut files, &mut bytes)?;
+    writer.finish().map_err(|e| e.to_string())?;
+    Ok(BackupResult {
+        path: dest_path,
+        files,
+        bytes,
+    })
+}
+
+fn chrono_like_now() -> String {
+    // ISO-like UTC timestamp without an extra date crate.
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let days = secs / 86_400;
+    let rem = secs % 86_400;
+    let mut year = 1970i64;
+    let mut d = days as i64;
+    loop {
+        let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+        let len = if leap { 366 } else { 365 };
+        if d < len {
+            break;
+        }
+        d -= len;
+        year += 1;
+    }
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let month_len = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let mut month = 1;
+    for len in month_len {
+        if d < len {
+            break;
+        }
+        d -= len;
+        month += 1;
+    }
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
+        year,
+        month,
+        d + 1,
+        rem / 3600,
+        (rem % 3600) / 60,
+        rem % 60
+    )
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RestoreResult {
+    files: u32,
+    safety_backup: String,
+}
+
+#[tauri::command]
+fn restore_backup(app: tauri::AppHandle, archive_path: String) -> Result<RestoreResult, String> {
+    let archive_file = fs::File::open(&archive_path).map_err(|e| format!("Could not open backup: {e}"))?;
+    let mut archive = zip::ZipArchive::new(archive_file).map_err(|e| format!("Not a valid zip backup: {e}"))?;
+    let manifest_ok = archive
+        .by_name("manifest.json")
+        .ok()
+        .and_then(|mut f| {
+            let mut text = String::new();
+            f.read_to_string(&mut text).ok()?;
+            serde_json::from_str::<serde_json::Value>(&text).ok()
+        })
+        .map(|v| v.get("format").and_then(|f| f.as_str()) == Some("hi-workspace-backup"))
+        .unwrap_or(false);
+    if !manifest_ok {
+        return Err("This zip file is not an HI workspace backup.".into());
+    }
+    let root = workspaces_root(&app)?;
+    let data_root = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("HI");
+    let stamp = format!("{:013}", now_ms());
+    let safety_dir = data_root.join("restore-safety").join(&stamp);
+    copy_dir_all(&root, &safety_dir).map_err(|e| format!("Could not make safety backup: {e}"))?;
+
+    let mut restored = 0u32;
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
+        let Some(name) = entry.enclosed_name().map(|p| p.to_path_buf()) else {
+            continue;
+        };
+        let text = name.to_string_lossy().replace('\\', "/");
+        let rest = match text.strip_prefix("workspaces/") {
+            Some(r) => r,
+            None => continue,
+        };
+        let mut parts = rest.splitn(2, '/');
+        let ws = parts.next().unwrap_or("");
+        let rel = match parts.next() {
+            Some(r) if !r.is_empty() => r,
+            _ => continue,
+        };
+        let ws_ok = sanitize_workspace(ws)?;
+        let rel_path = match safe_rel(rel) {
+            Ok(p) => p,
+            Err(_) => continue,
+        };
+        if entry.is_dir() {
+            continue;
+        }
+        let target = root.join(&ws_ok).join(&rel_path);
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let mut data = Vec::new();
+        entry.read_to_end(&mut data).map_err(|e| e.to_string())?;
+        fs::write(&target, data).map_err(|e| e.to_string())?;
+        restored += 1;
+    }
+    if restored == 0 {
+        return Err("The backup did not contain any workspace files.".into());
+    }
+    Ok(RestoreResult {
+        files: restored,
+        safety_backup: safety_dir.to_string_lossy().to_string(),
+    })
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HttpHeader {
+    name: String,
+    value: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct HttpResult {
+    status: u16,
+    headers: Vec<HttpHeader>,
+    body: String,
+    truncated: bool,
+    duration_ms: u128,
+}
+
+#[tauri::command]
+fn http_request(
+    method: String,
+    url: String,
+    headers: Vec<HttpHeader>,
+    body: Option<String>,
+) -> Result<HttpResult, String> {
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return Err("Only http:// and https:// URLs are supported.".into());
+    }
+    let verb = method.trim().to_uppercase();
+    if !["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].contains(&verb.as_str()) {
+        return Err("Unsupported HTTP method.".into());
+    }
+    let start = Instant::now();
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_millis(6000))
+        .timeout(Duration::from_millis(30_000))
+        .build();
+    let mut request = agent.request(&verb, &url);
+    for header in &headers {
+        if !header.name.trim().is_empty() {
+            request = request.set(header.name.trim(), header.value.trim());
+        }
+    }
+    let response = if verb == "GET" || verb == "HEAD" {
+        request.call()
+    } else {
+        match body.as_deref() {
+            Some(text) if !text.is_empty() => request.send_string(text),
+            _ => request.call(),
+        }
+    };
+    let resp = match response {
+        Ok(r) => r,
+        Err(ureq::Error::Status(_, r)) => r,
+        Err(err) => return Err(err.to_string()),
+    };
+    let status = resp.status();
+    let headers: Vec<HttpHeader> = resp
+        .headers_names()
+        .into_iter()
+        .filter_map(|name| resp.header(&name).map(|value| HttpHeader { name, value: value.to_string() }))
+        .collect();
+    let mut raw = Vec::new();
+    let limit = 2 * 1024 * 1024;
+    let mut reader = resp.into_reader().take((limit + 1) as u64);
+    reader.read_to_end(&mut raw).map_err(|e| e.to_string())?;
+    let truncated = raw.len() > limit;
+    if truncated {
+        raw.truncate(limit);
+    }
+    let body = String::from_utf8_lossy(&raw).to_string();
+    Ok(HttpResult {
+        status,
+        headers,
+        body,
+        truncated,
+        duration_ms: start.elapsed().as_millis(),
+    })
 }
 
 static DRAWIO_SERVER: OnceLock<Result<String, String>> = OnceLock::new();
@@ -1403,6 +1895,81 @@ async fn run_synthea(
     })
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ScultaResult {
+    exit_code: i32,
+    stdout: String,
+    stderr: String,
+    outputs: Vec<String>,
+}
+
+/// Evaluate a `.sculta` script from the Design workspace with the Sculta CLI.
+/// Writes `<stem>.glb` and `<stem>.png` next to the script (same folder).
+#[tauri::command]
+async fn run_sculta(app: tauri::AppHandle, path: String) -> Result<ScultaResult, String> {
+    let base = workspace_dir(&app, "design")?;
+    let rel = safe_rel(&path)?;
+    let is_script = rel
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("sculta"))
+        .unwrap_or(false);
+    if !is_script {
+        return Err("Choose a .sculta script in the Design workspace.".into());
+    }
+    let script = base.join(&rel);
+    if !script.is_file() {
+        return Err("Sculta script not found.".into());
+    }
+    let sculta = find_sculta_binary().ok_or_else(|| {
+        "Sculta is not built. Run: cd projects/design/sculta && cargo build --release -p sculta-cli".to_string()
+    })?;
+    let parent_rel = rel.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let stem = rel
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("model")
+        .to_string();
+    let glb_rel = parent_rel.join(format!("{stem}.glb"));
+    let png_rel = parent_rel.join(format!("{stem}.png"));
+    let glb_abs = base.join(&glb_rel);
+    let png_abs = base.join(&png_rel);
+    let script_arg = script.to_string_lossy().to_string();
+    let glb_arg = glb_abs.to_string_lossy().to_string();
+    let png_arg = png_abs.to_string_lossy().to_string();
+    let cwd = base.clone();
+    let output = tauri::async_runtime::spawn_blocking(move || {
+        Command::new(&sculta)
+            .current_dir(&cwd)
+            .arg("eval")
+            .arg("--strict")
+            .arg("--out")
+            .arg(&glb_arg)
+            .arg("--render")
+            .arg(&png_arg)
+            .arg(&script_arg)
+            .output()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| format!("Could not run Sculta: {e}"))?;
+    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    let mut outputs = Vec::new();
+    for (rel_path, abs) in [(&glb_rel, &glb_abs), (&png_rel, &png_abs)] {
+        if abs.is_file() {
+            outputs.push(rel_path.to_string_lossy().replace('\\', "/"));
+        }
+    }
+    Ok(ScultaResult {
+        exit_code: output.status.code().unwrap_or(-1),
+        stdout: clip(&stdout, 6000),
+        stderr: clip(&stderr, 6000),
+        outputs,
+    })
+}
+
 #[tauri::command]
 fn launch_app(command: String, args: Vec<String>) -> Result<(), String> {
     if command.trim().is_empty() {
@@ -1413,6 +1980,109 @@ fn launch_app(command: String, args: Vec<String>) -> Result<(), String> {
         .spawn()
         .map_err(|e| format!("Could not start {command}: {e}"))?;
     Ok(())
+}
+
+fn model_tools_script(app: &tauri::AppHandle) -> PathBuf {
+    if let Ok(resource_dir) = app.path().resource_dir() {
+        let bundled = resource_dir.join("engines").join("model_tools.py");
+        if bundled.is_file() {
+            return bundled;
+        }
+    }
+    repo_root().join("app").join("engines").join("model_tools.py")
+}
+
+fn run_model_tool(
+    app: &tauri::AppHandle,
+    args: Vec<String>,
+) -> Result<serde_json::Value, String> {
+    let script = model_tools_script(app);
+    if !script.is_file() {
+        return Err("Model tools script is missing.".into());
+    }
+    let python = which_binary("python").unwrap_or_else(|| "python".to_string());
+    let script_arg = script.to_string_lossy().to_string();
+    let output = Command::new(python)
+        .arg(&script_arg)
+        .args(&args)
+        .output()
+        .map_err(|e| format!("Could not run Python: {e}. Install Python 3 with ifcopenshell and rhino3dm."))?;
+    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    match serde_json::from_str::<serde_json::Value>(stdout.trim()) {
+        Ok(value) => {
+            if let Some(err) = value.get("error").and_then(|v| v.as_str()) {
+                return Err(err.to_string());
+            }
+            Ok(value)
+        }
+        Err(_) => Err(if stderr.trim().is_empty() {
+            format!("Model tool failed: {}", clip(&stdout, 500))
+        } else {
+            format!("Model tool failed: {}", clip(&stderr, 1000))
+        }),
+    }
+}
+
+#[tauri::command]
+async fn create_model(
+    app: tauri::AppHandle,
+    workspace: String,
+    kind: String,
+    path: String,
+    spec: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    let base = workspace_dir(&app, &workspace)?;
+    let target = base.join(safe_rel(&path)?);
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let kind = kind.to_lowercase();
+    if !["ifc", "3dm", "dxf"].contains(&kind.as_str()) {
+        return Err("Unsupported model type. Use ifc, 3dm or dxf.".into());
+    }
+    let app_for_task = app.clone();
+    let target_arg = target.to_string_lossy().to_string();
+    let spec_arg = spec.to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        run_model_tool(
+            &app_for_task,
+            vec![
+                "create".into(),
+                "--kind".into(),
+                kind,
+                "--output".into(),
+                target_arg,
+                "--spec".into(),
+                spec_arg,
+            ],
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn model_takeoff(
+    app: tauri::AppHandle,
+    workspace: String,
+    path: String,
+) -> Result<serde_json::Value, String> {
+    let base = workspace_dir(&app, &workspace)?;
+    let target = base.join(safe_rel(&path)?);
+    if !target.is_file() {
+        return Err("Model file not found.".into());
+    }
+    let app_for_task = app.clone();
+    let target_arg = target.to_string_lossy().to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        run_model_tool(
+            &app_for_task,
+            vec!["takeoff".into(), "--input".into(), target_arg],
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1433,6 +2103,18 @@ pub fn run() {
             restore_workspace_snapshot,
             import_into_workspace,
             export_from_workspace,
+            transfer_workspace_file,
+            create_backup,
+            restore_backup,
+            http_request,
+            git_stage_all,
+            git_commit,
+            git_diff,
+            git_branches,
+            git_create_branch,
+            git_switch_branch,
+            create_model,
+            model_takeoff,
             workspace_file_path,
             list_abs_dir,
             read_abs_text,
@@ -1444,6 +2126,7 @@ pub fn run() {
             start_drawio_server,
             inspect_model,
             run_synthea,
+            run_sculta,
             launch_app
         ])
         .run(tauri::generate_context!())

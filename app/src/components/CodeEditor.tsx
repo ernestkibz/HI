@@ -143,3 +143,61 @@ export function CodeEditor({ value, language, dark, fontSize, onChange, onSave, 
 
   return <div className="monaco-host" ref={hostRef} />;
 }
+
+interface DiffProps {
+  original: string;
+  modified: string;
+  language: string;
+  dark: boolean;
+  fontSize: number;
+}
+
+/** Read-only side-by-side diff using Monaco's diff editor (from VS Code, MIT). */
+export function DiffEditor({ original, modified, language, dark, fontSize }: DiffProps) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<monaco.editor.IStandaloneDiffEditor | null>(null);
+
+  useEffect(() => {
+    if (!hostRef.current) return;
+    const editor = monaco.editor.createDiffEditor(hostRef.current, {
+      theme: dark ? 'vs-dark' : 'vs',
+      fontSize,
+      readOnly: true,
+      renderSideBySide: true,
+      minimap: { enabled: false },
+      scrollBeyondLastLine: false,
+      automaticLayout: true,
+      originalEditable: false,
+    });
+    const originalModel = monaco.editor.createModel(original, language);
+    const modifiedModel = monaco.editor.createModel(modified, language);
+    editor.setModel({ original: originalModel, modified: modifiedModel });
+    editorRef.current = editor;
+    return () => {
+      editor.dispose();
+      originalModel.dispose();
+      modifiedModel.dispose();
+      editorRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const models = editorRef.current?.getModel();
+    if (!models) return;
+    if (models.original.getValue() !== original) models.original.setValue(original);
+    if (models.modified.getValue() !== modified) models.modified.setValue(modified);
+    monaco.editor.setModelLanguage(models.original, language);
+    monaco.editor.setModelLanguage(models.modified, language);
+  }, [original, modified, language]);
+
+  useEffect(() => {
+    monaco.editor.setTheme(dark ? 'vs-dark' : 'vs');
+  }, [dark]);
+
+  useEffect(() => {
+    editorRef.current?.updateOptions({ fontSize });
+  }, [fontSize]);
+
+  return <div className="monaco-host" ref={hostRef} />;
+}

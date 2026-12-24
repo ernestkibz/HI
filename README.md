@@ -7,9 +7,18 @@ environments. Each upstream project is tracked as a Git submodule, so the HI
 repository records the exact upstream commit while the project keeps its own
 history and license.
 
-The catalog contains 35 workspace entries across seven groups and 34 unique
+The development strategy is **COMBINE → REFACTOR → IMPROVE → UNIFY**: reuse
+existing upstream code, modules and engines where licenses permit, replace
+upstream interfaces with the HI Folio interface, add HI-owned orchestration,
+and replace selectively only where reuse is unsuitable or not allowed. See
+[`docs/STRATEGY.md`](docs/STRATEGY.md) and
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+The catalog contains 36 workspace entries across seven groups and 35 unique
 repositories. Nextcloud appears in both Office and Shared Infrastructure and is
-checked out once at `projects/shared-infrastructure/nextcloud`.
+checked out once at `projects/shared-infrastructure/nextcloud`. Sculta
+(`wrong-nebula/sculta`) was added separately as a submodule under
+`projects/design/sculta`.
 
 ## The HI desktop app
 
@@ -20,9 +29,9 @@ directory (on Windows:
 
 | Workspace | What HI provides now | Upstream engines |
 | --- | --- | --- |
-| Office | Documents (Markdown/text with live preview), Sheets (CSV with formula bar and evaluated formulas), PDF reader, draw.io diagrams with autosave | draw.io webapp (embedded), PDF.js; ONLYOFFICE/Grist/Nextcloud service checks |
+| Office | Documents (Markdown/text plus DOCX/ODT create, import, edit and export; advanced layout may change), Sheets (CSV formulas), PDF reader, draw.io diagrams | DOCX/ODT conversion libraries; draw.io webapp, PDF.js; connected service checks |
 | Code | Project explorer, Monaco editor tabs with Ctrl+S save, integrated terminal, Git status/history | Monaco (VS Code editor component); .NET SDK/Gitea detection |
-| Design | Asset library, image/SVG preview, dominant-colour palette, export, handoff to installed creative suites | GIMP/Krita/Inkscape sidecars when installed |
+| Design | Asset library, image/SVG preview, dominant-colour palette, export, 3D studio (Sculta-Pipe scripts build GLB and PNG render into the workspace), handoff to installed creative suites | GIMP/Krita/Inkscape sidecars when installed; Sculta CLI built from its pinned submodule |
 | Architecture Drawing | IFC/3DM/DXF model review: schema, units, storeys, spaces, layers, element counts | IfcOpenShell and rhino3dm via Python; LibreCAD/FreeCAD handoff |
 | Research | BibTeX reference library with APA/Vancouver/in-text citations, PDF reader with page-pinned annotations, Markdown writing with citation insert and HTML export | PDF.js; Quarto CLI when installed |
 | Clinical | Synthetic patient training environment: Synthea generation, patient charts (encounters, diagnoses, medications, allergies, observations, procedures), clinical notes, audit trail | Synthea jar (built from the pinned submodule); training-notice gate |
@@ -34,11 +43,14 @@ contextual help (`F1`), notifications, file import/export, full-text file
 search, and saved-version history with restore (`.history` per workspace file).
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the integration
-architecture and command reference, and
+architecture and command reference,
 [`docs/INTEGRATION_MATRIX.md`](docs/INTEGRATION_MATRIX.md) for the full
-capability/compatibility matrix of all 34 projects with pinned commits,
-licenses, integration approach and current limits. Current status, verified
-results and exact next steps are in [`HANDOFF.md`](HANDOFF.md).
+capability/compatibility matrix of all 35 projects with pinned commits,
+licenses, integration approach and current limits, and
+[`docs/inventory/README.md`](docs/inventory/README.md) for the
+feature-by-feature functional inventory that drives the rebuild. Current
+status and verified results are in [`docs/COMPLETION_MATRIX.md`](docs/COMPLETION_MATRIX.md)
+and [`HANDOFF.md`](HANDOFF.md).
 
 ### Run the app
 
@@ -77,6 +89,10 @@ python -m pip install ifcopenshell rhino3dm
 # Synthetic patients in Clinical (Java 17+ needed)
 cd projects/clinical/synthea
 ./gradlew shadowJar    # creates build/libs/synthea-with-dependencies.jar
+
+# 3D modelling in Design (Rust 1.82+; or put sculta on PATH / set HI_SCULTA_BIN)
+cd projects/design/sculta
+cargo build --release -p sculta-cli
 ```
 
 Engine readiness is visible in the top bar (**Engines**) at any time.
@@ -87,7 +103,7 @@ Engine readiness is visible in the top bar (**Engines**) at any time.
 | --- | --- |
 | Office | LibreOffice, ONLYOFFICE, Grist, Nextcloud, draw.io |
 | Code | VS Code, Eclipse Theia, IntelliJ IDEA Community, .NET SDK, Gitea |
-| Design | GIMP, Krita, Inkscape, Scribus, Penpot |
+| Design | GIMP, Krita, Inkscape, Scribus, Penpot, Sculta |
 | Architecture Drawing | LibreCAD, FreeCAD, IfcOpenShell, Dynamo, rhino3dm |
 | Research | Zotero, JabRef, PDF.js, Hypothesis, Quarto |
 | Clinical | OpenEMR, OpenMRS, Synthea, OpenELIS Global, Orthanc |
@@ -128,10 +144,17 @@ upstream revisions.
 
 ## Upstream projects and licensing
 
-HI stores submodule references, not copies of upstream source files. Each
-project remains under its upstream repository and license. Check the current
-license and dependency terms for a project before redistributing or deploying
-it. The HI app embeds or connects to upstream engines as described in
+Most upstream projects are stored as submodule references, not copies of
+source files. Each project remains under its upstream repository and license.
+HI reuses permissive code (MIT, Apache-2.0, BSD) with full attribution, uses
+MPL/LGPL projects at a file, library or process boundary, and never copies or
+links GPL/AGPL code into HI's codebase. Copied source, when used, lives only
+in `app/src/vendor/<repo>/` with its license. Check the current license and
+dependency terms for a project before redistributing or deploying it. The HI
+app embeds or connects to upstream engines as described in
 [`docs/INTEGRATION_MATRIX.md`](docs/INTEGRATION_MATRIX.md); heavy upstream
 applications remain separate sidecars or services and are not redistributed in
 the HI frontend bundle. draw.io is served at runtime from its pinned submodule.
+Attribution and obligations are listed in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md); the per-project reuse
+decision is in [`docs/STRATEGY.md`](docs/STRATEGY.md).

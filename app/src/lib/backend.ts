@@ -2,13 +2,19 @@ import { invoke } from '@tauri-apps/api/core';
 import type {
   AbsEntry,
   AppPaths,
+  BackupResult,
   CommandResult,
   EngineInfo,
   FileEntry,
   GitInfo,
   HistorySnapshot,
+  HttpResult,
+  ModelCreateResult,
   ModelInspection,
+  ModelTakeoff,
   ProbeResult,
+  RestoreResult,
+  ScultaResult,
   SyntheaResult,
 } from './types';
 
@@ -229,6 +235,17 @@ async function pickDirectoryNative(): Promise<string | null> {
   return Array.isArray(result) ? result[0] : (result as string);
 }
 
+async function pickArchiveNative(): Promise<string | null> {
+  const dialog = await import('@tauri-apps/plugin-dialog');
+  const result = await dialog.open({
+    multiple: false,
+    title: 'Choose an HI backup',
+    filters: [{ name: 'HI backup archive', extensions: ['zip'] }],
+  });
+  if (!result) return null;
+  return Array.isArray(result) ? result[0] : (result as string);
+}
+
 async function saveFileNative(defaultPath: string): Promise<string | null> {
   const dialog = await import('@tauri-apps/plugin-dialog');
   const result = await dialog.save({ defaultPath, title: 'Export file' });
@@ -358,6 +375,118 @@ export const backend = {
     return saveFileNative(defaultPath);
   },
 
+  async pickArchive(): Promise<string | null> {
+    if (!isTauri) return null;
+    return pickArchiveNative();
+  },
+
+  async transferWorkspaceFile(
+    fromWorkspace: string,
+    fromPath: string,
+    toWorkspace: string,
+    toPath?: string,
+  ): Promise<string> {
+    if (!isTauri) {
+      const source = loadBrowserWs(fromWorkspace);
+      const file = source.files[fromPath];
+      if (!file) throw new Error(`File not found: ${fromPath}`);
+      const data = loadBrowserWs(toWorkspace);
+      let name = toPath || fromPath.split('/').pop() || fromPath;
+      if (data.files[name]) {
+        const dot = name.lastIndexOf('.');
+        const stem = dot > 0 ? name.slice(0, dot) : name;
+        const ext = dot > 0 ? name.slice(dot) : '';
+        let i = 2;
+        while (data.files[`${stem}-${i}${ext}`]) i += 1;
+        name = `${stem}-${i}${ext}`;
+      }
+      data.files[name] = { ...file, modified: Date.now() };
+      saveBrowserWs(toWorkspace, data);
+      return name;
+    }
+    return invoke<string>('transfer_workspace_file', { fromWorkspace, fromPath, toWorkspace, toPath: toPath ?? null });
+  },
+
+  async createBackup(destPath: string): Promise<BackupResult> {
+    if (!isTauri) throw new Error('Backup archives are created in the HI desktop app.');
+    return invoke<BackupResult>('create_backup', { destPath });
+  },
+
+  async restoreBackup(archivePath: string): Promise<RestoreResult> {
+    if (!isTauri) throw new Error('Backup restore runs in the HI desktop app.');
+    return invoke<RestoreResult>('restore_backup', { archivePath });
+  },
+
+  async httpRequest(
+    method: string,
+    url: string,
+    headers: { name: string; value: string }[],
+    body?: string,
+  ): Promise<HttpResult> {
+    if (!isTauri) {
+      const started = performance.now();
+      const response = await fetch(url, {
+        method,
+        headers: Object.fromEntries(headers.map((h) => [h.name, h.value])),
+        body: ['GET', 'HEAD'].includes(method.toUpperCase()) ? undefined : body,
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        headers: Array.from(response.headers.entries()).map(([name, value]) => ({ name, value })),
+        body: text.slice(0, 2_000_000),
+        truncated: text.length > 2_000_000,
+        durationMs: Math.round(performance.now() - started),
+      };
+    }
+    return invoke<HttpResult>('http_request', { method, url, headers, body: body ?? null });
+  },
+
+  async gitStageAll(path: string): Promise<void> {
+    if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
+    return invoke<void>('git_stage_all', { path });
+  },
+
+  async gitCommit(path: string, message: string): Promise<string> {
+    if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
+    return invoke<string>('git_commit', { path, message });
+  },
+
+  async gitDiff(path: string, staged: boolean): Promise<string> {
+    if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
+    return invoke<string>('git_diff', { path, staged });
+  },
+
+  async gitBranches(path: string): Promise<string[]> {
+    if (!isTauri) return ['preview'];
+    return invoke<string[]>('git_branches', { path });
+  },
+
+  async gitCreateBranch(path: string, name: string): Promise<string> {
+    if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
+    return invoke<string>('git_create_branch', { path, name });
+  },
+
+  async gitSwitchBranch(path: string, name: string): Promise<string> {
+    if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
+    return invoke<string>('git_switch_branch', { path, name });
+  },
+
+  async createModel(
+    workspace: string,
+    kind: string,
+    path: string,
+    spec: Record<string, unknown>,
+  ): Promise<ModelCreateResult> {
+    if (!isTauri) throw new Error('Model creation uses local Python engines in the HI desktop app.');
+    return invoke<ModelCreateResult>('create_model', { workspace, kind, path, spec });
+  },
+
+  async modelTakeoff(workspace: string, path: string): Promise<ModelTakeoff> {
+    if (!isTauri) throw new Error('Quantity takeoff uses local Python engines in the HI desktop app.');
+    return invoke<ModelTakeoff>('model_takeoff', { workspace, path });
+  },
+
   async workspaceFilePath(workspace: string, path: string): Promise<string> {
     if (!isTauri) return path;
     return invoke<string>('workspace_file_path', { workspace, path });
@@ -437,6 +566,7 @@ export const backend = {
         base('synthea', 'Synthea', 'synthetichealth/synthea', 'clinical', false, 'Synthetic patient generation is available in the desktop app.', 'jar'),
         base('ifcopenshell', 'IfcOpenShell', 'IfcOpenShell/IfcOpenShell', 'architecture-drawing', false, 'Model inspection runs in the desktop app with Python.', 'python'),
         base('rhino3dm', 'rhino3dm', 'mcneel/rhino3dm', 'architecture-drawing', false, 'Model inspection runs in the desktop app with Python.', 'python'),
+        base('sculta', 'Sculta', 'wrong-nebula/sculta', 'design', false, '3D modelling runs in the desktop app with the Sculta CLI.', 'binary'),
       ];
     }
     return invoke<EngineInfo[]>('detect_engines');
@@ -464,6 +594,11 @@ export const backend = {
     return invoke<SyntheaResult>('run_synthea', { count, seed, folder });
   },
 
+  async runSculta(path: string): Promise<ScultaResult> {
+    if (!isTauri) throw new Error('Sculta 3D modelling runs in the HI desktop app.');
+    return invoke<ScultaResult>('run_sculta', { path });
+  },
+
   async launchApp(command: string, args: string[]): Promise<void> {
     if (!isTauri) throw new Error('Starting desktop applications is available in the HI desktop app.');
     return invoke<void>('launch_app', { command, args });
@@ -484,6 +619,6 @@ export function isTextFile(path: string): boolean {
   const ext = fileExt(path);
   return [
     'md', 'txt', 'csv', 'tsv', 'json', 'bib', 'qmd', 'html', 'htm', 'css', 'js', 'ts', 'tsx', 'jsx', 'py', 'rs', 'toml',
-    'yml', 'yaml', 'xml', 'drawio', 'svg', 'ifc', 'dxf', '3dm', 'gitignore', 'sql',
+    'yml', 'yaml', 'xml', 'drawio', 'svg', 'ifc', 'dxf', '3dm', 'gitignore', 'sql', 'ics', 'xml',
   ].includes(ext) || !ext;
 }

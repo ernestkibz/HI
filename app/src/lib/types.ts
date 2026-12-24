@@ -79,6 +79,55 @@ export interface AppPaths {
   desktop: boolean;
 }
 
+export interface HttpResult {
+  status: number;
+  headers: { name: string; value: string }[];
+  body: string;
+  truncated: boolean;
+  durationMs: number;
+}
+
+export interface BackupResult {
+  path: string;
+  files: number;
+  bytes: number;
+}
+
+export interface RestoreResult {
+  files: number;
+  safetyBackup: string;
+}
+
+export interface ModelTakeoffRow {
+  category: string;
+  item: string;
+  count: number;
+  quantity: number;
+  unit: string;
+  detail: string;
+}
+
+export interface ModelTakeoff {
+  kind: string;
+  engine: string;
+  rows: ModelTakeoffRow[];
+}
+
+export interface ScultaResult {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  outputs: string[];
+}
+
+export interface ModelCreateResult {
+  ok: boolean;
+  kind: string;
+  engine: string;
+  file: string;
+  summary: string;
+}
+
 export interface ModelInspection {
   kind: string;
   engine: string;
@@ -127,10 +176,10 @@ export const WORKSPACES: WorkspaceDefinition[] = [
     id: 'design',
     name: 'Design',
     short: 'DS',
-    tagline: 'Assets, colour, vector and creative handoff',
-    description: 'One creative environment for visual assets, palettes, previews and handoff to the upstream creative suites.',
-    capabilities: ['Asset library', 'Preview', 'Colour', 'Vector', 'Publishing'],
-    projects: ['GIMP', 'Krita', 'Inkscape', 'Scribus', 'Penpot'],
+    tagline: 'Assets, 3D models, colour, vector and creative handoff',
+    description: 'One creative environment for visual assets, palettes, previews, 3D model scripts and handoff to the upstream creative suites.',
+    capabilities: ['Asset library', 'Preview', '3D modelling', 'Colour', 'Vector', 'Publishing'],
+    projects: ['GIMP', 'Krita', 'Inkscape', 'Scribus', 'Penpot', 'Sculta'],
   },
   {
     id: 'architecture-drawing',

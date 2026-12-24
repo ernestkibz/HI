@@ -4,16 +4,18 @@ import { PdfViewer } from '../components/PdfViewer';
 import { HistoryMenu } from '../components/HistoryMenu';
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
-import { backend, fileExt } from '../lib/backend';
+import { backend, base64ToBytes, bytesToBase64, fileExt } from '../lib/backend';
 import { useApp } from '../lib/context';
 import { renderMarkdown } from '../lib/markdown';
 import { columnName, evaluateCell, parseCSV, toCSV } from '../lib/csv';
+import { exportDocx, exportOdt, htmlToPlainText, importDocx, importOdt } from '../lib/office-docs';
 import type { FileEntry } from '../lib/types';
+import '../styles/office.css';
 
 type OfficeTool = 'documents' | 'sheets' | 'pdf' | 'diagrams';
 
 const TOOL_LIST: { id: OfficeTool; label: string; icon: 'file' | 'table' | 'pdf' | 'diagram'; hint: string }[] = [
-  { id: 'documents', label: 'Documents', icon: 'file', hint: 'Markdown and text documents with live preview' },
+  { id: 'documents', label: 'Documents', icon: 'file', hint: 'Markdown, text, DOCX and ODT documents' },
   { id: 'sheets', label: 'Sheets', icon: 'table', hint: 'CSV tables with formulas' },
   { id: 'pdf', label: 'PDF', icon: 'pdf', hint: 'Read PDF files with PDF.js' },
   { id: 'diagrams', label: 'Diagrams', icon: 'diagram', hint: 'draw.io diagrams saved in this workspace' },
@@ -101,8 +103,8 @@ export default function Office() {
       <div className="ws-sidebar">
         <FileExplorer workspace="office" onOpen={(path) => openPath(path)} activePath={activePath(tool, { docPath, sheetPath, pdfPath, diagramPath })} />
         <div className="ws-sidebar-note">
-          <div className="eyebrow">Upstream suite</div>
-          <p>ONLYOFFICE, Grist and Nextcloud cover collaborative editing, forms, mail and databases.</p>
+          <div className="eyebrow">Connected services</div>
+          <p>Collaboration, data, mail and calendar services can be connected from Shared Infrastructure.</p>
           <button className="btn ghost small" onClick={() => setWorkspace('shared-infrastructure')}>
             Check services <Icon name="chevron-right" size={12} />
           </button>
@@ -178,18 +180,52 @@ function DocumentsTool({
   const { notify, refreshWorkspaceFiles, addRecent } = useApp();
   const [content, setContent] = useState('');
   const [saved, setSaved] = useState('');
+  const [richHtml, setRichHtml] = useState('');
+  const [richFormat, setRichFormat] = useState<'docx' | 'odt' | null>(null);
+  const [richRevision, setRichRevision] = useState(0);
+  const [savedRichRevision, setSavedRichRevision] = useState(0);
+  const [conversionNotes, setConversionNotes] = useState(0);
   const [loading, setLoading] = useState(false);
   const [view, setView] = useState<'edit' | 'split' | 'preview'>('split');
   const [saving, setSaving] = useState(false);
-  const dirty = content !== saved;
+  const richEditorRef = useRef<HTMLDivElement>(null);
+  const dirty = richFormat ? richRevision !== savedRichRevision : content !== saved;
 
   const load = useCallback(async () => {
     if (!path) return;
     setLoading(true);
+    setRichFormat(null);
+    setConversionNotes(0);
+    setContent('');
+    setSaved('');
+    setRichRevision(0);
+    setSavedRichRevision(0);
     try {
-      const text = await backend.readWorkspaceText(workspace, path);
-      setContent(text);
-      setSaved(text);
+      const ext = fileExt(path);
+      if (ext === 'docx' || ext === 'odt') {
+        const bytes = base64ToBytes(await backend.readWorkspaceBinary(workspace, path));
+        let html: string;
+        let notes = 0;
+        if (ext === 'docx') {
+          const imported = await importDocx(bytes);
+          html = imported.html;
+          notes = imported.messages.length;
+        } else {
+          html = (await importOdt(bytes)).html;
+        }
+        setRichHtml(html);
+        setRichFormat(ext);
+        setRichRevision(0);
+        setSavedRichRevision(0);
+        setConversionNotes(notes);
+        setContent('');
+        setSaved('');
+      } else {
+        const text = await backend.readWorkspaceText(workspace, path);
+        setContent(text);
+        setSaved(text);
+        setRichHtml('');
+      }
     } catch (err) {
       notify('error', 'Could not open document', String(err));
     } finally {
@@ -202,19 +238,54 @@ function DocumentsTool({
   }, [load]);
 
   const save = useCallback(async () => {
-    if (!path || content === saved) return;
+    if (!path || !dirty) return true;
     setSaving(true);
     try {
-      await backend.writeWorkspaceText(workspace, path, content, true);
-      setSaved(content);
+      if (richFormat) {
+        const html = richEditorRef.current?.innerHTML || richHtml || '<p></p>';
+        const title = path.split('/').pop()?.replace(/\.(docx|odt)$/i, '') || 'Document';
+        const bytes = richFormat === 'docx' ? await exportDocx(html, title) : await exportOdt(html, title);
+        await backend.writeWorkspaceBinary(workspace, path, bytesToBase64(bytes), true);
+        setSavedRichRevision(richRevision);
+      } else {
+        await backend.writeWorkspaceText(workspace, path, content, true);
+        setSaved(content);
+      }
       addRecent(workspace as never, path);
       notify('success', 'Document saved', path);
+      return true;
     } catch (err) {
       notify('error', 'Save failed', String(err));
+      return false;
     } finally {
       setSaving(false);
     }
-  }, [workspace, path, content, saved, notify, addRecent]);
+  }, [workspace, path, content, dirty, richFormat, richHtml, richRevision, notify, addRecent]);
+
+  const exportCopy = async () => {
+    if (!path || !(await save())) return;
+    try {
+      const name = path.split('/').pop() || 'document';
+      if (backend.isDesktop) {
+        const destination = await backend.saveDialog(name);
+        if (!destination) return;
+        await backend.exportFromWorkspace(workspace, path, destination);
+        notify('success', 'Exported document', destination);
+      } else {
+        const bytes = base64ToBytes(await backend.readWorkspaceBinary(workspace, path));
+        const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+        const url = URL.createObjectURL(new Blob([arrayBuffer]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        link.click();
+        URL.revokeObjectURL(url);
+        notify('success', 'Exported document', name);
+      }
+    } catch (err) {
+      notify('error', 'Export failed', String(err));
+    }
+  };
 
   useEffect(() => {
     if (!path) return;
@@ -228,10 +299,17 @@ function DocumentsTool({
     return () => window.removeEventListener('keydown', handler);
   }, [path, save]);
 
-  const create = async () => {
-    const name = uniqueName(files, 'Untitled', 'md');
+  const create = async (format: 'md' | 'docx' | 'odt' = 'md') => {
+    const ext = format;
+    const name = uniqueName(files, format === 'md' ? 'Untitled' : 'Document', ext);
     try {
-      await backend.writeWorkspaceText(workspace, name, '# New document\n\n', false);
+      if (format === 'md') {
+        await backend.writeWorkspaceText(workspace, name, '# New document\n\n', false);
+      } else {
+        const html = '<h1>New document</h1><p></p>';
+        const bytes = format === 'docx' ? await exportDocx(html, 'New document') : await exportOdt(html, 'New document');
+        await backend.writeWorkspaceBinary(workspace, name, bytesToBase64(bytes), false);
+      }
       await refreshWorkspaceFiles(workspace);
       onPick(name);
     } catch (err) {
@@ -241,15 +319,23 @@ function DocumentsTool({
 
   if (!path) {
     return (
-      <EmptyState icon="file" title="Start a document" text="Create a Markdown document or select a Markdown or text file in the workspace file list.">
-        <button className="btn primary" onClick={create}>
-          <Icon name="plus" size={14} /> New document
-        </button>
+      <EmptyState icon="file" title="Start a document" text="Create a Markdown, DOCX or ODT file, or import a document from the workspace file list.">
+        <div className="document-create-actions">
+          <button className="btn primary" onClick={() => create('md')}><Icon name="plus" size={14} /> New Markdown</button>
+          <button className="btn ghost" onClick={() => create('docx')}><Icon name="file" size={14} /> New DOCX</button>
+          <button className="btn ghost" onClick={() => create('odt')}><Icon name="file" size={14} /> New ODT</button>
+        </div>
       </EmptyState>
     );
   }
 
-  const words = content.trim() ? content.trim().split(/\s+/).length : 0;
+  const visibleText = richFormat ? htmlToPlainText(richEditorRef.current?.innerHTML || richHtml) : content;
+  const words = visibleText.trim() ? visibleText.trim().split(/\s+/).length : 0;
+  const applyFormat = (command: string, value?: string) => {
+    richEditorRef.current?.focus();
+    document.execCommand(command, false, value);
+    setRichRevision((revision) => revision + 1);
+  };
 
   return (
     <div className="document-tool">
@@ -260,25 +346,56 @@ function DocumentsTool({
           {dirty && <span className="dirty-dot" title="Unsaved changes" />}
         </div>
         <div className="toolbar-group">
-          <div className="segmented">
-            {(['edit', 'split', 'preview'] as const).map((mode) => (
-              <button key={mode} className={view === mode ? 'active' : ''} onClick={() => setView(mode)}>
-                {mode === 'edit' ? 'Write' : mode === 'split' ? 'Split' : 'Preview'}
-              </button>
-            ))}
-          </div>
+          {!richFormat && (
+            <div className="segmented">
+              {(['edit', 'split', 'preview'] as const).map((mode) => (
+                <button key={mode} className={view === mode ? 'active' : ''} onClick={() => setView(mode)}>
+                  {mode === 'edit' ? 'Write' : mode === 'split' ? 'Split' : 'Preview'}
+                </button>
+              ))}
+            </div>
+          )}
           <HistoryMenu workspace={workspace} path={path} onRestored={load} />
+          <button className="btn ghost small" onClick={exportCopy} disabled={saving} title="Export a copy of this saved document">
+            Export copy
+          </button>
           <button className="btn primary small" onClick={save} disabled={!dirty || saving}>
             <Icon name="save" size={14} /> {saving ? 'Saving…' : 'Save'}
           </button>
         </div>
       </div>
-      <div className={`doc-body mode-${view}`}>
+      {richFormat && (
+        <div className="rich-format-toolbar" role="toolbar" aria-label="Document formatting">
+          <button className="rich-format-button" aria-label="Bold" title="Bold" onMouseDown={(event) => event.preventDefault()} onClick={() => applyFormat('bold')}><strong>B</strong></button>
+          <button className="rich-format-button" aria-label="Italic" title="Italic" onMouseDown={(event) => event.preventDefault()} onClick={() => applyFormat('italic')}><em>I</em></button>
+          <button className="rich-format-button" aria-label="Underline" title="Underline" onMouseDown={(event) => event.preventDefault()} onClick={() => applyFormat('underline')}><u>U</u></button>
+          <span className="rich-format-divider" />
+          <button className="rich-format-button" aria-label="Heading" title="Heading" onMouseDown={(event) => event.preventDefault()} onClick={() => applyFormat('formatBlock', '<h2>')}>H</button>
+          <button className="rich-format-button" aria-label="Bulleted list" title="Bulleted list" onMouseDown={(event) => event.preventDefault()} onClick={() => applyFormat('insertUnorderedList')}>• List</button>
+          <button className="rich-format-button" aria-label="Numbered list" title="Numbered list" onMouseDown={(event) => event.preventDefault()} onClick={() => applyFormat('insertOrderedList')}>1. List</button>
+          <span className="rich-format-help">Formatting is converted into an editable document; page layout and advanced objects can change.</span>
+        </div>
+      )}
+      <div className={richFormat ? 'doc-body rich-doc-body' : `doc-body mode-${view}`}>
         {loading ? (
           <div className="pane-message">Opening document…</div>
         ) : (
           <>
-            {(view === 'edit' || view === 'split') && (
+            {richFormat ? (
+              <div className="rich-document-scroll">
+                <div
+                  className="rich-editor-page"
+                  role="textbox"
+                  aria-label={`${richFormat.toUpperCase()} document editor`}
+                  aria-multiline="true"
+                  contentEditable
+                  suppressContentEditableWarning
+                  ref={richEditorRef}
+                  dangerouslySetInnerHTML={{ __html: richHtml }}
+                  onInput={() => setRichRevision((revision) => revision + 1)}
+                />
+              </div>
+            ) : (view === 'edit' || view === 'split') && (
               <textarea
                 className="doc-textarea"
                 spellCheck={false}
@@ -287,7 +404,7 @@ function DocumentsTool({
                 placeholder="Write in Markdown…"
               />
             )}
-            {(view === 'preview' || view === 'split') && (
+            {!richFormat && (view === 'preview' || view === 'split') && (
               <article className="doc-preview markdown-body" dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }} />
             )}
           </>
@@ -295,8 +412,9 @@ function DocumentsTool({
       </div>
       <div className="editor-status">
         <span>{words} words</span>
-        <span>{content.length} characters</span>
-        <span>Markdown · saved versions kept in history</span>
+        <span>{visibleText.length} characters</span>
+        <span>{richFormat ? `${richFormat.toUpperCase()} · saved in HI Office` : 'Markdown · saved versions kept in history'}</span>
+        {conversionNotes > 0 && <span>{conversionNotes} import note{conversionNotes === 1 ? '' : 's'} · check complex formatting after import</span>}
       </div>
     </div>
   );

@@ -12,14 +12,26 @@ The user-facing goal is one professional desktop product: the upstream projects
 provide engines, HI provides the unified interface, file management and
 workflows.
 
+## Development strategy
+
+The strategy is **COMBINE → REFACTOR → IMPROVE → UNIFY**, recorded in
+[`STRATEGY.md`](STRATEGY.md). HI reuses existing upstream source code, modules,
+engines and libraries where their licenses permit. Copyleft code stays at a
+process, library or service boundary and is never copied or linked into HI's
+proprietary core. Original HI work is the seven Folio interfaces, navigation,
+shared backend, integration layer and workflow improvements. Upstream
+branding stays out of the normal user interface; copyright, license and
+attribution notices are kept in [`../THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
+No AI features are active.
+
 ## Decision summary
 
 | Decision | Choice | Reason |
 | --- | --- | --- |
 | Desktop shell | Tauri 2 + React 18 + TypeScript + Vite | The requested stack; small native footprint; Rust backend for local engines and files. |
-| Upstream source handling | Keep Git submodules; never copy source trees into `app/` | Avoids repository bloat and respects upstream licenses/history. |
+| Upstream source handling | Keep Git submodules; reuse permissive code with notices; copyleft at a process/service boundary; copied files only in `app/src/vendor/<repo>/` | Follows the combine-and-reuse strategy while respecting licenses and upstream history. |
 | Heavy upstream apps (LibreOffice, GIMP, FreeCAD, Zotero, OpenEMR, …) | Sidecar handoff or service connection, not reimplementation | They are full desktop/server applications. HI detects them, states their status, and sends workspace files where safe. |
-| Upstream engines that are libraries or embeddable | Integrated directly | draw.io webapp (embedded with its embed protocol), PDF.js, Monaco, IfcOpenShell, rhino3dm, Synthea, BibTeX parsing, citation formatting. |
+| Upstream engines that are libraries or embeddable | Integrated directly | draw.io webapp (embedded with its embed protocol), PDF.js, Monaco, IfcOpenShell, rhino3dm, Synthea, BibTeX parsing, citation formatting. Reuse more permissive modules before writing a replacement. |
 | Storage | Per-workspace folder in the OS app-data directory | Keeps user work separate from upstream source code. |
 | AI | No AI service is active in this increment | No fake AI buttons. The conventions for proposals and context transparency are defined below. |
 
@@ -122,10 +134,11 @@ only alphanumeric characters, dash, underscore and dot.
 ## Workspaces and how upstream functionality is unified
 
 - **Office** — one file workspace with Documents (Markdown/text editor with
-  split preview), Sheets (CSV grid with formula bar and evaluated cells),
+  split preview and a Folio rich-text editor for DOCX/ODT import, save and
+  export), Sheets (CSV grid with formula bar and evaluated cells),
   PDF (PDF.js reader), and Diagrams (draw.io embedded editor with autosave to
-  `.drawio`). A note links to Shared Infrastructure for ONLYOFFICE/Grist/
-  Nextcloud. Any Office file can be created elsewhere in the workspace and
+  `.drawio`). A generic Connected services link points to Shared Infrastructure.
+  Any Office file can be created elsewhere in the workspace and
   opened by its extension in the matching tool.
 - **Code** — project tree for a user-selected folder (defaults to the HI repo
   in the desktop app), Monaco editor with tabs, dirty tracking and Ctrl+S save,

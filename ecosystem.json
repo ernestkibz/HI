@@ -6,77 +6,330 @@
       "id": "office",
       "name": "Office",
       "projects": [
-        { "name": "LibreOffice", "repo": "LibreOffice/core", "path": "projects/office/libreoffice", "role": "Documents, spreadsheets, presentations, PDF and databases." },
-        { "name": "ONLYOFFICE", "repo": "ONLYOFFICE/DocumentServer", "path": "projects/office/onlyoffice", "role": "Documents, spreadsheets, presentations, forms and collaborative editing." },
-        { "name": "Grist", "repo": "gristlabs/grist-core", "path": "projects/office/grist", "role": "Spreadsheets, relational data and reporting." },
-        { "name": "Nextcloud", "repo": "nextcloud/server", "path": "projects/shared-infrastructure/nextcloud", "role": "Files, calendars, contacts, email and collaboration." },
-        { "name": "draw.io", "repo": "jgraph/drawio", "path": "projects/office/drawio", "role": "Diagrams, flowcharts and process maps." }
+        {
+          "name": "LibreOffice",
+          "repo": "LibreOffice/core",
+          "path": "projects/office/libreoffice",
+          "role": "Documents, spreadsheets, presentations, PDF and databases.",
+          "license": "MPL-2.0 / LGPL-3.0+ files (GPL-3.0 parts)",
+          "reuse": "sidecar"
+        },
+        {
+          "name": "ONLYOFFICE",
+          "repo": "ONLYOFFICE/DocumentServer",
+          "path": "projects/office/onlyoffice",
+          "role": "Documents, spreadsheets, presentations, forms and collaborative editing.",
+          "license": "AGPL-3.0",
+          "reuse": "service"
+        },
+        {
+          "name": "Grist",
+          "repo": "gristlabs/grist-core",
+          "path": "projects/office/grist",
+          "role": "Spreadsheets, relational data and reporting.",
+          "license": "Apache-2.0",
+          "reuse": "service"
+        },
+        {
+          "name": "Nextcloud",
+          "repo": "nextcloud/server",
+          "path": "projects/shared-infrastructure/nextcloud",
+          "role": "Files, calendars, contacts, email and collaboration.",
+          "license": "AGPL-3.0",
+          "reuse": "service"
+        },
+        {
+          "name": "draw.io",
+          "repo": "jgraph/drawio",
+          "path": "projects/office/drawio",
+          "role": "Diagrams, flowcharts and process maps.",
+          "license": "Apache-2.0",
+          "reuse": "reuse"
+        }
       ]
     },
     {
       "id": "code",
       "name": "Code",
       "projects": [
-        { "name": "VS Code", "repo": "microsoft/vscode", "path": "projects/code/vscode", "role": "Code editing, extensions, debugging and project exploration." },
-        { "name": "Eclipse Theia", "repo": "eclipse-theia/theia", "path": "projects/code/theia", "role": "A customizable IDE platform." },
-        { "name": "IntelliJ IDEA Community", "repo": "JetBrains/intellij-community", "path": "projects/code/intellij-community", "role": "Language IDEs and software development." },
-        { "name": ".NET SDK", "repo": "dotnet/sdk", "path": "projects/code/dotnet-sdk", "role": "C#, .NET builds and project workflows." },
-        { "name": "Gitea", "repo": "go-gitea/gitea", "path": "projects/code/gitea", "role": "Git repositories, issues and code review." }
+        {
+          "name": "VS Code",
+          "repo": "microsoft/vscode",
+          "path": "projects/code/vscode",
+          "role": "Code editing, extensions, debugging and project exploration.",
+          "license": "MIT",
+          "reuse": "library"
+        },
+        {
+          "name": "Eclipse Theia",
+          "repo": "eclipse-theia/theia",
+          "path": "projects/code/theia",
+          "role": "A customizable IDE platform.",
+          "license": "EPL-2.0 OR GPL-2.0",
+          "reuse": "replace-or-sidecar"
+        },
+        {
+          "name": "IntelliJ IDEA Community",
+          "repo": "JetBrains/intellij-community",
+          "path": "projects/code/intellij-community",
+          "role": "Language IDEs and software development.",
+          "license": "Apache-2.0",
+          "reuse": "sidecar"
+        },
+        {
+          "name": ".NET SDK",
+          "repo": "dotnet/sdk",
+          "path": "projects/code/dotnet-sdk",
+          "role": "C#, .NET builds and project workflows.",
+          "license": "MIT",
+          "reuse": "engine"
+        },
+        {
+          "name": "Gitea",
+          "repo": "go-gitea/gitea",
+          "path": "projects/code/gitea",
+          "role": "Git repositories, issues and code review.",
+          "license": "MIT",
+          "reuse": "service"
+        }
       ]
     },
     {
       "id": "design",
       "name": "Design",
       "projects": [
-        { "name": "GIMP", "repo": "GNOME/gimp", "path": "projects/design/gimp", "role": "Photo editing and raster graphics." },
-        { "name": "Krita", "repo": "KDE/krita", "path": "projects/design/krita", "role": "Digital painting, illustration and animation." },
-        { "name": "Inkscape", "repo": "inkscape/inkscape", "path": "projects/design/inkscape", "role": "Vector illustration, SVG and typography." },
-        { "name": "Scribus", "repo": "scribusproject/scribus", "path": "projects/design/scribus", "role": "Page layout, publishing and print design." },
-        { "name": "Penpot", "repo": "penpot/penpot", "path": "projects/design/penpot", "role": "Interface design, components and prototyping." }
+        {
+          "name": "GIMP",
+          "repo": "GNOME/gimp",
+          "path": "projects/design/gimp",
+          "role": "Photo editing and raster graphics.",
+          "license": "GPL-3.0-or-later",
+          "reuse": "sidecar"
+        },
+        {
+          "name": "Krita",
+          "repo": "KDE/krita",
+          "path": "projects/design/krita",
+          "role": "Digital painting, illustration and animation.",
+          "license": "GPL-3.0-or-later",
+          "reuse": "sidecar"
+        },
+        {
+          "name": "Inkscape",
+          "repo": "inkscape/inkscape",
+          "path": "projects/design/inkscape",
+          "role": "Vector illustration, SVG and typography.",
+          "license": "GPL-3.0-or-later",
+          "reuse": "sidecar"
+        },
+        {
+          "name": "Scribus",
+          "repo": "scribusproject/scribus",
+          "path": "projects/design/scribus",
+          "role": "Page layout, publishing and print design.",
+          "license": "GPL-2.0-or-later",
+          "reuse": "sidecar"
+        },
+        {
+          "name": "Penpot",
+          "repo": "penpot/penpot",
+          "path": "projects/design/penpot",
+          "role": "Interface design, components and prototyping.",
+          "license": "MPL-2.0",
+          "reuse": "service"
+        },
+        {
+          "name": "Sculta",
+          "repo": "wrong-nebula/sculta",
+          "path": "projects/design/sculta",
+          "role": "Headless 3D polyhedral modelling, studio rendering and CAD exchange.",
+          "license": "GPL-3.0-or-later",
+          "reuse": "engine"
+        }
       ]
     },
     {
       "id": "architecture-drawing",
       "name": "Architecture Drawing",
       "projects": [
-        { "name": "LibreCAD", "repo": "LibreCAD/LibreCAD", "path": "projects/architecture-drawing/librecad", "role": "2D CAD drafting and technical drawings." },
-        { "name": "FreeCAD", "repo": "FreeCAD/FreeCAD", "path": "projects/architecture-drawing/freecad", "role": "Parametric 3D modelling and engineering." },
-        { "name": "IfcOpenShell", "repo": "IfcOpenShell/IfcOpenShell", "path": "projects/architecture-drawing/ifcopenshell", "role": "BIM, IFC authoring, model processing and coordination." },
-        { "name": "Dynamo", "repo": "DynamoDS/Dynamo", "path": "projects/architecture-drawing/dynamo", "role": "Visual programming and computational design." },
-        { "name": "rhino3dm", "repo": "mcneel/rhino3dm", "path": "projects/architecture-drawing/rhino3dm", "role": "3DM file reading, writing and exchange." }
+        {
+          "name": "LibreCAD",
+          "repo": "LibreCAD/LibreCAD",
+          "path": "projects/architecture-drawing/librecad",
+          "role": "2D CAD drafting and technical drawings.",
+          "license": "GPL-2.0",
+          "reuse": "sidecar"
+        },
+        {
+          "name": "FreeCAD",
+          "repo": "FreeCAD/FreeCAD",
+          "path": "projects/architecture-drawing/freecad",
+          "role": "Parametric 3D modelling and engineering.",
+          "license": "LGPL-2.1-or-later",
+          "reuse": "sidecar"
+        },
+        {
+          "name": "IfcOpenShell",
+          "repo": "IfcOpenShell/IfcOpenShell",
+          "path": "projects/architecture-drawing/ifcopenshell",
+          "role": "BIM, IFC authoring, model processing and coordination.",
+          "license": "LGPL-3.0 core / GPL-3.0 parts",
+          "reuse": "library"
+        },
+        {
+          "name": "Dynamo",
+          "repo": "DynamoDS/Dynamo",
+          "path": "projects/architecture-drawing/dynamo",
+          "role": "Visual programming and computational design.",
+          "license": "Apache-2.0",
+          "reuse": "replace-or-sidecar"
+        },
+        {
+          "name": "rhino3dm",
+          "repo": "mcneel/rhino3dm",
+          "path": "projects/architecture-drawing/rhino3dm",
+          "role": "3DM file reading, writing and exchange.",
+          "license": "MIT",
+          "reuse": "library"
+        }
       ]
     },
     {
       "id": "research",
       "name": "Research",
       "projects": [
-        { "name": "Zotero", "repo": "zotero/zotero", "path": "projects/research/zotero", "role": "References, citations, research libraries and annotations." },
-        { "name": "JabRef", "repo": "JabRef/jabref", "path": "projects/research/jabref", "role": "Bibliography and reference management." },
-        { "name": "PDF.js", "repo": "mozilla/pdf.js", "path": "projects/research/pdfjs", "role": "PDF viewing, rendering and navigation." },
-        { "name": "Hypothesis", "repo": "hypothesis/client", "path": "projects/research/hypothesis", "role": "PDF and web annotations, highlights and comments." },
-        { "name": "Quarto", "repo": "quarto-dev/quarto-cli", "path": "projects/research/quarto", "role": "Academic writing, scientific publishing and reproducible research." }
+        {
+          "name": "Zotero",
+          "repo": "zotero/zotero",
+          "path": "projects/research/zotero",
+          "role": "References, citations, research libraries and annotations.",
+          "license": "AGPL-3.0",
+          "reuse": "sidecar"
+        },
+        {
+          "name": "JabRef",
+          "repo": "JabRef/jabref",
+          "path": "projects/research/jabref",
+          "role": "Bibliography and reference management.",
+          "license": "MIT",
+          "reuse": "reuse-or-sidecar"
+        },
+        {
+          "name": "PDF.js",
+          "repo": "mozilla/pdf.js",
+          "path": "projects/research/pdfjs",
+          "role": "PDF viewing, rendering and navigation.",
+          "license": "Apache-2.0",
+          "reuse": "library"
+        },
+        {
+          "name": "Hypothesis",
+          "repo": "hypothesis/client",
+          "path": "projects/research/hypothesis",
+          "role": "PDF and web annotations, highlights and comments.",
+          "license": "BSD-2-Clause",
+          "reuse": "reuse"
+        },
+        {
+          "name": "Quarto",
+          "repo": "quarto-dev/quarto-cli",
+          "path": "projects/research/quarto",
+          "role": "Academic writing, scientific publishing and reproducible research.",
+          "license": "MIT",
+          "reuse": "engine"
+        }
       ]
     },
     {
       "id": "clinical",
       "name": "Clinical",
       "projects": [
-        { "name": "OpenEMR", "repo": "openemr/openemr", "path": "projects/clinical/openemr", "role": "Electronic health records and clinical workflows." },
-        { "name": "OpenMRS", "repo": "openmrs/openmrs-core", "path": "projects/clinical/openmrs-core", "role": "Modular medical records and clinical information management." },
-        { "name": "Synthea", "repo": "synthetichealth/synthea", "path": "projects/clinical/synthea", "role": "Synthetic patient data and medical histories." },
-        { "name": "OpenELIS Global", "repo": "DIGI-UW/OpenELIS-Global-2", "path": "projects/clinical/openelis-global", "role": "Laboratory information management." },
-        { "name": "Orthanc (GitHub mirror)", "repo": "jodogne/OrthancMirror", "path": "projects/clinical/orthanc", "role": "Medical imaging server and DICOM management; GitHub mirror of the official Mercurial repository." }
+        {
+          "name": "OpenEMR",
+          "repo": "openemr/openemr",
+          "path": "projects/clinical/openemr",
+          "role": "Electronic health records and clinical workflows.",
+          "license": "GPL-3.0",
+          "reuse": "service"
+        },
+        {
+          "name": "OpenMRS",
+          "repo": "openmrs/openmrs-core",
+          "path": "projects/clinical/openmrs-core",
+          "role": "Modular medical records and clinical information management.",
+          "license": "MPL-2.0",
+          "reuse": "service"
+        },
+        {
+          "name": "Synthea",
+          "repo": "synthetichealth/synthea",
+          "path": "projects/clinical/synthea",
+          "role": "Synthetic patient data and medical histories.",
+          "license": "Apache-2.0",
+          "reuse": "engine"
+        },
+        {
+          "name": "OpenELIS Global",
+          "repo": "DIGI-UW/OpenELIS-Global-2",
+          "path": "projects/clinical/openelis-global",
+          "role": "Laboratory information management.",
+          "license": "MPL-2.0",
+          "reuse": "service"
+        },
+        {
+          "name": "Orthanc (GitHub mirror)",
+          "repo": "jodogne/OrthancMirror",
+          "path": "projects/clinical/orthanc",
+          "role": "Medical imaging server and DICOM management; GitHub mirror of the official Mercurial repository.",
+          "license": "GPL-3.0",
+          "reuse": "service"
+        }
       ]
     },
     {
       "id": "shared-infrastructure",
       "name": "Shared Infrastructure",
       "projects": [
-        { "name": "Nextcloud", "repo": "nextcloud/server", "path": "projects/shared-infrastructure/nextcloud", "role": "File management, synchronization and collaboration; shared with Office." },
-        { "name": "Keycloak", "repo": "keycloak/keycloak", "path": "projects/shared-infrastructure/keycloak", "role": "Authentication, accounts, roles and permissions." },
-        { "name": "Syncthing", "repo": "syncthing/syncthing", "path": "projects/shared-infrastructure/syncthing", "role": "Local and device-to-device synchronization." },
-        { "name": "Node-RED", "repo": "node-red/node-red", "path": "projects/shared-infrastructure/node-red", "role": "Workflow automation and integrations." },
-        { "name": "Restic", "repo": "restic/restic", "path": "projects/shared-infrastructure/restic", "role": "Backup and recovery." }
+        {
+          "name": "Nextcloud",
+          "repo": "nextcloud/server",
+          "path": "projects/shared-infrastructure/nextcloud",
+          "role": "File management, synchronization and collaboration; shared with Office.",
+          "license": "AGPL-3.0",
+          "reuse": "service"
+        },
+        {
+          "name": "Keycloak",
+          "repo": "keycloak/keycloak",
+          "path": "projects/shared-infrastructure/keycloak",
+          "role": "Authentication, accounts, roles and permissions.",
+          "license": "Apache-2.0",
+          "reuse": "service"
+        },
+        {
+          "name": "Syncthing",
+          "repo": "syncthing/syncthing",
+          "path": "projects/shared-infrastructure/syncthing",
+          "role": "Local and device-to-device synchronization.",
+          "license": "MPL-2.0",
+          "reuse": "service-or-engine"
+        },
+        {
+          "name": "Node-RED",
+          "repo": "node-red/node-red",
+          "path": "projects/shared-infrastructure/node-red",
+          "role": "Workflow automation and integrations.",
+          "license": "Apache-2.0",
+          "reuse": "service-or-engine"
+        },
+        {
+          "name": "Restic",
+          "repo": "restic/restic",
+          "path": "projects/shared-infrastructure/restic",
+          "role": "Backup and recovery.",
+          "license": "BSD-2-Clause",
+          "reuse": "engine"
+        }
       ]
     }
   ]

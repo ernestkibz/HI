@@ -1,7 +1,8 @@
 # HI Capability and Compatibility Matrix
 
-This matrix covers all 34 unique upstream repositories in the HI ecosystem
-(35 workspace entries; Nextcloud is shared by Office and Shared Infrastructure).
+This matrix covers all 35 unique upstream repositories in the HI ecosystem
+(36 workspace entries; Nextcloud is shared by Office and Shared Infrastructure;
+Sculta was added as a separate submodule under `projects/design/sculta`).
 All pins are the submodule commits recorded in HI at the time of the
 `feature/unified-workspaces` implementation. Licenses were read from the
 checked-out license files; **always re-check the license files at the pinned
@@ -21,8 +22,8 @@ Status words used below:
 
 | Project | Pin | License | Stack / runtime | Integration approach | Used in HI now | Limits / next work |
 | --- | --- | --- | --- | --- | --- | --- |
-| LibreOffice (`LibreOffice/core`) | `0ba4b2507a60` | MPL-2.0 / LGPL-3.0+ files (`COPYING.MPL`, `COPYING.LGPL`; `COPYING` is GPLv3) | C++, large native desktop build | Sidecar | Detected as `soffice`; no native embedding | Build and UNO bridge are not wired. Office document, sheet, presentation and form formats need this sidecar or ONLYOFFICE. |
-| ONLYOFFICE DocumentServer (`ONLYOFFICE/DocumentServer`) | `9d8ece172a23` | AGPL-3.0 | Node.js + C++ document server, Docker in practice | Service | Address field and HTTP check in Shared Infrastructure; listed in Office help | AGPL network-use obligations apply if hosted. Editor embedding and document conversion are planned. |
+| LibreOffice (`LibreOffice/core`) | `0ba4b2507a60` | MPL-2.0 / LGPL-3.0+ files (`COPYING.MPL`, `COPYING.LGPL`; `COPYING` is GPLv3) | C++, large native desktop build | Sidecar | Detected as `soffice`; no source copied or process launched in this increment | LibreOffice is not installed here. HI's DOCX/ODT workflow uses separate npm libraries and the Folio editor; UNO, conversion and full-suite handoff remain future work. |
+| ONLYOFFICE DocumentServer (`ONLYOFFICE/DocumentServer`) | `9d8ece172a23` | AGPL-3.0 with additional attribution and trademark terms in the upstream `LICENSE` | Node.js + C++ document server, Docker in practice | Service | Address field and HTTP check in Shared Infrastructure only; service is offline here | No source or editor is embedded. A future hosted or modified service must meet AGPL network-source obligations and preserve the upstream additional terms. |
 | Grist (`gristlabs/grist-core`) | `a07c162b468e` | Apache-2.0 | Node.js / TypeScript + Python, SQLite | Service | Address field and HTTP check; relational sheets noted in Office | Forms, relational reporting and database workflows are planned connectors. |
 | Nextcloud (`nextcloud/server`) | `a8eaa3f0bf27` | AGPL-3.0 | PHP + database | Service | Address field and HTTP check; shared with Shared Infrastructure | Files, mail, calendar and contacts sync are planned WebDAV/CalDAV connectors. |
 | draw.io (`jgraph/drawio`) | `1c1cfd357f2c` | Apache-2.0 | JavaScript web app (prebuilt webapp present in submodule) | Native embedded component | **Integrated.** Rust static server (`tiny_http`) serves the pinned webapp from the submodule; Office Diagrams embeds it with the draw.io embed protocol and autosaves `.drawio` files into the workspace. | Embed mode uses the upstream minimal chrome. Offline use works; no account or cloud is used. |
@@ -46,6 +47,7 @@ Status words used below:
 | Inkscape (`inkscape/inkscape`) | `1232eac68aff` | GPL-3.0-or-later (upstream); pinned submodule HEAD contains only `README.md` | C++ / GTK native app | Sidecar | Detected; HI Design can open SVG assets in Inkscape | The pinned commit does not contain the Inkscape source tree; treat this entry as a launcher/sidecar and re-pin when needed. |
 | Scribus (`scribusproject/scribus`) | `cf76f4928d10` | GPL-2.0-or-later (see `COPYING`) | C++ / Qt native app | Sidecar (detection only today) | Detected in engine check; page-layout handoff is next | Page layout and print publishing are planned. |
 | Penpot (`penpot/penpot`) | `a8ac4ae6f8c7` | MPL-2.0 | Clojure/ClojureScript + Node.js web app | Service (planned) | Not connected | Interface design and prototyping are planned as a local service entry. |
+| Sculta (`wrong-nebula/sculta`) | `9e02c2abf1d3` | GPL-3.0-or-later | Rust CLI (`sculta`, `sculta-cad`, `sculta-mcp`) + WASM (`sculta-3d`) | Local engine (CLI process) | **Integrated (3D studio).** Design → 3D studio edits `.sculta` scripts and runs `sculta eval --strict --out <stem>.glb --render <stem>.png`; engine detection checks `HI_SCULTA_BIN`, PATH and the built submodule binary. Verified by CLI run (v0.5.0); desktop UI flow not yet driven. | Conversion, inspect, blueprints, lint, MCP/agent tools and native 3D viewer are next. GPL binary is invoked as a separate process, not linked or copied. |
 
 ## 4. Architecture Drawing
 
@@ -96,9 +98,11 @@ Status words used below:
 | Vite | 6.4.6 | npm | Frontend dev server and build |
 | Monaco Editor | 0.58.0 | npm (`monaco-editor`, from `microsoft/vscode`) | Code workspace editor |
 | PDF.js | `pdfjs-dist` 6.5.438 | npm (`mozilla/pdf.js`) | PDF rendering in Office and Research |
+| DOCX and ODT adapters | `docx` 9.19.0, `mammoth` 1.13.1, `jszip` 3.10.2 | npm (`dolanmiu/docx`, `mwilliamson/mammoth.js`, `Stuk/jszip`) | DOCX/ODT conversion for the HI Folio document editor; not copied from ONLYOFFICE or LibreOffice |
 | draw.io webapp | pinned submodule `1c1cfd357f2c` | `jgraph/drawio` prebuilt `src/main/webapp` | Office Diagrams editor |
 | IfcOpenShell | Python 0.9.0.post1 (local install) | PyPI release of `IfcOpenShell/IfcOpenShell` | `.ifc` inspection |
 | rhino3dm | Python 9.2.0 (local install) | PyPI release of `mcneel/rhino3dm` | `.3dm` inspection |
+| Sculta CLI | 0.5.0 (built from pinned submodule) | `wrong-nebula/sculta` (`cargo build --release -p sculta-cli`) | 3D modelling, render previews, GLB output |
 | Synthea | jar built from pinned submodule | `synthetichealth/synthea` (`./gradlew shadowJar`) | Synthetic patient generation |
 
 ## Engineering notes
@@ -112,8 +116,9 @@ Status words used below:
   installed by the user. HI's own code does not link them statically.
 - draw.io is served from the pinned submodule, not copied into `app/dist`.
   The webapp remains under Apache-2.0 with its own notices in the submodule.
-- Monaco (MIT) and PDF.js (Apache-2.0) distribution notices are in their npm
-  packages; add a combined third-party notice file before shipping installers.
+- `THIRD_PARTY_NOTICES.md` records reused app dependencies, versions, licenses
+  and their HI use. Keep the required upstream notices with any shipped
+  dependencies and re-check the file when versions change.
 
 ### Platform, offline and security notes
 

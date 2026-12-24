@@ -26,14 +26,14 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
     title: 'Office',
     intro: 'Documents, sheets, PDF reading and draw.io diagrams share one workspace folder and one interface.',
     steps: [
-      'Documents: write Markdown or text with a live preview and save with Ctrl+S. Each save keeps a restorable version.',
+      'Documents: write Markdown or text with a live preview, or open, create and save DOCX and ODT files in the Folio editor. Each save keeps a restorable version.',
       'Sheets: edit CSV tables, select a cell and use the formula bar. Formulas support SUM, AVERAGE, MIN, MAX, COUNT, ROUND, ABS and PRODUCT.',
       'PDF: import a PDF with the upload button in the file list, then read it with PDF.js page controls and zoom.',
       'Diagrams: create a .drawio file and edit it in the embedded draw.io editor. Autosave writes back to the workspace file.',
       'Collaborative editing, forms, databases, mail and calendar run through ONLYOFFICE, Grist and Nextcloud. Configure and check them in Shared Infrastructure.',
     ],
     limits: [
-      'Presentations, full Office document formats and email/calendar are not yet edited natively in HI. They need ONLYOFFICE or LibreOffice, which are detected as sidecars for handoff.',
+      'DOCX and ODT preserve supported text, headings, lists, basic formatting and tables. Page layout, embedded objects, comments and tracked changes may not round-trip. Full spreadsheet and presentation editing is not yet available.',
       'Sheet formulas cover common arithmetic and aggregates, not the full spreadsheet function set.',
     ],
   },

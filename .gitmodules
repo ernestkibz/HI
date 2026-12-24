@@ -100,3 +100,6 @@
 [submodule "projects/shared-infrastructure/restic"]
 	path = projects/shared-infrastructure/restic
 	url = https://github.com/restic/restic.git
+[submodule "projects/design/sculta"]
+	path = projects/design/sculta
+	url = https://github.com/wrong-nebula/sculta.git

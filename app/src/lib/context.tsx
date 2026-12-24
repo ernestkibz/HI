@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { backend, isTextFile } from './backend';
-import type { AppPaths, EngineInfo, FileEntry, ThemeId, WorkspaceId } from './types';
+import { WORKSPACES, type AppPaths, type EngineInfo, type FileEntry, type ThemeId, type WorkspaceId } from './types';
 
 export interface Prefs {
   theme: ThemeId;
@@ -47,7 +47,11 @@ export interface SearchHit {
   snippet: string;
 }
 
-export type OverlayName = 'palette' | 'help' | 'settings' | 'engines' | null;
+export type OverlayName = 'palette' | 'help' | 'settings' | 'engines' | 'assistant' | null;
+
+export interface GlobalSearchHit extends SearchHit {
+  workspace: WorkspaceId;
+}
 
 interface AppState {
   workspace: WorkspaceId;
@@ -75,6 +79,7 @@ interface AppContextValue extends AppState {
   refreshWorkspaceFiles: (workspace: string) => Promise<FileEntry[]>;
   setWorkspaceFiles: (workspace: string, files: FileEntry[]) => void;
   searchWorkspace: (workspace: string, query: string) => Promise<SearchHit[]>;
+  searchAllWorkspaces: (query: string) => Promise<GlobalSearchHit[]>;
   addRecent: (workspace: WorkspaceId, path: string) => void;
 }
 
@@ -254,6 +259,46 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return hits;
   }, []);
 
+  const searchAllWorkspaces = useCallback(async (query: string): Promise<GlobalSearchHit[]> => {
+    const trimmed = query.trim().toLowerCase();
+    if (trimmed.length < 2) return [];
+    const all: GlobalSearchHit[] = [];
+    for (const ws of WORKSPACES) {
+      let files: FileEntry[] = [];
+      try {
+        files = (await backend.listWorkspaceFiles(ws.id)).filter(
+          (f) => !f.isDir && isTextFile(f.path) && f.size < 600_000,
+        );
+      } catch {
+        continue;
+      }
+      for (const file of files.slice(0, 80)) {
+        if (all.length >= 30) break;
+        let text = '';
+        try {
+          text = await backend.readWorkspaceText(ws.id, file.path);
+        } catch {
+          continue;
+        }
+        const lines = text.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i += 1) {
+          if (lines[i].toLowerCase().includes(trimmed)) {
+            all.push({
+              workspace: ws.id,
+              path: file.path,
+              name: file.name,
+              line: i + 1,
+              snippet: lines[i].trim().slice(0, 120),
+            });
+            break;
+          }
+          if (all.length >= 30) break;
+        }
+      }
+    }
+    return all.slice(0, 30);
+  }, []);
+
   const value = useMemo<AppContextValue>(
     () => ({
       workspace,
@@ -278,6 +323,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshWorkspaceFiles,
       setWorkspaceFiles,
       searchWorkspace,
+      searchAllWorkspaces,
       addRecent,
     }),
     [
@@ -303,6 +349,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       refreshWorkspaceFiles,
       setWorkspaceFiles,
       searchWorkspace,
+      searchAllWorkspaces,
       addRecent,
     ],
   );

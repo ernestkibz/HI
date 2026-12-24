@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { backend, fileExt, isTauri } from '../lib/backend';
 import { useApp } from '../lib/context';
-import type { FileEntry } from '../lib/types';
+import { WORKSPACES, type FileEntry, type WorkspaceId } from '../lib/types';
 import { Icon, type IconName } from './Icon';
 
 export function fileIcon(path: string): IconName {
@@ -50,6 +50,8 @@ export function FileExplorer({ workspace, onOpen, activePath, fileFilter, title 
   const [renameValue, setRenameValue] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [sendEntry, setSendEntry] = useState<FileEntry | null>(null);
+  const [sending, setSending] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const creationInputRef = useRef<HTMLInputElement>(null);
@@ -215,9 +217,24 @@ export function FileExplorer({ workspace, onOpen, activePath, fileFilter, title 
     }
   };
 
+  const sendToWorkspace = async (entry: FileEntry, target: WorkspaceId) => {
+    setSending(true);
+    try {
+      const rel = await backend.transferWorkspaceFile(workspace, entry.path, target);
+      await refreshWorkspaceFiles(target);
+      notify('success', 'Copied to workspace', `${entry.path} → ${WORKSPACES.find((w) => w.id === target)?.name}: ${rel}. The original file stays in place.`);
+      setSendEntry(null);
+    } catch (err) {
+      notify('error', 'Could not copy file', String(err));
+    } finally {
+      setSending(false);
+    }
+  };
+
   const selectedEntry = (files || []).find((entry) => entry.path === selected);
 
   return (
+    <>
     <aside className="explorer">
       <div className="explorer-head">
         <span className="eyebrow">{title}</span>
@@ -350,6 +367,18 @@ export function FileExplorer({ workspace, onOpen, activePath, fileFilter, title 
                 >
                   <Icon name="edit" size={12} />
                 </button>
+                {!entry.isDir && (
+                  <button
+                    className="icon-btn tiny"
+                    title="Copy to another workspace"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setSendEntry(entry);
+                    }}
+                  >
+                    <Icon name="external" size={12} />
+                  </button>
+                )}
                 <button
                   className="icon-btn tiny"
                   title="Delete"
@@ -366,5 +395,35 @@ export function FileExplorer({ workspace, onOpen, activePath, fileFilter, title 
         })}
       </div>
     </aside>
+    {sendEntry && (
+      <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setSendEntry(null)}>
+        <div className="modal transfer-modal" role="dialog" aria-modal="true" aria-label="Copy file to workspace">
+          <div className="pane-heading">
+            <div>
+              <div className="eyebrow">Cross-workspace copy</div>
+              <h2 className="serif">Send “{sendEntry.name}” to a workspace</h2>
+            </div>
+            <button className="icon-btn" onClick={() => setSendEntry(null)} title="Close">
+              <Icon name="close" size={16} />
+            </button>
+          </div>
+          <p className="muted">HI copies the file into the target workspace and keeps the original where it is. The copy gets its own history from the first time it is saved there.</p>
+          <div className="transfer-grid">
+            {WORKSPACES.map((target) => (
+              <button
+                key={target.id}
+                className="transfer-card"
+                disabled={sending || target.id === workspace}
+                onClick={() => sendToWorkspace(sendEntry, target.id)}
+              >
+                <strong>{target.name}</strong>
+                <span className="muted small-text">{target.id === workspace ? 'Current workspace' : target.tagline}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

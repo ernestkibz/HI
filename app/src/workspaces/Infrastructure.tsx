@@ -3,7 +3,7 @@ import { EmptyState, StatusPill } from '../components/Common';
 import { Icon } from '../components/Icon';
 import { backend } from '../lib/backend';
 import { useApp } from '../lib/context';
-import type { ProbeResult } from '../lib/types';
+import { WORKSPACES, type ProbeResult } from '../lib/types';
 
 interface ServiceEntry {
   id: string;
@@ -35,6 +35,9 @@ export default function Infrastructure() {
   const [loading, setLoading] = useState(true);
   const [probes, setProbes] = useState<Record<string, ProbeState>>({});
   const [newService, setNewService] = useState({ name: '', url: '' });
+  const [infraTool, setInfraTool] = useState<'services' | 'backups'>('services');
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupLog, setBackupLog] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -114,6 +117,60 @@ export default function Infrastructure() {
     setNewService({ name: '', url: '' });
   };
 
+  const createBackup = async () => {
+    if (!backend.isDesktop) {
+      notify('error', 'Backups need the desktop app', 'Open HI as a desktop app to create or restore a workspace backup.');
+      return;
+    }
+    setBackupBusy(true);
+    try {
+      const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 12);
+      const dest = await backend.saveDialog(`hi-workspace-backup-${stamp}.zip`);
+      if (!dest) return;
+      const result = await backend.createBackup(dest);
+      const line = `${new Date().toLocaleString()} · Backup created: ${result.files} files (${(result.bytes / 1024).toFixed(1)} KB) → ${result.path}`;
+      setBackupLog((current) => [line, ...current].slice(0, 10));
+      await refreshWorkspaceFiles('shared-infrastructure');
+      notify('success', 'Backup created', `${result.files} files saved to ${result.path}`);
+    } catch (err) {
+      notify('error', 'Backup failed', String(err));
+      setBackupLog((current) => [`${new Date().toLocaleString()} · Backup failed: ${String(err)}`, ...current].slice(0, 10));
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const restoreBackup = async () => {
+    if (!backend.isDesktop) {
+      notify('error', 'Restore needs the desktop app', 'Open HI as a desktop app to restore a workspace backup.');
+      return;
+    }
+    setBackupBusy(true);
+    try {
+      const archive = await backend.pickArchive();
+      if (!archive) return;
+      const ok = window.confirm(
+        'Restore workspace files from this backup?\n\nHI first copies all current workspace data to a safety folder. Files with the same path are replaced. Files that exist only now stay in place. No file is deleted silently.',
+      );
+      if (!ok) return;
+      const result = await backend.restoreBackup(archive);
+      for (const ws of WORKSPACES) {
+        // Refresh each workspace so open explorers show the restored files.
+        // eslint-disable-next-line no-await-in-loop
+        await refreshWorkspaceFiles(ws.id).catch(() => undefined);
+      }
+      const line = `${new Date().toLocaleString()} · Restored ${result.files} files from ${archive}. Safety copy: ${result.safetyBackup}`;
+      setBackupLog((current) => [line, ...current].slice(0, 10));
+      await refreshWorkspaceFiles('shared-infrastructure');
+      notify('success', 'Backup restored', `${result.files} files restored. Safety copy kept at ${result.safetyBackup}`);
+    } catch (err) {
+      notify('error', 'Restore failed', String(err));
+      setBackupLog((current) => [`${new Date().toLocaleString()} · Restore failed: ${String(err)}`, ...current].slice(0, 10));
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
   const infraEngines = engines.filter((engine) => engine.workspace === 'shared-infrastructure');
   const dirty = JSON.stringify(services) !== saved;
 
@@ -168,11 +225,63 @@ export default function Infrastructure() {
       </div>
       <div className="ws-main">
         <div className="tool-tabs">
-          <div className="tool-tab active">
+          <button className={`tool-tab ${infraTool === 'services' ? 'active' : ''}`} onClick={() => setInfraTool('services')}>
             <Icon name="infra" size={15} /> Service registry
+          </button>
+          <button className={`tool-tab ${infraTool === 'backups' ? 'active' : ''}`} onClick={() => setInfraTool('backups')}>
+            <Icon name="save" size={15} /> Backup & restore
+          </button>
+          <div className="tool-tabs-info">
+            {infraTool === 'services' ? `${services.length} services · live status checks` : 'Workspace archives with safety copies'}
           </div>
-          <div className="tool-tabs-info">{services.length} services · live status checks from the desktop app</div>
         </div>
+        {infraTool === 'backups' ? (
+          <div className="tool-surface infra-surface backups-surface">
+            <div className="backup-hero">
+              <div>
+                <div className="eyebrow">Local data protection</div>
+                <h2 className="serif">Backup all workspace files</h2>
+                <p className="muted">
+                  A backup is a standard zip archive of every workspace folder, including saved versions in <code>.history</code>.
+                  Restore replaces matching paths and keeps the current data in a safety folder first. Backup files contain user data: store them securely.
+                </p>
+              </div>
+              <div className="toolbar-group">
+                <button className="btn primary small" onClick={createBackup} disabled={backupBusy}>
+                  <Icon name="download" size={13} /> {backupBusy ? 'Working…' : 'Create backup…'}
+                </button>
+                <button className="btn small" onClick={restoreBackup} disabled={backupBusy}>
+                  <Icon name="upload" size={13} /> Restore backup…
+                </button>
+              </div>
+            </div>
+            {!backend.isDesktop && (
+              <div className="banner info"><div>Backup and restore run in the HI desktop app. Browser preview can edit workspace files but cannot write archives to disk.</div></div>
+            )}
+            <div className="backup-notes">
+              <div className="model-section">
+                <h3>How restore works</h3>
+                <ul className="help-steps">
+                  <li>HI checks that the archive has a valid HI backup manifest before changing anything.</li>
+                  <li>It copies all current workspace data to <code>restore-safety/&lt;timestamp&gt;</code> in the HI data folder.</li>
+                  <li>It restores only paths under <code>workspaces/&lt;workspace-id&gt;/</code>. Unsafe archive paths are skipped.</li>
+                  <li>Files that exist only in the current data are not deleted.</li>
+                </ul>
+              </div>
+              <div className="model-section">
+                <h3>Backup tools detected</h3>
+                <p className="muted small-text">Restic is detected as an optional external tool. HI's built-in archive works without any extra install. Restic runs stay external for now.</p>
+              </div>
+            </div>
+            <div className="model-section">
+              <h3>Activity</h3>
+              {backupLog.length === 0 && <p className="muted">No backups or restores in this session yet.</p>}
+              {backupLog.map((line, index) => (
+                <div key={index} className="backup-log-row">{line}</div>
+              ))}
+            </div>
+          </div>
+        ) : (
         <div className="tool-surface infra-surface">
           <div className="infra-toolbar">
             <button className="btn primary small" onClick={checkAll}>
@@ -240,6 +349,7 @@ export default function Infrastructure() {
             })}
           </div>
         </div>
+        )}
       </div>
     </div>
   );

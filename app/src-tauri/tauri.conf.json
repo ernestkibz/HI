@@ -34,7 +34,8 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "../engines/inspect_model.py": "engines/inspect_model.py"
+      "../engines/inspect_model.py": "engines/inspect_model.py",
+      "../engines/model_tools.py": "engines/model_tools.py"
     }
   }
 }

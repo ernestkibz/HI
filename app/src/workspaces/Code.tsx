@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { CodeEditor, languageFromPath } from '../components/CodeEditor';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CodeEditor, DiffEditor, languageFromPath } from '../components/CodeEditor';
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
 import { backend } from '../lib/backend';
@@ -402,17 +402,90 @@ function TerminalPanel({ cwd }: { cwd: string }) {
   );
 }
 
+interface FileDiff {
+  name: string;
+  original: string;
+  modified: string;
+}
+
+/** Rebuild before/after text from a unified diff so the Monaco diff editor can show it. */
+function parseUnifiedDiff(diff: string): FileDiff[] {
+  const files: FileDiff[] = [];
+  let current: { name: string; original: string[]; modified: string[] } | null = null;
+  const flush = () => {
+    if (current) {
+      files.push({
+        name: current.name,
+        original: current.original.join('\n'),
+        modified: current.modified.join('\n'),
+      });
+      current = null;
+    }
+  };
+  for (const raw of diff.split('\n')) {
+    if (raw.startsWith('diff --git ')) {
+      flush();
+      const match = raw.match(/ b\/(.+)$/);
+      current = { name: match ? match[1] : raw.slice(11).trim(), original: [], modified: [] };
+      continue;
+    }
+    if (!current) continue;
+    if (
+      raw.startsWith('--- ') ||
+      raw.startsWith('+++ ') ||
+      raw.startsWith('@@') ||
+      raw.startsWith('index ') ||
+      raw.startsWith('new file mode') ||
+      raw.startsWith('deleted file mode') ||
+      raw.startsWith('similarity index') ||
+      raw.startsWith('rename from') ||
+      raw.startsWith('rename to') ||
+      raw.startsWith('old mode') ||
+      raw.startsWith('new mode') ||
+      raw.startsWith('\\') ||
+      raw === ''
+    ) {
+      continue;
+    }
+    if (raw.startsWith('+')) current.modified.push(raw.slice(1));
+    else if (raw.startsWith('-')) current.original.push(raw.slice(1));
+    else if (raw.startsWith(' ')) {
+      current.original.push(raw.slice(1));
+      current.modified.push(raw.slice(1));
+    }
+  }
+  flush();
+  return files;
+}
+
 function GitPanel({ path }: { path: string }) {
+  const { prefs, notify } = useApp();
   const [info, setInfo] = useState<GitInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState('');
+  const [message, setMessage] = useState('');
+  const [branches, setBranches] = useState<string[]>([]);
+  const [newBranch, setNewBranch] = useState('');
+  const [diff, setDiff] = useState<{ title: string; text: string; staged: boolean } | null>(null);
+  const [diffLoading, setDiffLoading] = useState(false);
+  const [diffError, setDiffError] = useState('');
+  const [diffIndex, setDiffIndex] = useState(0);
+  const dark = prefs.theme === 'evening' || prefs.theme === 'night';
+  const diffFiles = useMemo(() => parseUnifiedDiff(diff?.text || ''), [diff]);
+  const shownDiff = diffFiles[Math.min(diffIndex, Math.max(0, diffFiles.length - 1))] || null;
 
   const load = useCallback(async () => {
     if (!path) return;
     setLoading(true);
     setError('');
     try {
-      setInfo(await backend.gitInfo(path));
+      const [nextInfo, nextBranches] = await Promise.all([
+        backend.gitInfo(path),
+        backend.gitBranches(path).catch(() => [] as string[]),
+      ]);
+      setInfo(nextInfo);
+      setBranches(nextBranches);
     } catch (err) {
       setError(String(err));
     } finally {
@@ -422,7 +495,102 @@ function GitPanel({ path }: { path: string }) {
 
   useEffect(() => {
     load();
+    setDiff(null);
   }, [load]);
+
+  const runAction = async (key: string, action: () => Promise<string>, done: (result: string) => void) => {
+    if (busy) return;
+    setBusy(key);
+    try {
+      const result = await action();
+      done(result);
+    } catch (err) {
+      notify('error', 'Git action failed', String(err));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const stageAll = () =>
+    runAction(
+      'stage',
+      async () => {
+        await backend.gitStageAll(path);
+        return 'Staged all changes.';
+      },
+      async (result) => {
+        notify('success', 'Changes staged', result);
+        await load();
+      },
+    );
+
+  const commit = () => {
+    const text = message.trim();
+    if (!text) {
+      notify('error', 'Commit needs a message', 'Enter a short summary of the change.');
+      return;
+    }
+    runAction(
+      'commit',
+      () => backend.gitCommit(path, text),
+      async (line) => {
+        setMessage('');
+        setDiff(null);
+        notify('success', 'Commit created', line || 'Committed.');
+        await load();
+      },
+    );
+  };
+
+  const switchBranch = (name: string) => {
+    if (!name || name === info?.branch) return;
+    runAction(
+      'branch',
+      () => backend.gitSwitchBranch(path, name),
+      async (current) => {
+        notify('success', 'Branch switched', current);
+        setDiff(null);
+        await load();
+      },
+    );
+  };
+
+  const createBranch = () => {
+    const name = newBranch.trim();
+    if (!name) {
+      notify('error', 'Branch needs a name', 'Enter a branch name first.');
+      return;
+    }
+    runAction(
+      'branch',
+      () => backend.gitCreateBranch(path, name),
+      async (current) => {
+        setNewBranch('');
+        setDiff(null);
+        notify('success', 'Branch created', current);
+        await load();
+      },
+    );
+  };
+
+  const showDiff = async (staged: boolean) => {
+    setDiffLoading(true);
+    setDiffError('');
+    setDiffIndex(0);
+    try {
+      const text = await backend.gitDiff(path, staged);
+      setDiff({
+        title: staged ? 'Staged changes' : 'Working tree changes',
+        text,
+        staged,
+      });
+    } catch (err) {
+      setDiffError(String(err));
+      setDiff(null);
+    } finally {
+      setDiffLoading(false);
+    }
+  };
 
   return (
     <div className="dock-panel git-panel">
@@ -437,7 +605,7 @@ function GitPanel({ path }: { path: string }) {
             </span>
           )}
         </div>
-        <button className="btn ghost small" onClick={load} disabled={loading}>
+        <button className="btn ghost small" onClick={load} disabled={loading || !!busy}>
           <Icon name="refresh" size={13} /> {loading ? 'Reading…' : 'Refresh'}
         </button>
       </div>
@@ -446,35 +614,131 @@ function GitPanel({ path }: { path: string }) {
         {loading && !info && <div className="pane-message">Reading git status…</div>}
         {info && !info.isRepo && <div className="pane-message">This folder is not a Git repository.</div>}
         {info && info.isRepo && (
-          <div className="git-columns">
-            <div>
-              <div className="eyebrow">Working changes <span className="muted">({info.changes.length})</span></div>
-              {info.changes.length === 0 ? (
-                <div className="muted small-text">No tracked changes.</div>
-              ) : (
+          <>
+            <div className="git-branch-row">
+              <label className="eyebrow" htmlFor="hi-git-branch">Branch</label>
+              <select
+                id="hi-git-branch"
+                value={info.branch}
+                onChange={(event) => switchBranch(event.target.value)}
+                disabled={!!busy || backend.isDesktop === false}
+              >
+                {[...new Set([info.branch, ...branches].filter(Boolean))].map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              <input
+                value={newBranch}
+                onChange={(event) => setNewBranch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') createBranch();
+                }}
+                placeholder="New branch name"
+                aria-label="New branch name"
+                spellCheck={false}
+              />
+              <button className="btn ghost small" onClick={createBranch} disabled={!!busy || !newBranch.trim()}>
+                {busy === 'branch' ? 'Working…' : 'New branch'}
+              </button>
+            </div>
+            <div className="git-toolbar">
+              <input
+                className="grow"
+                value={message}
+                onChange={(event) => setMessage(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') commit();
+                }}
+                placeholder="Commit message"
+                aria-label="Commit message"
+              />
+              <button className="btn ghost small" onClick={stageAll} disabled={!!busy || info.changes.length === 0}>
+                {busy === 'stage' ? 'Staging…' : 'Stage all'}
+              </button>
+              <button className="btn primary small" onClick={commit} disabled={!!busy || !message.trim()}>
+                {busy === 'commit' ? 'Committing…' : 'Commit'}
+              </button>
+              <button className="btn ghost small" onClick={() => showDiff(false)} disabled={diffLoading || info.changes.length === 0}>
+                Working diff
+              </button>
+              <button className="btn ghost small" onClick={() => showDiff(true)} disabled={diffLoading}>
+                Staged diff
+              </button>
+            </div>
+            <div className="git-columns">
+              <div>
+                <div className="eyebrow">Working changes <span className="muted">({info.changes.length})</span></div>
+                {info.changes.length === 0 ? (
+                  <div className="muted small-text">No tracked changes.</div>
+                ) : (
+                  <ul className="git-list">
+                    {info.changes.map((change, index) => (
+                      <li key={`${change.path}-${index}`}>
+                        <span className="git-status">{change.status}</span>
+                        <span>{change.path}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div>
+                <div className="eyebrow">Recent commits</div>
                 <ul className="git-list">
-                  {info.changes.map((change, index) => (
-                    <li key={`${change.path}-${index}`}>
-                      <span className="git-status">{change.status}</span>
-                      <span>{change.path}</span>
+                  {info.commits.map((commitItem) => (
+                    <li key={commitItem.hash}>
+                      <span className="git-hash">{commitItem.hash}</span>
+                      <span className="git-subject">{commitItem.subject}</span>
+                      <span className="muted small-text">{commitItem.date}</span>
                     </li>
                   ))}
                 </ul>
-              )}
+              </div>
             </div>
-            <div>
-              <div className="eyebrow">Recent commits</div>
-              <ul className="git-list">
-                {info.commits.map((commit) => (
-                  <li key={commit.hash}>
-                    <span className="git-hash">{commit.hash}</span>
-                    <span className="git-subject">{commit.subject}</span>
-                    <span className="muted small-text">{commit.date}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
+            {(diff || diffLoading || diffError) && (
+              <div className="git-diff">
+                <div className="git-diff-head">
+                  <span className="eyebrow">
+                    {diffLoading ? 'Loading diff…' : diff?.title || 'Diff'}
+                    {diffFiles.length > 1 ? ` · ${diffFiles.length} files` : ''}
+                  </span>
+                  <div className="toolbar-group">
+                    {diffFiles.length > 1 && (
+                      <select
+                        value={Math.min(diffIndex, diffFiles.length - 1)}
+                        onChange={(event) => setDiffIndex(Number(event.target.value))}
+                        aria-label="Diff file"
+                      >
+                        {diffFiles.map((file, index) => (
+                          <option key={`${file.name}-${index}`} value={index}>
+                            {file.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {diff && <span className="muted small-text">{shownDiff?.name}</span>}
+                    <button className="btn ghost small" onClick={() => setDiff(null)}>
+                      Close
+                    </button>
+                  </div>
+                </div>
+                {diffError && <div className="error-card small">{diffError}</div>}
+                {diff && !shownDiff && <div className="muted small-text">No text changes to show.</div>}
+                {shownDiff && (
+                  <div className="git-diff-host">
+                    <DiffEditor
+                      original={shownDiff.original}
+                      modified={shownDiff.modified}
+                      language={languageFromPath(shownDiff.name)}
+                      dark={dark}
+                      fontSize={prefs.fontSize}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

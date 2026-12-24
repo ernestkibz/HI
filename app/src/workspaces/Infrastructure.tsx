@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { EmptyState, StatusPill } from '../components/Common';
 import { Icon } from '../components/Icon';
 import { backend } from '../lib/backend';
+import { serviceAdapter, workspaceStore } from '../lib/platform';
 import { useApp } from '../lib/context';
 import { WORKSPACES, type ProbeResult } from '../lib/types';
 
@@ -42,7 +43,7 @@ export default function Infrastructure() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const text = await backend.readWorkspaceText('shared-infrastructure', SERVICES_FILE);
+      const text = await workspaceStore.readText('shared-infrastructure', SERVICES_FILE);
       const parsed = JSON.parse(text);
       if (Array.isArray(parsed) && parsed.length) {
         setServices(parsed);
@@ -63,7 +64,7 @@ export default function Infrastructure() {
   const persist = async (next: ServiceEntry[]) => {
     setServices(next);
     try {
-      await backend.writeWorkspaceText('shared-infrastructure', SERVICES_FILE, JSON.stringify(next, null, 2), true);
+      await workspaceStore.writeText('shared-infrastructure', SERVICES_FILE, JSON.stringify(next, null, 2), true);
       await refreshWorkspaceFiles('shared-infrastructure');
       setSaved(JSON.stringify(next));
       notify('success', 'Service addresses saved', SERVICES_FILE);
@@ -79,7 +80,7 @@ export default function Infrastructure() {
     }
     setProbes((current) => ({ ...current, [service.id]: { state: 'checking' } }));
     try {
-      const result = await backend.probeUrl(service.url.trim());
+      const result = await serviceAdapter.probe(service.url.trim());
       setProbes((current) => ({ ...current, [service.id]: { state: 'done', result } }));
     } catch (err) {
       setProbes((current) => ({

@@ -44,6 +44,100 @@ export interface EngineInfo {
   detail: string;
 }
 
+export type EngineCapability =
+  | 'diagram-edit'
+  | 'pdf-render'
+  | 'code-edit'
+  | 'synthetic-patient-generate'
+  | 'ifc-inspect'
+  | 'ifc-takeoff'
+  | '3dm-inspect'
+  | '3dm-create'
+  | 'research-render'
+  | 'dotnet-build-test'
+  | 'repository-service'
+  | 'file-sync'
+  | 'backup'
+  | 'workflow-automation'
+  | '3d-evaluate'
+  | '3d-render'
+  | 'office-document-sidecar'
+  | 'raster-edit-sidecar'
+  | 'painting-sidecar'
+  | 'vector-edit-sidecar'
+  | 'page-layout-sidecar'
+  | '2d-cad-sidecar'
+  | 'parametric-cad-sidecar'
+  | 'reference-manager-sidecar'
+  | 'bibliography-sidecar';
+
+export type EngineReadiness = 'ready' | 'missing';
+export type EngineVersionState = 'reported' | 'bundled' | 'unreported';
+
+export interface EngineDescriptor extends EngineInfo {
+  readiness: EngineReadiness;
+  versionState: EngineVersionState;
+  capabilities: EngineCapability[];
+}
+
+export interface EnginePreflight {
+  engineId: string;
+  ready: boolean;
+  readiness: EngineReadiness;
+  version: string;
+  capabilities: EngineCapability[];
+  detail: string;
+}
+
+export type SidecarEngineId =
+  | 'soffice'
+  | 'gimp'
+  | 'krita'
+  | 'inkscape'
+  | 'scribus'
+  | 'librecad'
+  | 'freecad'
+  | 'zotero'
+  | 'jabref';
+
+/** Stable local file contract consumed by workspaces instead of Tauri commands. */
+export interface WorkspaceStore {
+  list(workspace: string): Promise<FileEntry[]>;
+  readText(workspace: string, path: string): Promise<string>;
+  readBinary(workspace: string, path: string): Promise<string>;
+  writeText(workspace: string, path: string, content: string, snapshot?: boolean): Promise<number>;
+  writeBinary(workspace: string, path: string, dataB64: string, snapshot?: boolean): Promise<number>;
+  createFolder(workspace: string, path: string): Promise<void>;
+  deleteEntry(workspace: string, path: string): Promise<void>;
+  renameEntry(workspace: string, from: string, to: string): Promise<void>;
+  history(workspace: string, path: string): Promise<HistorySnapshot[]>;
+  restore(workspace: string, path: string, id: string): Promise<void>;
+  importFiles(workspace: string, destination: string, sources: string[]): Promise<string[]>;
+  exportFile(workspace: string, path: string, destination: string): Promise<void>;
+  transfer(fromWorkspace: string, fromPath: string, toWorkspace: string, toPath?: string): Promise<string>;
+  filePath(workspace: string, path: string): Promise<string>;
+}
+
+/** Typed registry over HI's known local engines and explicitly supported runs. */
+export interface EngineAdapter {
+  discover(): Promise<EngineDescriptor[]>;
+  preflight(engineId: string): Promise<EnginePreflight>;
+  runCommand(cwd: string, command: string): Promise<CommandResult>;
+  runSynthea(count: number, seed: number | null, folder: string, operationId: string): Promise<SyntheaResult>;
+  runSculta(path: string, operationId: string): Promise<ScultaResult>;
+  cancel(operationId: string): Promise<boolean>;
+  launchSidecar(engineId: SidecarEngineId, workspace: string, path: string): Promise<void>;
+  inspectModel(workspace: string, path: string): Promise<ModelInspection>;
+  createModel(workspace: string, kind: string, path: string, spec: Record<string, unknown>): Promise<ModelCreateResult>;
+  modelTakeoff(workspace: string, path: string): Promise<ModelTakeoff>;
+}
+
+/** HTTP service boundary used by the Infrastructure workspace. */
+export interface ServiceAdapter {
+  probe(url: string): Promise<ProbeResult>;
+  request(method: string, url: string, headers: { name: string; value: string }[], body?: string): Promise<HttpResult>;
+}
+
 export interface ProbeResult {
   ok: boolean;
   status: number;

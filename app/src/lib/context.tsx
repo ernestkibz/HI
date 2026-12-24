@@ -9,7 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 import { backend, isTextFile } from './backend';
-import { WORKSPACES, type AppPaths, type EngineInfo, type FileEntry, type ThemeId, type WorkspaceId } from './types';
+import { engineAdapter, workspaceStore } from './platform';
+import { WORKSPACES, type AppPaths, type EngineDescriptor, type FileEntry, type ThemeId, type WorkspaceId } from './types';
 
 export interface Prefs {
   theme: ThemeId;
@@ -58,7 +59,7 @@ interface AppState {
   prefs: Prefs;
   notifications: Notification[];
   recent: RecentFile[];
-  engines: EngineInfo[];
+  engines: EngineDescriptor[];
   enginesLoading: boolean;
   paths: AppPaths | null;
   filesByWorkspace: Partial<Record<string, FileEntry[]>>;
@@ -116,7 +117,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return [];
     }
   });
-  const [engines, setEngines] = useState<EngineInfo[]>([]);
+  const [engines, setEngines] = useState<EngineDescriptor[]>([]);
   const [enginesLoading, setEnginesLoading] = useState(true);
   const [paths, setPaths] = useState<AppPaths | null>(null);
   const [filesByWorkspace, setFilesByWorkspace] = useState<Partial<Record<string, FileEntry[]>>>({});
@@ -146,7 +147,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const refreshEngines = useCallback(async () => {
     setEnginesLoading(true);
     try {
-      const list = await backend.detectEngines();
+      const list = await engineAdapter.discover();
       setEngines(list);
     } catch (err) {
       setEngines([]);
@@ -220,7 +221,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const openOverlay = useCallback((next: OverlayName) => setOverlay(next), []);
 
   const refreshWorkspaceFiles = useCallback(async (ws: string): Promise<FileEntry[]> => {
-    const files = await backend.listWorkspaceFiles(ws);
+    const files = await workspaceStore.list(ws);
     setFilesByWorkspace((current) => ({ ...current, [ws]: files }));
     return files;
   }, []);
@@ -232,13 +233,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const searchWorkspace = useCallback(async (ws: string, query: string): Promise<SearchHit[]> => {
     const trimmed = query.trim().toLowerCase();
     if (trimmed.length < 2) return [];
-    const files = (await backend.listWorkspaceFiles(ws)).filter((f) => !f.isDir && isTextFile(f.path) && f.size < 800_000);
+    const files = (await workspaceStore.list(ws)).filter((f) => !f.isDir && isTextFile(f.path) && f.size < 800_000);
     const hits: SearchHit[] = [];
     for (const file of files.slice(0, 120)) {
       if (hits.length >= 40) break;
       let text = '';
       try {
-        text = await backend.readWorkspaceText(ws, file.path);
+        text = await workspaceStore.readText(ws, file.path);
       } catch {
         continue;
       }
@@ -266,7 +267,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     for (const ws of WORKSPACES) {
       let files: FileEntry[] = [];
       try {
-        files = (await backend.listWorkspaceFiles(ws.id)).filter(
+        files = (await workspaceStore.list(ws.id)).filter(
           (f) => !f.isDir && isTextFile(f.path) && f.size < 600_000,
         );
       } catch {
@@ -276,7 +277,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (all.length >= 30) break;
         let text = '';
         try {
-          text = await backend.readWorkspaceText(ws.id, file.path);
+          text = await workspaceStore.readText(ws.id, file.path);
         } catch {
           continue;
         }

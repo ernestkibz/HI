@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FileExplorer } from '../components/FileExplorer';
 import { EmptyState, StatusPill } from '../components/Common';
 import { Icon } from '../components/Icon';
-import { backend, fileExt } from '../lib/backend';
+import { fileExt } from '../lib/backend';
+import { engineAdapter } from '../lib/platform';
 import { useApp } from '../lib/context';
-import type { ModelInspection } from '../lib/types';
+import type { ModelInspection, SidecarEngineId } from '../lib/types';
 
 const MODEL_EXTENSIONS = ['ifc', '3dm', 'dxf'];
 
@@ -28,7 +29,7 @@ export default function Architecture() {
       setError('');
       setInspection(null);
       try {
-        const result = await backend.inspectModel('architecture-drawing', target);
+        const result = await engineAdapter.inspectModel('architecture-drawing', target);
         setInspection(result);
         addRecent('architecture-drawing', target);
       } catch (err) {
@@ -60,11 +61,10 @@ export default function Architecture() {
     }
   }, [openRequest, consumeOpenRequest, inspect, notify]);
 
-  const launch = async (command: string, label: string) => {
+  const launch = async (engineId: SidecarEngineId, label: string) => {
     if (!path) return;
     try {
-      const abs = await backend.workspaceFilePath('architecture-drawing', path);
-      await backend.launchApp(command, [abs]);
+      await engineAdapter.launchSidecar(engineId, 'architecture-drawing', path);
       notify('success', `${label} started`, path);
     } catch (err) {
       notify('error', `Could not start ${label}`, String(err));
@@ -127,12 +127,12 @@ export default function Architecture() {
                 </div>
                 <div className="toolbar-group">
                   {canLibreCad && (
-                    <button className="btn ghost small" onClick={() => launch(librecad!.command, 'LibreCAD')}>
+                    <button className="btn ghost small" onClick={() => launch('librecad', 'LibreCAD')}>
                       <Icon name="external" size={13} /> Open in LibreCAD
                     </button>
                   )}
                   {canFreeCad && (
-                    <button className="btn ghost small" onClick={() => launch(freecad!.command, 'FreeCAD')}>
+                    <button className="btn ghost small" onClick={() => launch('freecad', 'FreeCAD')}>
                       <Icon name="external" size={13} /> Open in FreeCAD
                     </button>
                   )}

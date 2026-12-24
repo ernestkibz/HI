@@ -5,6 +5,7 @@ import { HistoryMenu } from '../components/HistoryMenu';
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
 import { backend, base64ToBytes, bytesToBase64, fileExt } from '../lib/backend';
+import { workspaceStore } from '../lib/platform';
 import { useApp } from '../lib/context';
 import { renderMarkdown } from '../lib/markdown';
 import { columnName, evaluateCell, parseCSV, toCSV } from '../lib/csv';
@@ -77,7 +78,7 @@ export default function Office() {
   const createDocument = async () => {
     try {
       const name = uniqueName(files, 'Untitled', 'md');
-      await backend.writeWorkspaceText('office', name, '# New document\n\n', false);
+      await workspaceStore.writeText('office', name, '# New document\n\n', false);
       await refreshWorkspaceFiles('office');
       openFile('office', name, 'document');
       notify('success', 'Document created', name);
@@ -89,7 +90,7 @@ export default function Office() {
   const createDiagram = async () => {
     try {
       const name = uniqueName(files, 'diagram', 'drawio');
-      await backend.writeWorkspaceText('office', name, BLANK_DRAWIO, false);
+      await workspaceStore.writeText('office', name, BLANK_DRAWIO, false);
       await refreshWorkspaceFiles('office');
       setDiagramPath(name);
       notify('success', 'Diagram created', name);
@@ -203,7 +204,7 @@ function DocumentsTool({
     try {
       const ext = fileExt(path);
       if (ext === 'docx' || ext === 'odt') {
-        const bytes = base64ToBytes(await backend.readWorkspaceBinary(workspace, path));
+        const bytes = base64ToBytes(await workspaceStore.readBinary(workspace, path));
         let html: string;
         let notes = 0;
         if (ext === 'docx') {
@@ -221,7 +222,7 @@ function DocumentsTool({
         setContent('');
         setSaved('');
       } else {
-        const text = await backend.readWorkspaceText(workspace, path);
+        const text = await workspaceStore.readText(workspace, path);
         setContent(text);
         setSaved(text);
         setRichHtml('');
@@ -245,10 +246,10 @@ function DocumentsTool({
         const html = richEditorRef.current?.innerHTML || richHtml || '<p></p>';
         const title = path.split('/').pop()?.replace(/\.(docx|odt)$/i, '') || 'Document';
         const bytes = richFormat === 'docx' ? await exportDocx(html, title) : await exportOdt(html, title);
-        await backend.writeWorkspaceBinary(workspace, path, bytesToBase64(bytes), true);
+        await workspaceStore.writeBinary(workspace, path, bytesToBase64(bytes), true);
         setSavedRichRevision(richRevision);
       } else {
-        await backend.writeWorkspaceText(workspace, path, content, true);
+        await workspaceStore.writeText(workspace, path, content, true);
         setSaved(content);
       }
       addRecent(workspace as never, path);
@@ -269,10 +270,10 @@ function DocumentsTool({
       if (backend.isDesktop) {
         const destination = await backend.saveDialog(name);
         if (!destination) return;
-        await backend.exportFromWorkspace(workspace, path, destination);
+        await workspaceStore.exportFile(workspace, path, destination);
         notify('success', 'Exported document', destination);
       } else {
-        const bytes = base64ToBytes(await backend.readWorkspaceBinary(workspace, path));
+        const bytes = base64ToBytes(await workspaceStore.readBinary(workspace, path));
         const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
         const url = URL.createObjectURL(new Blob([arrayBuffer]));
         const link = document.createElement('a');
@@ -304,11 +305,11 @@ function DocumentsTool({
     const name = uniqueName(files, format === 'md' ? 'Untitled' : 'Document', ext);
     try {
       if (format === 'md') {
-        await backend.writeWorkspaceText(workspace, name, '# New document\n\n', false);
+        await workspaceStore.writeText(workspace, name, '# New document\n\n', false);
       } else {
         const html = '<h1>New document</h1><p></p>';
         const bytes = format === 'docx' ? await exportDocx(html, 'New document') : await exportOdt(html, 'New document');
-        await backend.writeWorkspaceBinary(workspace, name, bytesToBase64(bytes), false);
+        await workspaceStore.writeBinary(workspace, name, bytesToBase64(bytes), false);
       }
       await refreshWorkspaceFiles(workspace);
       onPick(name);
@@ -449,7 +450,7 @@ function SheetsTool({
     if (!path) return;
     setLoading(true);
     try {
-      const text = await backend.readWorkspaceText(workspace, path);
+      const text = await workspaceStore.readText(workspace, path);
       const parsed = parseCSV(text);
       const safe = parsed.length ? parsed : [['']];
       setRows(safe);
@@ -495,7 +496,7 @@ function SheetsTool({
       const width = Math.max(1, ...rows.map((r) => r.length));
       const padded = rows.map((row) => Array.from({ length: width }, (_, c) => row[c] ?? ''));
       const csv = toCSV(padded);
-      await backend.writeWorkspaceText(workspace, path, csv, true);
+      await workspaceStore.writeText(workspace, path, csv, true);
       setSavedRows(padded);
       addRecent(workspace as never, path);
       notify('success', 'Sheet saved', path);
@@ -507,7 +508,7 @@ function SheetsTool({
   const create = async () => {
     const name = uniqueName(files, 'Sheet', 'csv');
     try {
-      await backend.writeWorkspaceText(workspace, name, '', false);
+      await workspaceStore.writeText(workspace, name, '', false);
       await refreshWorkspaceFiles(workspace);
       onPick(name);
     } catch (err) {
@@ -796,7 +797,7 @@ function DrawioEmbed({ workspace, path }: { workspace: string; path: string }) {
     setXml(null);
     setError('');
     setStatus('Connecting to draw.io…');
-    Promise.all([backend.drawioBaseUrl(), backend.readWorkspaceText(workspace, path)])
+    Promise.all([backend.drawioBaseUrl(), workspaceStore.readText(workspace, path)])
       .then(([url, text]) => {
         if (cancelled) return;
         setBaseUrl(url);
@@ -818,7 +819,7 @@ function DrawioEmbed({ workspace, path }: { workspace: string; path: string }) {
     const persist = async (nextXml: string) => {
       try {
         setStatus('Saving…');
-        await backend.writeWorkspaceText(workspace, path, nextXml, true);
+        await workspaceStore.writeText(workspace, path, nextXml, true);
         setStatus(`Saved ${new Date().toLocaleTimeString()}`);
       } catch (err) {
         setStatus('Save failed');

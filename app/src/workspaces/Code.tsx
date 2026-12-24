@@ -3,6 +3,7 @@ import { CodeEditor, DiffEditor, languageFromPath } from '../components/CodeEdit
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
 import { backend } from '../lib/backend';
+import { engineAdapter } from '../lib/platform';
 import { useApp } from '../lib/context';
 import type { AbsEntry, GitInfo } from '../lib/types';
 
@@ -349,7 +350,7 @@ function TerminalPanel({ cwd }: { cwd: string }) {
     setLines((current) => [...current, { kind: 'cmd', text: `$ ${cmd}` }]);
     setRunning(true);
     try {
-      const result = await backend.runCommand(cwd, cmd);
+      const result = await engineAdapter.runCommand(cwd, cmd);
       const next: { kind: 'cmd' | 'out' | 'err'; text: string }[] = [];
       if (result.stdout) next.push({ kind: 'out', text: result.stdout.replace(/\s+$/, '') });
       if (result.stderr) next.push({ kind: 'err', text: result.stderr.replace(/\s+$/, '') });

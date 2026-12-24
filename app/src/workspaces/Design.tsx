@@ -3,8 +3,9 @@ import { FileExplorer, formatSize } from '../components/FileExplorer';
 import { EmptyState, StatusPill } from '../components/Common';
 import { Icon } from '../components/Icon';
 import { backend, fileExt, isTauri } from '../lib/backend';
+import { createOperationId, engineAdapter, IntegrationFailure, workspaceStore } from '../lib/platform';
 import { useApp } from '../lib/context';
-import type { EngineInfo, FileEntry, ScultaResult } from '../lib/types';
+import type { EngineInfo, FileEntry, ScultaResult, SidecarEngineId } from '../lib/types';
 
 const VISUAL_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'];
 const SCRIPT_EXTENSION = 'sculta';
@@ -125,7 +126,7 @@ export default function Design() {
           continue;
         }
         try {
-          const b64 = await backend.readWorkspaceBinary('design', asset.path);
+          const b64 = await workspaceStore.readBinary('design', asset.path);
           next[asset.path] = `data:${mimeFor(asset.path)};base64,${b64}`;
         } catch {
           /* skip unreadable assets */
@@ -144,7 +145,7 @@ export default function Design() {
     setDimensions(null);
     setPalette([]);
     try {
-      const b64 = await backend.readWorkspaceBinary('design', path);
+      const b64 = await workspaceStore.readBinary('design', path);
       setPreview(`data:${mimeFor(path)};base64,${b64}`);
     } catch (err) {
       notify('error', 'Could not open asset', String(err));
@@ -169,12 +170,11 @@ export default function Design() {
     else setPalette([]);
   };
 
-  const launch = async (command: string, label: string) => {
+  const launch = async (engineId: SidecarEngineId, label: string) => {
     const target = selected;
     if (!target) return;
     try {
-      const abs = await backend.workspaceFilePath('design', target);
-      await backend.launchApp(command, [abs]);
+      await engineAdapter.launchSidecar(engineId, 'design', target);
       notify('success', `${label} started`, target);
     } catch (err) {
       notify('error', `Could not start ${label}`, String(err));
@@ -189,7 +189,7 @@ export default function Design() {
       if (isTauri) {
         const dest = await backend.saveDialog(name);
         if (!dest) return;
-        await backend.exportFromWorkspace('design', selectedEntry.path, dest);
+        await workspaceStore.exportFile('design', selectedEntry.path, dest);
         notify('success', 'Asset exported', dest);
       } else {
         const link = document.createElement('a');
@@ -209,7 +209,7 @@ export default function Design() {
   const gimp = designEngines.find((e) => e.id === 'gimp');
   const krita = designEngines.find((e) => e.id === 'krita');
   const inkscape = designEngines.find((e) => e.id === 'inkscape');
-  const sidecars = isVector
+  const sidecars: { id: SidecarEngineId; label: string; engine: EngineInfo | undefined }[] = isVector
     ? [{ id: 'inkscape', label: 'Inkscape', engine: inkscape }]
     : [
         { id: 'gimp', label: 'GIMP', engine: gimp },
@@ -370,7 +370,7 @@ export default function Design() {
                           <span className="engine-detail">{engine?.available ? 'Detected on this device.' : engine?.detail}</span>
                         </div>
                         {engine?.available ? (
-                          <button className="btn small" onClick={() => launch(engine.command, label)}>
+                          <button className="btn small" onClick={() => launch(id, label)}>
                             <Icon name="external" size={12} /> Open
                           </button>
                         ) : (
@@ -410,6 +410,7 @@ function ModelStudio({
   const [text, setText] = useState('');
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [activeOperationId, setActiveOperationId] = useState<string | null>(null);
   const [result, setResult] = useState<ScultaResult | null>(null);
   const [render, setRender] = useState('');
 
@@ -417,7 +418,7 @@ function ModelStudio({
 
   const loadRender = useCallback(async (path: string) => {
     try {
-      const b64 = await backend.readWorkspaceBinary('design', pngPathFor(path));
+      const b64 = await workspaceStore.readBinary('design', pngPathFor(path));
       setRender(`data:image/png;base64,${b64}`);
     } catch {
       setRender('');
@@ -435,7 +436,7 @@ function ModelStudio({
     }
     (async () => {
       try {
-        const content = await backend.readWorkspaceText('design', active);
+        const content = await workspaceStore.readText('design', active);
         if (cancelled) return;
         setText(content);
         setDirty(false);
@@ -458,7 +459,7 @@ function ModelStudio({
   const createScript = async () => {
     const name = uniqueScriptName(files);
     try {
-      await backend.writeWorkspaceText('design', name, SCULTA_TEMPLATE, false);
+      await workspaceStore.writeText('design', name, SCULTA_TEMPLATE, false);
       await onChanged();
       onActive(name);
       setText(SCULTA_TEMPLATE);
@@ -474,7 +475,7 @@ function ModelStudio({
   const save = async (): Promise<boolean> => {
     if (!active) return false;
     try {
-      await backend.writeWorkspaceText('design', active, text);
+      await workspaceStore.writeText('design', active, text);
       setDirty(false);
       await onChanged();
       return true;
@@ -486,13 +487,15 @@ function ModelStudio({
 
   const run = async () => {
     if (!active) return;
+    const operationId = createOperationId('sculta');
+    setActiveOperationId(operationId);
     setBusy(true);
     try {
       if (dirty) {
         const saved = await save();
         if (!saved) return;
       }
-      const res = await backend.runSculta(active);
+      const res = await engineAdapter.runSculta(active, operationId);
       setResult(res);
       await loadRender(active);
       await onChanged();
@@ -503,9 +506,24 @@ function ModelStudio({
       }
     } catch (err) {
       setResult(null);
-      notify('error', 'Sculta failed', String(err));
+      if (err instanceof IntegrationFailure && err.code === 'cancelled') {
+        notify('info', 'Sculta build cancelled', 'The active build process was stopped.');
+      } else {
+        notify('error', 'Sculta failed', String(err));
+      }
     } finally {
       setBusy(false);
+      setActiveOperationId(null);
+    }
+  };
+
+  const cancelBuild = async () => {
+    if (!activeOperationId) return;
+    try {
+      const cancelled = await engineAdapter.cancel(activeOperationId);
+      if (!cancelled) notify('info', 'Build is finishing', 'No active Sculta process was available to cancel.');
+    } catch (err) {
+      notify('error', 'Could not cancel build', String(err));
     }
   };
 
@@ -574,6 +592,7 @@ function ModelStudio({
                 <button className="btn primary small" onClick={run} disabled={busy}>
                   <Icon name="play" size={13} /> {busy ? 'Building…' : 'Build model'}
                 </button>
+                {busy && <button className="btn ghost small" onClick={cancelBuild}>Cancel build</button>}
               </div>
             </div>
             <div className="studio-columns">

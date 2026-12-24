@@ -5,6 +5,7 @@ import { HistoryMenu } from '../components/HistoryMenu';
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
 import { backend, fileExt, isTauri } from '../lib/backend';
+import { workspaceStore } from '../lib/platform';
 import { useApp } from '../lib/context';
 import { renderMarkdown } from '../lib/markdown';
 import {
@@ -168,18 +169,18 @@ function ReferencesTool({ workspace }: { workspace: string }) {
 
   const load = useCallback(async () => {
     try {
-      const text = await backend.readWorkspaceText(workspace, REFERENCES_FILE);
+      const text = await workspaceStore.readText(workspace, REFERENCES_FILE);
       const parsed = JSON.parse(text);
       setRefs(Array.isArray(parsed) ? parsed : []);
     } catch {
       // No library file yet: collect entries from .bib files in the workspace.
       try {
-        const files = await backend.listWorkspaceFiles(workspace);
+        const files = await workspaceStore.list(workspace);
         const bibs = files.filter((f) => !f.isDir && fileExt(f.path) === 'bib');
         let merged: Reference[] = [];
         for (const bib of bibs) {
           try {
-            merged = mergeRefs(merged, parseBibtex(await backend.readWorkspaceText(workspace, bib.path)));
+            merged = mergeRefs(merged, parseBibtex(await workspaceStore.readText(workspace, bib.path)));
           } catch {
             /* skip unreadable bib */
           }
@@ -200,7 +201,7 @@ function ReferencesTool({ workspace }: { workspace: string }) {
   const persist = async (next: Reference[]) => {
     setRefs(next);
     try {
-      await backend.writeWorkspaceText(workspace, REFERENCES_FILE, JSON.stringify(next, null, 2), true);
+      await workspaceStore.writeText(workspace, REFERENCES_FILE, JSON.stringify(next, null, 2), true);
       await refreshWorkspaceFiles(workspace);
     } catch (err) {
       notify('error', 'Could not save reference library', String(err));
@@ -230,8 +231,8 @@ function ReferencesTool({ workspace }: { workspace: string }) {
     if (isTauri) {
       const dest = await backend.saveDialog('references.bib');
       if (!dest) return;
-      await backend.writeWorkspaceText(workspace, 'exports/references.bib', content, false);
-      await backend.exportFromWorkspace(workspace, 'exports/references.bib', dest);
+      await workspaceStore.writeText(workspace, 'exports/references.bib', content, false);
+      await workspaceStore.exportFile(workspace, 'exports/references.bib', dest);
       await refreshWorkspaceFiles(workspace);
       notify('success', 'Bibliography exported', dest);
     } else {
@@ -484,7 +485,7 @@ function PdfLibraryTool({
   useEffect(() => {
     (async () => {
       try {
-        const text = await backend.readWorkspaceText(workspace, ANNOTATIONS_FILE);
+        const text = await workspaceStore.readText(workspace, ANNOTATIONS_FILE);
         const parsed = JSON.parse(text);
         if (Array.isArray(parsed)) setAnnotations(parsed);
       } catch {
@@ -514,7 +515,7 @@ function PdfLibraryTool({
   const persistAnnotations = async (next: Annotation[]) => {
     setAnnotations(next);
     try {
-      await backend.writeWorkspaceText(workspace, ANNOTATIONS_FILE, JSON.stringify(next, null, 2), true);
+      await workspaceStore.writeText(workspace, ANNOTATIONS_FILE, JSON.stringify(next, null, 2), true);
       await refreshWorkspaceFiles(workspace);
     } catch (err) {
       notify('error', 'Could not save annotations', String(err));
@@ -648,7 +649,7 @@ function WritingTool({
   const load = useCallback(async () => {
     if (!path) return;
     try {
-      const text = await backend.readWorkspaceText(workspace, path);
+      const text = await workspaceStore.readText(workspace, path);
       setContent(text);
       setSaved(text);
     } catch (err) {
@@ -663,14 +664,14 @@ function WritingTool({
   useEffect(() => {
     (async () => {
       try {
-        const parsed = JSON.parse(await backend.readWorkspaceText(workspace, REFERENCES_FILE));
+        const parsed = JSON.parse(await workspaceStore.readText(workspace, REFERENCES_FILE));
         if (Array.isArray(parsed)) setRefs(parsed);
       } catch {
-        const found = writables.length >= 0 ? (await backend.listWorkspaceFiles(workspace)).filter((f) => !f.isDir && fileExt(f.path) === 'bib') : [];
+        const found = writables.length >= 0 ? (await workspaceStore.list(workspace)).filter((f) => !f.isDir && fileExt(f.path) === 'bib') : [];
         let merged: Reference[] = [];
         for (const bib of found) {
           try {
-            merged = mergeRefs(merged, parseBibtex(await backend.readWorkspaceText(workspace, bib.path)));
+            merged = mergeRefs(merged, parseBibtex(await workspaceStore.readText(workspace, bib.path)));
           } catch {
             /* ignore */
           }
@@ -684,7 +685,7 @@ function WritingTool({
   const save = async () => {
     if (!path || !dirty) return;
     try {
-      await backend.writeWorkspaceText(workspace, path, content, true);
+      await workspaceStore.writeText(workspace, path, content, true);
       setSaved(content);
       addRecent(workspace as never, path);
       notify('success', 'Draft saved', path);
@@ -696,7 +697,7 @@ function WritingTool({
   const create = async () => {
     const name = uniqueName(files, 'note', 'md');
     try {
-      await backend.writeWorkspaceText(workspace, name, '# New research note\n\n', false);
+      await workspaceStore.writeText(workspace, name, '# New research note\n\n', false);
       await refreshWorkspaceFiles(workspace);
       onPick(name);
     } catch (err) {
@@ -730,10 +731,10 @@ function WritingTool({
     try {
       if (isTauri) {
         const rel = `exports/${title}.html`;
-        await backend.writeWorkspaceText(workspace, rel, html, false);
+        await workspaceStore.writeText(workspace, rel, html, false);
         const dest = await backend.saveDialog(`${title}.html`);
         if (dest) {
-          await backend.exportFromWorkspace(workspace, rel, dest);
+          await workspaceStore.exportFile(workspace, rel, dest);
           await refreshWorkspaceFiles(workspace);
           notify('success', 'HTML exported', dest);
         }
@@ -756,7 +757,7 @@ function WritingTool({
     if (!path) return;
     setRendering(true);
     try {
-      const abs = await backend.workspaceFilePath(workspace, path);
+      const abs = await workspaceStore.filePath(workspace, path);
       const separator = abs.includes('\\') ? '\\' : '/';
       const dir = abs.slice(0, abs.lastIndexOf(separator));
       const result = await backend.runCommand(dir, `quarto render "${abs}"`);

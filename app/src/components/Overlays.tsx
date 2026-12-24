@@ -494,11 +494,23 @@ export function EnginePanel() {
                       <strong>{engine.name}</strong>
                       <span className="engine-project">{engine.project}</span>
                       <span className="engine-detail">{engine.detail}</span>
+                      {engine.capabilities.length > 0 && (
+                        <span className="engine-capabilities">
+                          Capabilities: {engine.capabilities.map((capability) => capability.replaceAll('-', ' ')).join(' · ')}
+                        </span>
+                      )}
+                      <span className="engine-capabilities">
+                        {engine.versionState === 'reported'
+                          ? `Version ${engine.version}`
+                          : engine.versionState === 'bundled'
+                            ? 'Bundled with HI'
+                            : 'Version not reported'}
+                      </span>
                       {engine.available && engine.command && engine.command !== 'bundled' && (
                         <span className="engine-path" title={engine.command}>{engine.command}</span>
                       )}
                     </div>
-                    <StatusPill ok={engine.available} label={engine.available ? (engine.version || 'Ready') : 'Not detected'} />
+                    <StatusPill ok={engine.readiness === 'ready'} label={engine.readiness === 'ready' ? 'Ready' : 'Not detected'} />
                   </div>
                 ))}
               </div>

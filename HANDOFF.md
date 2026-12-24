@@ -1,5 +1,11 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Incoming handoff to Google Gemini
+
+The user's assessment is blunt: **“the current system UI and logic and product readiness is absolute garbage.”** Carry this assessment into the next review. Passing builds and a few successful workflows do not mean HI is cohesive, usable, or release-ready. Reassess the product from a user's perspective, challenge optimistic completion labels, and prioritize concrete UI, logic, integration, and reliability gaps. Treat the quoted sentence as the user's product assessment; verify each specific gap against the repository and observed behavior before describing it as a technical fact.
+
+Sprint 01 adds typed boundaries around existing storage, engines, and services, plus guarded sidecar launch and cancellable process helpers. It is infrastructure work, not a product-quality turnaround. The browser preview round-trip below used browser-local storage. In the Windows Tauri UI, a Markdown file was created, edited and saved; reopening it and native import/export, cancellation and sidecar workflows were not verified end to end.
+
 ## Branch and commit
 
 - Branch: `feature/unified-workspaces` (created from `main` at
@@ -50,6 +56,22 @@ No AI functionality is in scope.
 | Native Tauri DOCX/ODT file storage and OS import/export dialogs | Not driven end to end. Browser preview uses localStorage, so native storage/dialog behavior remains partial until exercised in the desktop app. |
 
 Recommended next increment: connect the existing SheetJS workbook adapter to Folio Sheets, then verify editing, saving, reopening and CSV/XLSX/ODS import/export against the native workspace backend.
+
+## Sprint 01 implementation (2026-12-24)
+
+- Added typed HI-owned `WorkspaceStore`, `EngineAdapter` and `ServiceAdapter` contracts with structured integration failures.
+- Added an engine registry for declared capabilities, readiness and version reporting. These declarations are metadata and need comparison against real runtime behavior; they do not prove product completeness.
+- Routed shared file-explorer, history and workspace file operations through `WorkspaceStore`; routed engine discovery, selected engine workflows, sidecar launches and service probes through adapters.
+- Restricted sidecar launch to known engine IDs and workspace mappings, resolved selected files inside the relevant workspace, and used controlled arguments/working folders. FreeCAD launches the GUI binary.
+- Added cancellable, time-limited Synthea and Sculta processes with capped stdout/stderr. Synthea checks the runtime before creating a run and refuses to overwrite an existing named run.
+- Browser preview workflow: created `Untitled-2.md`, edited and saved it, switched workspaces, reopened it and verified its text, exported it, then imported the downloaded copy. This used browser-local storage and is not proof of native filesystem behavior.
+- Windows Tauri UI: created a Markdown document, edited it and invoked Save through the native workspace backend. Reopening the saved item, native import/export dialogs, UI cancellation and installed sidecar launch were not verified end to end.
+- Verification passed: `npm run build`; `cargo check --manifest-path app/src-tauri/Cargo.toml`; `cargo test --manifest-path app/src-tauri/Cargo.toml --quiet` (5 tests); `cargo fmt --manifest-path app/src-tauri/Cargo.toml -- --check`; `git diff --check`.
+- No dependencies or upstream source were added or changed; `THIRD_PARTY_NOTICES.md` is unchanged. No AI capability was introduced. Clinical remains synthetic-only; this increment does not authorize PHI.
+
+### Recommended Gemini work
+
+Start with a skeptical product-quality audit, consistent with the user's assessment at the top of this file. Do not treat S1 contracts or passing checks as a product-readiness milestone. First drive the native Windows UI through create/edit/save/reopen/import/export using the real Tauri file backend; then verify cancellation, timeouts, output-boundary failures and sidecar handoff. Review each workspace's navigation, empty states, error handling and end-to-end value, and revise completion labels from observed workflows. Keep the S2 security and local identity foundation ahead of any PHI-capable Clinical work.
 
 ## Starting state and what was built
 

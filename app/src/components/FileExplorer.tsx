@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { backend, fileExt, isTauri } from '../lib/backend';
 import { useApp } from '../lib/context';
+import { workspaceStore } from '../lib/platform';
 import { WORKSPACES, type FileEntry, type WorkspaceId } from '../lib/types';
 import { Icon, type IconName } from './Icon';
 
@@ -107,11 +108,11 @@ export function FileExplorer({ workspace, onOpen, activePath, fileFilter, title 
     }
     try {
       if (creating === 'folder') {
-        await backend.createWorkspaceFolder(workspace, name);
+        await workspaceStore.createFolder(workspace, name);
         notify('success', 'Folder created', name);
       } else {
         const fileName = name.includes('.') ? name : `${name}.md`;
-        await backend.writeWorkspaceText(workspace, fileName, '', false);
+        await workspaceStore.writeText(workspace, fileName, '', false);
         notify('success', 'File created', fileName);
         addRecent(workspace as never, fileName);
         onOpen(fileName, 'document');
@@ -133,7 +134,7 @@ export function FileExplorer({ workspace, onOpen, activePath, fileFilter, title 
     const parent = path.split('/').slice(0, -1).join('/');
     const target = parent ? `${parent}/${name}` : name;
     try {
-      await backend.renameWorkspaceEntry(workspace, path, target);
+      await workspaceStore.renameEntry(workspace, path, target);
       setRenaming(null);
       await refresh();
       notify('success', 'Renamed', `${path} → ${target}`);
@@ -148,7 +149,7 @@ export function FileExplorer({ workspace, onOpen, activePath, fileFilter, title 
       : `Delete "${entry.path}"? Saved history for this file is also removed.`;
     if (!window.confirm(message)) return;
     try {
-      await backend.deleteWorkspaceEntry(workspace, entry.path);
+      await workspaceStore.deleteEntry(workspace, entry.path);
       if (selected === entry.path) setSelected(null);
       await refresh();
       notify('success', 'Deleted', entry.path);
@@ -162,7 +163,7 @@ export function FileExplorer({ workspace, onOpen, activePath, fileFilter, title 
       setBusy(true);
       const paths = await backend.pickFiles();
       if (!paths.length) return;
-      const imported = await backend.importIntoWorkspace(workspace, '', paths);
+      const imported = await workspaceStore.importFiles(workspace, '', paths);
       await refresh();
       notify('success', 'Imported', imported.join(', '));
     } catch (err) {
@@ -180,7 +181,7 @@ export function FileExplorer({ workspace, onOpen, activePath, fileFilter, title 
       setBusy(true);
       for (const file of filesList) {
         const buffer = new Uint8Array(await file.arrayBuffer());
-        await backend.writeWorkspaceBinary(workspace, file.name, bytesToBase64(buffer), false);
+      await workspaceStore.writeBinary(workspace, file.name, bytesToBase64(buffer), false);
       }
       await refresh();
       notify('success', 'Imported', filesList.map((f) => f.name).join(', '));
@@ -197,10 +198,10 @@ export function FileExplorer({ workspace, onOpen, activePath, fileFilter, title 
       if (isTauri) {
         const dest = await backend.saveDialog(name);
         if (!dest) return;
-        await backend.exportFromWorkspace(workspace, path, dest);
+        await workspaceStore.exportFile(workspace, path, dest);
         notify('success', 'Exported', dest);
       } else {
-        const b64 = await backend.readWorkspaceBinary(workspace, path);
+        const b64 = await workspaceStore.readBinary(workspace, path);
         const binary = atob(b64);
         const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
         const blob = new Blob([bytes]);
@@ -220,7 +221,7 @@ export function FileExplorer({ workspace, onOpen, activePath, fileFilter, title 
   const sendToWorkspace = async (entry: FileEntry, target: WorkspaceId) => {
     setSending(true);
     try {
-      const rel = await backend.transferWorkspaceFile(workspace, entry.path, target);
+      const rel = await workspaceStore.transfer(workspace, entry.path, target);
       await refreshWorkspaceFiles(target);
       notify('success', 'Copied to workspace', `${entry.path} → ${WORKSPACES.find((w) => w.id === target)?.name}: ${rel}. The original file stays in place.`);
       setSendEntry(null);

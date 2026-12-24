@@ -14,6 +14,7 @@ import type {
   ModelTakeoff,
   ProbeResult,
   RestoreResult,
+  SidecarEngineId,
   ScultaResult,
   SyntheaResult,
 } from './types';
@@ -589,19 +590,24 @@ export const backend = {
     return invoke<ModelInspection>('inspect_model', { workspace, path });
   },
 
-  async runSynthea(count: number, seed: number | null, folder: string): Promise<SyntheaResult> {
+  async runSynthea(count: number, seed: number | null, folder: string, operationId: string): Promise<SyntheaResult> {
     if (!isTauri) throw new Error('Synthea generation runs in the HI desktop app.');
-    return invoke<SyntheaResult>('run_synthea', { count, seed, folder });
+    return invoke<SyntheaResult>('run_synthea', { count, seed, folder, operationId });
   },
 
-  async runSculta(path: string): Promise<ScultaResult> {
+  async runSculta(path: string, operationId: string): Promise<ScultaResult> {
     if (!isTauri) throw new Error('Sculta 3D modelling runs in the HI desktop app.');
-    return invoke<ScultaResult>('run_sculta', { path });
+    return invoke<ScultaResult>('run_sculta', { path, operationId });
   },
 
-  async launchApp(command: string, args: string[]): Promise<void> {
+  async cancelEngineOperation(operationId: string): Promise<boolean> {
+    if (!isTauri) throw new Error('Engine process controls are available in the HI desktop app.');
+    return invoke<boolean>('cancel_engine_operation', { operationId });
+  },
+
+  async launchApp(engineId: SidecarEngineId, workspace: string, path: string): Promise<void> {
     if (!isTauri) throw new Error('Starting desktop applications is available in the HI desktop app.');
-    return invoke<void>('launch_app', { command, args });
+    return invoke<void>('launch_app', { engineId, workspace, path });
   },
 };
 

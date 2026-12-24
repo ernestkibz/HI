@@ -18,6 +18,24 @@ Status words used below:
   not host the service.
 - **Planned** — listed in the workspace definition but not yet connected in HI.
 
+## Sprint 01 — HI adapter boundary
+
+HI now has typed `WorkspaceStore`, `EngineAdapter` and `ServiceAdapter`
+contracts, structured integration failures, an engine capability/readiness/
+version registry, and a controlled sidecar registry. Workspace UI file calls
+and selected engine/service calls route through these HI-owned adapters. The
+Rust side validates sidecar IDs and workspace file paths; Synthea and Sculta
+processes have capped output, timeouts and cancellation IDs.
+
+Verification is limited. The TypeScript production build passed, five Rust
+platform tests passed, and the Windows Tauri executable launched. The browser
+preview completed a Markdown create/edit/save/reopen/export/import round-trip
+using browser-local storage. Native file storage and OS dialogs, Tauri-side
+cancellation from the UI, and launching an installed sidecar were not driven
+end to end. Treat these adapter integrations as **Partial** until those native
+workflows pass. No dependency or reused upstream source changed in Sprint 01;
+`THIRD_PARTY_NOTICES.md` did not need an update.
+
 ## 1. Office
 
 | Project | Pin | License | Stack / runtime | Integration approach | Used in HI now | Limits / next work |

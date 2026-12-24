@@ -27,17 +27,22 @@ permits and the upstream interface is replaced by the HI Folio interface.
 This matrix still measures functional coverage and observed verification, not
 the amount of reused code.
 
-Last reviewed: increment 5. Existing document format helpers are now wired to
-the Folio document editor for DOCX/ODT create, import, edit, save, reopen and
-export. Other increment 2 helpers (workbook/slide helpers, PDF annotation
-export, statistics, model create/takeoff, backup, API/Git actions) remain
-tracked below and stay **Partial** until their workflows are connected and
-verified.
+Last reviewed: Sprint 01. Existing document format helpers are wired to the
+Folio document editor for DOCX/ODT create, import, edit, save, reopen and
+export. Sprint 01 adds typed storage/engine/service boundaries and process
+controls. The browser preview round-trip was exercised using browser-local
+storage; the native Tauri file and dialog round-trip remains unverified. Other
+increment 2 helpers (workbook/slide helpers, PDF annotation export, statistics,
+model create/takeoff, backup, API/Git actions) remain **Partial** until their
+workflows are connected and verified.
 
 ## Cross-workspace platform
 
 | Capability | Status | Notes |
 | --- | --- | --- |
+| Typed workspace, engine and service contracts | Partial | HI-owned `WorkspaceStore`, `EngineAdapter` and `ServiceAdapter` interfaces now wrap existing backend calls. Native UI workflows have not yet been re-run through these adapters. |
+| Capability and readiness registry | Partial | Engine discovery reports HI capabilities, readiness and version state. Capabilities are a maintained registry and still need validation against each engine's real runtime behavior. |
+| Managed process controls | Partial | Synthea and Sculta have cancellation IDs, 300s/120s timeouts and capped output; allowlisted sidecars use validated workspace paths. Native UI cancellation and installed-app handoff remain unverified. |
 | Unified file handling | Complete | Per-workspace folders; shared FileExplorer; import/export. |
 | Shared storage conventions | Complete | OS app-data workspaces folder; `.history` snapshots; JSON sidecar files. |
 | Shared search | Partial | Command palette filters commands and searches text in the current workspace; "search all workspaces" is not wired. |

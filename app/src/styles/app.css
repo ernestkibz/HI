@@ -1871,6 +1871,12 @@ kbd {
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+.engine-capabilities {
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.35;
+  text-transform: capitalize;
+}
 .engine-path {
   font-size: 10px;
   color: var(--muted);

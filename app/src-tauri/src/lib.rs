@@ -1,15 +1,25 @@
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
-use std::sync::OnceLock;
+use std::process::{Command, Output, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
 const HISTORY_ROOT: &str = ".history";
 const MAX_HISTORY_SNAPSHOTS: usize = 30;
+const MAX_PROCESS_OUTPUT: usize = 200_000;
+
+static ACTIVE_OPERATIONS: OnceLock<Mutex<HashMap<String, Arc<AtomicBool>>>> = OnceLock::new();
+
+fn active_operations() -> &'static Mutex<HashMap<String, Arc<AtomicBool>>> {
+    ACTIVE_OPERATIONS.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 fn now_ms() -> u64 {
     SystemTime::now()
@@ -105,6 +115,145 @@ fn safe_rel(path: &str) -> Result<PathBuf, String> {
         return Err("Path is empty.".into());
     }
     Ok(out)
+}
+
+fn safe_operation_id(operation_id: &str) -> Result<(), String> {
+    if operation_id.is_empty()
+        || operation_id.len() > 100
+        || !operation_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err("Invalid engine operation id.".into());
+    }
+    Ok(())
+}
+
+fn resolve_workspace_file(workspace_root: &Path, relative_path: &str) -> Result<PathBuf, String> {
+    let root = workspace_root
+        .canonicalize()
+        .map_err(|e| format!("Could not resolve workspace folder: {e}"))?;
+    let rel = safe_rel(relative_path)?;
+    let file = root
+        .join(rel)
+        .canonicalize()
+        .map_err(|e| format!("Workspace file was not found: {e}"))?;
+    if !file.starts_with(&root) {
+        return Err("Workspace file resolves outside the HI workspace.".into());
+    }
+    if !file.is_file() {
+        return Err("Choose a file in the HI workspace.".into());
+    }
+    Ok(file)
+}
+
+struct OperationRegistration(String);
+
+impl Drop for OperationRegistration {
+    fn drop(&mut self) {
+        if let Ok(mut active) = active_operations().lock() {
+            active.remove(&self.0);
+        }
+    }
+}
+
+fn read_capped(mut stream: impl Read, limit: usize) -> Vec<u8> {
+    let mut captured = Vec::with_capacity(limit.min(16_384));
+    let mut chunk = [0u8; 8_192];
+    loop {
+        match stream.read(&mut chunk) {
+            Ok(0) | Err(_) => break,
+            Ok(read) => {
+                let remaining = limit.saturating_sub(captured.len());
+                if remaining > 0 {
+                    captured.extend_from_slice(&chunk[..read.min(remaining)]);
+                }
+            }
+        }
+    }
+    captured
+}
+
+fn run_managed_process(
+    operation_id: &str,
+    command: &mut Command,
+    timeout: Duration,
+) -> Result<Output, String> {
+    safe_operation_id(operation_id)?;
+    let cancelled = Arc::new(AtomicBool::new(false));
+    {
+        let mut active = active_operations()
+            .lock()
+            .map_err(|_| "Engine operation registry is unavailable.".to_string())?;
+        if active.contains_key(operation_id) {
+            return Err("An engine operation with this id is already running.".into());
+        }
+        active.insert(operation_id.to_string(), Arc::clone(&cancelled));
+    }
+    let _registration = OperationRegistration(operation_id.to_string());
+
+    let mut child = command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Could not start engine process: {e}"))?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| "Could not capture engine output.".to_string())?;
+    let stderr = child
+        .stderr
+        .take()
+        .ok_or_else(|| "Could not capture engine error output.".to_string())?;
+    let stdout_reader = thread::spawn(move || read_capped(stdout, MAX_PROCESS_OUTPUT));
+    let stderr_reader = thread::spawn(move || read_capped(stderr, MAX_PROCESS_OUTPUT));
+    let started = Instant::now();
+
+    let status = loop {
+        if cancelled.load(Ordering::Relaxed) {
+            let _ = child.kill();
+            let _ = child.wait();
+            break Err("Engine operation was cancelled.".to_string());
+        }
+        if started.elapsed() >= timeout {
+            let _ = child.kill();
+            let _ = child.wait();
+            break Err(format!(
+                "Engine operation timed out after {} seconds.",
+                timeout.as_secs()
+            ));
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => break Ok(status),
+            Ok(None) => thread::sleep(Duration::from_millis(40)),
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break Err(format!("Could not monitor engine process: {e}"));
+            }
+        }
+    };
+    let stdout = stdout_reader.join().unwrap_or_default();
+    let stderr = stderr_reader.join().unwrap_or_default();
+    let status = status?;
+    Ok(Output {
+        status,
+        stdout,
+        stderr,
+    })
+}
+
+fn request_operation_cancel(operation_id: &str) -> Result<bool, String> {
+    safe_operation_id(operation_id)?;
+    let active = active_operations()
+        .lock()
+        .map_err(|_| "Engine operation registry is unavailable.".to_string())?;
+    if let Some(cancelled) = active.get(operation_id) {
+        cancelled.store(true, Ordering::Relaxed);
+        Ok(true)
+    } else {
+        Ok(false)
+    }
 }
 
 fn workspaces_root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -210,7 +359,10 @@ fn walk_workspace(
 }
 
 #[tauri::command]
-fn list_workspace_files(app: tauri::AppHandle, workspace: String) -> Result<Vec<FileEntry>, String> {
+fn list_workspace_files(
+    app: tauri::AppHandle,
+    workspace: String,
+) -> Result<Vec<FileEntry>, String> {
     let base = workspace_dir(&app, &workspace)?;
     let mut out = Vec::new();
     walk_workspace(&base, &base, &mut out, 0).map_err(|e| e.to_string())?;
@@ -273,12 +425,7 @@ fn snapshot_if_needed(base: &Path, rel: &Path, target: &Path) -> Result<(), Stri
     Ok(())
 }
 
-fn write_bytes_inner(
-    base: &Path,
-    rel: &Path,
-    bytes: &[u8],
-    snapshot: bool,
-) -> Result<u64, String> {
+fn write_bytes_inner(base: &Path, rel: &Path, bytes: &[u8], snapshot: bool) -> Result<u64, String> {
     let target = base.join(rel);
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -477,7 +624,10 @@ fn import_into_workspace(
         };
         let target_name = unique_name(&dest, name);
         fs::copy(src, dest.join(&target_name)).map_err(|e| e.to_string())?;
-        let rel = dest_rel.join(&target_name).to_string_lossy().replace('\\', "/");
+        let rel = dest_rel
+            .join(&target_name)
+            .to_string_lossy()
+            .replace('\\', "/");
         imported.push(rel);
     }
     Ok(imported)
@@ -527,7 +677,10 @@ fn transfer_workspace_file(
             safe_rel(name)?
         }
     };
-    let parent = desired.parent().map(|p| p.to_path_buf()).unwrap_or_default();
+    let parent = desired
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_default();
     let dest_dir = to_base.join(&parent);
     fs::create_dir_all(&dest_dir).map_err(|e| e.to_string())?;
     let file_name = desired
@@ -684,7 +837,13 @@ fn git_info(path: String) -> Result<GitInfo, String> {
     let mut commits = Vec::new();
     if let Some(log) = git_output(
         &path,
-        &["log", "-n", "25", "--date=short", "--pretty=format:%h%x1f%s%x1f%ad"],
+        &[
+            "log",
+            "-n",
+            "25",
+            "--date=short",
+            "--pretty=format:%h%x1f%s%x1f%ad",
+        ],
     ) {
         for line in log.lines() {
             let mut parts = line.splitn(3, '\u{1f}');
@@ -941,7 +1100,11 @@ fn probe_stdout(program: &str, args: &[&str]) -> Option<String> {
     if text.trim().is_empty() {
         text = String::from_utf8_lossy(&output.stderr).to_string();
     }
-    let first_line = text.lines().find(|l| !l.trim().is_empty())?.trim().to_string();
+    let first_line = text
+        .lines()
+        .find(|l| !l.trim().is_empty())?
+        .trim()
+        .to_string();
     if output.status.success() || !first_line.is_empty() {
         Some(first_line)
     } else {
@@ -959,7 +1122,11 @@ fn find_sculta_binary() -> Option<String> {
         return Some(found);
     }
     let root = repo_root().join("projects/design/sculta");
-    let exe = if cfg!(windows) { "sculta.exe" } else { "sculta" };
+    let exe = if cfg!(windows) {
+        "sculta.exe"
+    } else {
+        "sculta"
+    };
     for profile in ["release", "debug"] {
         let candidate = root.join("target").join(profile).join(exe);
         if candidate.is_file() {
@@ -1120,12 +1287,16 @@ fn detect_engines(app: tauri::AppHandle) -> Vec<EngineInfo> {
         workspace: "clinical".into(),
         kind: "jar".into(),
         available: synthea_ok,
-        version: if synthea_ok { "shadowJar".into() } else { String::new() },
+        version: String::new(),
         command: java.unwrap_or_default(),
         detail: if synthea_ok {
-            format!("Synthetic patient generator: {}", synthea_jar.to_string_lossy())
+            format!(
+                "Synthetic patient generator and Java runtime detected: {}",
+                synthea_jar.to_string_lossy()
+            )
         } else {
-            "Build once: cd projects/clinical/synthea && ./gradlew shadowJar (needs Java 17+).".into()
+            "Build once: cd projects/clinical/synthea && ./gradlew shadowJar (needs Java 17+)."
+                .into()
         },
     });
 
@@ -1318,8 +1489,8 @@ fn detect_engines(app: tauri::AppHandle) -> Vec<EngineInfo> {
         "FreeCAD",
         "FreeCAD/FreeCAD",
         "architecture-drawing",
-        &["freecad", "FreeCADCmd"],
-        &[r"C:\Program Files\FreeCAD 1.0\bin\FreeCADCmd.exe"],
+        &["freecad", "FreeCAD"],
+        &[r"C:\Program Files\FreeCAD 1.0\bin\FreeCAD.exe"],
         None,
         "binary",
         "Install FreeCAD for parametric modelling.",
@@ -1452,11 +1623,22 @@ fn create_backup(app: tauri::AppHandle, dest_path: String) -> Result<BackupResul
         .start_file::<_, ()>("manifest.json", options)
         .map_err(|e| e.to_string())?;
     writer
-        .write_all(serde_json::to_string_pretty(&manifest).unwrap_or_default().as_bytes())
+        .write_all(
+            serde_json::to_string_pretty(&manifest)
+                .unwrap_or_default()
+                .as_bytes(),
+        )
         .map_err(|e| e.to_string())?;
     let mut files = 0u32;
     let mut bytes = 0u64;
-    zip_walk(&root, &root, "workspaces", &mut writer, &mut files, &mut bytes)?;
+    zip_walk(
+        &root,
+        &root,
+        "workspaces",
+        &mut writer,
+        &mut files,
+        &mut bytes,
+    )?;
     writer.finish().map_err(|e| e.to_string())?;
     Ok(BackupResult {
         path: dest_path,
@@ -1485,7 +1667,20 @@ fn chrono_like_now() -> String {
         year += 1;
     }
     let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
-    let month_len = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let month_len = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
     let mut month = 1;
     for len in month_len {
         if d < len {
@@ -1514,8 +1709,10 @@ struct RestoreResult {
 
 #[tauri::command]
 fn restore_backup(app: tauri::AppHandle, archive_path: String) -> Result<RestoreResult, String> {
-    let archive_file = fs::File::open(&archive_path).map_err(|e| format!("Could not open backup: {e}"))?;
-    let mut archive = zip::ZipArchive::new(archive_file).map_err(|e| format!("Not a valid zip backup: {e}"))?;
+    let archive_file =
+        fs::File::open(&archive_path).map_err(|e| format!("Could not open backup: {e}"))?;
+    let mut archive =
+        zip::ZipArchive::new(archive_file).map_err(|e| format!("Not a valid zip backup: {e}"))?;
     let manifest_ok = archive
         .by_name("manifest.json")
         .ok()
@@ -1641,7 +1838,12 @@ fn http_request(
     let headers: Vec<HttpHeader> = resp
         .headers_names()
         .into_iter()
-        .filter_map(|name| resp.header(&name).map(|value| HttpHeader { name, value: value.to_string() }))
+        .filter_map(|name| {
+            resp.header(&name).map(|value| HttpHeader {
+                name,
+                value: value.to_string(),
+            })
+        })
         .collect();
     let mut raw = Vec::new();
     let limit = 2 * 1024 * 1024;
@@ -1754,7 +1956,10 @@ fn engine_script(app: &tauri::AppHandle) -> PathBuf {
             return bundled;
         }
     }
-    repo_root().join("app").join("engines").join("inspect_model.py")
+    repo_root()
+        .join("app")
+        .join("engines")
+        .join("inspect_model.py")
 }
 
 #[tauri::command]
@@ -1783,7 +1988,9 @@ async fn inspect_model(
     })
     .await
     .map_err(|e| e.to_string())?
-    .map_err(|e| format!("Could not run Python: {e}. Install Python 3 with ifcopenshell and rhino3dm."))?;
+    .map_err(|e| {
+        format!("Could not run Python: {e}. Install Python 3 with ifcopenshell and rhino3dm.")
+    })?;
 
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
@@ -1817,27 +2024,51 @@ async fn run_synthea(
     count: u32,
     seed: Option<u64>,
     folder: String,
+    operation_id: String,
 ) -> Result<SyntheaResult, String> {
     if count == 0 || count > 100 {
         return Err("Choose between 1 and 100 patients for one run.".into());
     }
     let label = sanitize_label(&folder)?;
     let base = workspace_dir(&app, "clinical")?;
-    let out_dir = base.join("synthea").join(&label);
-    if out_dir.exists() {
-        fs::remove_dir_all(&out_dir).map_err(|e| e.to_string())?;
-    }
-    fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
-
     let jar = std::env::var("HI_SYNTHEA_JAR")
         .map(PathBuf::from)
         .unwrap_or_else(|_| {
             repo_root().join("projects/clinical/synthea/build/libs/synthea-with-dependencies.jar")
         });
     if !jar.is_file() {
-        return Err("Synthea jar is not built. Run: cd projects/clinical/synthea && ./gradlew shadowJar".into());
+        return Err(
+            "Synthea jar is not built. Run: cd projects/clinical/synthea && ./gradlew shadowJar"
+                .into(),
+        );
     }
-    let java = which_binary("java").ok_or_else(|| "Java is not installed or not on PATH.".to_string())?;
+    let java =
+        which_binary("java").ok_or_else(|| "Java is not installed or not on PATH.".to_string())?;
+
+    let base = base
+        .canonicalize()
+        .map_err(|e| format!("Could not resolve Clinical workspace: {e}"))?;
+    let synthea_root = base.join("synthea");
+    fs::create_dir_all(&synthea_root).map_err(|e| e.to_string())?;
+    let synthea_root = synthea_root
+        .canonicalize()
+        .map_err(|e| format!("Could not resolve Synthea output folder: {e}"))?;
+    if !synthea_root.starts_with(&base) {
+        return Err("Synthea output folder resolves outside the Clinical workspace.".into());
+    }
+    let out_dir = synthea_root.join(&label);
+    if fs::symlink_metadata(&out_dir).is_ok() {
+        return Err(format!(
+            "The Synthea folder '{label}' already exists. Choose a new run name to preserve the existing data."
+        ));
+    }
+    fs::create_dir(&out_dir).map_err(|e| e.to_string())?;
+    let out_dir = out_dir
+        .canonicalize()
+        .map_err(|e| format!("Could not resolve Synthea run folder: {e}"))?;
+    if !out_dir.starts_with(&synthea_root) {
+        return Err("Synthea run folder resolves outside the Clinical workspace.".into());
+    }
     let jar_arg = jar.to_string_lossy().to_string();
     let out_arg = out_dir.to_string_lossy().to_string();
 
@@ -1858,11 +2089,10 @@ async fn run_synthea(
             .arg("--exporter.hospital.csv.export=false")
             .arg("--exporter.practitioner.csv.export=false")
             .arg("--exporter.symptoms.csv.export=false");
-        cmd.output()
+        run_managed_process(&operation_id, &mut cmd, Duration::from_secs(300))
     })
     .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e| format!("Could not run Synthea: {e}"))?;
+    .map_err(|e| e.to_string())??;
 
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
@@ -1907,7 +2137,11 @@ struct ScultaResult {
 /// Evaluate a `.sculta` script from the Design workspace with the Sculta CLI.
 /// Writes `<stem>.glb` and `<stem>.png` next to the script (same folder).
 #[tauri::command]
-async fn run_sculta(app: tauri::AppHandle, path: String) -> Result<ScultaResult, String> {
+async fn run_sculta(
+    app: tauri::AppHandle,
+    path: String,
+    operation_id: String,
+) -> Result<ScultaResult, String> {
     let base = workspace_dir(&app, "design")?;
     let rel = safe_rel(&path)?;
     let is_script = rel
@@ -1918,10 +2152,7 @@ async fn run_sculta(app: tauri::AppHandle, path: String) -> Result<ScultaResult,
     if !is_script {
         return Err("Choose a .sculta script in the Design workspace.".into());
     }
-    let script = base.join(&rel);
-    if !script.is_file() {
-        return Err("Sculta script not found.".into());
-    }
+    let script = resolve_workspace_file(&base, &path)?;
     let sculta = find_sculta_binary().ok_or_else(|| {
         "Sculta is not built. Run: cd projects/design/sculta && cargo build --release -p sculta-cli".to_string()
     })?;
@@ -1933,32 +2164,64 @@ async fn run_sculta(app: tauri::AppHandle, path: String) -> Result<ScultaResult,
         .to_string();
     let glb_rel = parent_rel.join(format!("{stem}.glb"));
     let png_rel = parent_rel.join(format!("{stem}.png"));
-    let glb_abs = base.join(&glb_rel);
-    let png_abs = base.join(&png_rel);
+    let output_dir = script
+        .parent()
+        .ok_or_else(|| "Sculta script has no parent folder.".to_string())?
+        .to_path_buf();
+    let root = base
+        .canonicalize()
+        .map_err(|e| format!("Could not resolve Design workspace: {e}"))?;
+    if !output_dir.starts_with(&root) {
+        return Err("Sculta output folder resolves outside the Design workspace.".into());
+    }
+    let glb_abs = output_dir.join(format!("{stem}.glb"));
+    let png_abs = output_dir.join(format!("{stem}.png"));
+    for candidate in [&glb_abs, &png_abs] {
+        if candidate.exists() {
+            let resolved = candidate
+                .canonicalize()
+                .map_err(|e| format!("Could not validate Sculta output path: {e}"))?;
+            if !resolved.starts_with(&root) {
+                return Err("Sculta output resolves outside the Design workspace.".into());
+            }
+        }
+    }
     let script_arg = script.to_string_lossy().to_string();
     let glb_arg = glb_abs.to_string_lossy().to_string();
     let png_arg = png_abs.to_string_lossy().to_string();
-    let cwd = base.clone();
+    let cwd = output_dir;
     let output = tauri::async_runtime::spawn_blocking(move || {
-        Command::new(&sculta)
-            .current_dir(&cwd)
+        let mut cmd = Command::new(&sculta);
+        cmd.current_dir(&cwd)
             .arg("eval")
             .arg("--strict")
             .arg("--out")
             .arg(&glb_arg)
             .arg("--render")
             .arg(&png_arg)
-            .arg(&script_arg)
-            .output()
+            .arg(&script_arg);
+        run_managed_process(&operation_id, &mut cmd, Duration::from_secs(120))
     })
     .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e| format!("Could not run Sculta: {e}"))?;
+    .map_err(|e| e.to_string())??;
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    if !output.status.success() {
+        return Err(format!(
+            "Sculta failed (code {:?}). {}",
+            output.status.code(),
+            clip(&stderr, 1200)
+        ));
+    }
     let mut outputs = Vec::new();
     for (rel_path, abs) in [(&glb_rel, &glb_abs), (&png_rel, &png_abs)] {
         if abs.is_file() {
+            let resolved = abs
+                .canonicalize()
+                .map_err(|e| format!("Could not validate Sculta output: {e}"))?;
+            if !resolved.starts_with(&root) {
+                return Err("Sculta created an output outside the Design workspace.".into());
+            }
             outputs.push(rel_path.to_string_lossy().replace('\\', "/"));
         }
     }
@@ -1970,15 +2233,96 @@ async fn run_sculta(app: tauri::AppHandle, path: String) -> Result<ScultaResult,
     })
 }
 
+struct SidecarSpec {
+    workspace: &'static str,
+    names: &'static [&'static str],
+    absolute: &'static [&'static str],
+}
+
+fn sidecar_spec(engine_id: &str) -> Option<SidecarSpec> {
+    let spec = match engine_id {
+        "soffice" => SidecarSpec {
+            workspace: "office",
+            names: &["soffice", "libreoffice"],
+            absolute: &[
+                r"C:\Program Files\LibreOffice\program\soffice.exe",
+                r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+            ],
+        },
+        "gimp" => SidecarSpec {
+            workspace: "design",
+            names: &["gimp-3.0", "gimp-2.10", "gimp"],
+            absolute: &[
+                r"C:\Program Files\GIMP 3\bin\gimp-3.exe",
+                r"C:\Program Files\GIMP 2\bin\gimp-2.10.exe",
+            ],
+        },
+        "krita" => SidecarSpec {
+            workspace: "design",
+            names: &["krita"],
+            absolute: &[r"C:\Program Files\Krita (x64)\bin\krita.exe"],
+        },
+        "inkscape" => SidecarSpec {
+            workspace: "design",
+            names: &["inkscape"],
+            absolute: &[r"C:\Program Files\Inkscape\bin\inkscape.exe"],
+        },
+        "scribus" => SidecarSpec {
+            workspace: "design",
+            names: &["scribus"],
+            absolute: &[],
+        },
+        "librecad" => SidecarSpec {
+            workspace: "architecture-drawing",
+            names: &["librecad", "LibreCAD"],
+            absolute: &[r"C:\Program Files\LibreCAD\LibreCAD.exe"],
+        },
+        "freecad" => SidecarSpec {
+            workspace: "architecture-drawing",
+            names: &["freecad", "FreeCAD"],
+            absolute: &[r"C:\Program Files\FreeCAD 1.0\bin\FreeCAD.exe"],
+        },
+        "zotero" => SidecarSpec {
+            workspace: "research",
+            names: &["zotero"],
+            absolute: &[],
+        },
+        "jabref" => SidecarSpec {
+            workspace: "research",
+            names: &["jabref"],
+            absolute: &[],
+        },
+        _ => return None,
+    };
+    Some(spec)
+}
+
 #[tauri::command]
-fn launch_app(command: String, args: Vec<String>) -> Result<(), String> {
-    if command.trim().is_empty() {
-        return Err("No application command was given.".into());
+fn cancel_engine_operation(operation_id: String) -> Result<bool, String> {
+    request_operation_cancel(&operation_id)
+}
+
+#[tauri::command]
+fn launch_app(
+    app: tauri::AppHandle,
+    engine_id: String,
+    workspace: String,
+    path: String,
+) -> Result<(), String> {
+    let spec = sidecar_spec(&engine_id)
+        .ok_or_else(|| "This engine is not an approved file sidecar.".to_string())?;
+    if workspace != spec.workspace {
+        return Err("This sidecar cannot open files from the requested workspace.".into());
     }
-    Command::new(&command)
-        .args(&args)
+    let command = find_binary(spec.names, spec.absolute)
+        .ok_or_else(|| format!("{} is not installed or not on PATH.", engine_id))?;
+    let root = workspace_dir(&app, spec.workspace)?;
+    let file = resolve_workspace_file(&root, &path)?;
+    Command::new(command)
+        .arg(&file)
+        .current_dir(&root)
         .spawn()
-        .map_err(|e| format!("Could not start {command}: {e}"))?;
+        .map_err(|e| format!("Could not start {engine_id}: {e}"))?;
     Ok(())
 }
 
@@ -1989,13 +2333,13 @@ fn model_tools_script(app: &tauri::AppHandle) -> PathBuf {
             return bundled;
         }
     }
-    repo_root().join("app").join("engines").join("model_tools.py")
+    repo_root()
+        .join("app")
+        .join("engines")
+        .join("model_tools.py")
 }
 
-fn run_model_tool(
-    app: &tauri::AppHandle,
-    args: Vec<String>,
-) -> Result<serde_json::Value, String> {
+fn run_model_tool(app: &tauri::AppHandle, args: Vec<String>) -> Result<serde_json::Value, String> {
     let script = model_tools_script(app);
     if !script.is_file() {
         return Err("Model tools script is missing.".into());
@@ -2006,7 +2350,9 @@ fn run_model_tool(
         .arg(&script_arg)
         .args(&args)
         .output()
-        .map_err(|e| format!("Could not run Python: {e}. Install Python 3 with ifcopenshell and rhino3dm."))?;
+        .map_err(|e| {
+            format!("Could not run Python: {e}. Install Python 3 with ifcopenshell and rhino3dm.")
+        })?;
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
     match serde_json::from_str::<serde_json::Value>(stdout.trim()) {
@@ -2085,6 +2431,115 @@ async fn model_takeoff(
     .map_err(|e| e.to_string())?
 }
 
+#[cfg(test)]
+mod platform_contract_tests {
+    use super::*;
+
+    fn sleep_command(milliseconds: u64) -> Command {
+        #[cfg(windows)]
+        {
+            let mut command = Command::new("powershell");
+            command
+                .arg("-NoProfile")
+                .arg("-Command")
+                .arg(format!("Start-Sleep -Milliseconds {milliseconds}"));
+            command
+        }
+        #[cfg(not(windows))]
+        {
+            let mut command = Command::new("sh");
+            command
+                .arg("-c")
+                .arg(format!("sleep {}", milliseconds as f64 / 1000.0));
+            command
+        }
+    }
+
+    fn exit_command(code: i32) -> Command {
+        #[cfg(windows)]
+        {
+            let mut command = Command::new("cmd");
+            command.arg("/C").arg(format!("exit {code}"));
+            command
+        }
+        #[cfg(not(windows))]
+        {
+            let mut command = Command::new("sh");
+            command.arg("-c").arg(format!("exit {code}"));
+            command
+        }
+    }
+
+    #[test]
+    fn sidecar_registry_only_allows_known_workspace_tools() {
+        assert_eq!(
+            sidecar_spec("gimp").map(|spec| spec.workspace),
+            Some("design")
+        );
+        assert_eq!(
+            sidecar_spec("librecad").map(|spec| spec.workspace),
+            Some("architecture-drawing")
+        );
+        assert!(sidecar_spec("powershell").is_none());
+        assert!(sidecar_spec("unknown-editor").is_none());
+    }
+
+    #[test]
+    fn workspace_file_resolver_rejects_traversal_and_missing_files() {
+        let root = std::env::temp_dir().join(format!("hi-platform-test-{}", now_ms()));
+        fs::create_dir_all(&root).expect("create test root");
+        fs::write(root.join("inside.txt"), "safe").expect("write test file");
+
+        assert!(resolve_workspace_file(&root, "inside.txt").is_ok());
+        assert!(resolve_workspace_file(&root, "../outside.txt").is_err());
+        assert!(resolve_workspace_file(&root, "missing.txt").is_err());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn managed_process_preserves_exit_status() {
+        let operation_id = format!("test-failure-{}", now_ms());
+        let mut command = exit_command(7);
+        let output = run_managed_process(&operation_id, &mut command, Duration::from_secs(2))
+            .expect("process should finish without timing out");
+        assert_eq!(output.status.code(), Some(7));
+    }
+
+    #[test]
+    fn managed_process_times_out_and_stops_child() {
+        let operation_id = format!("test-timeout-{}", now_ms());
+        let mut command = sleep_command(2_000);
+        let error = run_managed_process(&operation_id, &mut command, Duration::from_millis(100))
+            .expect_err("long process should time out");
+        assert!(error.contains("timed out"));
+    }
+
+    #[test]
+    fn managed_process_can_be_cancelled() {
+        let operation_id = format!("test-cancel-{}", now_ms());
+        let worker_id = operation_id.clone();
+        let worker = thread::spawn(move || {
+            let mut command = sleep_command(10_000);
+            run_managed_process(&worker_id, &mut command, Duration::from_secs(15))
+        });
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            let active = active_operations().lock().expect("lock operation registry");
+            if active.contains_key(&operation_id) {
+                break;
+            }
+            drop(active);
+            assert!(Instant::now() < deadline, "engine process did not register");
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(request_operation_cancel(&operation_id).expect("request cancellation"));
+        let result = worker.join().expect("join process worker");
+        assert!(result
+            .expect_err("cancelled process should return an error")
+            .contains("cancelled"));
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -2127,6 +2582,7 @@ pub fn run() {
             inspect_model,
             run_synthea,
             run_sculta,
+            cancel_engine_operation,
             launch_app
         ])
         .run(tauri::generate_context!())

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
-import { backend } from '../lib/backend';
 import { useApp } from '../lib/context';
 import { parseCSV } from '../lib/csv';
+import { createOperationId, engineAdapter, IntegrationFailure, workspaceStore } from '../lib/platform';
 
 interface Patient {
   id: string;
@@ -107,7 +107,7 @@ function groupBy<T>(rows: Record<string, string>[], map: (row: Record<string, st
 }
 
 async function loadCohort(workspace: string): Promise<Cohort | null> {
-  const files = await backend.listWorkspaceFiles(workspace);
+  const files = await workspaceStore.list(workspace);
   const patientFiles = files
     .filter((file) => !file.isDir && /^synthea\/.+\/csv\/patients\.csv$/.test(file.path))
     .sort((a, b) => a.path.localeCompare(b.path));
@@ -115,7 +115,7 @@ async function loadCohort(workspace: string): Promise<Cohort | null> {
   const dir = patientFiles[patientFiles.length - 1].path.replace(/\/patients\.csv$/, '');
   const read = async (name: string) => {
     try {
-      return parseTable(await backend.readWorkspaceText(workspace, `${dir}/${name}`));
+      return parseTable(await workspaceStore.readText(workspace, `${dir}/${name}`));
     } catch {
       return [];
     }
@@ -229,6 +229,7 @@ export default function Clinical() {
   const [count, setCount] = useState('3');
   const [seed, setSeed] = useState('');
   const [generating, setGenerating] = useState(false);
+  const [activeOperationId, setActiveOperationId] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, ClinicalNote[]>>({});
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [showAudit, setShowAudit] = useState(false);
@@ -240,8 +241,8 @@ export default function Clinical() {
     const entry: AuditEntry = { at: new Date().toISOString(), action, detail };
     setAudit((current) => {
       const next = [...current, entry];
-      backend
-        .writeWorkspaceText('clinical', AUDIT_FILE, next.map((item) => JSON.stringify(item)).join('\n'), false)
+      workspaceStore
+        .writeText('clinical', AUDIT_FILE, next.map((item) => JSON.stringify(item)).join('\n'), false)
         .catch(() => undefined);
       return next;
     });
@@ -274,13 +275,13 @@ export default function Clinical() {
     reload();
     (async () => {
       try {
-        const parsed = JSON.parse(await backend.readWorkspaceText('clinical', NOTES_FILE));
+        const parsed = JSON.parse(await workspaceStore.readText('clinical', NOTES_FILE));
         if (parsed && typeof parsed === 'object') setNotes(parsed);
       } catch {
         /* no notes yet */
       }
       try {
-        const text = await backend.readWorkspaceText('clinical', AUDIT_FILE);
+        const text = await workspaceStore.readText('clinical', AUDIT_FILE);
         const entries = text
           .split(/\r?\n/)
           .filter((line) => line.trim())
@@ -311,18 +312,36 @@ export default function Clinical() {
       return;
     }
     const folder = `run-${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}`;
+    const operationId = createOperationId('synthea');
+    setActiveOperationId(operationId);
     setGenerating(true);
     try {
-      const result = await backend.runSynthea(n, seed.trim() ? Number(seed.trim()) : null, folder);
+      const result = await engineAdapter.runSynthea(n, seed.trim() ? Number(seed.trim()) : null, folder, operationId);
       await refreshWorkspaceFiles('clinical');
       await reload();
       await appendAudit('generate_cohort', `Synthea generated ${n} synthetic patient(s) in ${result.directory}`);
       notify('success', 'Synthetic patients generated', `${n} fictional patient(s) from Synthea`);
     } catch (err) {
-      notify('error', 'Synthea generation failed', String(err));
-      await appendAudit('generate_failed', String(err));
+      if (err instanceof IntegrationFailure && err.code === 'cancelled') {
+        notify('info', 'Synthea generation cancelled', 'The active generation process was stopped.');
+        await appendAudit('generate_cancelled', 'Synthea generation was cancelled by the user.');
+      } else {
+        notify('error', 'Synthea generation failed', String(err));
+        await appendAudit('generate_failed', String(err));
+      }
     } finally {
       setGenerating(false);
+      setActiveOperationId(null);
+    }
+  };
+
+  const cancelGeneration = async () => {
+    if (!activeOperationId) return;
+    try {
+      const cancelled = await engineAdapter.cancel(activeOperationId);
+      if (!cancelled) notify('info', 'Generation is finishing', 'No active Synthea process was available to cancel.');
+    } catch (err) {
+      notify('error', 'Could not cancel generation', String(err));
     }
   };
 
@@ -337,7 +356,7 @@ export default function Clinical() {
   const persistNotes = async (next: Record<string, ClinicalNote[]>) => {
     setNotes(next);
     try {
-      await backend.writeWorkspaceText('clinical', NOTES_FILE, JSON.stringify(next, null, 2), true);
+      await workspaceStore.writeText('clinical', NOTES_FILE, JSON.stringify(next, null, 2), true);
       await refreshWorkspaceFiles('clinical');
     } catch (err) {
       notify('error', 'Could not save notes', String(err));
@@ -427,6 +446,11 @@ export default function Clinical() {
           <button className="btn primary small" onClick={generate} disabled={generating || !synthea?.available}>
             <Icon name="play" size={13} /> {generating ? 'Generating with Synthea…' : 'Generate with Synthea'}
           </button>
+          {generating && (
+            <button className="btn ghost small" onClick={cancelGeneration}>
+              Stop generation
+            </button>
+          )}
           {!synthea?.available && (
             <p className="muted small-text">
               {synthea?.detail || 'Synthea engine is not available.'}

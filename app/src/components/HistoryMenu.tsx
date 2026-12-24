@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { backend } from '../lib/backend';
+import { workspaceStore } from '../lib/platform';
 import { useApp } from '../lib/context';
 import type { HistorySnapshot } from '../lib/types';
 import { Icon } from './Icon';
@@ -19,7 +19,7 @@ export function HistoryMenu({ workspace, path, onRestored }: Props) {
   const load = async () => {
     setLoading(true);
     try {
-      setItems(await backend.listWorkspaceHistory(workspace, path));
+      setItems(await workspaceStore.history(workspace, path));
     } catch (err) {
       notify('error', 'Could not load history', String(err));
     } finally {
@@ -35,7 +35,7 @@ export function HistoryMenu({ workspace, path, onRestored }: Props) {
 
   const restore = async (id: string) => {
     try {
-      await backend.restoreWorkspaceSnapshot(workspace, path, id);
+      await workspaceStore.restore(workspace, path, id);
       notify('success', 'Version restored', 'The previous current version was kept in history.');
       setOpen(false);
       onRestored();

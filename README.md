@@ -1,11 +1,13 @@
 # HI — Unified Professional Workspace
 
-HI brings the open-source projects from `ecosystem.json` into one multi-root
-workspace, grouped by capability, and adds a unified Tauri + React desktop
-application that turns their engines into seven connected professional
-environments. Each upstream project is tracked as a Git submodule, so the HI
-repository records the exact upstream commit while the project keeps its own
-history and license.
+HI combines suitable open-source applications, libraries, components and
+engines into seven connected professional workspaces, presented through one
+Tauri + React desktop product. Development follows **COMBINE → REFACTOR →
+IMPROVE → UNIFY**: reuse and adapt existing capabilities where technically
+suitable and legally permitted, then build HI-owned interfaces, integration,
+shared services and workflows around them. Each full upstream project remains
+tracked at a pinned commit where appropriate, preserving its own history and
+license.
 
 The catalog contains 35 workspace entries across seven groups and 34 unique
 repositories. Nextcloud appears in both Office and Shared Infrastructure and is
@@ -33,12 +35,13 @@ Evening and Night themes, a workspace rail, global command palette (`Ctrl+K`),
 contextual help (`F1`), notifications, file import/export, full-text file
 search, and saved-version history with restore (`.history` per workspace file).
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the integration
-architecture and command reference, and
-[`docs/INTEGRATION_MATRIX.md`](docs/INTEGRATION_MATRIX.md) for the full
-capability/compatibility matrix of all 34 projects with pinned commits,
-licenses, integration approach and current limits. Current status, verified
-results and exact next steps are in [`HANDOFF.md`](HANDOFF.md).
+See [`docs/STRATEGY.md`](docs/STRATEGY.md) for the reuse policy and
+project-by-project integration direction,
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the desktop architecture,
+and [`docs/INTEGRATION_MATRIX.md`](docs/INTEGRATION_MATRIX.md) for pinned
+commits, licenses, integration status and current limits. Initial attribution
+records are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Current
+verification and next steps are in [`HANDOFF.md`](HANDOFF.md).
 
 ### Run the app
 
@@ -128,10 +131,19 @@ upstream revisions.
 
 ## Upstream projects and licensing
 
-HI stores submodule references, not copies of upstream source files. Each
-project remains under its upstream repository and license. Check the current
-license and dependency terms for a project before redistributing or deploying
-it. The HI app embeds or connects to upstream engines as described in
-[`docs/INTEGRATION_MATRIX.md`](docs/INTEGRATION_MATRIX.md); heavy upstream
-applications remain separate sidecars or services and are not redistributed in
-the HI frontend bundle. draw.io is served at runtime from its pinned submodule.
+HI keeps full upstream projects as submodules where that is the best
+integration method, but selective reuse of source code, libraries, assets and
+components is also part of the strategy. Reuse is governed by the exact
+component license, pinned revision, dependencies and intended distribution or
+deployment model. Preserve required copyright, license, NOTICE and source
+availability obligations; do not present third-party code as HI-owned.
+
+Permissively licensed components may be reused when their conditions are met.
+MPL and LGPL components require their applicable file/library obligations to
+be followed. GPL/AGPL integration requires review of the specific combined
+work, packaging and network-use model; a sidecar or service boundary is not an
+automatic exemption. Where obligations do not fit the intended release, keep
+the component optional, obtain appropriate permission or replace that specific
+component. See [`docs/STRATEGY.md`](docs/STRATEGY.md),
+[`docs/INTEGRATION_MATRIX.md`](docs/INTEGRATION_MATRIX.md) and
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

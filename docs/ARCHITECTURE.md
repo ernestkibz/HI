@@ -34,7 +34,7 @@ active.
 | Heavy upstream apps (LibreOffice, GIMP, FreeCAD, Zotero, OpenEMR, …) | Sidecar handoff or service connection, not reimplementation | They are full desktop/server applications. HI detects them, states their status, and sends workspace files where safe. |
 | Upstream engines that are libraries or embeddable | Integrated directly | draw.io webapp (embedded with its embed protocol), PDF.js, Monaco, IfcOpenShell, rhino3dm, Synthea, BibTeX parsing, citation formatting. Reuse more permissive modules before writing a replacement. |
 | Storage | Per-workspace folder in the OS app-data directory | Keeps user work separate from upstream source code. |
-| AI | No AI service is active in this increment | No fake AI buttons. The conventions for proposals and context transparency are defined below. |
+| AI | Excluded from HI | No model, assistant, generated content, agent or AI-dependent workflow is part of the product scope. |
 
 No architectural change away from Tauri/React was needed because no prior
 implementation existed to preserve.
@@ -213,20 +213,14 @@ only alphanumeric characters, dash, underscore and dot.
   operations or clearly disabled with the detected reason. Engine availability
   is always shown from real detection.
 
-## User control and context transparency (AI conventions)
+## Excluded functionality
 
-HI does not currently call any AI model, so there is no AI proposal UI yet.
-The conventions are fixed now for future increments:
-
-1. AI output must be stored as a separate proposal object (never written over
-   a user document or note automatically). Accepting a proposal is an explicit
-   user action, and the pre-accept version remains in `.history`.
-2. Any context sent to an external model must be shown to the user as an
-   itemised include/exclude list before sending, with the engine and endpoint
-   named. No context is sent implicitly by opening a workspace.
-3. All AI features stay optional and offline-friendly; without a configured
-   provider the UI must show the feature as unavailable rather than offering a
-   non-functional control.
+HI has no AI feature roadmap. Do not add model calls, assistants, agents,
+generated text or media, AI coding help, AI-powered automation, AI proposals,
+context-sharing flows or UI placeholders for those capabilities. Upstream
+projects may contain agent or model-related components; those components are
+outside HI's integration scope. This is a product boundary for every workspace
+and future increment. See [`MASTER_PRODUCT_PLAN.md`](MASTER_PRODUCT_PLAN.md).
 
 ## Verification summary
 

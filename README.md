@@ -47,6 +47,12 @@ verification and next steps are in [`HANDOFF.md`](HANDOFF.md). Functional
 coverage is tracked in [`docs/COMPLETION_MATRIX.md`](docs/COMPLETION_MATRIX.md),
 with the feature inventories under [`docs/inventory/`](docs/inventory/).
 
+The product target and ordered roadmap are documented in
+[`docs/MASTER_PRODUCT_PLAN.md`](docs/MASTER_PRODUCT_PLAN.md), with detailed
+workspace features, platform architecture, UX, licensing, gaps and relative
+sprints linked from that plan. Clinical remains synthetic-only until its
+Uganda-specific privacy, security, clinical-safety and regulatory gates pass.
+
 ### Run the app
 
 Requirements: Node.js 20+ (tested with 22), Rust stable with the MSVC toolchain

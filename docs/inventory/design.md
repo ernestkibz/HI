@@ -389,17 +389,20 @@ constraints, libraries, plugin runtime and Penpot service connector.
 
 ## 6. Sculta (added repository — `wrong-nebula/sculta`, pin `9e02c2abf1d3`)
 
-**Role**: pure-Rust headless 3D polyhedral modelling engine for agents and
-automation. It replaces headless Blender mesh modelling, booleans and studio
-previews with a compact declarative pipe language (`Sculta-Pipe`), a strict
+**Upstream role**: pure-Rust headless 3D polyhedral modelling engine with
+automation and agent interfaces. HI's integration uses the modelling CLI; it
+does not bring agent or MCP functionality into the product. It replaces
+headless Blender mesh modelling, booleans and studio previews with a compact
+declarative pipe language (`Sculta-Pipe`), a strict
 manifold CSG kernel, a zero-GPU renderer, a 20-format converter, CAD export
 and an MCP server. Binary footprint is about 1.7 MB native (about 0.8 MB
 WASM), which makes it a practical embedded engine for HI.
 **License**: GPL-3.0-or-later. HI runs the CLI as a separate process; no
 Sculta code is copied into HI.
-**Rebuild priority**: P0 scripted 3D modelling, rendering and GLB export
-(integrated now as Design → 3D studio); P1 converter, inspection and
-blueprint drawing; P2 MCP/agent tools and FEM/print/CAD sub-crates.
+**HI integration priority**: P0 scripted 3D modelling, rendering and GLB
+export (integrated now as Design → 3D studio); P1 converter, inspection and
+blueprint drawing; MCP/agent tools are excluded from HI. FEM/print/CAD
+sub-crates remain unselected pending a product need and license review.
 
 ### Capabilities
 
@@ -474,9 +477,10 @@ blueprint drawing; P2 MCP/agent tools and FEM/print/CAD sub-crates.
 - Parameter sweeps and assemblies with `at` arrays, named parts and
   `assert` checks; section cuts and blueprints for documentation; inspect
   an existing 17-format mesh for invariants and CAD features.
-- Agent flow: `sculta-mcp --root <project>` in an MCP client; `eval`
-  returns mesh summary and optionally writes outputs; `inspect` reports
-  lint and geometric facts; `export` batches formats.
+- Upstream agent flow: `sculta-mcp --root <project>` in an MCP client;
+  `eval` returns mesh summary and optionally writes outputs; `inspect`
+  reports lint and geometric facts; `export` batches formats. HI excludes
+  this interface under its no-AI product boundary.
 
 ### Shortcuts and configuration
 
@@ -512,8 +516,8 @@ inspect summary; format conversion UI (import an asset, choose output
 format, write into the workspace); blueprint SVG generation and preview;
 run `lint` and show findings; history for generated assets.
 P2: HI-native parametric 3D viewer (orbit/zoom of GLB), assembly contact
-graph view, transactional snapshots (`tx`) in the UI, and an optional
-local MCP endpoint so other HI workspaces and agents can call the engine.
+graph view and transactional snapshots (`tx`) in the UI. MCP/agent endpoints
+are outside HI's product scope.
 
 ---
 

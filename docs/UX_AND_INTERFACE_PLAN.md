@@ -1,0 +1,82 @@
+# HI UX and Interface Plan
+
+HI uses Folio as one consistent product identity while giving each profession a surface that suits its work. The goal is not one generic screen with seven labels: each workspace gets its own navigation hierarchy, working canvas, tools and inspector, with shared shell behavior around it.
+
+## Folio interaction system
+
+### Shared shell
+
+- **Global rail:** seven workspace destinations, visible active state, compact labels and keyboard navigation.
+- **Workspace header:** current workspace and project, primary actions, save/sync/engine status and contextual help.
+- **Command palette:** discoverable workspace commands, files, project actions and settings. It must filter results by current user's permissions.
+- **Project and file layer:** recent projects, pinned locations, file open/create/import/export, history and explicit external-editor handoff state.
+- **Shared panels:** notifications, activity, engine/service status, settings and legal notices.
+- **Settings:** account/session, appearance, layout, shortcuts, data locations, providers, engines, privacy, accessibility, backup and About. Clinical settings are restricted by role.
+
+### Visual and interaction rules
+
+- Preserve Folio's refined, professional visual direction, HI identity and time-based light/dark themes. Users can select a fixed theme and configure automatic switching.
+- Use consistent typography, spacing, focus rings, status colors and motion, with restrained accent color per workspace where it improves orientation.
+- Support keyboard navigation, shortcuts, command discovery, screen-reader names, high contrast, reduced motion and zoom/reflow.
+- Show autosave state as a real state: saving, saved, pending, conflict or error. Never show success until the backend confirms persistence.
+- Make import format, export limits, overwrite behavior and data destination clear before committing an action.
+- Keep upstream branding out of ordinary workspace navigation. When an upstream app is launched as a sidecar, identify it as an external editor and explain whether edits save back automatically.
+- Do not embed AI assistants, generated content, agent chat or AI settings in any surface.
+
+## Workspace-specific interfaces
+
+| Workspace | Primary navigation | Main working surface | Contextual tools and panels |
+| --- | --- | --- | --- |
+| **Office** | Home, Documents, Sheets, Slides, PDFs, Diagrams, Data and Templates | Format-specific canvas or grid with visible save state | Page/slide navigator, formatting ribbon, formula bar, object properties, comments/review and export preview |
+| **Code** | Projects, Files, Search, Source Control, Run/Debug, Tests and Extensions | Multi-tab editor, diff editor or terminal/task output | Project explorer, outline, diagnostics, breakpoints, variables, Git changes and build/test result tree |
+| **Design** | Projects, Assets, Raster, Paint, Vector, Layout, UI Prototype and 3D | Image/illustration/vector/layout/prototype/model canvas selected by task | Layers, tool options, colors, assets, components, timeline and inspector |
+| **Architecture Drawing** | Projects, Drawings, Models, BIM/IFC, Compute and Quantities | 2D drafting canvas, 3D viewport or IFC model viewer according to artifact | Layers, object properties, feature tree, model hierarchy, measurements, validation and issue list |
+| **Research** | Library, Collections, PDFs, Notes, Writing, Data and Publishing | Reference detail, PDF reader, note workspace or writing editor | Citation metadata, annotation list, tags, collections, source links and render diagnostics |
+| **Clinical** | Patients, Schedule, Encounters, Orders, Laboratory, Imaging, Reports and Admin (role limited) | Patient-context clinical work surface with clear identity and encounter state | Patient summary, allergies/medications, observation history, order/result status, note review and audit context |
+| **Shared Infrastructure** | Files, Projects, Search, Accounts, Backups, Services, Automation and Diagnostics | The selected resource list, detail view or configuration form | Provider status, access policy, backup/restore progress, engine/service capabilities and safe error diagnostics |
+
+### Office
+
+Keep document controls close to the document. Provide a file/start screen with recent items and templates; consistent toolbar groups; a clear save/export state; and contextual panels that can be opened or hidden without losing the page area. Spreadsheet editing must make formula entry, cell reference, selection and errors legible. Slides need a slide navigator and presentation preview. PDF annotations and diagrams should return through common file/project actions. Advanced upstream editors are presented as optional editing routes, with handoff and save-back behavior stated.
+
+### Code
+
+Use IDE conventions: project tree, multi-tab editor, bottom panel for terminal/problems/output, and right/left inspectors only where useful. Keep keyboard workflows for open, command, save, find, symbol navigation, build, test and debug. Separate language/engine state from file state. Show diagnostics with source locations and let users switch between local terminal and structured tasks.
+
+### Design
+
+The project/asset browser is the launch point, not the finished design environment. When a canvas capability is integrated, show tool-specific controls, layers and history. Keep raster, vector, page layout, prototypes and 3D as distinct work modes under Design with shared project/assets. Sidecar handoffs must preserve source file selection and report external save status; do not represent the HI asset preview as an editing canvas.
+
+### Architecture Drawing
+
+Choose the primary surface from artifact type: drafting controls for DXF, a model tree/properties for IFC/3DM, and a 3D view when there is a validated authoring or viewing engine. Model inspection must be visually separate from editing. Show units, coordinate context, schema/version, validation errors and export status. Model/quantity results link to their source file and revision.
+
+### Research
+
+Make the reference library, reading queue and source-to-note flow easy to follow. A PDF reader needs page, zoom, search, annotation and citation context without hiding the document. Citation insertion and Quarto rendering should expose source and output paths, diagnostics and reproducible profile. Clearly distinguish local HI annotations from any connected Hypothesis service.
+
+### Clinical
+
+Clinical uses patient-safe visual hierarchy and status. Patient identity, selected encounter and facility are always visible when chart context is active. Require confirmation for irreversible record actions, label draft/signed/amended states, show provenance for results and never silently overwrite a signed record. Keep training and real-data environments visually distinct and add a persistent synthetic-data label in training. Do not expose patient names in global toast notifications, recent-file menus, diagnostics or unfiltered search. Role-limited navigation hides actions but backend authorization remains authoritative. A clinician can review a rule's evidence and inputs before acknowledging it; decision support is never framed as an autonomous clinician.
+
+### Shared Infrastructure
+
+Use calm, operational UI: clear status, last check, capability, error, endpoint and next action. Service cards should not imply that a service is installed merely because an address was entered. Backup restore should present source, target, data scope and safety-copy status before action. Automation has a visible run history, dry-run mode and permission summary.
+
+## Common states and recovery
+
+Every workspace implements the same state language:
+
+- first-use and empty project states with one clear create/open/import route;
+- loading progress that can be cancelled when the operation is cancellable;
+- saved/unsaved/conflict indicators tied to backend state;
+- engine/service missing, incompatible, offline or permission-denied states with actionable next steps;
+- validation errors beside the affected field or object;
+- destructive-action confirmation with destination and data scope;
+- recoverable error, retry and restore guidance;
+- no-results, filtered-out and permission-restricted distinctions.
+
+## Verification of interface work
+
+Use real, representative files and a Windows desktop session. For every principal workflow verify first use, normal path, keyboard path, malformed/unsupported input, offline dependencies, failed save, overwrite conflict, close/reopen and data recovery. Accessibility review covers focus order, semantics, contrast, zoom/reflow, reduced motion and screen-reader names. Screenshots alone do not verify persistence or integration.
+

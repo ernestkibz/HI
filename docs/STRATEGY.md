@@ -8,6 +8,8 @@ The goal is seven coherent professional workspaces built by bringing suitable ex
 
 The seven workspaces are Office, Code, Design, Architecture Drawing, Research, Clinical and Shared Infrastructure.
 
+The complete product target and ordered delivery plan are in [MASTER_PRODUCT_PLAN.md](MASTER_PRODUCT_PLAN.md). It extends this strategy with the local-first Windows-first platform decision, workspace outcomes, clinical release gates and relative-size roadmap. Current implementation status remains in [COMPLETION_MATRIX.md](COMPLETION_MATRIX.md) and [INTEGRATION_MATRIX.md](INTEGRATION_MATRIX.md).
+
 ## The four stages
 
 1. **Combine** — identify useful existing applications, libraries, engines, components and workflows. Connect or reuse them where technically suitable and legally permitted.
@@ -94,8 +96,8 @@ The ledger is a planning guide. Confirm license text, dependency terms and exact
 - Do not remove attribution, license headers, trademarks or other notices merely to make the interface look unified.
 - Build HI-owned adapters and workflow logic rather than forking whole upstream applications without a clear need.
 - Record the upstream repository, pinned commit, license version, reused paths, modifications, dependency licenses, integration method and required notices for every copied or bundled component.
-- Keep Clinical training data clearly synthetic. Do not add real patient data or production clinical workflows as part of this integration strategy.
+- Keep the current Clinical training data clearly synthetic. Identifiable patient records are a target for the first professional Clinical release, but they must remain blocked until the Uganda-specific privacy, security, clinical-safety, interoperability and regulatory gates in the master and platform plans pass. A roadmap entry is not authorization to process PHI.
 
 ## AI
 
-No AI functionality is in scope for the current development phase. Do not add AI buttons, model calls, agents or AI-dependent workflows.
+No AI functionality is in scope for any HI workspace or roadmap phase. Do not add AI buttons, model calls, agents, generated content or AI-dependent workflows.

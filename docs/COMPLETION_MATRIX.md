@@ -19,6 +19,7 @@ Status keys:
 - **Missing** — not implemented in HI yet (inventory requirement remains).
 - **Blocked** — cannot be done here without a missing upstream build, license
   decision or platform dependency (reason given).
+- **Excluded** — intentionally outside the HI product scope.
 
 Development strategy: **COMBINE → REFACTOR → IMPROVE → UNIFY** (see
 [`STRATEGY.md`](STRATEGY.md)). Upstream code is reused where its license
@@ -45,7 +46,7 @@ verified.
 | Preferences and themes | Complete | Settings overlay; four HI Folio themes. |
 | Backup and restore | Partial | Rust `create_backup`/`restore_backup` commands and Infrastructure UI are implemented; the zip round trip was not yet run end-to-end in this review. |
 | Cross-workspace workflows | Partial | Real file transfer is implemented; deep live links remain. |
-| AI assistance framework | Missing | No AI engine or endpoint is present in the code; conventions are defined in ARCHITECTURE.md only. |
+| AI functionality | Excluded | HI does not include AI assistants, models, generated content, agent workflows or AI-dependent automation. |
 
 ## 1. Office
 

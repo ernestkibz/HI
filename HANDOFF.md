@@ -170,9 +170,9 @@ workspace catalog (`workspace.txt`, `ecosystem.json`), `HI.code-workspace`,
 7. **Desktop coordinates/DPI**: UI automation clicks were done with DOM events
    because the WebView2 window's screen coordinates were offset at this DPI.
    This is a test-tooling issue, not an app bug.
-8. **No AI features are active**; the architecture doc defines the proposal
-   and context-transparency conventions for a future increment. No context is
-   sent anywhere.
+8. **AI is excluded from HI.** The architecture and product plan prohibit
+   assistants, models, generated content, agent workflows and AI-dependent
+   automation. Upstream agent/MCP capabilities are not in HI's roadmap.
 
 ## Environment used for this verification
 
@@ -182,7 +182,11 @@ WebView2 runtime; Chrome + agent-browser 0.27.0 for UI checks. No Docker, no
 LibreOffice/GIMP/Krita/Inkscape/FreeCAD/Quarto/Zotero/Node-RED/Restic on this
 machine, which is why the engine panel showed 6/21.
 
-## Next steps (priority order)
+## Previous handoff recommendations (superseded by the product roadmap)
+
+The following list was written before the product plan in
+[`docs/MASTER_PRODUCT_PLAN.md`](docs/MASTER_PRODUCT_PLAN.md). Use the ordered
+sprint roadmap there instead.
 
 1. The feature branch is pushed; review `docs/INTEGRATION_MATRIX.md` and open a
    pull request to `main` when the branch is ready for review.
@@ -202,3 +206,30 @@ machine, which is why the engine panel showed 6/21.
 7. Lazy-load workspaces and Monaco workers to cut startup time and bundle size.
 8. Add CI (type-check, cargo check, frontend build) and a small smoke test
    checklist for the desktop flows listed under “not verified”.
+
+## Product roadmap update
+
+The target and ordered implementation sequence now live in
+[`docs/MASTER_PRODUCT_PLAN.md`](docs/MASTER_PRODUCT_PLAN.md) and the seven
+supporting documents linked there. Start with S0 baseline/source verification,
+then S1 shared contracts and S2 identity, protected storage, audit and recovery.
+Office-native workflow verification is in S3; later workspace increments
+depend on those shared foundations.
+
+The roadmap records the target of real PHI in the first professional Clinical
+release, Uganda-only jurisdiction, and a full end state including records,
+labs/imaging and non-AI clinical decision support. The current app is still
+synthetic-only. Do not use it with identifiable patient information. Clinical
+must remain blocked from PHI until the explicit legal, privacy, security,
+clinical-safety, interoperability and regulatory release gate passes.
+
+Planning documents:
+
+- [`docs/MASTER_PRODUCT_PLAN.md`](docs/MASTER_PRODUCT_PLAN.md)
+- [`docs/WORKSPACE_FEATURE_INVENTORY.md`](docs/WORKSPACE_FEATURE_INVENTORY.md)
+- [`docs/INTEGRATION_ROADMAP.md`](docs/INTEGRATION_ROADMAP.md)
+- [`docs/PLATFORM_ARCHITECTURE_PLAN.md`](docs/PLATFORM_ARCHITECTURE_PLAN.md)
+- [`docs/UX_AND_INTERFACE_PLAN.md`](docs/UX_AND_INTERFACE_PLAN.md)
+- [`docs/LICENSING_AND_REUSE_PLAN.md`](docs/LICENSING_AND_REUSE_PLAN.md)
+- [`docs/SPRINT_ROADMAP.md`](docs/SPRINT_ROADMAP.md)
+- [`docs/PRODUCT_GAP_ANALYSIS.md`](docs/PRODUCT_GAP_ANALYSIS.md)

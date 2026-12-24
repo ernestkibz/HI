@@ -12,12 +12,35 @@ The user-facing goal is one professional desktop product: the upstream projects
 provide engines, HI provides the unified interface, file management and
 workflows.
 
+## Development strategy
+
+HI follows **COMBINE → REFACTOR → IMPROVE → UNIFY**. Reuse suitable upstream
+applications, libraries, components and engines before considering a
+replacement. Refactor selected capabilities behind HI-owned interfaces and
+adapters, improve the combined workflows, then unify them in the HI desktop
+experience.
+
+HI owns its original product identity, Folio interface, navigation,
+orchestration, shared file handling, adapters and independently written
+business logic. Reused code remains under its original license and must retain
+required notices. Keep full upstream projects as submodules where appropriate;
+do not copy entire source trees into the app by default. Selective source reuse
+is allowed only after reviewing the exact component, pinned license and
+dependency obligations.
+
+Keep each upstream project in its most suitable language/runtime and connect
+them through APIs, IPC, CLI adapters or shared file formats. A single
+programming language is not a requirement. Sidecar and service boundaries are
+useful architecture options, but are not automatic legal safe harbours for
+GPL/AGPL or other copyleft code. See [STRATEGY.md](STRATEGY.md) for the full
+reuse policy and project ledger.
+
 ## Decision summary
 
 | Decision | Choice | Reason |
 | --- | --- | --- |
 | Desktop shell | Tauri 2 + React 18 + TypeScript + Vite | The requested stack; small native footprint; Rust backend for local engines and files. |
-| Upstream source handling | Keep Git submodules; never copy source trees into `app/` | Avoids repository bloat and respects upstream licenses/history. |
+| Upstream source handling | Keep full projects as pinned submodules; selectively reuse code, libraries and assets when permitted | Preserves upstream history while allowing focused, license-compliant reuse and adaptation. Record notices and obligations for every reused component. |
 | Heavy upstream apps (LibreOffice, GIMP, FreeCAD, Zotero, OpenEMR, …) | Sidecar handoff or service connection, not reimplementation | They are full desktop/server applications. HI detects them, states their status, and sends workspace files where safe. |
 | Upstream engines that are libraries or embeddable | Integrated directly | draw.io webapp (embedded with its embed protocol), PDF.js, Monaco, IfcOpenShell, rhino3dm, Synthea, BibTeX parsing, citation formatting. |
 | Storage | Per-workspace folder in the OS app-data directory | Keeps user work separate from upstream source code. |

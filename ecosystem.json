@@ -11,8 +11,8 @@
           "repo": "LibreOffice/core",
           "path": "projects/office/libreoffice",
           "role": "Documents, spreadsheets, presentations, PDF and databases.",
-          "license": "MPL-2.0 / LGPL-3.0+ files (GPL-3.0 parts)",
-          "reuse": "sidecar"
+          "license": "MPL-2.0 / LGPL-3.0+ files; GPL-3.0 material also present",
+          "reuse": "Sidecar/UNO integration; selective code reuse only after component-level license review."
         },
         {
           "name": "ONLYOFFICE",
@@ -20,7 +20,7 @@
           "path": "projects/office/onlyoffice",
           "role": "Documents, spreadsheets, presentations, forms and collaborative editing.",
           "license": "AGPL-3.0",
-          "reuse": "service"
+          "reuse": "Service/API integration; review AGPL obligations before hosting, embedding or distribution."
         },
         {
           "name": "Grist",
@@ -28,7 +28,7 @@
           "path": "projects/office/grist",
           "role": "Spreadsheets, relational data and reporting.",
           "license": "Apache-2.0",
-          "reuse": "service"
+          "reuse": "Service/API first; selectively reuse suitable modules with copyright and NOTICE files."
         },
         {
           "name": "Nextcloud",
@@ -36,7 +36,7 @@
           "path": "projects/shared-infrastructure/nextcloud",
           "role": "Files, calendars, contacts, email and collaboration.",
           "license": "AGPL-3.0",
-          "reuse": "service"
+          "reuse": "Shared service/API integration; review deployment and AGPL network-use obligations."
         },
         {
           "name": "draw.io",
@@ -44,7 +44,7 @@
           "path": "projects/office/drawio",
           "role": "Diagrams, flowcharts and process maps.",
           "license": "Apache-2.0",
-          "reuse": "reuse"
+          "reuse": "Embedded pinned submodule webapp; preserve license and bundled dependency notices."
         }
       ]
     },
@@ -58,15 +58,15 @@
           "path": "projects/code/vscode",
           "role": "Code editing, extensions, debugging and project exploration.",
           "license": "MIT",
-          "reuse": "library"
+          "reuse": "Monaco is already reused; review each additional VS Code module and its dependencies before copying."
         },
         {
           "name": "Eclipse Theia",
           "repo": "eclipse-theia/theia",
           "path": "projects/code/theia",
           "role": "A customizable IDE platform.",
-          "license": "EPL-2.0 OR GPL-2.0",
-          "reuse": "replace-or-sidecar"
+          "license": "EPL-2.0 / GPL-2.0",
+          "reuse": "Optional IDE platform or selective EPL-covered reuse after choosing and reviewing applicable terms."
         },
         {
           "name": "IntelliJ IDEA Community",
@@ -74,7 +74,7 @@
           "path": "projects/code/intellij-community",
           "role": "Language IDEs and software development.",
           "license": "Apache-2.0",
-          "reuse": "sidecar"
+          "reuse": "Optional IDE integration; selected libraries may be reused with required notices."
         },
         {
           "name": ".NET SDK",
@@ -82,7 +82,7 @@
           "path": "projects/code/dotnet-sdk",
           "role": "C#, .NET builds and project workflows.",
           "license": "MIT",
-          "reuse": "engine"
+          "reuse": "CLI/build engine; selected SDK modules may be reused with required notices."
         },
         {
           "name": "Gitea",
@@ -90,7 +90,7 @@
           "path": "projects/code/gitea",
           "role": "Git repositories, issues and code review.",
           "license": "MIT",
-          "reuse": "service"
+          "reuse": "Service/API integration; selected modules may be reused with required notices."
         }
       ]
     },
@@ -104,7 +104,7 @@
           "path": "projects/design/gimp",
           "role": "Photo editing and raster graphics.",
           "license": "GPL-3.0-or-later",
-          "reuse": "sidecar"
+          "reuse": "Optional sidecar; review GPL obligations before copying, bundling or distribution."
         },
         {
           "name": "Krita",
@@ -112,7 +112,7 @@
           "path": "projects/design/krita",
           "role": "Digital painting, illustration and animation.",
           "license": "GPL-3.0-or-later",
-          "reuse": "sidecar"
+          "reuse": "Optional sidecar; review GPL obligations before copying, bundling or distribution."
         },
         {
           "name": "Inkscape",
@@ -120,7 +120,7 @@
           "path": "projects/design/inkscape",
           "role": "Vector illustration, SVG and typography.",
           "license": "GPL-3.0-or-later",
-          "reuse": "sidecar"
+          "reuse": "Optional sidecar; review GPL obligations; source availability at the current pin is limited."
         },
         {
           "name": "Scribus",
@@ -128,7 +128,7 @@
           "path": "projects/design/scribus",
           "role": "Page layout, publishing and print design.",
           "license": "GPL-2.0-or-later",
-          "reuse": "sidecar"
+          "reuse": "Optional sidecar; review GPL obligations before copying, bundling or distribution."
         },
         {
           "name": "Penpot",
@@ -136,7 +136,7 @@
           "path": "projects/design/penpot",
           "role": "Interface design, components and prototyping.",
           "license": "MPL-2.0",
-          "reuse": "service"
+          "reuse": "Service/API first; selective file-level reuse with MPL notices and source obligations."
         },
         {
           "name": "Sculta",
@@ -144,7 +144,7 @@
           "path": "projects/design/sculta",
           "role": "Headless 3D polyhedral modelling, studio rendering and CAD exchange.",
           "license": "GPL-3.0-or-later",
-          "reuse": "engine"
+          "reuse": "Separate CLI process; review distribution and modification obligations before bundling or extending."
         }
       ]
     },
@@ -158,7 +158,7 @@
           "path": "projects/architecture-drawing/librecad",
           "role": "2D CAD drafting and technical drawings.",
           "license": "GPL-2.0",
-          "reuse": "sidecar"
+          "reuse": "Optional CAD sidecar; review GPL obligations before copying, bundling or distribution."
         },
         {
           "name": "FreeCAD",
@@ -166,15 +166,15 @@
           "path": "projects/architecture-drawing/freecad",
           "role": "Parametric 3D modelling and engineering.",
           "license": "LGPL-2.1-or-later",
-          "reuse": "sidecar"
+          "reuse": "Optional CAD sidecar or reviewed library integration under LGPL conditions."
         },
         {
           "name": "IfcOpenShell",
           "repo": "IfcOpenShell/IfcOpenShell",
           "path": "projects/architecture-drawing/ifcopenshell",
           "role": "BIM, IFC authoring, model processing and coordination.",
-          "license": "LGPL-3.0 core / GPL-3.0 parts",
-          "reuse": "library"
+          "license": "LGPL-3.0 core; GPL-3.0 components also present",
+          "reuse": "Use eligible Python/library components; identify and exclude GPL-only modules unless their terms are met."
         },
         {
           "name": "Dynamo",
@@ -182,7 +182,7 @@
           "path": "projects/architecture-drawing/dynamo",
           "role": "Visual programming and computational design.",
           "license": "Apache-2.0",
-          "reuse": "replace-or-sidecar"
+          "reuse": "Optional engine/sidecar; selected modules may be reused with required notices."
         },
         {
           "name": "rhino3dm",
@@ -190,7 +190,7 @@
           "path": "projects/architecture-drawing/rhino3dm",
           "role": "3DM file reading, writing and exchange.",
           "license": "MIT",
-          "reuse": "library"
+          "reuse": "Current Python library integration; selected modules may be reused with required notices."
         }
       ]
     },
@@ -204,7 +204,7 @@
           "path": "projects/research/zotero",
           "role": "References, citations, research libraries and annotations.",
           "license": "AGPL-3.0",
-          "reuse": "sidecar"
+          "reuse": "Optional sidecar/API integration; review hosting, embedding and distribution obligations."
         },
         {
           "name": "JabRef",
@@ -212,7 +212,7 @@
           "path": "projects/research/jabref",
           "role": "Bibliography and reference management.",
           "license": "MIT",
-          "reuse": "reuse-or-sidecar"
+          "reuse": "Optional sidecar; selected Java/library components may be reused with required notices."
         },
         {
           "name": "PDF.js",
@@ -220,7 +220,7 @@
           "path": "projects/research/pdfjs",
           "role": "PDF viewing, rendering and navigation.",
           "license": "Apache-2.0",
-          "reuse": "library"
+          "reuse": "Existing pdfjs-dist rendering integration; preserve Apache and dependency notices."
         },
         {
           "name": "Hypothesis",
@@ -228,7 +228,7 @@
           "path": "projects/research/hypothesis",
           "role": "PDF and web annotations, highlights and comments.",
           "license": "BSD-2-Clause",
-          "reuse": "reuse"
+          "reuse": "Selected annotation/anchoring components may be reused after dependency and notice review."
         },
         {
           "name": "Quarto",
@@ -236,7 +236,7 @@
           "path": "projects/research/quarto",
           "role": "Academic writing, scientific publishing and reproducible research.",
           "license": "MIT",
-          "reuse": "engine"
+          "reuse": "CLI rendering engine; selected modules/templates may be reused with required notices."
         }
       ]
     },
@@ -250,7 +250,7 @@
           "path": "projects/clinical/openemr",
           "role": "Electronic health records and clinical workflows.",
           "license": "GPL-3.0",
-          "reuse": "service"
+          "reuse": "Optional service integration; review GPL obligations for the actual deployment and distribution model."
         },
         {
           "name": "OpenMRS",
@@ -258,7 +258,7 @@
           "path": "projects/clinical/openmrs-core",
           "role": "Modular medical records and clinical information management.",
           "license": "MPL-2.0",
-          "reuse": "service"
+          "reuse": "Service/API integration; selective file-level reuse with MPL obligations."
         },
         {
           "name": "Synthea",
@@ -266,7 +266,7 @@
           "path": "projects/clinical/synthea",
           "role": "Synthetic patient data and medical histories.",
           "license": "Apache-2.0",
-          "reuse": "engine"
+          "reuse": "Existing local jar/engine integration; preserve Apache and third-party notices."
         },
         {
           "name": "OpenELIS Global",
@@ -274,7 +274,7 @@
           "path": "projects/clinical/openelis-global",
           "role": "Laboratory information management.",
           "license": "MPL-2.0",
-          "reuse": "service"
+          "reuse": "Service/API integration; selective file-level reuse with MPL obligations."
         },
         {
           "name": "Orthanc (GitHub mirror)",
@@ -282,7 +282,7 @@
           "path": "projects/clinical/orthanc",
           "role": "Medical imaging server and DICOM management; GitHub mirror of the official Mercurial repository.",
           "license": "GPL-3.0",
-          "reuse": "service"
+          "reuse": "Optional imaging service/sidecar; review GPL obligations before distribution or code integration."
         }
       ]
     },
@@ -296,7 +296,7 @@
           "path": "projects/shared-infrastructure/nextcloud",
           "role": "File management, synchronization and collaboration; shared with Office.",
           "license": "AGPL-3.0",
-          "reuse": "service"
+          "reuse": "Shared service/API integration; review deployment and AGPL network-use obligations."
         },
         {
           "name": "Keycloak",
@@ -304,7 +304,7 @@
           "path": "projects/shared-infrastructure/keycloak",
           "role": "Authentication, accounts, roles and permissions.",
           "license": "Apache-2.0",
-          "reuse": "service"
+          "reuse": "Identity service/API integration; selected libraries may be reused with required notices."
         },
         {
           "name": "Syncthing",
@@ -312,7 +312,7 @@
           "path": "projects/shared-infrastructure/syncthing",
           "role": "Local and device-to-device synchronization.",
           "license": "MPL-2.0",
-          "reuse": "service-or-engine"
+          "reuse": "Optional service/sidecar; selected files may be reused with file-level obligations."
         },
         {
           "name": "Node-RED",
@@ -320,7 +320,7 @@
           "path": "projects/shared-infrastructure/node-red",
           "role": "Workflow automation and integrations.",
           "license": "Apache-2.0",
-          "reuse": "service-or-engine"
+          "reuse": "Service/sidecar integration; selected modules may be reused with required notices."
         },
         {
           "name": "Restic",
@@ -328,7 +328,7 @@
           "path": "projects/shared-infrastructure/restic",
           "role": "Backup and recovery.",
           "license": "BSD-2-Clause",
-          "reuse": "engine"
+          "reuse": "CLI backup engine; selected modules may be reused with required notices."
         }
       ]
     }

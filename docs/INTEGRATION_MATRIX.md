@@ -26,6 +26,7 @@ Status words used below:
 | ONLYOFFICE DocumentServer (`ONLYOFFICE/DocumentServer`) | `9d8ece172a23` | AGPL-3.0 with additional attribution and trademark terms in the upstream `LICENSE` | Node.js + C++ document server, Docker in practice | Service | Address field and HTTP check in Shared Infrastructure only; service is offline here | No source or editor is embedded. A future hosted or modified service must meet AGPL network-source obligations and preserve the upstream additional terms. |
 | Grist (`gristlabs/grist-core`) | `a07c162b468e` | Apache-2.0 | Node.js / TypeScript + Python, SQLite | Service | Address field and HTTP check; relational sheets noted in Office | Forms, relational reporting and database workflows are planned connectors. |
 | Nextcloud (`nextcloud/server`) | `a8eaa3f0bf27` | AGPL-3.0 | PHP + database | Service | Address field and HTTP check; shared with Shared Infrastructure | Files, mail, calendar and contacts sync are planned WebDAV/CalDAV connectors. |
+| HI Folio DOCX/ODT adapters (`docx`, `mammoth`, `jszip`) | npm 9.19.0 / 1.13.1 / 3.10.2 | MIT / BSD-2-Clause / MIT option | TypeScript libraries | HI-owned adapters over separate libraries | **Integrated (browser workflow verified).** Folio creates/imports, edits, saves, reopens and exports DOCX/ODT using the HI workspace file API. | Native Tauri storage and OS dialogs are wired but not driven end to end. Complex page layout, embedded media, comments and tracked changes may not round-trip. No ONLYOFFICE or LibreOffice source is copied. |
 | draw.io (`jgraph/drawio`) | `1c1cfd357f2c` | Apache-2.0 | JavaScript web app (prebuilt webapp present in submodule) | Native embedded component | **Integrated.** Rust static server (`tiny_http`) serves the pinned webapp from the submodule; Office Diagrams embeds it with the draw.io embed protocol and autosaves `.drawio` files into the workspace. | Embed mode uses the upstream minimal chrome. Offline use works; no account or cloud is used. |
 
 ## 2. Code
@@ -109,16 +110,22 @@ Status words used below:
 
 ### Licensing obligations
 
-- GPL/LGPL/AGPL projects remain separate sidecars or services in this
-  increment; HI does not redistribute their code in the app bundle. If HI
-  later bundles any of them, their source offer and notice obligations apply.
+- GPL/AGPL projects currently remain external applications, services or a
+  separate CLI process. That architecture does not by itself settle whether a
+  particular integration forms a covered combined work or what source and
+  network obligations apply. Review the exact code relationship, packaging,
+  modifications, distribution and deployment model before shipping or hosting.
+- LGPL components need a separate review of the exact version, linking,
+  replacement/relinking, modification and source obligations. IfcOpenShell's
+  core is recorded as LGPL-3.0; other components in its repository may be GPL-3.0.
 - IfcOpenShell (LGPL) and rhino3dm (MIT) are used through Python packages
   installed by the user. HI's own code does not link them statically.
 - draw.io is served from the pinned submodule, not copied into `app/dist`.
   The webapp remains under Apache-2.0 with its own notices in the submodule.
 - `THIRD_PARTY_NOTICES.md` records reused app dependencies, versions, licenses
-  and their HI use. Keep the required upstream notices with any shipped
-  dependencies and re-check the file when versions change.
+  and their HI use. It is an initial register, not a complete transitive
+  installer audit. Keep upstream notices with shipped dependencies and audit
+  npm, Cargo, Python and bundled assets before release.
 
 ### Platform, offline and security notes
 

@@ -10,8 +10,21 @@
 - This handoff file is committed separately after that commit.
 - Remote: `origin` → `https://github.com/ernestkibz/HI`. Feature branch is
   pushed to `origin/feature/unified-workspaces`; `main` is unchanged.
-- Submodule pins are untouched. All 34 unique upstream repositories remain
-  Git submodules at their recorded commits.
+- Existing upstream pins are retained; this increment adds Sculta under
+  `projects/design/sculta`. The current catalog records 35 unique upstream
+  repositories across 36 workspace entries.
+
+## Strategy update
+
+The branch follows **COMBINE → REFACTOR → IMPROVE → UNIFY**: integrate suitable
+existing capabilities, adapt them behind HI-owned interfaces, improve connected
+workflows, and present them through the HI product. The license ledger and
+project strategy live in `docs/STRATEGY.md`, `ecosystem.json` and
+`docs/INTEGRATION_MATRIX.md`. `THIRD_PARTY_NOTICES.md` is an initial notice
+register, not a completed transitive dependency audit for a redistributable
+installer. Separate processes and services are not automatic legal safe
+harbours; review exact code, packages, distribution and network-use models.
+No AI functionality is in scope.
 
 ## Office workspace increment (2026-12-24)
 
@@ -59,7 +72,7 @@ workspace catalog (`workspace.txt`, `ecosystem.json`), `HI.code-workspace`,
 
 | Workspace | Delivered now |
 | --- | --- |
-| Office | Documents (Markdown/text editor with split preview, save, history), Sheets (CSV grid, formula bar, evaluated SUM/AVERAGE/MIN/MAX/COUNT/ROUND), PDF (PDF.js page/jump/zoom), Diagrams (draw.io embedded editor served from the pinned submodule, autosave to `.drawio`), file creation/rename/delete/import/export. |
+| Office | Documents (Markdown/text plus DOCX/ODT Folio editing; DOCX/ODT browser workflow verified and native workflow still partial), Sheets (CSV grid and formulas), PDF (PDF.js page/jump/zoom), Diagrams (draw.io embedded editor with autosave), file creation/rename/delete/import/export. |
 | Code | Folder picker (defaults to HI repo in desktop), project tree, Monaco tabs with syntax highlighting and TS/JSON/CSS/HTML language services, dirty tracking, `Ctrl+S` save, terminal (`run_command`), Source control panel (branch, changes, commits via real git). `.NET SDK` and Gitea engine detection. |
 | Design | Asset library from the workspace (raster + SVG), image preview with dimensions/size, dominant-colour palette from raster images (click to copy hex), export asset, handoff to GIMP/Krita (raster) or Inkscape (SVG) when installed. |
 | Architecture Drawing | Lists `.ifc`, `.3dm`, `.dxf` review files; runs `app/engines/inspect_model.py` with real IfcOpenShell/rhino3dm and a built-in DXF group-code reader; shows schema, units, storeys, spaces, layers, named objects and entity counts; handoff to FreeCAD/LibreCAD when detected. Includes a clear note that editing stays in the upstream app. |
@@ -171,17 +184,19 @@ machine, which is why the engine panel showed 6/21.
 
 ## Next steps (priority order)
 
-1. Push this branch (done with handoff commit) and open a pull request to
-   `main`; review `docs/INTEGRATION_MATRIX.md` with the team.
-2. Run `cd app && npm run tauri build` on Windows and Linux/macOS to produce
-   installers; add combined third-party notices (Monaco MIT, PDF.js Apache-2.0,
-   draw.io Apache-2.0) and verify icons/signing.
+1. The feature branch is pushed; review `docs/INTEGRATION_MATRIX.md` and open a
+   pull request to `main` when the branch is ready for review.
+2. Complete the transitive npm, Cargo, Python and bundled-asset license audit,
+   include all applicable notices in installer materials, and run
+   `cd app && npm run tauri build` on supported platforms.
 3. Manually test native import/export dialogs and sidecar handoff on a machine
    with installed apps; test Research PDF annotations in the desktop app.
 4. Decide where engine prerequisites are documented in-app (an onboarding
    check could link to `pip install` and `gradlew shadowJar` steps).
-5. Add real service connectors in priority order: ONLYOFFICE/Grist/Nextcloud
-   in Office, Gitea repository view in Code, Quarto render flow in Research.
+5. Connect the existing SheetJS adapter to Folio Sheets and verify native
+   CSV/XLSX/ODS editing and round trips. Then add service connectors in
+   priority order: ONLYOFFICE/Grist/Nextcloud in Office, Gitea repository view
+   in Code, Quarto render flow in Research.
 6. Re-pin or replace the Inkscape submodule with a full-source commit; review
    LibreOffice/AGPL project distribution policy before any bundling.
 7. Lazy-load workspaces and Monaco workers to cut startup time and bundle size.

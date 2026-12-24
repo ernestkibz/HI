@@ -16,20 +16,21 @@ workflows.
 
 The strategy is **COMBINE → REFACTOR → IMPROVE → UNIFY**, recorded in
 [`STRATEGY.md`](STRATEGY.md). HI reuses existing upstream source code, modules,
-engines and libraries where their licenses permit. Copyleft code stays at a
-process, library or service boundary and is never copied or linked into HI's
-proprietary core. Original HI work is the seven Folio interfaces, navigation,
-shared backend, integration layer and workflow improvements. Upstream
-branding stays out of the normal user interface; copyright, license and
-attribution notices are kept in [`../THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
-No AI features are active.
+engines and libraries only when their exact licenses and dependencies permit.
+Original HI work is the Folio interfaces, navigation, shared backend,
+integration layer and workflow improvements. A process or service boundary can
+be useful, but it does not by itself settle copyleft obligations; review the
+actual code relationship, packaging and deployment model. Upstream branding
+stays out of ordinary navigation, while required notices remain in
+[`../THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md). No AI features are
+active.
 
 ## Decision summary
 
 | Decision | Choice | Reason |
 | --- | --- | --- |
 | Desktop shell | Tauri 2 + React 18 + TypeScript + Vite | The requested stack; small native footprint; Rust backend for local engines and files. |
-| Upstream source handling | Keep Git submodules; reuse permissive code with notices; copyleft at a process/service boundary; copied files only in `app/src/vendor/<repo>/` | Follows the combine-and-reuse strategy while respecting licenses and upstream history. |
+| Upstream source handling | Keep full projects as pinned submodules; selectively reuse components after license and dependency review | Preserves upstream history while allowing focused reuse. Process or service boundaries do not automatically resolve copyleft obligations. |
 | Heavy upstream apps (LibreOffice, GIMP, FreeCAD, Zotero, OpenEMR, …) | Sidecar handoff or service connection, not reimplementation | They are full desktop/server applications. HI detects them, states their status, and sends workspace files where safe. |
 | Upstream engines that are libraries or embeddable | Integrated directly | draw.io webapp (embedded with its embed protocol), PDF.js, Monaco, IfcOpenShell, rhino3dm, Synthea, BibTeX parsing, citation formatting. Reuse more permissive modules before writing a replacement. |
 | Storage | Per-workspace folder in the OS app-data directory | Keeps user work separate from upstream source code. |

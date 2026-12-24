@@ -8,6 +8,12 @@ plans to reuse first. It is updated whenever a reused component is added.
 
 The full per-project decision table is in [`docs/STRATEGY.md`](docs/STRATEGY.md).
 
+This register is not a complete installer notice bundle. Before distributing
+an app or service, audit the exact npm, Cargo, Python and bundled upstream
+dependency trees and review the applicable licenses against the actual
+modification, linking, packaging, distribution and network-use model. A
+separate process or service is not, on its own, proof of license compatibility.
+
 ## Copyleft boundary
 
 GPL, AGPL and LGPL projects are not copied into HI's code. They run as

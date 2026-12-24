@@ -1,23 +1,18 @@
 # HI — Unified Professional Workspace
 
-HI brings the open-source projects from `ecosystem.json` into one multi-root
-workspace, grouped by capability, and adds a unified Tauri + React desktop
-application that turns their engines into seven connected professional
-environments. Each upstream project is tracked as a Git submodule, so the HI
-repository records the exact upstream commit while the project keeps its own
-history and license.
-
-The development strategy is **COMBINE → REFACTOR → IMPROVE → UNIFY**: reuse
-existing upstream code, modules and engines where licenses permit, replace
-upstream interfaces with the HI Folio interface, add HI-owned orchestration,
-and replace selectively only where reuse is unsuitable or not allowed. See
-[`docs/STRATEGY.md`](docs/STRATEGY.md) and
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+HI combines suitable open-source applications, libraries, components and
+engines into seven connected professional workspaces, presented through one
+Tauri + React desktop product. Development follows **COMBINE → REFACTOR →
+IMPROVE → UNIFY**: reuse and adapt existing capabilities where technically
+suitable and legally permitted, then build HI-owned interfaces, integration,
+shared services and workflows around them. Each full upstream project remains
+tracked at a pinned commit where appropriate, preserving its own history and
+license.
 
 The catalog contains 36 workspace entries across seven groups and 35 unique
 repositories. Nextcloud appears in both Office and Shared Infrastructure and is
 checked out once at `projects/shared-infrastructure/nextcloud`. Sculta
-(`wrong-nebula/sculta`) was added separately as a submodule under
+(`wrong-nebula/sculta`) is tracked as a Design submodule at
 `projects/design/sculta`.
 
 ## The HI desktop app
@@ -29,9 +24,9 @@ directory (on Windows:
 
 | Workspace | What HI provides now | Upstream engines |
 | --- | --- | --- |
-| Office | Documents (Markdown/text plus DOCX/ODT create, import, edit and export; advanced layout may change), Sheets (CSV formulas), PDF reader, draw.io diagrams | DOCX/ODT conversion libraries; draw.io webapp, PDF.js; connected service checks |
+| Office | Documents (Markdown/text plus DOCX/ODT creation, import, Folio editing, save, reopen and export; verified in browser preview), Sheets (CSV with formula bar and evaluated formulas), PDF reader, draw.io diagrams with autosave | DOCX/ODT adapters use docx, Mammoth and JSZip; native Tauri file workflow still needs end-to-end verification; draw.io webapp (embedded), PDF.js; ONLYOFFICE/Grist/Nextcloud service checks |
 | Code | Project explorer, Monaco editor tabs with Ctrl+S save, integrated terminal, Git status/history | Monaco (VS Code editor component); .NET SDK/Gitea detection |
-| Design | Asset library, image/SVG preview, dominant-colour palette, export, 3D studio (Sculta-Pipe scripts build GLB and PNG render into the workspace), handoff to installed creative suites | GIMP/Krita/Inkscape sidecars when installed; Sculta CLI built from its pinned submodule |
+| Design | Asset library, image/SVG preview, dominant-colour palette, export, Sculta 3D studio, handoff to installed creative suites | Sculta CLI; GIMP/Krita/Inkscape sidecars when installed |
 | Architecture Drawing | IFC/3DM/DXF model review: schema, units, storeys, spaces, layers, element counts | IfcOpenShell and rhino3dm via Python; LibreCAD/FreeCAD handoff |
 | Research | BibTeX reference library with APA/Vancouver/in-text citations, PDF reader with page-pinned annotations, Markdown writing with citation insert and HTML export | PDF.js; Quarto CLI when installed |
 | Clinical | Synthetic patient training environment: Synthea generation, patient charts (encounters, diagnoses, medications, allergies, observations, procedures), clinical notes, audit trail | Synthea jar (built from the pinned submodule); training-notice gate |
@@ -42,15 +37,15 @@ Evening and Night themes, a workspace rail, global command palette (`Ctrl+K`),
 contextual help (`F1`), notifications, file import/export, full-text file
 search, and saved-version history with restore (`.history` per workspace file).
 
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the integration
-architecture and command reference,
-[`docs/INTEGRATION_MATRIX.md`](docs/INTEGRATION_MATRIX.md) for the full
-capability/compatibility matrix of all 35 projects with pinned commits,
-licenses, integration approach and current limits, and
-[`docs/inventory/README.md`](docs/inventory/README.md) for the
-feature-by-feature functional inventory that drives the rebuild. Current
-status and verified results are in [`docs/COMPLETION_MATRIX.md`](docs/COMPLETION_MATRIX.md)
-and [`HANDOFF.md`](HANDOFF.md).
+See [`docs/STRATEGY.md`](docs/STRATEGY.md) for the reuse policy and
+project-by-project integration direction,
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the desktop architecture,
+and [`docs/INTEGRATION_MATRIX.md`](docs/INTEGRATION_MATRIX.md) for pinned
+commits, licenses, integration status and current limits. Initial attribution
+records are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Current
+verification and next steps are in [`HANDOFF.md`](HANDOFF.md). Functional
+coverage is tracked in [`docs/COMPLETION_MATRIX.md`](docs/COMPLETION_MATRIX.md),
+with the feature inventories under [`docs/inventory/`](docs/inventory/).
 
 ### Run the app
 
@@ -90,7 +85,7 @@ python -m pip install ifcopenshell rhino3dm
 cd projects/clinical/synthea
 ./gradlew shadowJar    # creates build/libs/synthea-with-dependencies.jar
 
-# 3D modelling in Design (Rust 1.82+; or put sculta on PATH / set HI_SCULTA_BIN)
+# 3D studio in Design (Rust toolchain required)
 cd projects/design/sculta
 cargo build --release -p sculta-cli
 ```
@@ -144,17 +139,19 @@ upstream revisions.
 
 ## Upstream projects and licensing
 
-Most upstream projects are stored as submodule references, not copies of
-source files. Each project remains under its upstream repository and license.
-HI reuses permissive code (MIT, Apache-2.0, BSD) with full attribution, uses
-MPL/LGPL projects at a file, library or process boundary, and never copies or
-links GPL/AGPL code into HI's codebase. Copied source, when used, lives only
-in `app/src/vendor/<repo>/` with its license. Check the current license and
-dependency terms for a project before redistributing or deploying it. The HI
-app embeds or connects to upstream engines as described in
-[`docs/INTEGRATION_MATRIX.md`](docs/INTEGRATION_MATRIX.md); heavy upstream
-applications remain separate sidecars or services and are not redistributed in
-the HI frontend bundle. draw.io is served at runtime from its pinned submodule.
-Attribution and obligations are listed in
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md); the per-project reuse
-decision is in [`docs/STRATEGY.md`](docs/STRATEGY.md).
+HI keeps full upstream projects as submodules where that is the best
+integration method, but selective reuse of source code, libraries, assets and
+components is also part of the strategy. Reuse is governed by the exact
+component license, pinned revision, dependencies and intended distribution or
+deployment model. Preserve required copyright, license, NOTICE and source
+availability obligations; do not present third-party code as HI-owned.
+
+Permissively licensed components may be reused when their conditions are met.
+MPL and LGPL components require their applicable file/library obligations to
+be followed. GPL/AGPL integration requires review of the specific combined
+work, packaging and network-use model; a sidecar or service boundary is not an
+automatic exemption. Where obligations do not fit the intended release, keep
+the component optional, obtain appropriate permission or replace that specific
+component. See [`docs/STRATEGY.md`](docs/STRATEGY.md),
+[`docs/INTEGRATION_MATRIX.md`](docs/INTEGRATION_MATRIX.md) and
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

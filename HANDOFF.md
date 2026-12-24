@@ -13,6 +13,31 @@
 - Submodule pins are untouched. All 34 unique upstream repositories remain
   Git submodules at their recorded commits.
 
+## Office workspace increment (2026-12-24)
+
+- Branch: `feature/unified-workspaces`.
+- Office and workspace integration commit: `a0cca77` — `Integrate HI workspaces and Folio office documents`.
+- The catalog now records 35 unique upstream repositories across 36 workspace entries; Nextcloud is shared by Office and Shared Infrastructure, and Sculta is a separate Design submodule.
+- Folio Documents now creates, imports, edits, saves, reopens and exports DOCX and ODT files through HI's workspace file backend. The document editor remains in HI's Folio interface; upstream office branding is not shown in normal Office navigation.
+- DOCX import uses Mammoth (`mwilliamson/mammoth.js`, BSD-2-Clause), DOCX export uses `docx` (`dolanmiu/docx`, MIT), and ODT package import/export uses JSZip (`Stuk/jszip`, MIT option). These are library integrations, not copied ONLYOFFICE or LibreOffice source. Required package notices are included under `app/public/licenses/` and listed in `THIRD_PARTY_NOTICES.md`.
+- The editor round-trips supported text, headings, lists, basic inline formatting and existing tables. Complex page layout, images, embedded objects, comments and tracked changes can change or be lost. New table creation is not available yet.
+
+### Office workflow verification
+
+| Check | Result |
+| --- | --- |
+| Browser preview: create DOCX, edit, save, reopen | Passed; entered content was present after reopening. |
+| Browser preview: export DOCX, import it, reopen | Passed; imported content was present. |
+| Browser preview: create ODT, edit, save, reopen, export, import | Passed; content survived the full workflow. |
+| Markdown regression: create, edit, save and reopen | Passed; the saved text matched. |
+| Folio navigation | Passed; Office exposes generic Connected services and keeps the document workflow in HI's UI. |
+| `npm run build` | Passed; TypeScript check and Vite production build completed. |
+| `cargo check --manifest-path app/src-tauri/Cargo.toml` | Passed. |
+| `cargo test --manifest-path app/src-tauri/Cargo.toml` | Passed; the Rust crates currently contain zero tests. |
+| Native Tauri DOCX/ODT file storage and OS import/export dialogs | Not driven end to end. Browser preview uses localStorage, so native storage/dialog behavior remains partial until exercised in the desktop app. |
+
+Recommended next increment: connect the existing SheetJS workbook adapter to Folio Sheets, then verify editing, saving, reopening and CSV/XLSX/ODS import/export against the native workspace backend.
+
 ## Starting state and what was built
 
 The repository had no HI application code before this increment — only the

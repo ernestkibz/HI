@@ -1,84 +1,110 @@
 # HI Third-Party Notices
 
-**Status:** Dependency notice register. **Owner:** HI lead engineering agent. **Scope:** Third-party general-purpose libraries and optional user tools; reference repositories are study material only and are not runtime dependencies (see `docs/ORIGINALITY_DEPENDENCY_AUDIT.md`).
+**Status:** Dependency notice register for the specification baseline.
+**Owner:** HI lead engineering agent.
+**Scope:** Actual dependencies present in the current prototype, recorded separately from target dependency candidates, plus the independent dependency admission policy.
+**Governing policy:** [`docs/LICENSING_AND_REUSE_PLAN.md`](docs/LICENSING_AND_REUSE_PLAN.md), [`docs/STRATEGY.md`](docs/STRATEGY.md), `requirements.md` Requirement 3 and Requirement 38, and [`docs/ORIGINALITY_DEPENDENCY_AUDIT.md`](docs/ORIGINALITY_DEPENDENCY_AUDIT.md).
 
-This file records the attribution and license obligations of third-party
-libraries and components used by HI. It is updated whenever a dependency is
-added or removed. The current prototype still includes prohibited
-reference-project dependencies (`pdfjs-dist`, `monaco-editor`, `ifcopenshell`,
-`rhino3dm`, draw.io webapp, Synthea jar, Sculta output) that are scheduled for
-removal under Sprint S0; this register does not approve them.
+**Compliance statement:** The current prototype is **not compliant** with the independent-engineering specification. It still contains prohibited reference-project libraries, an embedded upstream web application, and user-installed reference engines. These entries are preserved here only for notice accuracy and are scheduled for removal under Sprint S0 of [`docs/SPRINT_ROADMAP.md`](docs/SPRINT_ROADMAP.md). This register does not approve them.
 
-The governing policy is in [`docs/LICENSING_AND_REUSE_PLAN.md`](docs/LICENSING_AND_REUSE_PLAN.md) and [`docs/STRATEGY.md`](docs/STRATEGY.md).
+## 1. Independent dependency admission policy
 
-This register is not a complete installer notice bundle. Before distributing
-an app or service, audit the exact npm, Cargo, Python and bundled upstream
-dependency trees and review the applicable licenses against the actual
-modification, linking, packaging, distribution and network-use model. A
-separate process or service is not, on its own, proof of license compatibility.
+A third-party dependency is admitted only when all of these are true:
 
-## Copyleft boundary
+1. It does not originate from, is not published from, and is not derived from any of the 35 reference repositories in `projects/`.
+2. Its license permits the planned Windows distribution model; GPL and AGPL libraries or engines are not linked, bundled, or embedded.
+3. It performs a contained, non-domain operation (for example DEFLATE compression, cryptography, font metrics, image codec, math typesetting, Markdown parsing, WebGL primitives, SQLite storage). It does not deliver an HI professional capability assigned to HI by Requirement 3.
+4. Its exact version is pinned, and its source URL, license, usage context, transitive dependency tree, and vulnerability status are recorded before adoption.
+5. It is added to this register and to `docs/ORIGINALITY_DEPENDENCY_AUDIT.md` before it enters a release build.
+6. The build gate fails when a declared dependency is missing from this register, when a prohibited reference-project dependency is detected, or when a license is not approved (REQ 38.8).
 
-GPL, AGPL and LGPL projects are not copied into HI's code. They run as
-separate applications, CLI processes, Python packages or user-run services:
+Only non-reference general-purpose dependencies may be considered. Reference repositories are study material only. A package maintained by, published from, or derived from a reference repository is prohibited even when its license is permissive.
 
-| Project | License | How HI uses it |
-| --- | --- | --- |
-| LibreOffice | MPL-2.0 / LGPL-3.0+ files; GPL-3.0 parts | Optional sidecar detection; it is not installed here. No code is copied. |
-| ONLYOFFICE DocumentServer | AGPL-3.0 plus additional terms in its upstream `LICENSE` | HI does not copy or embed this source. Current use is a service address and HTTP check only; preserve attribution, modification notices and trademark restrictions if a future integration distributes or modifies it. |
-| Nextcloud | AGPL-3.0 | User-run service; address and HTTP check only. |
-| GIMP | GPL-3.0+ | Installed sidecar; HI passes a workspace file path. |
-| Krita | GPL-3.0+ | Installed sidecar; HI passes a workspace file path. |
-| Inkscape | GPL-3.0+ | Installed sidecar; HI passes a workspace file path. |
-| Scribus | GPL-2.0+ | Detected sidecar. |
-| Sculta | GPL-3.0+ | Separate CLI process built from the pinned submodule (`sculta eval ...`). |
-| LibreCAD | GPL-2.0 | Installed sidecar. |
-| FreeCAD | LGPL-2.1+ | Installed sidecar. |
-| IfcOpenShell / Bonsai | LGPL-3.0 core; GPL-3.0 parts | Python package installed by the user; HI calls it in a child process. |
-| Zotero | AGPL-3.0 | Detected sidecar; not embedded. |
-| OpenEMR | GPL-3.0 | User-run service (planned); not copied. |
-| Orthanc | GPL-3.0 | User-run service; address and HTTP check only. |
+## 2. Legacy non-compliant prototype dependencies
 
-## Reused libraries and engines
+These are the actual dependencies found in the checked-in prototype manifests and lockfiles (`app/package.json`, `app/package-lock.json`, `app/src-tauri/Cargo.toml`, `app/src-tauri/Cargo.lock`, and `app/engines/*.py`). There is no Python `requirements.txt`, `pyproject.toml`, or lockfile; Python engine imports are recorded from source inspection. They are **not approved target dependencies**.
 
-| Component | Upstream project | Version / pin | License | Use in HI |
+### 2.1 Legacy npm packages (declared in `app/package.json`; lockfile `app/package-lock.json`)
+
+| Package | Declared version | License | Prototype use | Status |
 | --- | --- | --- | --- | --- |
-| Monaco Editor | VS Code (`microsoft/vscode`) | npm `monaco-editor` 0.58.0 | MIT | Code workspace editor and diff view. Copyright (c) Microsoft Corporation. |
-| PDF.js | `mozilla/pdf.js` | npm `pdfjs-dist` 6.5.438 | Apache-2.0 | PDF rendering in Office and Research. |
-| draw.io webapp | `jgraph/drawio` | pinned submodule `1c1cfd357f2c` | Apache-2.0 | Served at runtime from the pinned submodule; not copied into `app/dist`. |
-| pdf-lib | `Hopding/pdf-lib` | npm `pdf-lib` 1.17.1 | MIT | PDF annotation export helper. |
-| docx | `dolanmiu/docx` | npm `docx` 9.19.0 | MIT | Generates DOCX content from the HI Folio editor. Full notice: [`docx-MIT.txt`](app/public/licenses/docx-MIT.txt). |
-| mammoth | `mwilliamson/mammoth.js` | npm `mammoth` 1.13.1 | BSD-2-Clause | Imports DOCX content into the HI Folio editor. Full notice: [`mammoth-BSD-2-Clause.txt`](app/public/licenses/mammoth-BSD-2-Clause.txt). |
-| JSZip | `Stuk/jszip` | npm `jszip` 3.10.2 | MIT (or GPL-3.0 dual) | Reads and writes ODT packages. HI uses its MIT option; full upstream notice: [`jszip-LICENSE.markdown`](app/public/licenses/jszip-LICENSE.markdown). |
-| SheetJS | `SheetJS/sheetjs` | npm `xlsx` 0.18.5 | Apache-2.0 | XLSX/ODS workbook helper. |
-| pptxgenjs | `gitbrent/PptxGenJS` | npm `pptxgenjs` 4.0.1 | MIT | PPTX export helper. |
-| React | Meta | npm `react` 18.3.1 | MIT | HI user interface. |
-| Tauri | `tauri-apps/tauri` | 2.13.1 | MIT / Apache-2.0 | Native desktop shell. |
-| IfcOpenShell | `IfcOpenShell/IfcOpenShell` | Python package 0.9.0.post1 (user install) | LGPL-3.0 core | IFC inspection in `app/engines/inspect_model.py`. |
-| rhino3dm | `mcneel/rhino3dm` | Python package 9.2.0 (user install) | MIT | 3DM inspection in `app/engines/inspect_model.py`. |
-| Synthea | `synthetichealth/synthea` | jar built from pinned submodule | Apache-2.0 | Synthetic patient generation. |
-| Sculta CLI | `wrong-nebula/sculta` | 0.5.0 built from pinned submodule | GPL-3.0+ | Separate process for 3D builds. |
+| `pdfjs-dist` | `^6.5.438` | Apache-2.0 | PDF rendering in Office and Research (`app/src/components/PdfViewer.tsx`) | **Prohibited reference-project library (PDF.js). Non-compliant; remove in S0.** |
+| `monaco-editor` | `^0.58.0` | MIT | Code editor and diff view (`app/src/components/CodeEditor.tsx`) | **Prohibited reference-project library (VS Code/Monaco). Non-compliant; remove in S0.** |
+| `docx` | `^9.19.0` | MIT | DOCX generation in Folio documents | General-purpose candidate; prototype use only. Full notice: `app/public/licenses/docx-MIT.txt`. |
+| `mammoth` | `^1.13.1` | BSD-2-Clause | DOCX-to-HTML/text import | General-purpose candidate; prototype use only. Full notice: `app/public/licenses/mammoth-BSD-2-Clause.txt`. |
+| `jszip` | `^3.10.2` | MIT (or GPL-3.0 dual) | ODT/DOCX package read/write | General-purpose candidate; prototype uses the MIT option. Full notice: `app/public/licenses/jszip-LICENSE.markdown`. |
+| `xlsx` | `^0.18.5` | Apache-2.0 | XLSX/ODS workbook import/export (`app/src/lib/office-sheets.ts`) | Candidate with pending version/CVE and license review. |
+| `pptxgenjs` | `^4.0.1` | MIT | PPTX export (`app/src/lib/office-slides.ts`) | General-purpose candidate; prototype use only. |
+| `pdf-lib` | `^1.17.1` | MIT | PDF annotation/flatten helper (`app/src/lib/pdf-annotate.ts`) | General-purpose candidate; prototype use only. |
+| `@tauri-apps/api` | `^2.9.0` | MIT / Apache-2.0 | Tauri frontend API | General-purpose framework dependency. |
+| `@tauri-apps/plugin-dialog` | `^2.4.0` | MIT / Apache-2.0 | Native dialogs | General-purpose framework dependency. |
+| `react` | `^18.3.1` | MIT | HI user interface | General-purpose framework dependency. |
+| `react-dom` | `^18.3.1` | MIT | HI user interface | General-purpose framework dependency. |
 
-Full license texts for the document libraries are also included under
-`app/public/licenses/` and copied into the production frontend bundle. HI uses
-JSZip under the MIT option; its upstream file includes both offered license
-texts.
+Legacy npm development dependencies declared in `app/package.json`: `@tauri-apps/cli` `^2.13.1`, `@types/react` `^18.3.12`, `@types/react-dom` `^18.3.1`, `@vitejs/plugin-react` `^4.3.4`, `typescript` `^5.7.2`, `vite` `^6.0.7`. The lockfile `app/package-lock.json` also records their transitive packages; a full transitive notice audit is part of Sprint S0/S20 and is not claimed here.
 
-## Planned first reuse
+### 2.2 Legacy Rust crates (declared in `app/src-tauri/Cargo.toml`; lockfile `app/src-tauri/Cargo.lock`)
 
-| Component | Upstream | License | Planned use |
+Direct crates: `tauri` 2, `tauri-plugin-dialog` 2, `serde` 1, `serde_json` 1, `base64` 0.22, `tiny_http` 0.12, `ureq` 2, `zip` 2. Build dependency: `tauri-build` 2. `Cargo.lock` records the full transitive crate tree. None of these is claimed as an approved target dependency; the target uses Argon2id, which is not yet present in the prototype manifest.
+
+### 2.3 Legacy Python engine imports (no manifest or lockfile present)
+
+| Module | Source | Prototype use | Status |
 | --- | --- | --- | --- |
-| Text-quote anchoring | Hypothesis (`hypothesis/client`) | BSD-2-Clause (annotator subcomponent: MIT) | Copied to `app/src/vendor/hypothesis/` with both notices; used for robust document and PDF highlights. |
-| LibreOffice headless conversion | LibreOffice | MPL-2.0 / LGPL-3.0+ | Sidecar process only for document conversion. |
-| Restic CLI | `restic/restic` | BSD-2-Clause | Backup and restore through its command line. |
+| `ifcopenshell` | `IfcOpenShell/IfcOpenShell` (reference repository) | IFC inspection and generation in `app/engines/inspect_model.py` and `app/engines/model_tools.py` | **Prohibited reference-project library; user-installed, not pinned in a manifest. Non-compliant; remove in S0.** |
+| `rhino3dm` | `mcneel/rhino3dm` (reference repository) | 3DM inspection and creation in `app/engines/inspect_model.py` and `app/engines/model_tools.py` | **Prohibited reference-project library; user-installed, not pinned in a manifest. Non-compliant; remove in S0.** |
 
-## Maintaining this file
+The prototype also invokes user-installed reference engines not represented in a manifest: the draw.io webapp served from the pinned submodule, the Synthea jar, the Sculta CLI, the Quarto CLI, and detected sidecar applications (LibreOffice, GIMP, Krita, Inkscape, Scribus, LibreCAD, FreeCAD, Zotero, JabRef, IntelliJ). These are **non-compliant prototype behaviours** and are removed from the product interface and roadmap.
 
-When you reuse a component:
+### 2.4 Legacy full license texts present in the prototype
 
-1. Add a row with project, version or pin, license and use.
-2. Keep the upstream copyright and license text with the component in
-   `app/src/vendor/<repo>/` or in the package dependency.
-3. Do not remove upstream notices from the submodule or package.
-4. Do not use upstream names or logos as HI product branding. Name them only
-   in notices, help or engine status.
+`app/public/licenses/docx-MIT.txt`, `app/public/licenses/mammoth-BSD-2-Clause.txt`, and `app/public/licenses/jszip-LICENSE.markdown` are retained for the prototype document libraries. They do not cover the prohibited prototype dependencies above.
+
+## 3. Target dependency candidates (not present in the prototype and not yet approved by pin review)
+
+These general-purpose libraries are under consideration for the target architecture. Each requires provenance, license, version pin, transitive dependency, and vulnerability review before adoption. Their presence here is a planning record, not an approval.
+
+| Candidate | Planned license | Planned contained use | Status |
+| --- | --- | --- | --- |
+| `docx` | MIT | DOCX serialisation through HI adapters | Pending pin and notice review |
+| `mammoth` | BSD-2-Clause | DOCX-to-text extraction only | Pending pin and notice review |
+| `jszip` | MIT (MIT option) | ODT package packaging | Pending pin and notice review |
+| `xlsx` | Apache-2.0 | Spreadsheet serialisation; confirm version and CVE status | Blocked by decision D-5 |
+| `pptxgenjs` | MIT | PPTX serialisation | Pending pin and notice review |
+| `pdf-lib` | MIT | PDF write/flatten/AcroForm primitives | Pending pin and notice review |
+| `ical.js` | MIT | iCalendar data parsing | Pending pin and notice review |
+| `nspell` | MIT | Spelling dictionary engine | Pending pin and notice review |
+| `elkjs` | MIT | Diagram auto-layout | Pending pin and notice review |
+| `mermaid.js` | MIT | Text-to-diagram parsing as data only; HI renders | Pending pin and notice review |
+| `KaTeX` | MIT | Math typesetting | Pending pin and notice review |
+| `marked` | MIT | Markdown rendering | Pending pin and notice review |
+| `opentype.js` | MIT | Font metrics | Pending pin and notice review |
+| `gifenc` | MIT | GIF encoding | Pending pin and notice review |
+| `image-rs` | MIT | Raster decode/encode | Pending pin and notice review |
+| `ring` | BSD/ISC-style | AES-GCM cryptographic primitives | Pending pin and notice review |
+| `three.js` | MIT | 3D viewer scene graph and WebGL primitives; HI owns viewer logic | Pending pin and notice review |
+| Argon2id Rust crate | MIT / Apache-2.0 | Password hashing and password-based key derivation for DEK wrapping | Mechanism selected; exact crate version and parameter set blocked by decision D-2 |
+| SQLite | Public-domain-style | Local storage | Pending notice record |
+| CSL style files | Per-item license | User-installable data | Per-item review required |
+| TextMate grammars | MIT or Apache-2.0 per item | Syntax definitions as data | Per-item review required |
+
+## 4. Cancelled reuse proposals
+
+The previous "Planned first reuse" proposals are **cancelled** and removed from the plan:
+
+- **Hypothesis source copying** — cancelled. HI does not copy or vendor `hypothesis/client` or any annotator source. RS-11 is an independent HI-owned anchoring engine that studies anchoring concepts only.
+- **LibreOffice headless conversion** — cancelled. HI does not run `soffice` in headless mode or any LibreOffice conversion engine. Document format read/write is HI-owned.
+- **Restic CLI backup** — cancelled. HI does not invoke the Restic binary or copy its source. Backup is the HI-owned engine SI-3/SI-9.
+
+No repository from `projects/` is used as a library, engine, embedded editor, or sidecar delivery route. Optional service connectors (ONLYOFFICE, Grist, Nextcloud, Gitea, Keycloak, Syncthing, Node-RED, Orthanc) are external only: any third-party UI opens in the system browser, is labelled external, and its conversion or processing engine is not used to deliver HI capabilities.
+
+## 5. Maintaining this register
+
+1. Do not add a dependency without completing the admission policy in Section 1.
+2. Record package name, exact pinned version, source URL, license, usage context, and transitive review in this file and in `docs/ORIGINALITY_DEPENDENCY_AUDIT.md`.
+3. Keep upstream copyright and license text with the dependency or under `app/public/licenses/`.
+4. Never remove upstream notices from a submodule or package.
+5. Do not use upstream names or logos as HI product branding. Name them only in notices, engine status, external-service labels, or help.
+6. When a prototype dependency is removed in Sprint S0, delete its row from Section 2 and update the dependency audit.
+
+This register is not a complete installer notice bundle. Before distributing an app or service, audit the exact npm, Cargo, Python, and bundled dependency trees and review the applicable licenses against the actual distribution model.

@@ -13,15 +13,20 @@
 1. Requirement numbers and criterion numbers are unique.
 2. Inventory IDs are unique and cover the declared ranges:
    OF-1..35, CD-1..15, DS-1..19, AR-1..16, RS-1..12, CL-1..14, SI-1..12,
-   IC-1..5, GTR-01..25.
-3. Every capability ID referenced in `requirements.md` exists in
-   `FEATURE_INVENTORY.md`.
-4. Every inventory item has a Backend / Processing field and an Acceptance Test
-   field.
-5. No `[LIB]` or `[ENGINE]` tag in the inventory names a prohibited
-   reference-project library or engine.
-6. The duplicate Requirement 3.4 is resolved.
-7. GTR-12 maps to DS-19.
+   IC-1..5, GTR-01..25. The ID regex accepts one- or two-digit numeric IDs
+   (`\d{1,2}`), so references such as OF-1 and GTR-12 are both checked.
+3. Every capability ID referenced in `requirements.md` and the inventory
+   exists in `FEATURE_INVENTORY.md`.
+4. Every one of the 128 inventory capability sections is parsed and checked
+   for a Backend / Processing field and an Acceptance Test field. The 25 GTR
+   table rows are validated separately as a registry with all required fields.
+5. Every inventory capability carrying `[LIMITATION]` appears in
+   `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`.
+6. No `[LIB]` or `[ENGINE]` tag in the inventory names a prohibited
+   reference-project library or engine, and removed embedded-editor phrases
+   are absent.
+7. The duplicate Requirement 3.4 is resolved.
+8. GTR-12 maps to DS-19.
 
 ## Verification result
 
@@ -34,17 +39,31 @@ python scripts/verify_specs.py
 Output:
 
 ```text
-Inventory IDs found: 153
-Requirements criterion lines: 264
-Requirement ID references checked: 48
+Inventory IDs found: 153 (128 capability sections + 25 GTR rows)
+Capability sections checked: 128
+GTR registry rows checked: 25
+Inventory capabilities with [LIMITATION]: 57
+Limitations register capability refs: 62
+Requirements criterion lines: 265
+Requirement ID references checked: 93
 ALL STRUCTURAL CHECKS PASSED
 ```
 
 Exit code: 0.
 
-The script is a structural text check. It does not run application code, does
-not inspect `app/package.json` or `Cargo.toml`, and does not prove product
-correctness.
+The previous `\d{2}` ID regex missed one-digit identifiers and reported only
+48 distinct requirement references. The corrected `\d{1,2}` regex now checks
+93 distinct requirement ID references. All 128 capability sections are
+checked for backend and acceptance fields; the GTR registry is checked
+separately as 25 table rows; and all 57 inventory capabilities with a
+`[LIMITATION]` tag are represented in the limitations register.
+
+The script is a structural text check. It does not run application code and
+does not prove product correctness. Actual prototype dependencies were
+inspected from `app/package.json`, `app/package-lock.json`,
+`app/src-tauri/Cargo.toml`, `app/src-tauri/Cargo.lock`, and `app/engines/*.py`
+and are recorded separately in `THIRD_PARTY_NOTICES.md` Section 2. The
+prototype is non-compliant and is not approved.
 
 ## Corrected capability mappings
 
@@ -109,14 +128,31 @@ Amended inventory items:
 | RS-8 | Quarto CLI | HI document renderer |
 | DS-15/DS-18 | Sculta CLI output | HI solid modeller; external launch only |
 
+## Service connector and handoff corrections
+
+- OF-32 (ONLYOFFICE), OF-33 (Grist), and DS-16 (Penpot) are external-only
+  service connectors. No embedded ONLYOFFICE, Grist, or Penpot editor or Folio
+  WebView surface remains. Third-party service UI opens in the system browser,
+  is labelled external, and no service conversion/rendering engine delivers an
+  HI capability.
+- Optional professional-application handoffs are withdrawn from the product
+  interface and roadmap. OF-35 (LibreOffice), CD-15 (IntelliJ IDEA), DS-17
+  (GIMP/Krita/Inkscape/Scribus), DS-18 (Sculta CLI), AR-13
+  (LibreCAD/FreeCAD/Bonsai), and RS-12 (Zotero/JabRef) are retained only as
+  `[WITHDRAWN]` traceability tombstones with no interface.
+- Necessary developer toolchains (compilers, `.NET SDK`, Git, language
+  servers, debug adapters, test frameworks) remain optional user tools under
+  Requirement 3.7.
+
 ## Known gaps not closed by this audit
 
 - Implementation tests were not run; this is a documentation baseline.
-- The current prototype still contains the prohibited dependencies and is not
-  migrated (Sprint S0).
+- The current prototype still contains the prohibited dependencies, embedded
+  draw.io webapp, and sidecar/handoff launches, and is not migrated (Sprint
+  S0).
 - The exact `xlsx` version, DICOM transfer syntax scope, database encryption
-  mechanism, and key-recovery policy remain open decisions in
-  `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`.
+  mechanism, key-recovery policy, and Argon2id crate version/parameter set
+  remain open decisions in `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`.
 - Requirement 13–19 and 26–35 remain two views (surface requirements versus
   inventory-ID coverage). They are consolidated by the precedence map in
   `docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md`; the IDs now agree.

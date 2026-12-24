@@ -48,7 +48,7 @@ See `docs/ORIGINALITY_DEPENDENCY_AUDIT.md` for the full audit and replacements.
 
 ## Optional user tools and services
 
-Optional external applications (LibreOffice, GIMP, Krita, Inkscape, Scribus, LibreCAD, FreeCAD, Zotero, JabRef, IntelliJ, Sculta) are not distributed by HI. HI may detect them and offer a labelled external launch (REQ 3.3). Optional services (ONLYOFFICE, Grist, Nextcloud, Gitea, Keycloak, Syncthing, Node-RED, Orthanc) are configured by the user and reached through ServiceAdapter. HI does not host, embed, or bundle them.
+Optional professional external applications (LibreOffice, GIMP, Krita, Inkscape, Scribus, LibreCAD, FreeCAD, Zotero, JabRef, IntelliJ, Sculta) are reference study only. HI provides no "Open in [App]" handoff or launch action for them (REQ 3.3). General-purpose developer toolchains (compilers, `.NET SDK`, Git, language servers, debug adapters, test frameworks) remain optional user tools under REQ 3.7. Optional services (ONLYOFFICE, Grist, Nextcloud, Gitea, Keycloak, Syncthing, Node-RED, Orthanc) are configured by the user and reached through ServiceAdapter for external collaboration or file/data exchange only. Their UI opens only in the system browser and is labelled external; HI does not host, embed, or bundle them and does not use their conversion engines for HI capabilities.
 
 ## Notice register
 

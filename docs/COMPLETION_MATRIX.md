@@ -1,6 +1,6 @@
 # HI Completion Matrix
 
-**Status:** Historical status of the prototype baseline. **Owner:** HI lead engineering agent. **Scope:** Observed prototype capabilities only. **Compliance notice:** several "Complete" rows describe prohibited reference-project integrations (Monaco, PDF.js, draw.io, IfcOpenShell, rhino3dm, Synthea, Sculta). They are not acceptable under the independent-engineering strategy and are scheduled for replacement in Sprint S0 (`docs/ORIGINALITY_DEPENDENCY_AUDIT.md`). See `.kiro/specs/hi-unified-ecosystem/FEATURE_INVENTORY.md` for the authoritative capability list.
+**Status:** Historical status of the prototype baseline. **Owner:** HI lead engineering agent. **Scope:** Observed prototype capabilities only. **Compliance notice:** several "Complete" rows describe prohibited reference-project integrations (Monaco, PDF.js, draw.io, IfcOpenShell, rhino3dm, Synthea, Quarto, Sculta). They are not acceptable under the independent-engineering strategy and are scheduled for replacement in Sprint S0 (`docs/ORIGINALITY_DEPENDENCY_AUDIT.md`). Future-work or sidecar/service path wording in this historical file is superseded: the target uses HI-owned engines only, with no professional-application handoff, no embedded upstream editor, and no service conversion engine. See `.kiro/specs/hi-unified-ecosystem/FEATURE_INVENTORY.md` for the authoritative capability list.
 
 Status of every advertised tool area against the functional inventory in
 [`inventory/`](inventory/README.md). This matrix is deliberately conservative:
@@ -61,13 +61,13 @@ workflows are connected and verified.
 | Documents: DOCX/ODT create, import, edit, save, reopen and export | Partial | Folio editor and browser preview workflow passed through import, save and export. Native Tauri filesystem storage and OS dialogs are wired but were not driven end to end. |
 | Documents: rich formatting, tables and full document fidelity | Partial | Folio supports headings, bold, italic, underline and lists; imported tables remain editable. Page layout, images, embedded objects, comments and tracked changes may not round-trip, and the editor does not create new tables yet. |
 | Documents: templates | Missing | Not implemented. |
-| Documents: comments, tracked changes, mail merge, compare | Missing | Not implemented; a full sidecar/service integration is future work. |
+| Documents: comments, tracked changes, mail merge, compare | Missing | Not implemented in the prototype; HI-owned implementation planned (no sidecar or service route). |
 | Spreadsheets: grid and formulas | Complete | CSV grid, formula bar, evaluated SUM/AVERAGE/MIN/MAX/COUNT/ROUND and related formulas in `csv.ts`. |
 | Spreadsheets: XLSX/ODS/CSV | Partial | Workbook helper (`office-sheets.ts`, SheetJS) exists for multi-sheet XLSX/ODS; UI still loads single-sheet CSV only. |
 | Spreadsheets: charts | Missing | Not implemented. |
 | Spreadsheets: sorting/filtering | Missing | Not implemented. |
 | Spreadsheets: conditional formatting | Missing | Not implemented. |
-| Spreadsheets: cell formatting, data validation, pivot tables | Missing | Not implemented; LibreOffice/Grist cover advanced cases. |
+| Spreadsheets: cell formatting, data validation, pivot tables | Missing | Not implemented in the prototype; HI-owned engine planned (no external suite or service engine). |
 | Presentations: slides, layouts, themes, notes | Partial | Slide model and PPTX export/import helpers (`office-slides.ts`, pptxgenjs) exist; no presentation UI. |
 | Presentations: presenter mode | Missing | Not implemented. |
 | Presentations: PPTX/ODP compatibility | Partial | PPTX helper only; ODP missing. |
@@ -77,7 +77,7 @@ workflows are connected and verified.
 | Calendar and scheduling | Missing | No calendar UI; `ics` is listed as a text extension only. |
 | Notes and notebooks | Complete | Handled by Markdown/text documents. |
 | Tasks and reminders | Missing | Not implemented. |
-| Forms and surveys | Missing | Grist/ONLYOFFICE service integration planned. |
+| Forms and surveys | Missing | HI relational forms/reports planned; optional Grist connector is external browser exchange only. |
 | Relational databases | Service | Grist service entry and HTTP check only. |
 | Diagrams and flowcharts | Complete | Embedded draw.io editor served from the pinned submodule, autosave to `.drawio`. |
 | Whiteboards | Missing | Not implemented. |
@@ -109,8 +109,8 @@ workflows are connected and verified.
 | Tool area | Status | Notes / limits |
 | --- | --- | --- |
 | Asset library and preview | Complete | Workspace raster/SVG assets, thumbnails, dimensions, format and size. |
-| Photo editing: filters, rotate, flip, crop, resize | Missing | Canvas editor not implemented; GIMP/Krita sidecars remain the path. |
-| Layers, masks, retouching, brush engines | Missing | Use GIMP/Krita sidecars; no embedded layer stack. |
+| Photo editing: filters, rotate, flip, crop, resize | Missing | Canvas editor not implemented in the prototype; HI-owned raster engine planned (no sidecar). |
+| Layers, masks, retouching, brush engines | Missing | HI-owned layer stack planned; no sidecar or embedded upstream editor. |
 | Vector illustration and SVG editing | Partial | SVG is previewed as a visual asset; no source or node editor yet. |
 | Colour management and palettes | Partial | Dominant-colour extraction with click-to-copy; palette file export and ICC colour management are missing. |
 | Typography, page layout (Scribus) | Missing | Scribus detection only; page layout not embedded. |
@@ -129,10 +129,10 @@ workflows are connected and verified.
 | Model review and inspection | Complete | IFC (schema, units, storeys, spaces, element counts), 3DM (units, layers, objects) and DXF (entities, layers) inspection. |
 | Create models/drawings | Partial | `engines/model_tools.py` and Rust `create_model` command exist for new IFC/3DM/DXF files; no UI path yet. |
 | Edit/save supported models | Partial | Re-inspect and save new versions via creation/history; direct geometric editing is not implemented. |
-| Import and export | Complete | Workspace import/export of model files; native sidecar handoff when installed. |
+| Import and export | Complete | Workspace import/export of model files; prototype sidecar handoff is non-compliant and removed from the target. |
 | Quantity takeoff and bills of quantities | Partial | `engines/model_tools.py` takeoff and Rust `model_takeoff` command exist; no takeoff UI yet. |
 | IFC import/export, BIM object management | Partial | IFC inspection only; authoring remains in Bonsai/IfcOpenShell tools. |
-| 2D CAD drafting, 3D CAD, parametric modelling, constraints | Sidecar / Missing | LibreCAD/FreeCAD detection and handoff; no embedded CAD kernel. |
+| 2D CAD drafting, 3D CAD, parametric modelling, constraints | Sidecar / Missing | Prototype has LibreCAD/FreeCAD detection and non-compliant handoff; target requires HI-owned CAD kernel and no handoff. |
 | Structural, MEP, site, landscape, surveying, GIS | Missing | No HI modules yet. |
 | Clash detection, point clouds, construction planning, sustainability | Missing | Not implemented. |
 | Visual programming / computational design (Dynamo) | Missing | Dynamo was not installed and is not embedded. |

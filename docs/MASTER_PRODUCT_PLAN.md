@@ -58,7 +58,7 @@ See `docs/PLATFORM_ARCHITECTURE_PLAN.md`. In summary:
 
 - Tauri 2 shell, React/TypeScript renderer, Rust policy and engine layer.
 - Original engines for document, spreadsheet, presentation, PDF, diagram, relational data, code editing, raster/paint/vector/layout, interface design, solid modelling, CAD, IFC, 3DM, parametric modelling, CSL, rendering, clinical records, DICOM, backup, search, and automation.
-- Per-profile encrypted data partitions, wrapped keys, recovery keys, verified backup and restore, and outbox-based cross-store consistency.
+- Per-profile encrypted data partitions, wrapped keys, recovery keys, verified backup and restore, and write-ahead intent plus outbox-based cross-store consistency that cannot leave untracked data after a crash.
 - Clinical synthetic tenant isolated from any future PHI profile; Rust PHI gate closed.
 
 ## Clinical release policy

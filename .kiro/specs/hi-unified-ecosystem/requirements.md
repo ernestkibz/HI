@@ -43,7 +43,7 @@ A companion document, `FEATURE_INVENTORY.md`, contains the exhaustive
 capability-by-capability inventory derived from all 35 reference repositories.
 Every entry maps a professional tool or workflow to: its implementation route
 tagged as `[ORIGINAL]`, `[LIB: name license]`, `[ENGINE: name license]`,
-`[SIDECAR: name license]`, or `[SERVICE: name license]`; its home environment;
+`[SERVICE: name license]`, or `[WITHDRAWN]`; its home environment;
 every other environment where it must also be accessible; its exact HI
 interface path; its backend and processing requirements; and an observable
 Windows desktop acceptance test. All technical limitations are explicitly
@@ -88,21 +88,25 @@ conflict semantics at the native Rust boundary.
 
 **EngineAdapter** — The typed contract governing detection, capability
 reporting, preflight, run, cancel, and output collection for external tools
-invoked by HI. EngineAdapter is used for compilers, build systems, format-
-specific generators, backup engines, and similar tools that perform tasks
-fundamentally outside HI's scope. EngineAdapter is NOT used to deliver HI
-professional capabilities by running upstream applications in their normal
-operating mode.
+invoked by HI. EngineAdapter is used for general-purpose user-installed developer toolchains
+(compilers, build systems, Git, language servers, debug adapters, test
+frameworks, ffmpeg) that perform tasks outside HI's own editing engines.
+HI-owned engines run inside HI and are not delivered by an external engine.
+EngineAdapter is NOT used to deliver HI professional capabilities by running
+upstream applications in their normal operating mode.
 
 **ServiceAdapter** — The typed contract governing connection, health, capability,
 authorize, request, and disconnect operations for optional remote or local
 services.
 
-**Optional User Tool** — A third-party desktop application that a user may
-optionally have installed on their machine. HI may detect it and offer to open
-a file in it as a user convenience. An optional user tool is never a required
-dependency and never delivers any HI professional capability. HI functions
-fully and completely without any optional user tools installed.
+**Optional Developer Toolchain** — A general-purpose user-installed tool used
+only for the user's own projects, such as a compiler, `dotnet`, `git`, a
+language server, a debug adapter, or a test framework. HI detects it and
+invokes it through EngineAdapter when the user runs their own project task.
+It is never required, never bundled, and never delivers any HI professional
+capability. HI provides no "Open in [App]" handoff action for third-party
+professional applications; all HI professional editing happens inside
+HI-owned surfaces.
 
 **Engine** — A local CLI, language runtime, Python library, JVM jar, or
 similar process invoked by HI through the EngineAdapter contract with
@@ -387,17 +391,23 @@ compiled binary, server process, library module, or executable from the 35
 reference projects as a required runtime component.
 
 3.3 THE HI application SHALL NOT present a third-party application's own UI,
-menus, dialogs, or canvas as HI's own interface. If HI offers an optional
-"Open in [App]" action for a user's separately installed application, that
-action must be clearly labeled as opening an external application and must
-not be a required step for any HI professional capability.
+menus, dialogs, or canvas as HI's own interface, and SHALL NOT provide
+"Open in [App]" handoff actions for third-party professional applications.
+All HI professional editing and authoring happens inside HI-owned surfaces.
+Only general-purpose user-installed developer toolchains under 3.7 may be
+invoked, and only for the user's own projects.
 
 3.4 THE HI application SHALL NOT use any upstream application, executable, or
 application engine to deliver professional capabilities that HI is specified
 to implement independently. This prohibition covers: wrapping an application's
 UI in a WebView; launching an application in headless mode to perform format
 conversion or document processing that HI owns; embedding an application's
-web frontend via postMessage or iframe as HI's editing surface.
+web frontend via postMessage or iframe as HI's editing surface. HI MUST NOT
+use an external service's conversion, rendering, formatting, or content
+engine to deliver a capability that HI is required to implement itself.
+Optional service connectors are limited to external collaboration or
+file/data exchange, and any third-party service UI opens in the system browser
+and is labelled external.
 
 3.5 THE HI application SHALL use only general-purpose libraries that are not
 part of the 35 reference repositories, for contained non-domain operations
@@ -592,7 +602,7 @@ backend persistence rather than a timer.
 
 6.6 THE HI application SHALL keep all upstream application branding out of
 ordinary environment navigation; upstream project names MAY appear in engine
-status, handoff dialogs, settings, and open-source notices only.
+status, external-service settings, and open-source notices only.
 
 6.7 THE HI application SHALL provide high-contrast mode that meets WCAG 2.1
 AA for all text and interactive elements, and SHALL ensure all icon-only
@@ -758,6 +768,13 @@ before indexing or opening the file.
 panel within the Engines settings section, listing every registered capability,
 the engine or service that provides it, its availability status, and the
 environments from which it is accessible.
+
+9.9 THE HI application SHALL NOT embed any third-party service interface in a
+WebView, iframe, or other in-app editor surface. Where an optional service
+connector is provided, any third-party service UI SHALL open in the system
+browser and SHALL be clearly labelled as external. A service's conversion,
+rendering, formatting, or content engine MUST NOT be used to deliver a
+capability HI is required to implement itself.
 
 ---
 
@@ -982,17 +999,21 @@ format.
 
 13.6 WHEN the user opens a DOCX or ODT file containing features the HI
 document editor cannot faithfully represent, THE HI application SHALL list
-the specific unsupported elements before the file is loaded, and SHALL offer
-to open the file in the user's installed LibreOffice application if one is
-detected on the machine, clearly labelling it as an external application,
-rather than silently discarding unsupported content.
+the specific unsupported elements before the file is loaded, SHALL require
+the user to confirm how those elements will be handled or preserved as a
+documented `[LIMITATION]`, and SHALL NOT silently discard unsupported content
+or open an external application.
 
-13.7 THE HI application SHALL support optional external connectors to an
-ONLYOFFICE Docs service for collaboration and to a Grist service for external
-relational data exchange. An external service is never an HI editing surface.
-Any third-party UI opens in the system browser and is labelled as external.
-All core document, spreadsheet, and diagram operations MUST remain in HI's
-own implementation and available without any service connection.
+13.7 THE HI application MAY support optional external connectors to an
+ONLYOFFICE Docs service for external collaboration and to a Grist service for
+external relational data exchange. A service connector MUST NOT embed or open
+an ONLYOFFICE or Grist editor in a Folio WebView, tab, iframe, or other
+in-app surface. Any third-party service UI opens in the system browser and is
+clearly labelled as external. HI MUST NOT use an external service's
+conversion API or engine to convert, render, or process documents for HI
+capabilities. All core document, spreadsheet, diagram, and relational
+operations MUST remain in HI's own implementation and available without any
+service connection.
 
 13.8 THE HI application SHALL provide a visual query builder for relational
 data (OF-28) that builds filters and joins over typed tables.
@@ -1092,9 +1113,11 @@ and print-ready PDF export.
 
 15.5 THE HI application SHALL implement the interface design canvas (DS-13)
 and may additionally offer an optional external Penpot connector that opens a
-Penpot file in the system browser or exports/imports files. Penpot MUST NOT be
-embedded as an HI editing surface and MUST NOT be required for interface
-design.
+Penpot file or project in the system browser, clearly labelled as external,
+and exchanges SVG/PNG files through documented APIs. Penpot MUST NOT be
+embedded in a Folio WebView, tab, iframe, or other in-app surface; HI MUST NOT
+use Penpot's rendering or conversion engine to deliver any HI Design
+capability; and Penpot MUST NOT be required for interface design.
 
 15.6 THE HI application SHALL provide a project and shared asset library
 browser (DS-19) that displays image, SVG, 3D model, and font files with
@@ -1107,15 +1130,15 @@ surface (DS-15) with an HI-owned declarative modelling language, subdivision
 surface support, CSG boolean engine, lighting controls, headless rasteriser
 for PNG previews, blueprint SVG generator, and mesh export to GLB, OBJ, STL,
 3MF, and PLY formats. No upstream 3D application or reference-project engine
-is used to deliver this capability. A user-installed Sculta CLI may be offered
-only as a clearly labelled external convenience that delivers no HI capability
-(DS-18).
+is used to deliver this capability. HI provides no external 3D application or
+CLI handoff; DS-18 is withdrawn and defines no product feature or interface.
 
-15.8 WHERE GIMP, Krita, Inkscape, or Scribus is installed and detected, THE
-HI application MAY offer a clearly labelled external convenience action that
-opens the selected asset in that external application. The action is optional,
-is never a delivery route for an HI capability, and HI MUST NOT depend on it
-for any Design workflow.
+15.8 THE HI application SHALL NOT provide external application handoff
+actions for Design work, including "Open in GIMP", "Open in Krita",
+"Open in Inkscape", or "Open in Scribus". All raster, painting, vector,
+page-layout, and interface-design editing MUST happen inside HI-owned
+surfaces. DS-17 and DS-18 are withdrawn and define no product feature or
+interface.
 
 ---
 
@@ -1157,11 +1180,10 @@ and export to CSV.
 an HI-owned group-code reader, displaying layers, entity types, entity counts,
 units, and coordinate extents.
 
-16.6 WHERE LibreCAD or FreeCAD is installed on the user's machine, THE HI
-application SHALL provide an optional "Open in LibreCAD" / "Open in FreeCAD"
-user convenience action, clearly labelling these as external applications,
-and reflecting the returned file version in the WorkspaceStore when the user
-saves in the external application and returns to HI.
+16.6 THE HI application SHALL NOT provide "Open in LibreCAD" or "Open in
+FreeCAD" handoff actions. All 2D drafting, 3DM editing, BIM/IFC authoring,
+parametric modelling, and 3D viewing MUST happen inside HI-owned surfaces.
+AR-13 is withdrawn and defines no product feature or interface.
 
 16.7 THE HI application SHALL implement an HI-owned visual programming
 surface (AR-12): a node-graph canvas with typed input/output ports, a node
@@ -1227,10 +1249,10 @@ No upstream rendering CLI is used.
 citation-graph visualization as part of the literature review workflow from
 Requirement 2.8.
 
-17.7 WHERE Zotero or JabRef is installed on the user's machine, THE HI
-application SHALL provide an optional "Open in Zotero" / "Open in JabRef"
-user convenience action, clearly labelling these as external applications,
-allowing the user to open the current reference library in that application.
+17.7 THE HI application SHALL NOT provide "Open in Zotero" or "Open in
+JabRef" handoff actions. All reference management, PDF reading, annotation,
+citation formatting, writing, and publishing MUST happen inside HI-owned
+surfaces. RS-12 is withdrawn and defines no product feature or interface.
 
 ---
 
@@ -1716,8 +1738,8 @@ surfaces — so I can do professional creative work within the HI ecosystem.
 
 30.1 THE HI application SHALL implement all Design capabilities from inventory
 items DS-1 through DS-16 and DS-19, with each item passing its stated
-acceptance test. DS-17 and DS-18 are optional external user tools, not HI
-capabilities.
+acceptance test. DS-17 and DS-18 are withdrawn and define no product feature,
+interface, or roadmap work.
 
 30.2 THE HI application SHALL implement the raster image editor (DS-1 through
 DS-6) as an original HI implementation with layers, blend modes, non-
@@ -1755,7 +1777,8 @@ coordination tools — not just a file inspector.
 
 31.1 THE HI application SHALL implement all Architecture Drawing capabilities
 from inventory items AR-1 through AR-16, with each item passing its stated
-acceptance test.
+acceptance test. AR-13 is withdrawn and defines no product feature, interface,
+or roadmap work.
 
 31.2 THE HI application SHALL implement the 2D CAD drafting kernel (AR-1
 through AR-3) as an original HI implementation with the full drawing tools,
@@ -1788,7 +1811,8 @@ publication — matching the professional depth represented by the Zotero, JabRe
 
 32.1 THE HI application SHALL implement all Research capabilities from
 inventory items RS-1 through RS-11, with each item passing its stated
-acceptance test. RS-12 is an optional external user tool.
+acceptance test. RS-12 is withdrawn and defines no product feature, interface,
+or roadmap work.
 
 32.2 THE HI application SHALL implement DOI, ISBN, and arXiv metadata
 resolution (RS-1) for adding references by identifier, connecting to Crossref
@@ -1876,7 +1900,9 @@ instance as a provider alongside local workspace storage.
 and visual flow editor (SI-8) with at minimum file-create, file-save,
 schedule, and manual triggers linked to actions (run engine operation, send
 notification, transfer file, export report), with permission scope, dry-run,
-and run history.
+and run history. The optional Node-RED connector, if configured, opens its
+editor only in the system browser and is labelled external; it is not the HI
+automation engine.
 
 ---
 

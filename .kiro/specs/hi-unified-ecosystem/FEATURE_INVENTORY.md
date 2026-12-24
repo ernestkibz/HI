@@ -12,11 +12,11 @@ criteria for this deliverable are in `docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md`.
 - `[ORIGINAL]` — HI-owned implementation; no upstream application code and no upstream executables deliver HI functionality
 - `[LIB: name license]` — a general-purpose library used only for binary format parsing/encoding, rendering primitives, cryptography, or another contained algorithmic operation; HI owns all application logic built on top of it; license reviewed
 - `[ENGINE: tool license]` — a general-purpose development toolchain or codec invoked through EngineAdapter with controlled arguments; justified individually below; never a domain-specific upstream application engine
-- `[OPTIONAL-TOOL: name license]` — a third-party desktop application or CLI the user may optionally have installed; HI detects it and can offer to open or run a file with it as a user convenience only; NOT a delivery route for any HI professional capability; HI functions fully without it
+- `[WITHDRAWN]` — an identifier retained only for traceability after an optional application handoff was removed from the product; it defines no interface, no feature, and no roadmap work. HI provides no "Open in [App]" handoff for third-party professional applications. User-installed general-purpose developer toolchains (compilers, Git, language servers, debug adapters, test frameworks) remain optional and are used only for the user's own projects.
 - `[SERVICE: name license]` — an optional remote or local service connected via ServiceAdapter; HI provides full local functionality without it
 - `[LIMITATION]` — a genuine technical boundary; explicitly documented with workaround or planned sprint
 
-**Policy:** No upstream application, executable, domain-specific engine, library module, or hidden service from the 35 reference repositories is necessary to deliver advertised HI functionality and none is permitted. Every professional editing surface, processing engine, file format adapter, workflow, and data model is independently implemented by HI. The 35 reference repositories are studied for professional requirements only; their code, binaries, application engines, and libraries are not used as HI's implementation. A general-purpose library may be used only if it does not originate from, is not published by, and is not derived from a reference repository, and only after license and provenance review.
+**Policy:** No upstream application, executable, domain-specific engine, library module, or hidden service from the 35 reference repositories is necessary to deliver advertised HI functionality and none is permitted. Every professional editing surface, processing engine, file format adapter, workflow, and data model is independently implemented by HI. The 35 reference repositories are studied for professional requirements only; their code, binaries, application engines, and libraries are not used as HI's implementation. A general-purpose library may be used only if it does not originate from, is not published by, and is not derived from a reference repository, and only after license and provenance review. HI provides no "Open in [App]" handoff action for professional applications. Optional service connectors never embed a third-party editor in HI; any third-party service UI opens in the system browser, is labelled external, and its conversion or processing engine is not used to deliver HI capabilities.
 
 **ENGINE justification register — approved optional user-installed toolchains only:**
 - `.NET SDK` — user-installed toolchain (`dotnet`) that compiles and runs the user's own projects. HI works without it; it is never bundled and delivers no HI capability.
@@ -26,7 +26,7 @@ criteria for this deliverable are in `docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md`.
 
 Every domain capability in this inventory — document rendering, synthetic patient generation, backup, visual programming, IFC parsing and authoring, 3DM editing, 3D solid modelling, diagram editing, PDF rendering, code editing — is `[ORIGINAL]` HI engineering.
 
-**Approved general-purpose `[LIB]` libraries (each license-reviewed and audited against the 35 references):** docx (MIT, DOCX serialisation), jszip (MIT, ODT packaging), xlsx (Apache-2.0, spreadsheet serialisation — version and CVE review required), mammoth (BSD-2-Clause, DOCX text extraction), pptxgenjs (MIT, PPTX serialisation), pdf-lib (MIT, PDF write/flatten/AcroForm), ical.js (MIT, iCalendar), nspell (MIT, spelling), elkjs (MIT, diagram auto-layout), mermaid.js (MIT, text-to-diagram parsing as data only), KaTeX (MIT, math typesetting), marked (MIT, Markdown rendering), opentype.js (MIT, font metrics), gifenc (MIT, GIF encoding), image-rs (MIT, raster decode/encode), ring (BSD/ISC-style, AES-GCM primitives), three.js (MIT, 3D scene graph/WebGL), bcrypt-compatible Rust crate (password hashing), SQLite (public-domain-style, storage), CSL style files (user-installable data).
+**Approved general-purpose `[LIB]` libraries (each license-reviewed and audited against the 35 references):** docx (MIT, DOCX serialisation), jszip (MIT, ODT packaging), xlsx (Apache-2.0, spreadsheet serialisation — version and CVE review required), mammoth (BSD-2-Clause, DOCX text extraction), pptxgenjs (MIT, PPTX serialisation), pdf-lib (MIT, PDF write/flatten/AcroForm), ical.js (MIT, iCalendar), nspell (MIT, spelling), elkjs (MIT, diagram auto-layout), mermaid.js (MIT, text-to-diagram parsing as data only), KaTeX (MIT, math typesetting), marked (MIT, Markdown rendering), opentype.js (MIT, font metrics), gifenc (MIT, GIF encoding), image-rs (MIT, raster decode/encode), ring (BSD/ISC-style, AES-GCM primitives), three.js (MIT, 3D scene graph/WebGL), Argon2id Rust crate (password hashing and password-based key derivation for the DEK; exact crate version and reviewed parameters pending security review, see `docs/PLATFORM_ARCHITECTURE_PLAN.md`), SQLite (public-domain-style, storage), CSL style files (user-installable data).
 
 **Prohibited reference-project libraries and engines (replaced by HI-owned implementations):** pdfjs-dist (PDF.js), monaco-editor (VS Code/Monaco), ifcopenshell (IfcOpenShell), rhino3dm, draw.io embedded webapp, Synthea jar, Sculta CLI as capability engine. See `docs/ORIGINALITY_DEPENDENCY_AUDIT.md`.
 
@@ -344,7 +344,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **Home Environment** | Office |
 | **Also Accessible From** | — |
 | **HI Interface** | Office → Data → column type selector → Formula; Views panel |
-| **Backend / Processing** | `[ORIGINAL]` HI expression evaluator (no Python execution); `[LIMITATION]` the HI expression language is deliberately simpler than Grist Python formulas — server-side Python formula execution is available only through the optional Grist service connector |
+| **Backend / Processing** | `[ORIGINAL]` HI expression evaluator (no Python execution); `[LIMITATION]` the HI expression language is deliberately simpler than Python-based formulas — no server-side Python formula execution is provided and no external service engine is used to compute HI relational data |
 | **Acceptance Test** | Formula column "FullName" = CONCAT($FirstName, " ", $LastName) — displays correctly for all rows; create filtered view "Active only" — view shows only rows where Status = "Active" |
 
 ### OF-29: Relational Data Tool — Forms, Reports, and Access Control
@@ -380,27 +380,27 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **Backend / Processing** | `[ORIGINAL]` HI task model; VTODO export via `[LIB: ical.js]` |
 | **Acceptance Test** | Create 3 tasks with different priorities and statuses, switch to board view — columns show correct tasks per status; mark one complete — moves to Done column |
 
-### OF-32: Optional Service — ONLYOFFICE Connector
+### OF-32: Optional Service — ONLYOFFICE External Connector
 
 | Field | Value |
 |---|---|
-| **Capability** | Configure ONLYOFFICE DocumentServer endpoint and JWT secret; health check; open a workspace document in the ONLYOFFICE editor embedded in a Folio tab with JWT-signed config (optional collaboration feature); conversion API for formats HI cannot natively handle (optional) |
+| **Capability** | Configure ONLYOFFICE DocumentServer endpoint and JWT secret; health check; list/locate accessible documents through documented endpoints; open the ONLYOFFICE web interface in the system browser as an explicitly labelled external service link for optional collaboration; exchange files as labelled external transfers. HI MUST NOT embed an ONLYOFFICE editor in a Folio tab, WebView, or iframe, and MUST NOT call the ONLYOFFICE conversion API or engine to deliver HI document conversion, rendering, or editing capabilities |
 | **Home Environment** | Office |
 | **Also Accessible From** | Shared Infrastructure (service registry) |
-| **HI Interface** | Office → document toolbar → "Open in ONLYOFFICE" (visible only when service is online and the user opts in); Settings → Services → ONLYOFFICE |
-| **Backend / Processing** | `[SERVICE: ONLYOFFICE AGPL-3.0]` HI ServiceAdapter JWT signing and editor URL construction; not embedded code; `[LIMITATION]` AGPL hosting/distribution terms require review before any deployment |
-| **Acceptance Test** | Configure valid ONLYOFFICE URL and JWT secret — health check passes, "Open in ONLYOFFICE" button appears on a DOCX file; configure invalid URL — button hidden, service shows Offline; HI document editor works without ONLYOFFICE configured |
+| **HI Interface** | Office → Services → "Open ONLYOFFICE in system browser (external)" (visible only when configured); Settings → Services → ONLYOFFICE |
+| **Backend / Processing** | `[SERVICE: ONLYOFFICE AGPL-3.0]` HI ServiceAdapter uses JWT signing and external URL construction only; the system browser opens the service; no embedded code or WebView surface; conversion API is not used for HI capabilities; `[LIMITATION]` AGPL hosting/distribution terms require review before any deployment |
+| **Acceptance Test** | Configure valid ONLYOFFICE URL and JWT secret — health check passes, "Open ONLYOFFICE in system browser (external)" appears and opens the default browser with an external-service label; no ONLYOFFICE editor is embedded in HI; HI makes no conversion API request during document open, save, or export; invalid URL shows Offline; HI document editor works without ONLYOFFICE configured |
 
-### OF-33: Optional Service — Grist Connector
+### OF-33: Optional Service — Grist External Connector
 
 | Field | Value |
 |---|---|
-| **Capability** | Configure Grist service endpoint and API key; list documents via REST API; open a Grist document in a Folio WebView tab; create new Grist document; import HI relational table as Grist CSV import; export Grist table to HI workspace as CSV |
+| **Capability** | Configure Grist service endpoint and API key; list documents via REST API; open a Grist document in the system browser as an explicitly labelled external service link; create a new Grist document; import an HI relational table as CSV through the documented API; export a Grist table as CSV into the HI workspace. HI MUST NOT embed a Grist editor in a Folio WebView, tab, or iframe, and MUST NOT use Grist formulas, conversion, or rendering engines to deliver HI relational or Office capabilities |
 | **Home Environment** | Office |
 | **Also Accessible From** | Shared Infrastructure (service registry) |
-| **HI Interface** | Office → Data → Grist documents (when service configured); Settings → Services → Grist |
-| **Backend / Processing** | `[SERVICE: Grist Apache-2.0]` HI ServiceAdapter → Grist REST API |
-| **Acceptance Test** | Configure Grist URL and key — document list loads; import HI table as CSV — Grist document created with correct columns; HI relational data tool works without Grist configured |
+| **HI Interface** | Office → Data → Grist documents (when service configured) → "Open Grist in system browser (external)"; Settings → Services → Grist |
+| **Backend / Processing** | `[SERVICE: Grist Apache-2.0]` HI ServiceAdapter → Grist REST API for external file/data exchange only; no embedded UI surface; no service engine delivers HI capabilities |
+| **Acceptance Test** | Configure Grist URL and key — document list loads and "Open Grist in system browser (external)" opens the default browser with an external-service label; no Grist editor is embedded in HI; import HI table as CSV creates a Grist document with correct columns; export returns CSV to the workspace; HI relational data tool works and computes locally without Grist configured |
 
 ### OF-34: Optional Service — Nextcloud CalDAV/CardDAV Connector
 
@@ -413,16 +413,16 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **Backend / Processing** | `[SERVICE: Nextcloud AGPL-3.0]` HI ServiceAdapter → Nextcloud CalDAV/CardDAV endpoints; `[LIMITATION]` conflict resolution is last-write-wins by server; manual merge is not provided in this version |
 | **Acceptance Test** | Configure Nextcloud CalDAV URL; create event in HI — appears in Nextcloud after sync; create event in Nextcloud — appears in HI after next sync cycle; HI Calendar works fully without Nextcloud configured |
 
-### OF-35: Optional User Tool — LibreOffice
+### OF-35: Withdrawn — LibreOffice Application Handoff
 
 | Field | Value |
 |---|---|
-| **Capability** | If LibreOffice is installed on the user's machine, HI may offer an optional "Open in LibreOffice" action on files in the workspace. This is a user convenience for accessing LibreOffice's additional capabilities (macros, Base, Math, complex legacy format recovery). It is NOT a delivery route for any HI professional functionality. HI delivers all core document, spreadsheet, presentation, and PDF capabilities independently. |
+| **Capability** | Withdrawn. HI does not provide an "Open in LibreOffice" action or any external application handoff. This identifier is retained only for traceability and defines no product interface, no roadmap work, and no capability. All Office editing happens in HI-owned surfaces. |
 | **Home Environment** | Office |
 | **Also Accessible From** | — |
-| **HI Interface** | File context menu → "Open in LibreOffice" (visible only when LibreOffice is detected on the user's machine) |
-| **Backend / Processing** | `[OPTIONAL-TOOL: LibreOffice mixed MPL/LGPL/GPL]` EngineAdapter detects and launches only; never bundled |
-| **Acceptance Test** | LibreOffice installed: right-click DOCX in workspace → "Open in LibreOffice" appears and launches LibreOffice with the file; LibreOffice NOT installed: menu option absent entirely; HI document editor works without LibreOffice present |
+| **HI Interface** | None — no entry appears in any menu, toolbar, command palette, settings, or roadmap. |
+| **Backend / Processing** | `[WITHDRAWN]` No detection, launch, dependency, or engine call. |
+| **Acceptance Test** | No "Open in LibreOffice" action exists anywhere in HI; all Office workflows pass in HI without any external application |
 
 ---
 
@@ -585,16 +585,16 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **Backend / Processing** | `[SERVICE: Gitea MIT]` HI ServiceAdapter → Gitea REST API; token stored in the OS credential store |
 | **Acceptance Test** | Configure Gitea URL and token; list repositories — matches the Gitea instance; open issue list for a repo — issues with correct labels; create issue — appears in Gitea |
 
-### CD-15: Optional User Tool — IntelliJ IDEA
+### CD-15: Withdrawn — IntelliJ IDEA Application Handoff
 
 | Field | Value |
 |---|---|
-| **Capability** | If IntelliJ IDEA is installed on the user's machine, HI may offer an optional "Open project in IntelliJ" action. This is a user convenience — not a delivery route for any HI IDE capability. HI delivers all core editing, LSP, DAP, Git, terminal, and task-runner capabilities independently. Theia is not surfaced to users at all — it is an architectural reference for HI's LSP/DAP integration design only. |
+| **Capability** | Withdrawn. HI does not provide an "Open project in IntelliJ" action or any external IDE handoff. This identifier is retained only for traceability and defines no product interface, no roadmap work, and no capability. Theia and IntelliJ are reference study only. General-purpose developer toolchains (compilers, Git, language servers, debug adapters, test frameworks) remain optional user tools under CD-3, CD-7, CD-8, and CD-10. |
 | **Home Environment** | Code |
 | **Also Accessible From** | — |
-| **HI Interface** | Code → command palette → "Open in IntelliJ" (visible only when IntelliJ is detected) |
-| **Backend / Processing** | `[OPTIONAL-TOOL: IntelliJ IDEA Community Apache-2.0]` EngineAdapter detects and launches only |
-| **Acceptance Test** | IntelliJ installed: command palette "Open in IntelliJ" — IntelliJ launches with current project root; IntelliJ NOT installed: command absent; HI Code environment fully functional without IntelliJ |
+| **HI Interface** | None — no entry appears in any menu, toolbar, command palette, settings, or roadmap. |
+| **Backend / Processing** | `[WITHDRAWN]` No detection, launch, dependency, or engine call. |
+| **Acceptance Test** | No "Open in IntelliJ" action exists anywhere in HI; all Code workflows pass in HI without any external IDE |
 
 ---
 
@@ -768,38 +768,38 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **Backend / Processing** | `[ORIGINAL]` HI solid modelling engine: declarative language parser (HI-owned grammar), CSG kernel (original Rust implementation with manifold validation), subdivision-surface engine, lighting model, headless rasteriser, blueprint generator, mesh serialisers; `[LIMITATION]` near-tangent or coplanar boolean inputs may produce degenerate geometry — HI detects and reports this instead of silently continuing; GPU preview acceleration is P2; STEP/IGES export requires a full BREP kernel and is deferred; NURBS surfaces are not supported in this phase |
 | **Acceptance Test** | Write HI modelling script: box 100×50×20mm with four subtracted corner cylinders r=5mm; run — PNG preview shows box with four holes, GLB file created in workspace, manifold check passes; blueprint SVG shows top/front/side projections with dimension annotations; convert GLB to STL — STL file created with correct geometry |
 
-### DS-16: Optional Service — Penpot Connector
+### DS-16: Optional Service — Penpot External Connector
 
 | Field | Value |
 |---|---|
-| **Capability** | Configure Penpot server URL and access token; list teams and projects; open a Penpot file in a Folio WebView tab; create new Penpot file from an HI project; export Penpot file pages as PNG/SVG; import SVG into Penpot from the HI workspace |
+| **Capability** | Configure Penpot server URL and access token; list teams and projects; create a new Penpot file from an HI project; exchange SVG/PNG files through documented APIs; open a Penpot project or file in the system browser as an explicitly labelled external service link. HI MUST NOT embed a Penpot editor in a Folio WebView, tab, or iframe, and MUST NOT use Penpot's rendering or conversion engine to deliver HI Design capabilities |
 | **Home Environment** | Design |
 | **Also Accessible From** | — |
-| **HI Interface** | Design → UI → Penpot projects (when configured); Settings → Services → Penpot |
-| **Backend / Processing** | `[SERVICE: Penpot MPL-2.0]` HI ServiceAdapter → Penpot REST API |
-| **Acceptance Test** | Configure Penpot URL and token — project list loads; open a file — Penpot editor loads in a WebView tab with HI chrome around it; HI design canvas works without Penpot configured |
+| **HI Interface** | Design → UI → Penpot projects (when configured) → "Open Penpot in system browser (external)"; Settings → Services → Penpot |
+| **Backend / Processing** | `[SERVICE: Penpot MPL-2.0]` HI ServiceAdapter → Penpot REST API for external file exchange and project listing only; system browser opens the service UI; no embedded surface; no Penpot engine delivers HI capabilities |
+| **Acceptance Test** | Configure Penpot URL and token — project list loads and "Open Penpot in system browser (external)" opens the default browser with an external-service label; no Penpot editor is embedded in HI; HI performs no Penpot conversion or rendering for design output; HI design canvas works without Penpot configured |
 
-### DS-17: Optional User Tools — GIMP, Krita, Inkscape, Scribus
-
-| Field | Value |
-|---|---|
-| **Capability** | If GIMP, Krita, Inkscape, or Scribus is installed on the user's machine, HI may offer optional "Open in [App]" actions on matching file types. These are user conveniences, not delivery routes for any HI Design capability. HI independently delivers raster editing (DS-1 through DS-6), digital painting (DS-7, DS-8), vector editing (DS-9 through DS-11), and page layout (DS-12). |
-| **Home Environment** | Design |
-| **Also Accessible From** | Office (user convenience if GIMP installed), Architecture Drawing (user convenience if Inkscape installed) |
-| **HI Interface** | File context menu: "Open in GIMP" / "Open in Krita" / "Open in Inkscape" / "Open in Scribus" (each visible only when that application is detected) |
-| **Backend / Processing** | `[OPTIONAL-TOOL: GIMP GPL-3.0+]` `[OPTIONAL-TOOL: Krita GPL-3.0+]` `[OPTIONAL-TOOL: Inkscape GPL-3.0+]` `[OPTIONAL-TOOL: Scribus GPL-2.0+]` EngineAdapter detects and launches only |
-| **Acceptance Test** | GIMP installed: right-click PNG in the Design workspace, "Open in GIMP" visible and launches GIMP with the file; GIMP NOT installed: option absent entirely; HI raster editor fully functional without any of these tools present |
-
-### DS-18: Optional User Tool — Sculta CLI
+### DS-17: Withdrawn — GIMP, Krita, Inkscape, Scribus Application Handoffs
 
 | Field | Value |
 |---|---|
-| **Capability** | If a Sculta-compatible external application is installed by the user, HI may offer a clearly labelled external action to open a `.sculta` file with it as a convenience. It is NOT a delivery route for any HI 3D modelling capability and HI MUST NOT invoke it to generate HI output. HI delivers all 3D modelling independently through DS-15. |
+| **Capability** | Withdrawn. HI does not provide "Open in GIMP", "Open in Krita", "Open in Inkscape", or "Open in Scribus" actions or any external application handoff. This identifier is retained only for traceability and defines no product interface, no roadmap work, and no capability. All Design editing happens in HI-owned surfaces (DS-1 through DS-13). |
 | **Home Environment** | Design |
 | **Also Accessible From** | — |
-| **HI Interface** | File context menu → "Open with external Sculta" (visible only when the external application is detected) |
-| **Backend / Processing** | `[OPTIONAL-TOOL: Sculta GPL-3.0]` external launch only; never bundled, never used to deliver HI output |
-| **Acceptance Test** | External Sculta installed: right-click `.sculta` file, "Open with external Sculta" opens it; Sculta NOT present: option absent; HI 3D modeller (DS-15) fully functional without any external tool |
+| **HI Interface** | None — no entry appears in any menu, toolbar, command palette, settings, or roadmap. |
+| **Backend / Processing** | `[WITHDRAWN]` No detection, launch, dependency, or engine call. |
+| **Acceptance Test** | No external application handoff action exists anywhere in HI for Design; all Design workflows pass in HI without GIMP, Krita, Inkscape, or Scribus installed |
+
+### DS-18: Withdrawn — Sculta CLI Handoff
+
+| Field | Value |
+|---|---|
+| **Capability** | Withdrawn. HI does not provide an external Sculta action or invoke any external CLI to generate, open, or convert models. This identifier is retained only for traceability and defines no product interface, no roadmap work, and no capability. All 3D modelling and conversion happens in HI-owned DS-15. |
+| **Home Environment** | Design |
+| **Also Accessible From** | — |
+| **HI Interface** | None — no entry appears in any menu, toolbar, command palette, settings, or roadmap. |
+| **Backend / Processing** | `[WITHDRAWN]` No external launch, dependency, or engine call. |
+| **Acceptance Test** | No external Sculta action exists anywhere in HI; all 3D modelling and export workflows pass in DS-15 without any external tool |
 
 ---
 
@@ -953,16 +953,16 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **Backend / Processing** | `[ORIGINAL]` HI node graph evaluation engine: topological sort, typed port validation, node registry, deterministic Rust execution; the Dynamo reference project is studied for node/lacing graph-model patterns — no Dynamo runtime, libraries, or executables are used; `[LIMITATION]` `.dyn` files are never executed; a best-effort read-only importer maps basic Dynamo node graphs to HI node types and reports unmapped nodes |
 | **Acceptance Test** | Build a graph: number slider → multiply node → 3D box primitive output; set slider to 10; run — box height updates to 10 in the 3D preview node output; introduce a type mismatch — failing node shows an error badge with message; save graph, reopen — nodes, wires, and parameter values intact |
 
-### AR-13: Optional User Tools — LibreCAD, FreeCAD, Bonsai/Blender
+### AR-13: Withdrawn — LibreCAD, FreeCAD, Bonsai/Blender Application Handoffs
 
 | Field | Value |
 |---|---|
-| **Capability** | If LibreCAD, FreeCAD, or Blender-with-Bonsai is installed on the user's machine, HI may offer optional "Open in [App]" actions on matching file types. These are user conveniences, not delivery routes for any HI Architecture Drawing capability. HI independently delivers 2D CAD drafting (AR-1 through AR-4), IFC authoring (AR-5 through AR-8), 3DM editing (AR-9), DXF viewing (AR-10), and 3D viewing (AR-11). |
+| **Capability** | Withdrawn. HI does not provide "Open in LibreCAD", "Open in FreeCAD", "Open in Bonsai", or any external application handoff. This identifier is retained only for traceability and defines no product interface, no roadmap work, and no capability. All drafting, model authoring, editing, and viewing happen in HI-owned surfaces (AR-1 through AR-12, AR-14 through AR-16). |
 | **Home Environment** | Architecture Drawing |
 | **Also Accessible From** | — |
-| **HI Interface** | File context menu: "Open in LibreCAD" (DXF), "Open in FreeCAD" (FCStd/STEP), "Open in Bonsai" (IFC) — each visible only when that application is detected |
-| **Backend / Processing** | `[OPTIONAL-TOOL: LibreCAD GPL-2.0]` `[OPTIONAL-TOOL: FreeCAD LGPL-2.1+]` `[OPTIONAL-TOOL: Blender+Bonsai GPL]` EngineAdapter detects and launches only |
-| **Acceptance Test** | LibreCAD installed: right-click DXF in workspace, "Open in LibreCAD" launches LibreCAD with the file; LibreCAD NOT installed: option absent; HI CAD tools fully functional without LibreCAD |
+| **HI Interface** | None — no entry appears in any menu, toolbar, command palette, settings, or roadmap. |
+| **Backend / Processing** | `[WITHDRAWN]` No detection, launch, dependency, or engine call. |
+| **Acceptance Test** | No external CAD or BIM handoff action exists anywhere in HI; all Architecture Drawing workflows pass in HI without LibreCAD, FreeCAD, Bonsai, or Blender installed |
 
 ---
 
@@ -1127,16 +1127,16 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **Backend / Processing** | `[ORIGINAL]` HI anchoring engine — an independent implementation; the Hypothesis reference project (BSD-2-Clause) informs anchoring-selector concepts only, and no Hypothesis code or service is used |
 | **Acceptance Test** | Annotate a quote on page 5; modify the PDF by inserting 2 pages before it; reopen — the annotation re-finds the quote on what is now page 7 via fuzzy search |
 
-### RS-12: Optional User Tools — Zotero, JabRef
+### RS-12: Withdrawn — Zotero, JabRef Application Handoffs
 
 | Field | Value |
 |---|---|
-| **Capability** | If Zotero or JabRef is installed on the user's machine, HI may offer optional "Open in [App]" actions to open the current reference library export in that application. These are user conveniences, not delivery routes for any HI Research capability. HI independently delivers reference import, organisation, export, citation formatting, and all annotation workflows (RS-1 through RS-11). |
+| **Capability** | Withdrawn. HI does not provide "Open in Zotero" or "Open in JabRef" actions or any external application handoff. This identifier is retained only for traceability and defines no product interface, no roadmap work, and no capability. All reference management, reading, annotation, citation, and publishing happen in HI-owned surfaces (RS-1 through RS-11). |
 | **Home Environment** | Research |
 | **Also Accessible From** | — |
-| **HI Interface** | Research → Library toolbar → "Open in Zotero" / "Open in JabRef" (each visible only when that application is detected) |
-| **Backend / Processing** | `[OPTIONAL-TOOL: Zotero AGPL-3.0]` `[OPTIONAL-TOOL: JabRef MIT]` EngineAdapter detects and launches only |
-| **Acceptance Test** | JabRef installed: "Open in JabRef" launches JabRef with the HI .bib export; JabRef NOT installed: button absent; the HI reference library fully functions without either tool |
+| **HI Interface** | None — no entry appears in any menu, toolbar, command palette, settings, or roadmap. |
+| **Backend / Processing** | `[WITHDRAWN]` No detection, launch, dependency, or engine call. |
+| **Acceptance Test** | No external reference-manager handoff action exists anywhere in HI; all Research workflows pass in HI without Zotero or JabRef installed |
 
 ---
 
@@ -1312,11 +1312,11 @@ Every domain capability in this inventory — document rendering, synthetic pati
 
 | Field | Value |
 |---|---|
-| **Capability** | Create named profiles: unique username, display name, password (bcrypt-hashed, minimum 10 chars, complexity rules); assign roles: general, clinical-care-provider, clinical-administrator, audit-officer, technical-administrator — capabilities enforced at the Rust command boundary; deactivate/reactivate accounts; delete with confirmation; password change (current password required); reset by technical-administrator; session lock timeout (5–60 minutes); audit of login, logout, password change, and role change; last-login display |
+| **Capability** | Create named profiles: unique username, display name, password (Argon2id-hashed, minimum 10 chars, complexity rules); assign roles: general, clinical-care-provider, clinical-administrator, audit-officer, technical-administrator — capabilities enforced at the Rust command boundary; deactivate/reactivate accounts; delete with confirmation; password change (current password required); reset by technical-administrator; session lock timeout (5–60 minutes); audit of login, logout, password change, and role change; last-login display |
 | **Home Environment** | Shared Infrastructure |
 | **Also Accessible From** | Settings → Accounts (all environments, restricted to technical-administrator) |
 | **HI Interface** | Shared Infrastructure → Accounts → user list and role editor |
-| **Backend / Processing** | `[ORIGINAL]` HI identity service in the Rust layer (bcrypt hashing, OS credential store for session tokens); `[LIMITATION]` multi-factor authentication (TOTP/WebAuthn) is deferred |
+| **Backend / Processing** | `[ORIGINAL]` HI identity service in the Rust layer (Argon2id password hashing and Argon2id password-based key derivation for DEK wrapping, separate salts and contexts per `docs/PLATFORM_ARCHITECTURE_PLAN.md`; OS credential store for session tokens); `[LIMITATION]` multi-factor authentication (TOTP/WebAuthn) is deferred |
 | **Acceptance Test** | Create user "alice" with the general role — a clinical chart action is denied with AUTHORIZATION_DENIED; promote to clinical-care-provider — the clinical action succeeds; deactivate — login fails; every role change appears in the audit trail |
 
 ### SI-2: Cross-Environment Full-Text Search

@@ -59,7 +59,7 @@ Shared Infrastructure: Keycloak, Syncthing, Node-RED, Restic.
 | image-rs (MIT) | Raster encode/decode | Allowed |
 | ring (BSD/ISC-style) | AES-GCM primitives | Allowed |
 | three.js (MIT) | 3D scene graph/WebGL | Allowed; scene and viewer logic HI-owned |
-| bcrypt-compatible Rust crate | Password hashing | Allowed; prefer Argon2id after review |
+| Argon2id Rust crate | Password hashing and password-based key derivation (DEK wrapping) | Selected; exact crate version and parameter set blocked by D-2; bcrypt not used |
 | SQLite | Storage | Allowed; public-domain-style |
 | CSL style files | User-installable data | Allowed data |
 | TextMate grammars | Syntax definitions | Allowed data only after per-grammar license check |
@@ -72,24 +72,24 @@ Shared Infrastructure: Keycloak, Syncthing, Node-RED, Restic.
 | `git` CLI | No | Optional user-installed tool; HI works without it |
 | Language servers / debug adapters / test frameworks | No | Optional user-installed tools; HI works without them |
 | `ffmpeg` | No | Optional user-installed codec; only encodes completed frames |
-| LibreOffice, GIMP, Krita, Inkscape, Scribus, LibreCAD, FreeCAD, Zotero, JabRef, IntelliJ, Sculta | Yes | Optional external convenience only (REQ 3.3); never required, never bundled, never used to generate HI output |
+| LibreOffice, GIMP, Krita, Inkscape, Scribus, LibreCAD, FreeCAD, Zotero, JabRef, IntelliJ, Sculta | Yes | Withdrawn: no handoff action in HI. Reference study only; never required, never bundled, never used to generate HI output. IDs OF-35, CD-15, DS-17, DS-18, AR-13, RS-12 are tombstones with no interface. |
 
 ## Optional services
 
-ONLYOFFICE, Grist, Nextcloud, Gitea, Keycloak, Syncthing, Node-RED, Orthanc. All are optional external connectors. No service is an HI editing surface. Third-party UI opens in the system browser and is labelled external.
+ONLYOFFICE, Grist, Nextcloud, Gitea, Keycloak, Syncthing, Node-RED, Orthanc. All are optional external connectors for external collaboration or file/data exchange only. No service is embedded in a WebView, tab, or iframe, no service is an HI editing surface, and no service conversion, rendering, formatting, or content engine is used to deliver an HI capability. Third-party UI opens in the system browser and is labelled external.
 
 ## Current prototype non-compliance (to remove in Sprint S0)
 
-The checked-in prototype still depends on `pdfjs-dist`, `monaco-editor`, `ifcopenshell`, `rhino3dm`, the draw.io submodule webapp, the Synthea jar, and Sculta CLI output. These are declared non-compliant with the specification and scheduled for replacement. The prototype is not approved for distribution.
+The checked-in prototype still depends on `pdfjs-dist`, `monaco-editor`, `ifcopenshell`, `rhino3dm`, the draw.io submodule webapp (embedded editor), the Synthea jar, Sculta CLI output, Quarto CLI rendering, and sidecar/handoff launches. The npm, Cargo, and Python manifest evidence is recorded in `THIRD_PARTY_NOTICES.md` Section 2. These are declared non-compliant with the specification and scheduled for replacement. The prototype is not approved for distribution.
 
 ## Remaining review items
 
 - Confirm the exact license of the pinned `xlsx` version and its transitive dependencies.
 - Confirm each TextMate grammar and CSL style file license before bundling.
 - Confirm the SQLite encryption mechanism choice (SQLCipher-compatible vs encrypted working container).
-- Confirm the password-hashing crate and parameters.
+- Confirm the Argon2id crate version and reviewed parameter set (D-2).
 - Confirm that no transitive npm/Cargo package is published from a reference repository.
 
 ## Verification
 
-A text scan of `requirements.md` and `FEATURE_INVENTORY.md` was run on 2026-12-25 to list occurrences of prohibited names. Result: prohibited dependency statements were removed; the remaining occurrences are warnings, limitations, or prohibition statements. The scan does not inspect `app/package.json` or `app/src-tauri/Cargo.toml`; the prototype removal check belongs to Sprint S0.
+`python scripts/verify_specs.py` was run on 2026-12-25 after the corrections. Result: ALL STRUCTURAL CHECKS PASSED (153 IDs, 128 capability sections, 25 GTR rows, 57 limitation capabilities represented, 93 requirement ID references). Prohibited dependency statements were removed from target capability definitions; remaining occurrences of reference-project names are prohibition statements, limitations, external-service labels, or historical prototype records. The prototype manifests and lockfiles (`app/package.json`, `app/package-lock.json`, `app/src-tauri/Cargo.toml`, `app/src-tauri/Cargo.lock`, `app/engines/*.py`) were inspected and their actual non-compliant dependencies are recorded in `THIRD_PARTY_NOTICES.md` Section 2. Prototype removal and the release dependency gate remain Sprint S0/S20 work.

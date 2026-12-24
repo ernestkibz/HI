@@ -22,10 +22,12 @@ These are the only accepted exceptions to REQ 2.2 and REQ 22.1 (REQ 36.4).
 | Office diagrams | `.drawio` import covers standard shapes only; custom stencils become labelled rectangles | OF-26 |
 | Office relational data | HI formula language is simpler than Python-based formulas; no server-side scripting | OF-28 |
 | Office calendar | Nextcloud conflict resolution is server-wins; no manual merge | OF-34 |
+| Office external service | ONLYOFFICE connector is an external system-browser link only; no embedded editor and no conversion API use; AGPL hosting/distribution terms require review before any deployment | OF-32 |
 | Code | Language servers and debug adapters are not bundled; user installs them | CD-3, CD-8 |
 | Code | Test frameworks must be installed | CD-10 |
 | Code | Full-screen TUI rendering and complex ANSI may be limited | CD-6 |
 | Code | Notebook cell execution requires a Jupyter kernel and is out of scope in this phase | CD-13 |
+| Code | The .NET SDK must be installed by the user; HI detects it and provides install guidance | CD-11 |
 | Design raster | 16-bit export is TIFF only; JPEG/PNG downsample to 8-bit | DS-1 |
 | Design selection | Select subject uses edge-aware heuristics, not ML | DS-4 |
 | Design painting | Hardware pen pressure requires the OS tablet driver; mouse input is simulated from velocity; `.abr` basic tips only | DS-5, DS-7 |
@@ -40,6 +42,7 @@ These are the only accepted exceptions to REQ 2.2 and REQ 22.1 (REQ 36.4).
 | Architecture Drawing | `.dyn` files are read-only import-mapped and never executed | AR-12 |
 | Research library | Reference identifier resolution and retraction checks require network and skip when offline | RS-1 |
 | Research PDF/annotations | Re-anchoring is fuzzy within a page window; orphans are marked; flatten is one-way | RS-5, RS-11 |
+| Research PDF | XFA forms display as static content; PDF JavaScript is never executed | RS-4 |
 | Research CSL | Exotic CSL macros and institutional-author handling are partial | RS-7 |
 | Research publishing | Executable code cells (Python/R kernels) unsupported; very long documents may need a progress indicator | RS-8 |
 | Research analysis | Automated citation extraction from PDF text is not implemented in this phase | RS-9 |
@@ -57,6 +60,7 @@ These are the only accepted exceptions to REQ 2.2 and REQ 22.1 (REQ 36.4).
 | Shared Infrastructure | OS-scheduler registration may need admin privilege; schedules otherwise run only while HI is open | SI-9 |
 | Shared Infrastructure | Support-bundle redaction is best-effort and should be reviewed | SI-10 |
 | Shared Infrastructure | Nextcloud/Keycloak/Syncthing connectors are optional and depend on the external service | SI-5, SI-6, SI-7 |
+| Shared Infrastructure | Node-RED remains a separate optional external service; the HI automation engine and flow editor are HI-owned | SI-8 |
 | Cross-environment | Undo stacks are not persisted across restarts | IC-2 |
 | Platform | PHI is blocked until the Uganda release gate passes | REQ 23, CL-12 |
 
@@ -65,7 +69,7 @@ These are the only accepted exceptions to REQ 2.2 and REQ 22.1 (REQ 36.4).
 | ID | Decision | Options | Owner | Blocks |
 | --- | --- | --- | --- | --- |
 | D-1 | Domain database encryption at rest | (a) SQLCipher-compatible page encryption with profile key; (b) encrypted container with restricted working copy; (c) encrypted blob store | Product owner + security review | S2, PHI gate |
-| D-2 | Password hashing crate and parameters | Argon2id crate (preferred) vs reviewed bcrypt crate | Lead engineering agent | S2 |
+| D-2 | Argon2id crate version and parameter confirmation | Mechanism resolved: Argon2id only for password hashing and DEK wrapping; bcrypt is not used. Working parameters: Argon2id v19, 64 MiB memory, 3 iterations, 4 lanes, 32-byte output, unique 16-byte salt per use, separate domain labels for authentication hashing and DEK wrapping. Exact crate version and final reviewed parameter set must be confirmed in security review | Lead engineering agent + security review | S2 (blocking) |
 | D-3 | Key recovery UX and admin reset policy | Recovery key at profile creation; admin reset destroys data unless recovery key supplied | Product owner | S2 |
 | D-4 | Whether technical administrators can recover another user's data | No by default (recommended) vs optional escrow | Product owner + legal | S2, PHI gate |
 | D-5 | Exact `xlsx` version and license confirmation | Pin reviewed Apache-2.0 version with CVE check | Lead engineering agent | S5 |
@@ -77,6 +81,6 @@ These are the only accepted exceptions to REQ 2.2 and REQ 22.1 (REQ 36.4).
 
 ## Acceptance criteria for this deliverable
 
-- Every `[LIMITATION]` tag in `FEATURE_INVENTORY.md` appears in the consolidated table or is linked by capability ID.
+- Every `[LIMITATION]` tag in `FEATURE_INVENTORY.md` appears in the consolidated table or is linked by capability ID. `scripts/verify_specs.py` checks this automatically.
 - Each open decision has an owner and a blocking sprint.
 - The document states that the inventory wins on conflict.

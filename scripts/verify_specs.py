@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify HI specification cross-references and dependency rules.
+"""Verify HI specification cross-references, inventory fields, and dependency rules.
 
 Read-only check. Exits non-zero when a structural check fails.
 """
@@ -12,11 +12,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REQ = ROOT / ".kiro" / "specs" / "hi-unified-ecosystem" / "requirements.md"
 INV = ROOT / ".kiro" / "specs" / "hi-unified-ecosystem" / "FEATURE_INVENTORY.md"
+LIMITS = ROOT / "docs" / "LIMITATIONS_AND_UNRESOLVED_DECISIONS.md"
 
 PREFIXES = ("OF", "CD", "DS", "AR", "RS", "CL", "SI", "IC", "GTR")
-ID_RE = re.compile(r"\b(OF|CD|DS|AR|RS|CL|SI|IC|GTR)-(\d{2})\b")
-REQ_ID_RE = re.compile(r"^(\d+\.\d+)\s+THE\b", re.MULTILINE)
-INV_HEADER_RE = re.compile(r"^###\s+([A-Z]{2})-(\d{1,2}):", re.MULTILINE)
+# Accept one- or two-digit numeric identifiers (for example OF-1 and GTR-12).
+ID_RE = re.compile(r"\b(OF|CD|DS|AR|RS|CL|SI|IC|GTR)-(\d{1,2})\b")
+SECTION_HEAD_RE = re.compile(r"^([A-Z]{2})-(\d{1,2}):")
+GTR_ROW_RE = re.compile(r"^\|\s*(GTR-\d{2})\s*\|", re.MULTILINE)
+
+# Inventory section ranges that must all be present and checked for fields.
+EXPECTED = {
+    "OF": range(1, 36),
+    "CD": range(1, 16),
+    "DS": range(1, 20),
+    "AR": range(1, 17),
+    "RS": range(1, 13),
+    "CL": range(1, 15),
+    "SI": range(1, 13),
+    "IC": range(1, 6),
+}
 
 PROHIBITED = [
     "pdfjs-dist",
@@ -27,9 +41,6 @@ PROHIBITED = [
     "Synthea",
     "Quarto",
     "Sculta",
-    "Monaco",
-    "PDF.js",
-    "PDF.js",
 ]
 
 
@@ -49,6 +60,7 @@ def main() -> int:
 
     req = read(REQ)
     inv = read(INV)
+    limits = read(LIMITS)
 
     # 1. Requirements numbering: unique numeric requirement and criterion IDs.
     req_numbers = [int(m.group(1)) for m in re.finditer(r"^### Requirement (\d+):", req, re.MULTILINE)]
@@ -63,79 +75,106 @@ def main() -> int:
     if duplicates:
         errors.append(f"duplicate criterion numbers: {duplicates}")
 
-    # 2. Inventory IDs: unique and sequential per prefix.
+    # 2. Inventory IDs: parse every capability section once.
     inv_ids: set[str] = set()
-    for m in INV_HEADER_RE.finditer(inv):
-        cid = normalize_id(m.group(1), m.group(2))
-        if cid in inv_ids:
-            errors.append(f"duplicate inventory id {cid}")
-        inv_ids.add(cid)
-    for m in re.finditer(r"^\|\s*(GTR-\d{2})\s*\|", inv, re.MULTILINE):
-        cid = m.group(1)
+    section_count = 0
+    limitation_ids: set[str] = set()
+    chunks = re.split(r"(?m)^### ", inv)
+    for chunk in chunks[1:]:
+        head = chunk.splitlines()[0] if chunk.splitlines() else ""
+        m = SECTION_HEAD_RE.match(head)
+        if not m:
+            continue
+        prefix, number = m.group(1), m.group(2)
+        if prefix not in PREFIXES or prefix == "GTR":
+            continue
+        cid = normalize_id(prefix, number)
+        section_count += 1
         if cid in inv_ids:
             errors.append(f"duplicate inventory id {cid}")
         inv_ids.add(cid)
 
-    expected = {
-        "OF": range(1, 36),
-        "CD": range(1, 16),
-        "DS": range(1, 20),
-        "AR": range(1, 17),
-        "RS": range(1, 13),
-        "CL": range(1, 15),
-        "SI": range(1, 13),
-        "IC": range(1, 6),
-    }
-    for prefix, nums in expected.items():
+        # Every capability section must include both fields.
+        body = chunk
+        if "**Backend / Processing**" not in body:
+            errors.append(f"{cid} missing backend/processing field")
+        if "**Acceptance Test**" not in body:
+            errors.append(f"{cid} missing acceptance test field")
+        if "[LIMITATION]" in body:
+            limitation_ids.add(cid)
+
+    # Validate GTR registry separately (table rows, not ### sections).
+    gtr_rows: dict[str, list[str]] = {}
+    for line in inv.splitlines():
+        m = GTR_ROW_RE.match(line)
+        if not m:
+            continue
+        cid = m.group(1)
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if cid in gtr_rows:
+            errors.append(f"duplicate GTR row {cid}")
+        gtr_rows[cid] = cells
+    for n in range(1, 26):
+        cid = f"GTR-{n:02d}"
+        if cid not in gtr_rows:
+            errors.append(f"missing GTR registry row {cid}")
+    for cid, cells in sorted(gtr_rows.items()):
+        if len(cells) != 7:
+            errors.append(f"{cid} registry row has {len(cells)} columns, expected 7")
+        elif any(not cell for cell in cells[1:]):
+            errors.append(f"{cid} registry row has an empty field")
+        if cid not in inv_ids:
+            # GTR rows are validated as their own registry, not capability sections.
+            pass
+    gtr_ids = set(gtr_rows)
+
+    expected_count = sum(len(nums) for nums in EXPECTED.values())
+    if section_count != expected_count:
+        errors.append(f"inventory capability sections: found {section_count}, expected {expected_count}")
+    for prefix, nums in EXPECTED.items():
         for n in nums:
             cid = f"{prefix}-{n}"
             if cid not in inv_ids:
                 errors.append(f"missing inventory id {cid}")
-    for n in range(1, 26):
-        cid = f"GTR-{n:02d}"
-        if cid not in inv_ids:
-            errors.append(f"missing inventory id {cid}")
+
+    all_inventory_ids = inv_ids | gtr_ids
 
     # 3. Every capability reference in requirements exists in inventory.
-    req_ids = set()
+    req_ids: set[str] = set()
     for m in ID_RE.finditer(req):
         cid = normalize_id(m.group(1), m.group(2))
         req_ids.add(cid)
-        if cid not in inv_ids:
-            errors.append(f"requirements references unknown id {cid}")
-    for cid in sorted(req_ids):
-        if cid not in inv_ids:
+        if cid not in all_inventory_ids:
             errors.append(f"requirements references unknown id {cid}")
 
     # Also check inventory cross-references.
     allowed_external = {"AR-10", "AR-11", "DS-14", "DS-19", "OF-25", "OF-26"}
     for m in ID_RE.finditer(inv):
         cid = normalize_id(m.group(1), m.group(2))
-        if cid not in inv_ids and cid not in allowed_external:
+        if cid not in all_inventory_ids and cid not in allowed_external:
             errors.append(f"inventory references unknown id {cid}")
 
-    # 4. Every inventory item has backend/processing and acceptance test.
-    sections = re.split(r"(?m)^### ", inv)[1:]
-    for sec in sections:
-        head = sec.splitlines()[0]
-        m = re.match(r"([A-Z]{2}-\d{2}):", head)
-        if not m:
-            continue
-        if m.group(1).startswith("OF") or m.group(1).startswith("CD") or m.group(1).startswith("DS") or m.group(1).startswith("AR") or m.group(1).startswith("RS") or m.group(1).startswith("CL") or m.group(1).startswith("SI") or m.group(1).startswith("GTR"):
-            cid = m.group(1)
-            # GTR items are table rows, not ### sections in this file.
-            body = sec
-            # IC items are tables too support rows; only check field tables.
-            if "| **Backend / Processing** |" in inv and "**Backend / Processing**" not in body and "**Acceptance Test**" not in body:
-                errors.append(f"{cid} missing backend or acceptance field")
-            elif "**Backend / Processing**" not in body and cid not in {"GTR"}:
-                errors.append(f"{cid} missing backend/processing field")
-            elif "**Acceptance Test**" not in body:
-                errors.append(f"{cid} missing acceptance test")
+    # 4. Every inventory [LIMITATION] is represented in the limitations register.
+    register_ids: set[str] = set()
+    for m in ID_RE.finditer(limits):
+        register_ids.add(normalize_id(m.group(1), m.group(2)))
+    missing_limits = sorted(limitation_ids - register_ids)
+    for cid in missing_limits:
+        errors.append(f"limitation {cid} missing from limitations register")
 
     # 5. Prohibited dependency tags in inventory (library/engine usage).
     tag_re = re.compile(r"\[(?:LIB|ENGINE):[^\]]*\]", re.IGNORECASE)
-    prohibited_names = ("pdfjs-dist", "monaco-editor", "ifcopenshell", "rhino3dm", "draw.io", "synthea", "quarto", "sculta", "restic")
+    prohibited_names = (
+        "pdfjs-dist",
+        "monaco-editor",
+        "ifcopenshell",
+        "rhino3dm",
+        "draw.io",
+        "synthea",
+        "quarto",
+        "sculta",
+        "restic",
+    )
     for i, line in enumerate(inv.splitlines(), start=1):
         for tag in tag_re.findall(line):
             low = tag.lower()
@@ -143,15 +182,24 @@ def main() -> int:
                 if name in low:
                     errors.append(f"inventory line {i} uses prohibited library/engine '{name}' in tag")
 
-    # 6. Requirements duplicate-number check for '3.4' specifically.
+    # 6. Removed WebView/embedded service editor phrases must not remain in inventory.
+    for phrase in ("embedded in a Folio tab", "Folio WebView tab", "in a WebView tab"):
+        if phrase in inv:
+            errors.append(f"inventory still contains embedded service editor phrase: {phrase}")
+
+    # 7. Requirements duplicate-number check for '3.4' specifically.
     if len(re.findall(r"^3\.4\s+THE", req, re.MULTILINE)) > 1:
         errors.append("requirement 3.4 still duplicated")
 
-    # 7. GTR-12 maps to DS-19.
+    # 8. GTR-12 maps to DS-19.
     if "| GTR-12 | Shared design asset reference | DS-19 |" not in inv:
         errors.append("GTR-12 does not map to DS-19")
 
-    print(f"Inventory IDs found: {len(inv_ids)}")
+    print(f"Inventory IDs found: {len(all_inventory_ids)} ({len(inv_ids)} capability sections + {len(gtr_ids)} GTR rows)")
+    print(f"Capability sections checked: {section_count}")
+    print(f"GTR registry rows checked: {len(gtr_rows)}")
+    print(f"Inventory capabilities with [LIMITATION]: {len(limitation_ids)}")
+    print(f"Limitations register capability refs: {len(register_ids)}")
     print(f"Requirements criterion lines: {len(seen_criteria)}")
     print(f"Requirement ID references checked: {len(req_ids)}")
     if warnings:

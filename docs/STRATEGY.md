@@ -29,7 +29,7 @@ They are not used for:
 - using their engines to parse, render, convert, or author a format;
 - sidecar editing as the implementation of an HI professional capability.
 
-A user-installed application may be offered as a clearly labelled external convenience ("Open in ...") under REQ 3.3. It is never required for any HI capability and never called by HI to generate HI output.
+HI does not provide "Open in [App]" handoff actions for third-party professional applications. All professional editing happens inside HI-owned surfaces. General-purpose user-installed developer toolchains (compilers, Git, language servers, debug adapters, test frameworks) remain optional and are used only for the user's own projects under REQ 3.7. Optional service connectors never embed a third-party editor; any third-party service UI opens in the system browser, is labelled external, and its conversion or processing engine is not used to deliver HI capabilities.
 
 ## What HI owns
 

@@ -24,11 +24,13 @@ All sizing is relative: **S**, **M**, **L**, **XL**. Sizes include engineering, 
 | W9 | Shared services: search, service registry, lifecycle, providers, automation, diagnostics | SI-1..12 |
 | W10 | Cross-environment integration and release hardening | GTR-01..25, IC-1..5 |
 
+Withdrawn identifiers OF-35, CD-15, DS-17, DS-18, AR-13, and RS-12 define no product interface and add no roadmap work. No sprint may add embedded third-party editors, "Open in [App]" professional-application handoffs, or service conversion engines for HI capabilities.
+
 ## Sequence overview
 
 | Sprint | Objective | Size | Depends on | Workstream |
 | --- | --- | --- | --- | --- |
-| S0 | Documentation baseline, dependency audit, and removal of non-compliant prototype dependencies | L | — | W1 |
+| S0 | Documentation baseline, dependency audit, and removal of non-compliant prototype dependencies (including embedded upstream UI and sidecar handoffs) | L | — | W1 |
 | S1 | Typed contracts, error model, capability registry, and capability status matrix | L | S0 | W1 |
 | S2 | Profile model, encrypted persistence, identity, roles, audit, backup, recovery, consistency | XL | S1 | W1 |
 | S3 | Folio shell completion, design tokens, settings, command palette, accessibility base | L | S1 | W2 |
@@ -67,9 +69,9 @@ All sizing is relative: **S**, **M**, **L**, **XL**. Sizes include engineering, 
 
 ### S2 — Identity, encrypted persistence, audit, backup, recovery
 
-- **Work:** per-profile directories, wrapped DEK, Argon2id/password policy, recovery key, DPAPI copy, AES-256-GCM chunk encryption, domain SQLite repositories with migrations, outbox and reconciler, audit hash chain, encrypted deduplicated backup, verify, restore with safety snapshot, scheduler, key recovery flow; implement `docs/PLATFORM_ARCHITECTURE_PLAN.md`.
-- **Acceptance:** two profiles cannot read each other's data; wrong password fails; recovery key restores access; backup/restore round-trips files and databases; crash leaves consistent recoverable state; audit events are written; no PHI can be written.
-- **Verification:** unit/integration tests for encryption, path escape, profile separation, backup/restore, migration rollback, crash recovery, and redaction; Windows manual workflow.
+- **Work:** per-profile directories, wrapped DEK, Argon2id password hashing and Argon2id DEK wrapping with separate salts and domain separation (bcrypt not used), reviewed parameters, recovery key, DPAPI copy, AES-256-GCM chunk encryption, domain SQLite repositories with migrations, durable write-ahead intent journal and crash recovery, outbox and reconciler, audit hash chain, encrypted deduplicated backup, verify, restore with safety snapshot, scheduler, key recovery flow; implement `docs/PLATFORM_ARCHITECTURE_PLAN.md`.
+- **Acceptance:** two profiles cannot read each other's data; wrong password fails; recovery key restores access; backup/restore round-trips files and databases; a crash between file persistence and metadata update leaves no untracked data and recovery rolls forward from the durable intent or aborts before mutation; audit events are written; no PHI can be written.
+- **Verification:** unit/integration tests for encryption, Argon2id parameters, path escape, profile separation, backup/restore, migration rollback, write-ahead crash recovery (crash between file rename and metadata/outbox update), and redaction; Windows manual workflow.
 
 ### S3 — Folio shell and design system
 
@@ -79,7 +81,7 @@ All sizing is relative: **S**, **M**, **L**, **XL**. Sizes include engineering, 
 
 ### S4 — Office document engine
 
-- **Work:** OF-1..OF-10, OF-35; HI document model, styles, sections, tables, images, comments, tracked changes, mail merge, TOC/index/cross-references, footnotes, templates, spelling/grammar, DOCX/ODT read and write.
+- **Work:** OF-1..OF-10; HI document model, styles, sections, tables, images, comments, tracked changes, mail merge, TOC/index/cross-references, footnotes, templates, spelling/grammar, DOCX/ODT read and write. Withdrawn OF-35 adds no work and no handoff.
 - **Acceptance:** create/edit/save/close/reopen/export for DOCX and ODT; tracked changes accept/reject; TOC updates; table merge/formula preserved; unsupported elements listed before load.
 - **Verification:** fixtures for complex DOCX/ODT; round-trip content checks; malformed input; overwrite conflict; recovery.
 
@@ -91,13 +93,13 @@ All sizing is relative: **S**, **M**, **L**, **XL**. Sizes include engineering, 
 
 ### S6 — Office presentation, PDF, diagram, calendar, tasks
 
-- **Work:** OF-18..OF-26, OF-30, OF-31; HI presentation engine, HI PDF parser/renderer/annotation/AcroForm/XFDF/flatten, HI diagram engine, calendar and tasks.
+- **Work:** OF-18..OF-26, OF-30, OF-31, OF-32..OF-34; HI presentation engine, HI PDF parser/renderer/annotation/AcroForm/XFDF/flatten, HI diagram engine, calendar and tasks; optional ONLYOFFICE/Grist/Nextcloud connectors as system-browser external links and documented API exchange only (no embedded editors, no service conversion engines).
 - **Acceptance:** PPTX export and reopen in HI; presenter view; PDF text search, page labels, outline, annotations, form fill, flatten; `.hidiagram` round-trip and SVG/PNG/PDF export; iCalendar import/export.
 - **Verification:** PDF corpus; annotation anchor stability; diagram import/export; calendar recurrence; no reference-project PDF or diagram engine.
 
 ### S7 — Code editor, project, terminal, Git, notebooks
 
-- **Work:** CD-1, CD-2, CD-4, CD-5, CD-6, CD-7, CD-13, CD-14, CD-15; original editor component, multi-tab/split, find/replace, multi-cursor, snippets, diff/merge, project explorer, PTY terminal, Git adapter, notebook viewer, optional Gitea connector and IntelliJ convenience.
+- **Work:** CD-1, CD-2, CD-4, CD-5, CD-6, CD-7, CD-13, CD-14; original editor component, multi-tab/split, find/replace, multi-cursor, snippets, diff/merge, project explorer, PTY terminal, Git adapter, notebook viewer, optional Gitea connector as an external service link only. Withdrawn CD-15 adds no work and no handoff.
 - **Acceptance:** edit/save/reopen real projects; diff and hunk revert; stage/commit/branch/stash/merge/rebase; terminal sessions; notebook read-only display.
 - **Verification:** multi-language fixtures; terminal cancel/kill; Git conflict scenarios; malformed notebook.
 
@@ -109,19 +111,19 @@ All sizing is relative: **S**, **M**, **L**, **XL**. Sizes include engineering, 
 
 ### S9 — Design raster, painting, animation, assets
 
-- **Work:** DS-1..DS-8, DS-14, DS-17, DS-18, DS-19; raster transforms, colour adjustments, layers/masks/blend modes, selections/channels, retouching, filters, brush engine, timeline, palette extraction, asset library and linked assets.
+- **Work:** DS-1..DS-8, DS-14, DS-19; raster transforms, colour adjustments, layers/masks/blend modes, selections/channels, retouching, filters, brush engine, timeline, palette extraction, asset library and linked assets. Withdrawn DS-17 and DS-18 add no work and no handoff.
 - **Acceptance:** layer compositing and mask export; filter output; brush preset reload; animation GIF; palette export; asset link update across environments.
 - **Verification:** image fixture corpus; 16-bit TIFF; memory/large-image check; file round-trip.
 
 ### S10 — Design vector, layout, interface design, 3D
 
-- **Work:** DS-9..DS-13, DS-15, DS-16; Bezier and booleans, text on path, page layout and PDF/X, interface design components/variants/tokens/prototype/inspect, solid modeller with subdivision and lighting, optional Penpot connector.
+- **Work:** DS-9..DS-13, DS-15, DS-16; Bezier and booleans, text on path, page layout and PDF/X, interface design components/variants/tokens/prototype/inspect, solid modeller with subdivision and lighting, optional Penpot connector as an external system-browser link with SVG/PNG exchange only (no embedded editor or Penpot rendering/conversion engine).
 - **Acceptance:** SVG round-trip; boolean results; multi-frame text flow; PDF/X metadata and preflight; prototype interaction; CSG and subdivision preview, mesh export; inspect CSS.
 - **Verification:** geometry fixtures; PDF preflight; manifold validation; no reference-project design engine.
 
 ### S11 — Architecture 2D CAD, DXF, 3DM
 
-- **Work:** AR-1..AR-4, AR-9, AR-10, AR-13; HI drawing kernel, layers, blocks, dimensions, hatches, modify tools, layouts/plot, DXF read/write, 3DM read/write, DXF viewer, optional external conveniences.
+- **Work:** AR-1..AR-4, AR-9, AR-10; HI drawing kernel, layers, blocks, dimensions, hatches, modify tools, layouts/plot, DXF read/write, 3DM read/write, DXF viewer. Withdrawn AR-13 adds no work and no handoff.
 - **Acceptance:** draw/edit/save DXF R2007 and reopen; DXFin import into editable model; DXF plot to PDF; 3DM layer/object edit and save; entity counts.
 - **Verification:** DXF fixtures; unit/coordinate checks; 3DM round-trip; malformed files.
 
@@ -139,7 +141,7 @@ All sizing is relative: **S**, **M**, **L**, **XL**. Sizes include engineering, 
 
 ### S14 — Research library, PDF annotations, anchoring
 
-- **Work:** RS-1..RS-6, RS-11, RS-12; reference import/export, identifier resolution, collections, tags, saved searches, library full-text search, PDF reader, annotations, XFDF, anchoring, writing editor.
+- **Work:** RS-1..RS-6, RS-11; reference import/export, identifier resolution, collections, tags, saved searches, library full-text search, PDF reader, annotations, XFDF, anchoring, writing editor. Withdrawn RS-12 adds no work and no handoff.
 - **Acceptance:** import BibTeX/RIS/MARC/CSL JSON; DOI resolution offline failure handling; duplicate merge; library full-text search; annotation survives PDF page insertion; export BibTeX/RIS/XFDF.
 - **Verification:** reference fixtures; malformed identifiers; annotation re-anchor; missing attachment.
 

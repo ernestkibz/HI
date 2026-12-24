@@ -20,7 +20,7 @@ This plan describes the target architecture. The current prototype does not yet 
 | UI ownership | Folio owns shell, navigation, command routing, settings, dialogs, workflow state, and cross-environment experience. |
 | Data | Ordinary documents remain user files in the WorkspaceStore. Structured domain data uses versioned SQLite repositories. Clinical synthetic data is isolated. PHI is blocked until the Uganda gate passes. |
 | AI | No AI capability in the platform API, service catalog, UI, or roadmap. |
-| External services | Optional connectors only. A service-hosted third-party UI opens in the system browser and is labelled external. A service is never an HI editing surface and never required for a local workflow. |
+| External services | Optional connectors only. A service-hosted third-party UI opens in the system browser and is labelled external. A service is never embedded in a WebView, tab, or iframe, is never an HI editing surface, and is never required for a local workflow. A service's conversion, rendering, formatting, or content engine is never used to deliver an HI capability. |
 
 ## Original engines HI must build
 
@@ -103,6 +103,9 @@ The renderer is untrusted input to the native boundary. Rust validates arguments
     history\
       chunks\                content-addressed encrypted chunks
       manifests\             snapshot manifests
+    journal\
+      intents.jsonl          durable write-ahead intents (fsynced)
+    staging\                 fsynced temporary content before commit
     tasks\                   transient background task state
   backups\                   user-selected local repository path (default outside app-data if chosen)
 ```
@@ -121,17 +124,54 @@ No structured PHI store exists until the Uganda gate passes. The synthetic clini
 
 ### Consistency
 
-Every mutating operation uses this sequence:
+Every mutating operation uses a durable write-ahead intent so that a crash between
+file persistence and metadata updates cannot leave untracked data:
 
 1. Validate path, profile, role, and data classification in Rust.
-2. Write the file or domain row inside a transaction.
-3. Append an entry to a per-profile outbox (`outbox.jsonl`) with operation type, object ID, and new version.
-4. Commit the outbox entry, then update derived state (history snapshot, FTS index, project metadata).
-5. Mark the outbox entry complete.
+2. Prepare the new content or domain parameters in a per-operation staging area.
+   For file writes, write `staging/<op-id>.tmp` and fsync the file and directory.
+3. Append a durable intent record to `journal/intents.jsonl` (operation ID, actor,
+   profile, operation type, target object ID or path, expected version, data
+   classification, content hash or SQL parameters, timestamp, state=`PREPARED`)
+   and fsync the journal before changing any authoritative file or domain row.
+4. Apply the mutation:
+   - **File write/delete/import/transfer:** check expected version, atomically rename
+     the fsynced staging file to the target (or rename the old target out for a
+     delete), then fsync the target directory. Mark the intent `APPLIED` and fsync.
+   - **Domain SQLite mutation:** execute the row change and an `outbox` row carrying
+     the operation ID inside one SQLite transaction; commit atomically. The intent
+     and outbox are correlated by operation ID.
+5. Commit derived-state work through the outbox: history snapshot, FTS index,
+   project metadata, and previews. Each derived update is idempotent and is marked
+   complete only after verification. Outbox entries are written durably together
+   with the authoritative mutation they describe, never before it and never only
+   in memory. Derived state (FTS, previews, thumbnails, history) can always be
+   rebuilt from authoritative files and repositories.
 
-A background reconciler runs on startup and after crash. It repairs missing history snapshots, re-indexes stale FTS rows, and repairs project metadata from the outbox. Derived state (FTS, previews, thumbnails) can always be rebuilt from authoritative files and repositories.
+**Crash recovery.** On startup, after a crash, before serving any write, the
+reconciler scans `journal/intents.jsonl`, `staging/`, and the outbox:
 
-Domain repositories use explicit schema versions and forward-only migrations with a pre-migration backup. A failed migration restores the backup. File writes use atomic temp-file + rename.
+- `PREPARED` file intent with the target hash equal to the new content hash: the
+  rename completed before the journal update. Roll forward: ensure version
+  metadata and the outbox entry exist for the operation ID, mark `APPLIED`, then
+  rebuild derived state.
+- `PREPARED` file intent with the target still at the expected old version and the
+  staged file present: the rename did not commit. Roll back: discard staging and
+  mark the intent `ABORTED`. No target file was changed.
+- `PREPARED` domain intent whose operation ID is absent from the domain database:
+  no transaction committed. Mark `ABORTED`. If the operation ID is present in a
+  committed row or outbox: mark `APPLIED` and continue derived repair.
+- `APPLIED` intent without a matching outbox or derived result: recreate the
+  outbox entry idempotently and repair derived state.
+- A managed file with no intent, version record, or snapshot reference is
+  quarantined and reported to the user; it is never silently deleted and never
+  becomes an untracked authoritative file.
+
+The recovery pass is idempotent. A crash during recovery is safe because the
+same intents, hashes, and operation IDs are re-evaluated on the next start. File
+writes use atomic temp-file + rename; domain repositories use explicit schema
+versions and forward-only migrations with a pre-migration backup. A failed
+migration restores the backup.
 
 ### WorkspaceStore contract
 
@@ -153,14 +193,14 @@ File history is content-addressed: chunks are encrypted and stored under `histor
 ### Local accounts
 
 - Named profiles with unique usernames and roles: general, clinical-care-provider, clinical-administrator, audit-officer, technical-administrator.
-- Password hashing uses Argon2id with per-user salt and reviewed parameters (or bcrypt-compatible hashing if the chosen crate is reviewed; Argon2id is preferred).
+- Password hashing uses Argon2id (RFC 9106, v19) with a unique 16-byte random salt per credential and a reviewed parameter set. Working parameters are m=64 MiB, t=3, p=4, 32-byte output, stored in a PHC string with algorithm version and parameters. Parameters are re-evaluated on login and rehashed when they change. bcrypt is not used anywhere in HI. Exact crate version and final parameter review remain a blocking decision (D-2).
 - Session tokens are short-lived and held in memory; the OS credential store may hold a wrapped refresh token only after review.
 - Session lock timeout (5–60 minutes) requires password re-authentication. Authorization is checked in Rust, not by hidden UI controls.
 
 ### Per-user data protection
 
 - Each profile has a random 256-bit data-encryption key (DEK).
-- The DEK is wrapped with a key derived from the user password (Argon2id) and stored in `keystore.bin`. A DPAPI-wrapped copy is stored for the same Windows user account to support fast unlock.
+- The DEK is wrapped with a key-encryption key derived from the user password by Argon2id using a separate unique 16-byte salt and a distinct domain label (`HI-DEK-WRAP-v1`); the authentication hash and the DEK-wrap key never share a salt or output. The wrapped DEK is encrypted with AES-256-GCM using authenticated associated data containing the profile ID and key version, and stored in `keystore.bin`. The recovery key wraps a second copy with its own salt. A DPAPI-wrapped copy is stored for the same Windows user account to support fast unlock after review. bcrypt is not used for password verification or key derivation.
 - File blobs and backup archives are encrypted with AES-256-GCM using per-chunk nonces derived from a random 96-bit base and chunk counter; chunk identifiers are keyed hashes, not plaintext hashes.
 - Domain SQLite files are encrypted at rest by the same envelope scheme: either SQLCipher-compatible page encryption with a profile key, or an encrypted container with a decrypted working file in a restricted temporary directory that is cleaned on exit. The chosen mechanism is recorded as an unresolved implementation decision.
 - Profile data directories are separate. OS permissions alone are not treated as sufficient isolation.
@@ -183,7 +223,7 @@ File history is content-addressed: chunks are encrypted and stored under `histor
 | Encryption | AES-256-GCM of chunk contents; keyed chunk IDs; manifest authenticated; repository key wrapped by profile/recovery keys. |
 | Scheduling | HI-owned scheduler; optional OS helper task where privileges permit. Runs only while HI is open when OS registration is unavailable. |
 | Verify | Recompute chunk hashes against manifests and report missing/corrupt chunks. |
-| Restore | Require explicit selected snapshot, scope, and destination; take a pre-restore safety snapshot of current profile state; restore files, domain databases, and metadata together; run outbox reconciliation and index rebuild; verify. |
+| Restore | Require explicit selected snapshot, scope, and destination; take a pre-restore safety snapshot of current profile state; restore files, domain databases, and metadata together; run write-ahead intent recovery, outbox reconciliation, and index rebuild; verify. |
 | Clinical | Synthetic clinical data is included only in its own labelled backup set. PHI clinical data is excluded from ordinary backups and requires the PHI gate plus a separate policy-approved backup key. |
 | Retention | keep-last, keep-daily, keep-weekly, keep-monthly with dry-run preview and prune of unreferenced chunks. |
 | Failure | A failed backup or restore never deletes the previous good state. Partial chunks are garbage-collected only when unreferenced and older than a grace period. |
@@ -226,7 +266,9 @@ File history is content-addressed: chunks are encrypted and stored under `histor
 - A missing engine or service never causes data loss; status reports capability, version, and actionable error.
 - No credential, key, synthetic patient identifier, or PHI appears in renderer persistent storage, logs, or diagnostics.
 - Backup and restore reproduce the selected data and metadata with integrity verification and a pre-restore safety snapshot.
-- Outbox reconciliation repairs derived state after a crash.
+- Write-ahead intent recovery and outbox reconciliation repair derived state after a crash; a crash between file persistence and metadata updates cannot leave untracked data.
+- Password hashing and DEK wrapping use Argon2id with separate salts and domain separation; bcrypt is absent.
+- No third-party service editor is embedded; external service UI opens only in the system browser and is labelled external; no service conversion engine delivers an HI capability.
 - PHI cannot be created, imported, stored, or displayed while the gate is closed.
 - Optional services work offline; a service UI is never presented as an HI editing surface.
 - Windows is release-verified first; other platforms have their own security, packaging, and recovery evidence.

@@ -30,7 +30,7 @@ references only. The target architecture is
 | --- | --- | --- |
 | Desktop shell | Tauri 2 + React 18 + TypeScript + Vite | Keep Tauri 2 + React + TypeScript + Rust policy layer |
 | Reference repositories | Pinned submodules for study | Keep as study material only; no runtime reuse |
-| Heavy applications (LibreOffice, GIMP, FreeCAD, Zotero, OpenEMR, …) | Sidecar handoff or service check in the prototype | Remove as capability routes; optional external convenience only |
+| Heavy applications (LibreOffice, GIMP, FreeCAD, Zotero, OpenEMR, …) | Sidecar handoff or service check in the prototype | Remove as capability routes; no "Open in [App]" handoff action in the target. External service UI opens only in the system browser and is labelled external. |
 | Format and engine libraries | draw.io webapp, PDF.js, Monaco, IfcOpenShell, rhino3dm, Synthea, Quarto, Sculta | Replace with HI-owned engines (see dependency audit) |
 | Storage | Per-workspace folder in the OS app-data directory | Per-profile encrypted partitions with verified backup and recovery |
 | AI | Excluded | Excluded |

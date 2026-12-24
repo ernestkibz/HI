@@ -42,7 +42,7 @@ uses the older per-workspace layout and must be migrated.
 | --- | --- | --- |
 | Office | Documents (Markdown/text, DOCX/ODT via third-party libraries), CSV sheets with basic formulas, PDF reader, draw.io embedded diagrams. **Non-compliant dependencies to remove.** | OF-1..OF-35 |
 | Code | Project explorer, Monaco editor tabs, terminal, Git status. **Monaco is prohibited and must be replaced.** | CD-1..CD-15 |
-| Design | Asset library, image/SVG preview, palette extraction, Sculta studio, external handoffs. **Sculta and sidecars are not capability routes.** | DS-1..DS-19 |
+| Design | Asset library, image/SVG preview, palette extraction, Sculta studio, non-compliant sidecar launches. **Sculta and sidecars are removed from the target product interface; HI-owned Design engines are required.** | DS-1..DS-19 |
 | Architecture Drawing | IFC/3DM/DXF inspection through ifcopenshell and rhino3dm. **Both libraries are prohibited and must be replaced.** | AR-1..AR-16 |
 | Research | BibTeX library, PDF reader, page notes, Markdown writing, Quarto CLI. **PDF.js and Quarto are prohibited as dependencies.** | RS-1..RS-12 |
 | Clinical | Synthetic training via Synthea jar, patient chart view, notes, audit trail. **Synthea is prohibited; train remains synthetic-only.** | CL-1..CL-14 |

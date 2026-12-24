@@ -12,7 +12,7 @@ HI uses Folio as one consistent product identity while giving each profession a 
 - **Global rail:** seven workspace destinations, visible active state, compact labels and keyboard navigation.
 - **Workspace header:** current workspace and project, primary actions, save/sync/engine status and contextual help.
 - **Command palette:** discoverable workspace commands, files, project actions and settings. It must filter results by current user's permissions.
-- **Project and file layer:** recent projects, pinned locations, file open/create/import/export, history and explicit external-editor handoff state.
+- **Project and file layer:** recent projects, pinned locations, file open/create/import/export, history and explicit external-service status (opened only in the system browser and labelled external).
 - **Shared panels:** notifications, activity, engine/service status, settings and legal notices.
 - **Settings:** account/session, appearance, layout, shortcuts, data locations, providers, engines, privacy, accessibility, backup and About. Clinical settings are restricted by role.
 
@@ -23,7 +23,7 @@ HI uses Folio as one consistent product identity while giving each profession a 
 - Support keyboard navigation, shortcuts, command discovery, screen-reader names, high contrast, reduced motion and zoom/reflow.
 - Show autosave state as a real state: saving, saved, pending, conflict or error. Never show success until the backend confirms persistence.
 - Make import format, export limits, overwrite behavior and data destination clear before committing an action.
-- Keep upstream branding out of ordinary workspace navigation. When a user-installed external application is opened as a convenience, identify it as external and explain that HI does not use it to deliver a capability.
+- Keep upstream branding out of ordinary workspace navigation. HI does not provide "Open in [App]" handoff actions for third-party professional applications; all editing happens in HI-owned surfaces. When an optional external service is opened, it opens in the system browser and is clearly labelled external.
 - Do not embed AI assistants, generated content, agent chat or AI settings in any surface.
 
 ## Workspace-specific interfaces
@@ -40,7 +40,7 @@ HI uses Folio as one consistent product identity while giving each profession a 
 
 ### Office
 
-Keep document controls close to the document. Provide a file/start screen with recent items and templates; consistent toolbar groups; a clear save/export state; and contextual panels that can be opened or hidden without losing the page area. Spreadsheet editing must make formula entry, cell reference, selection and errors legible. Slides need a slide navigator and presentation preview. PDF annotations and diagrams should return through common file/project actions. All editing surfaces are HI-owned; an optional user-installed application may appear only as a labelled external convenience.
+Keep document controls close to the document. Provide a file/start screen with recent items and templates; consistent toolbar groups; a clear save/export state; and contextual panels that can be opened or hidden without losing the page area. Spreadsheet editing must make formula entry, cell reference, selection and errors legible. Slides need a slide navigator and presentation preview. PDF annotations and diagrams should return through common file/project actions. All editing surfaces are HI-owned; HI provides no external application handoff action.
 
 ### Code
 
@@ -48,7 +48,7 @@ Use IDE conventions: project tree, multi-tab editor, bottom panel for terminal/p
 
 ### Design
 
-The project/asset browser is the entry point, not the finished design environment. Show tool-specific controls, layers, and history for raster, paint, vector, page layout, interface design, and 3D work modes under Design with shared project/assets. All canvases are HI-owned. A user-installed application may be offered only as a labelled external convenience; never represent it or the HI asset preview as an HI editing canvas.
+The project/asset browser is the entry point, not the finished design environment. Show tool-specific controls, layers, and history for raster, paint, vector, page layout, interface design, and 3D work modes under Design with shared project/assets. All canvases are HI-owned. HI provides no external application handoff action; a third-party service UI for an optional connector opens only in the system browser and is labelled external. Never represent the HI asset preview as an HI editing canvas.
 
 ### Architecture Drawing
 
@@ -64,7 +64,7 @@ Clinical uses patient-safe visual hierarchy and status. Patient identity, select
 
 ### Shared Infrastructure
 
-Use calm, operational UI: clear status, last check, capability, error, endpoint and next action. Service cards should not imply that a service is installed merely because an address was entered. A third-party service UI opens in the system browser and is labelled external. Backup restore presents source, target, data scope, and safety-copy status before action. The HI automation flow editor has a visible run history, dry-run mode, and permission summary.
+Use calm, operational UI: clear status, last check, capability, error, endpoint and next action. Service cards should not imply that a service is installed merely because an address was entered. A third-party service UI opens in the system browser and is labelled external; it is never embedded in a WebView, tab, or iframe and its conversion engine is not used to deliver an HI capability. Backup restore presents source, target, data scope, and safety-copy status before action. The HI automation flow editor has a visible run history, dry-run mode, and permission summary.
 
 ## Common states and recovery
 

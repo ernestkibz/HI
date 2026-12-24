@@ -62,13 +62,13 @@ Each deliverable is accepted only when its criteria can be checked from the actu
 | Deliverable | File(s) | Acceptance criteria |
 | --- | --- | --- |
 | Updated requirements | `requirements.md` | Duplicate requirement numbers removed (one 3.4, no duplicate IDs); no reference-project library is required; all environment ID references match the inventory; missing capabilities have acceptance criteria; document scope/ownership present. |
-| Updated feature inventory | `FEATURE_INVENTORY.md` | Version 5.0; no `[LIB]` or engine from the 35 references except optional user tools clearly marked; missing capabilities added with IDs, backend, and acceptance tests; GTR-12 maps to DS-19; all IDs unique and sequential. |
-| Original backend architecture | `PLATFORM_ARCHITECTURE_PLAN.md` | Defines original engines, storage layout, per-user encryption/isolation, key management, backup scope, restore, consistency, and recovery. |
+| Updated feature inventory | `FEATURE_INVENTORY.md` | Version 5.0; no `[LIB]` or engine from the 35 references; missing capabilities added with IDs, backend, and acceptance tests; withdrawn optional-handoff IDs (OF-35, CD-15, DS-17, DS-18, AR-13, RS-12) define no interface or roadmap work; OF-32, OF-33, DS-16 are external-browser-only service connectors with no embedded editor or service conversion engine; GTR-12 maps to DS-19; all IDs unique and sequential. |
+| Original backend architecture | `PLATFORM_ARCHITECTURE_PLAN.md` | Defines original engines, storage layout, per-user encryption/isolation, key management, backup scope, restore, and recovery. Consistency uses a durable write-ahead intent so a crash between file persistence and metadata updates cannot leave untracked data. Password hashing and DEK wrapping use Argon2id with reviewed parameters; bcrypt is not used. |
 | Reconciled governing documents | `MASTER_PRODUCT_PLAN.md`, `STRATEGY.md`, `INTEGRATION_ROADMAP.md`, `LICENSING_AND_REUSE_PLAN.md`, `UX_AND_INTERFACE_PLAN.md`, `WORKSPACE_FEATURE_INVENTORY.md`, `ARCHITECTURE.md`, `PRODUCT_GAP_ANALYSIS.md`, matrices | No document authorizes code reuse, upstream engines, embedded upstream UI, or sidecar delivery of HI capabilities. Each states its scope/owner. |
 | Dependency-reviewed roadmap | `SPRINT_ROADMAP.md` | Covers all seven environments and all inventory ID ranges; has dependency order, relative size, and acceptance gates; includes original-engine workstreams; contains no reference-project reuse. |
 | Originality and dependency audit | `ORIGINALITY_DEPENDENCY_AUDIT.md` | Lists every proposed dependency and reference repository; identifies removed prohibited dependencies; states the CI enforcement rule and unresolved items. |
 | Traceability audit | `REQUIREMENTS_TRACEABILITY_AUDIT.md` | Lists verified ID references, corrected mappings, and verification script result with the date and command used. |
-| Limitations and decisions | `LIMITATIONS_AND_UNRESOLVED_DECISIONS.md` | Lists every `[LIMITATION]` from the inventory plus open decisions with owner and blocking impact. |
+| Limitations and decisions | `LIMITATIONS_AND_UNRESOLVED_DECISIONS.md` | Lists every `[LIMITATION]` from the inventory (checked by `scripts/verify_specs.py`) plus open decisions with owner and blocking impact. |
 | Document scope and ownership | this file | Register, precedence, consolidation map, and acceptance criteria for every deliverable. |
 | Verification | repository state | Cross-reference script executed with recorded result; `git diff` reviewed; local and remote branch tips match after push. |
 
@@ -80,6 +80,9 @@ Run `python scripts/verify_specs.py` (or the equivalent check recorded in the tr
 - every `OF-`, `CD-`, `DS-`, `AR-`, `RS-`, `CL-`, `SI-`, `IC-`, `GTR-` reference in `requirements.md` exists in `FEATURE_INVENTORY.md`;
 - inventory IDs are unique;
 - prohibited library names from the 35 references are absent from required dependency statements;
-- every inventory capability has a backend/processing field and an acceptance test.
+- every inventory capability section (all 128) has a backend/processing field and an acceptance test;
+- the GTR registry table has all 25 rows with required fields;
+- every inventory `[LIMITATION]` capability appears in `LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`;
+- embedded service-editor phrases are absent from the inventory.
 
 A script pass does not approve the project. The independent reviewer decides acceptance.

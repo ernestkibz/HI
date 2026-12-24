@@ -13,6 +13,20 @@
 - Submodule pins are untouched. All 34 unique upstream repositories remain
   Git submodules at their recorded commits.
 
+## Strategy update
+
+The branch now follows **COMBINE → REFACTOR → IMPROVE → UNIFY** rather than
+requiring independent rebuilds. The update adds `docs/STRATEGY.md`, records
+license and reuse guidance in `ecosystem.json`, updates the architecture,
+README and integration matrix, and adds the initial `THIRD_PARTY_NOTICES.md`.
+The catalog remains 35 workspace entries across 34 unique repositories.
+`main` is unchanged.
+
+The notice file is an initial register, not a completed installer audit.
+Before distribution, audit the exact npm, Cargo, Python and bundled upstream
+dependency trees and review each copyleft integration against its actual
+packaging and deployment model.
+
 ## Starting state and what was built
 
 The repository had no HI application code before this increment — only the
@@ -149,8 +163,8 @@ machine, which is why the engine panel showed 6/21.
 1. Push this branch (done with handoff commit) and open a pull request to
    `main`; review `docs/INTEGRATION_MATRIX.md` with the team.
 2. Run `cd app && npm run tauri build` on Windows and Linux/macOS to produce
-   installers; add combined third-party notices (Monaco MIT, PDF.js Apache-2.0,
-   draw.io Apache-2.0) and verify icons/signing.
+   installers; complete the dependency-wide notice/license audit described in
+   `THIRD_PARTY_NOTICES.md`, then verify icons and signing.
 3. Manually test native import/export dialogs and sidecar handoff on a machine
    with installed apps; test Research PDF annotations in the desktop app.
 4. Decide where engine prerequisites are documented in-app (an onboarding

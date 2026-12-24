@@ -1,0 +1,127 @@
+# HI Requirements-to-Capabilities Traceability Audit
+
+**Status:** Audit record for the specification baseline.  
+**Owner:** HI lead engineering agent.  
+**Scope:** Cross-reference integrity between `requirements.md` and `FEATURE_INVENTORY.md`, and correctness of the corrected capability mappings.  
+**Acceptance criteria:** `docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md`.
+
+## Method
+
+`python scripts/verify_specs.py` was executed from the repository root on
+2026-12-25. The script checks:
+
+1. Requirement numbers and criterion numbers are unique.
+2. Inventory IDs are unique and cover the declared ranges:
+   OF-1..35, CD-1..15, DS-1..19, AR-1..16, RS-1..12, CL-1..14, SI-1..12,
+   IC-1..5, GTR-01..25.
+3. Every capability ID referenced in `requirements.md` exists in
+   `FEATURE_INVENTORY.md`.
+4. Every inventory item has a Backend / Processing field and an Acceptance Test
+   field.
+5. No `[LIB]` or `[ENGINE]` tag in the inventory names a prohibited
+   reference-project library or engine.
+6. The duplicate Requirement 3.4 is resolved.
+7. GTR-12 maps to DS-19.
+
+## Verification result
+
+Command:
+
+```text
+python scripts/verify_specs.py
+```
+
+Output:
+
+```text
+Inventory IDs found: 153
+Requirements criterion lines: 264
+Requirement ID references checked: 48
+ALL STRUCTURAL CHECKS PASSED
+```
+
+Exit code: 0.
+
+The script is a structural text check. It does not run application code, does
+not inspect `app/package.json` or `Cargo.toml`, and does not prove product
+correctness.
+
+## Corrected capability mappings
+
+The following wrong references in the previous requirements were identified
+and corrected in `requirements.md`:
+
+| Requirement | Old reference | Corrected reference |
+| --- | --- | --- |
+| 25.1 | OF-1..29, CD-1..12, DS-1..16, AR-1..12, RS-1..11, CL-1..11 | OF-1..35, CD-1..15, DS-1..19, AR-1..16, RS-1..12, CL-1..14, SI-1..12, IC-1..5, GTR-01..25 |
+| 27.1 | OF-10..15, OF-25..26 | OF-11..17, OF-27..29 |
+| 27.4 | OF-25, OF-26 | OF-27, OF-28, OF-29 |
+| 28.1 | OF-16..19 | OF-18..21 |
+| 28.5 | OF-27 | OF-30, OF-31 |
+| 29.2 | CD-2 | CD-3 |
+| 29.3 | CD-7 | CD-8 |
+| 29.4 | CD-9 | CD-10 |
+| 29.5 | CD-10 | CD-11 |
+| 29.6 | CD-11 | CD-12 |
+| 30.1 | DS-1..16 | DS-1..16, DS-19 (DS-17/18 optional tools) |
+| 30.7 | AR-10 | AR-11 |
+| 31.1 | AR-1..12 | AR-1..16 |
+| 31.4 | AR-6 | AR-7 |
+| 31.5 | AR-7 | AR-8 |
+| 31.6 | AR-10 | AR-11 |
+| 32.1 | RS-1..11 | RS-1..11 (RS-12 optional tool) |
+| 33.1 | CL-1..11 | CL-1..14 |
+| 34.1 | SI-1..10 | SI-1..12 |
+| 34.5 | SI-8 rule engine | SI-8 HI rule engine + visual flow editor |
+| 36.2 | animation frame accuracy CD-6; GPU filters DS-5 | animation frame accuracy DS-8; GPU filters DS-6 |
+| GTR-12 | DS-14 | DS-19 |
+| GTR-10 | AR-11 | AR-11 (consistent) |
+
+## Added capabilities and traceability
+
+| ID | Capability | Required by |
+| --- | --- | --- |
+| DS-19 | Shared design asset library | REQ 15.6, 20.4, 35.7 (GTR-12) |
+| AR-14 | BIM coordination (clash detection, model comparison, issue tracking) | REQ 2.7, 16.8 |
+| AR-15 | Parametric 3D modelling | REQ 2.7, 16.9 |
+| AR-16 | Technical documentation (title blocks, sheets, revisions) | REQ 2.7, 16.10 |
+| CL-13 | Medication interaction visibility | REQ 2.9, 18.9 |
+| CL-14 | HI DICOM image viewer | REQ 2.9, 18.10 |
+| SI-11 | Service lifecycle and logs | REQ 2.10, 19.8 |
+| SI-12 | File provider configuration | REQ 2.10, 19.9 |
+| IC-5 | Background task manager | REQ 4.8 |
+
+Amended inventory items:
+
+- OF-1 / 13.1: ODT loading required, not write-only; 13.4/OF-23 and RS-5: XFDF export.
+- OF-28: query builder; RS-2: library full-text search; CD-8: memory inspection; DS-15: subdivision and lighting; CL-4: interaction visibility; SI-8: HI visual flow editor and optional Node-RED connector; AR-1: editable DXF import.
+
+## Originality replacements traced to requirements
+
+| Requirement | Former prohibited dependency | Replacement |
+| --- | --- | --- |
+| 14.1, 37.5, CD-1, CD-2, CD-4, RS-6 | Monaco | HI-owned editor component |
+| 16.2, AR-5..AR-8 | IfcOpenShell | HI-owned ISO 10303-21 STEP parser/writer |
+| 16.3, AR-9 | rhino3dm | HI-owned 3DM codec |
+| OF-22, RS-4, 37.6, GTR-01 | PDF.js / pdfjs-dist | HI-owned PDF engine |
+| Glossary DiagramAdapter, OF-25/26 | draw.io embedded webapp | HI diagram engine; `.drawio` import only |
+| CL-1 | Synthea jar | HI clinical population simulation engine |
+| RS-8 | Quarto CLI | HI document renderer |
+| DS-15/DS-18 | Sculta CLI output | HI solid modeller; external launch only |
+
+## Known gaps not closed by this audit
+
+- Implementation tests were not run; this is a documentation baseline.
+- The current prototype still contains the prohibited dependencies and is not
+  migrated (Sprint S0).
+- The exact `xlsx` version, DICOM transfer syntax scope, database encryption
+  mechanism, and key-recovery policy remain open decisions in
+  `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`.
+- Requirement 13–19 and 26–35 remain two views (surface requirements versus
+  inventory-ID coverage). They are consolidated by the precedence map in
+  `docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md`; the IDs now agree.
+
+## Acceptance
+
+This audit is accepted when the script exits 0, the mapping table matches the
+files, and the independent reviewer accepts the result.

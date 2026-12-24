@@ -1,6 +1,12 @@
 # HI Complete Feature Inventory — Final Corrected Version
 
-**Version:** 4.0 — post-audit, independent-implementation enforced, structure rebuilt clean
+**Version:** 5.0 — originality audit applied, reference-project dependencies removed, missing capabilities added
+
+**Document scope and ownership:** This file is the authoritative capability
+inventory and traceability record for HI. The product owner approves it. The
+lead engineering agent maintains it. Derived plans and code must not contradict
+it. Every capability ID in this file is a stable public identifier. Acceptance
+criteria for this deliverable are in `docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md`.
 
 **Legend:**
 - `[ORIGINAL]` — HI-owned implementation; no upstream application code and no upstream executables deliver HI functionality
@@ -10,15 +16,19 @@
 - `[SERVICE: name license]` — an optional remote or local service connected via ServiceAdapter; HI provides full local functionality without it
 - `[LIMITATION]` — a genuine technical boundary; explicitly documented with workaround or planned sprint
 
-**Policy:** No upstream application, executable, domain-specific engine, or hidden service is necessary to deliver advertised HI functionality. Every professional editing surface, processing engine, file format adapter, workflow, and data model is independently implemented by HI. The 35 reference repositories are studied for professional requirements; their code, binaries, and application engines are not used as HI's implementation.
+**Policy:** No upstream application, executable, domain-specific engine, library module, or hidden service from the 35 reference repositories is necessary to deliver advertised HI functionality and none is permitted. Every professional editing surface, processing engine, file format adapter, workflow, and data model is independently implemented by HI. The 35 reference repositories are studied for professional requirements only; their code, binaries, application engines, and libraries are not used as HI's implementation. A general-purpose library may be used only if it does not originate from, is not published by, and is not derived from a reference repository, and only after license and provenance review.
 
-**ENGINE justification register — complete list of approved external tool invocations:**
-- `.NET SDK` — HI is not implementing a C#/F# compiler or MSBuild toolchain; `dotnet` is the general-purpose development toolchain that compiles and builds user projects, invoked like a compiler
-- `ffmpeg` — a general-purpose media codec/muxer; HI implements the animation canvas, frame model, and timeline; ffmpeg only encodes a finished frame sequence to video, subject to licensing review of the exact binary used
+**ENGINE justification register — approved optional user-installed toolchains only:**
+- `.NET SDK` — user-installed toolchain (`dotnet`) that compiles and runs the user's own projects. HI works without it; it is never bundled and delivers no HI capability.
+- `git` — user-installed version-control CLI used for the user's repositories. HI works without it.
+- Language servers, debug adapters, test frameworks — user-installed tools used for the user's own projects. HI works without them.
+- `ffmpeg` — optional user-installed general-purpose media codec used only to encode a completed frame sequence to video. HI owns the animation canvas, frame model, and timeline.
 
-Every other engine-style capability in this inventory — document rendering, synthetic patient generation, backup, visual programming, IFC authoring, 3DM editing, 3D solid modelling, diagram editing — is `[ORIGINAL]` HI engineering.
+Every domain capability in this inventory — document rendering, synthetic patient generation, backup, visual programming, IFC parsing and authoring, 3DM editing, 3D solid modelling, diagram editing, PDF rendering, code editing — is `[ORIGINAL]` HI engineering.
 
-**Approved `[LIB]` format/codec libraries (non-exhaustive, each license-reviewed):** docx (MIT, DOCX/DOCX-template serialisation), jszip (MIT, ODT packaging), xlsx 0.18 (Apache-2.0, spreadsheet serialisation — confirm before distribution), mammoth (BSD-2-Clause, DOCX text extraction), pptxgenjs (MIT, PPTX serialisation), pdfjs-dist (Apache-2.0, PDF rendering), pdf-lib (MIT, PDF write/flatten/AcroForm), ical.js (MIT, iCalendar), nspell (MIT, spelling), monaco-editor (MIT, editor component), elkjs (MIT, diagram auto-layout), mermaid.js (MIT, text-to-diagram parsing only), KaTeX (MIT, math typesetting), marked (MIT, Markdown rendering), opentype.js (MIT, font metrics), gifenc (MIT, GIF encoding), image-rs (MIT, raster decode/encode), ring (BSD/ISC-style, AES-GCM primitives), three.js (MIT, 3D scene graph/WebGL), ifcopenshell LGPL-core (IFC STEP binary parsing only), rhino3dm (MIT, 3DM binary parsing only), bcrypt-compatible Rust crate (password hashing), SQLite (public-domain-style, storage), CSL style files (user-installable data).
+**Approved general-purpose `[LIB]` libraries (each license-reviewed and audited against the 35 references):** docx (MIT, DOCX serialisation), jszip (MIT, ODT packaging), xlsx (Apache-2.0, spreadsheet serialisation — version and CVE review required), mammoth (BSD-2-Clause, DOCX text extraction), pptxgenjs (MIT, PPTX serialisation), pdf-lib (MIT, PDF write/flatten/AcroForm), ical.js (MIT, iCalendar), nspell (MIT, spelling), elkjs (MIT, diagram auto-layout), mermaid.js (MIT, text-to-diagram parsing as data only), KaTeX (MIT, math typesetting), marked (MIT, Markdown rendering), opentype.js (MIT, font metrics), gifenc (MIT, GIF encoding), image-rs (MIT, raster decode/encode), ring (BSD/ISC-style, AES-GCM primitives), three.js (MIT, 3D scene graph/WebGL), bcrypt-compatible Rust crate (password hashing), SQLite (public-domain-style, storage), CSL style files (user-installable data).
+
+**Prohibited reference-project libraries and engines (replaced by HI-owned implementations):** pdfjs-dist (PDF.js), monaco-editor (VS Code/Monaco), ifcopenshell (IfcOpenShell), rhino3dm, draw.io embedded webapp, Synthea jar, Sculta CLI as capability engine. See `docs/ORIGINALITY_DEPENDENCY_AUDIT.md`.
 
 **Columns:** Capability · Home Environment · Also Accessible From · HI Interface · Backend / Processing · Acceptance Test
 
@@ -268,14 +278,14 @@ Every other engine-style capability in this inventory — document rendering, sy
 | **Home Environment** | Office |
 | **Also Accessible From** | Research (primary reading surface), Architecture Drawing (drawing sheet review), Clinical (clinical guidelines review) |
 | **HI Interface** | Office → PDFs tab; any environment file open → .pdf → opens in shared PDF viewer overlay; Global Tool Registry GTR-01 |
-| **Backend / Processing** | `[LIB: pdfjs-dist 6.x Apache-2.0]` for rendering — no upstream viewer application embedded; HI owns all navigation and UI code |
+| **Backend / Processing** | `[ORIGINAL]` HI-owned PDF parser and renderer pipeline in the Rust backend with Canvas presentation; general-purpose primitives only (e.g. DEFLATE); no reference-project library and no upstream viewer application embedded |
 | **Acceptance Test** | Open 60-page PDF with Roman page labels (i, ii, iii... then 1, 2, 3...) and an outline — click outline item navigates to correct page; page label shows "iv" for page 4 not "4"; text search finds term on page 12 and highlights all occurrences |
 
 ### OF-23: PDF Tool — Annotation
 
 | Field | Value |
 |---|---|
-| **Capability** | Annotation toolbar: highlight (yellow, green, blue, pink, orange), underline, strikethrough, squiggly underline; sticky note (placed at click point, free text, resizable); text box; freehand ink drawing (colour, width); shape annotations (rectangle, ellipse, line, arrow); stamp (approved, draft, confidential, for review, void, custom text stamp); annotation list sidebar (sort by page, date, author, type; filter by type; search annotation text); edit annotation text; delete annotation; export annotations as separate JSON file; flatten annotations to PDF binary (embeds annotations as page content, not removable) |
+| **Capability** | Annotation toolbar: highlight (yellow, green, blue, pink, orange), underline, strikethrough, squiggly underline; sticky note (placed at click point, free text, resizable); text box; freehand ink drawing (colour, width); shape annotations (rectangle, ellipse, line, arrow); stamp (approved, draft, confidential, for review, void, custom text stamp); annotation list sidebar (sort by page, date, author, type; filter by type; search annotation text); edit annotation text; delete annotation; export annotations as XFDF (ISO 19444-1) and JSON; flatten annotations to PDF binary (embeds annotations as page content, not removable) |
 | **Home Environment** | Office |
 | **Also Accessible From** | Research (primary annotation surface) |
 | **HI Interface** | PDF viewer annotation toolbar; Annotations sidebar panel |
@@ -301,7 +311,7 @@ Every other engine-style capability in this inventory — document rendering, sy
 | **Home Environment** | Office |
 | **Also Accessible From** | Architecture Drawing (process and system diagrams), Research (methodology and flow diagrams), Code (architecture diagrams, sequence diagrams) |
 | **HI Interface** | Office → Diagrams → HI diagram canvas; command palette "Create diagram"; Global Tool Registry GTR-08 |
-| **Backend / Processing** | `[ORIGINAL]` HI diagram engine: shape model, orthogonal connector routing (A* on a routing grid), SVG-based canvas renderer, layer/page model, `.hidiagram` JSON file format; auto-layout algorithms via `[LIB: elkjs MIT]` |
+| **Backend / Processing** | `[ORIGINAL]` HI diagram engine: shape model, orthogonal connector routing (A* on a routing grid), SVG-based canvas renderer, layer/page model, `.hidiagram` JSON file format; auto-layout algorithms via `[LIB: elkjs MIT]`. No draw.io webapp, embed protocol, iframe, or other reference-project diagram engine is used. |
 | **Acceptance Test** | On desktop app: create new diagram, insert BPMN pool with two lanes and four shapes, connect shapes with orthogonal connectors, add gateway, run auto-layout, autosave — close, reopen: all shapes, connections, lanes, and positions intact; diagram file is `.hidiagram` JSON in workspace |
 
 ### OF-26: Diagram Editor — Import/Export and Text-to-Diagram
@@ -429,7 +439,7 @@ Every other engine-style capability in this inventory — document rendering, sy
 | **Home Environment** | Code |
 | **Also Accessible From** | Research (Markdown editing — editor component shared), Office (edit document source as plain text), Shared Infrastructure (edit config files) |
 | **HI Interface** | Code → editor canvas; command palette for all editor actions |
-| **Backend / Processing** | `[LIB: monaco-editor 0.58+ MIT]` as the editor component; HI owns all workspace, project, and integration code; TextMate grammar files are MIT/Apache licensed — each grammar is license-reviewed before distribution |
+| **Backend / Processing** | `[ORIGINAL]` HI-owned code editor component (Rust/TypeScript) with its own buffer, rendering, find/replace, and snippet system; TextMate grammar files are data only and each grammar is license-reviewed before distribution; no reference-project editor library is used |
 | **Acceptance Test** | On desktop app: open TypeScript file; place two cursors via Alt+Click; type simultaneously; trigger snippet "log" → console.log(); fold a function; global find/replace regex across 3 files — all 3 files updated; undo — reverted |
 
 ### CD-2: Code Editor — Navigation and Symbols
@@ -440,7 +450,7 @@ Every other engine-style capability in this inventory — document rendering, sy
 | **Home Environment** | Code |
 | **Also Accessible From** | — |
 | **HI Interface** | Code editor keyboard shortcuts and right-click context menu; Outline panel; command palette |
-| **Backend / Processing** | In-editor navigation via `[LIB: monaco-editor]`; workspace-wide symbol search via `[ORIGINAL]` HI LSP integration (requires a language server) |
+| **Backend / Processing** | In-editor navigation via the `[ORIGINAL]` HI editor component; workspace-wide symbol search via `[ORIGINAL]` HI LSP client (language servers are optional user-installed tools) |
 | **Acceptance Test** | TypeScript file with class and two methods; Ctrl+Shift+O shows class and methods in outline; F12 on a method call navigates to definition; find all references for a property shows all call sites |
 
 ### CD-3: Code Editor — LSP Client
@@ -462,7 +472,7 @@ Every other engine-style capability in this inventory — document rendering, sy
 | **Home Environment** | Code |
 | **Also Accessible From** | Shared Infrastructure (config file comparison) |
 | **HI Interface** | Source Control panel → click changed file; command palette "Compare Files"; merge conflict indicator in editor |
-| **Backend / Processing** | Diff editor widget from `[LIB: monaco-editor]`; `[ORIGINAL]` HI merge/conflict resolution workflow |
+| **Backend / Processing** | `[ORIGINAL]` HI diff and merge engine and diff view in the HI editor component; no reference-project diff widget |
 | **Acceptance Test** | Modify 3 lines in a file; open diff — 3 changed hunks shown; revert one hunk — single hunk reverted, others remain |
 
 ### CD-5: Project Explorer and Workspace
@@ -502,11 +512,11 @@ Every other engine-style capability in this inventory — document rendering, sy
 
 | Field | Value |
 |---|---|
-| **Capability** | HI-owned DAP JSON client: launch configurations (`.hi/launch.json` with type, program, args, env, cwd, stopOnEntry); attach configurations; breakpoints: line, conditional (expression), hit count, log point (message printed, no stop), function breakpoint; exception breakpoints (all exceptions, uncaught only, by exception type); step over (F10), step into (F11), step out (Shift+F11), continue (F5), pause, restart, stop; call stack panel (all threads and frames); variables panel (locals, globals, closures; expand object/array; set variable value); watch expressions (add, remove, evaluate on step); evaluate expression in debug console; debug console REPL; breakpoints panel (enable/disable all, remove all); inline variable values in editor |
+| **Capability** | HI-owned DAP JSON client: launch configurations (`.hi/launch.json` with type, program, args, env, cwd, stopOnEntry); attach configurations; breakpoints: line, conditional (expression), hit count, log point (message printed, no stop), function breakpoint; exception breakpoints (all exceptions, uncaught only, by exception type); step over (F10), step into (F11), step out (Shift+F11), continue (F5), pause, restart, stop; call stack panel (all threads and frames); variables panel (locals, globals, closures; expand object/array; set variable value); memory inspection view for addresses and byte values reported by the debug adapter; watch expressions (add, remove, evaluate on step); evaluate expression in debug console; debug console REPL; breakpoints panel (enable/disable all, remove all); inline variable values in editor |
 | **Home Environment** | Code |
 | **Also Accessible From** | — |
 | **HI Interface** | Code → Run and Debug panel; editor breakpoint gutter (click to set, right-click for options); debug toolbar |
-| **Backend / Processing** | `[ORIGINAL]` HI DAP client implementing the Debug Adapter Protocol — protocol implementation is HI-owned; debug adapters are user-installed tools; `[LIMITATION]` HI does not bundle debug adapters — the user installs Node.js --inspect, OmniSharp, debugpy etc.; HI detects and guides |
+| **Backend / Processing** | `[ORIGINAL]` HI DAP client implementing the Debug Adapter Protocol — protocol implementation and memory-inspection view are HI-owned; debug adapters are optional user-installed tools; `[LIMITATION]` HI does not bundle debug adapters — the user installs Node.js --inspect, OmniSharp, debugpy etc.; HI detects and guides |
 | **Acceptance Test** | Node.js script: set line breakpoint and conditional breakpoint (triggers when i > 5 in a loop); start debug — stops at conditional breakpoint with i=6; inspect variable i in Variables panel; add watch expression; step over — i increments; continue — script completes |
 
 ### CD-9: Task Runner
@@ -751,11 +761,11 @@ Every other engine-style capability in this inventory — document rendering, sy
 
 | Field | Value |
 |---|---|
-| **Capability** | HI-owned 3D solid modelling surface: script editor with HI's own declarative modelling language (primitive–operation pipe syntax with unit declarations, named parts, variables, asserts); primitive solids: box, cylinder, sphere, cone, torus, wedge, prism; 2D sketch primitives extruded to solids: rectangle, circle, ellipse, slot, regular polygon; CSG boolean operations: union, difference, intersection; modelling operations: bevel, shell/solidify, fillet, offset surface; material assignment (name, colour, metallic, roughness); placement: absolute coordinates, relative placement on another part's face, polar and linear patterns; parametric variables and named parts; assert expressions (dimension checks with tolerances); watertight/manifold validation output; PNG preview rendering: HI-owned headless rasteriser (shaded with ambient occlusion, silhouette, orthographic quad-view or single-view); blueprint SVG: HI-owned dimensioned engineering drawing generator (top/front/side projections, dimension lines, scale bar); mesh export: GLB, OBJ, STL (binary and ASCII), 3MF, PLY via HI-owned serialisers; model inspection: bounding box, volume (divergence theorem), surface area, face count, vertex count, manifold check, wall thickness range, symmetry detection; lint: unused variables, unreachable operations, constraint violations |
+| **Capability** | HI-owned 3D solid modelling surface: script editor with HI's own declarative modelling language (primitive–operation pipe syntax with unit declarations, named parts, variables, asserts); primitive solids: box, cylinder, sphere, cone, torus, wedge, prism; 2D sketch primitives extruded to solids: rectangle, circle, ellipse, slot, regular polygon; CSG boolean operations: union, difference, intersection; subdivision surfaces (Catmull-Clark) with crease control; modelling operations: bevel, shell/solidify, fillet, offset surface; material assignment (name, colour, metallic, roughness); lighting controls for preview rendering (ambient, directional, point lights); placement: absolute coordinates, relative placement on another part's face, polar and linear patterns; parametric variables and named parts; assert expressions (dimension checks with tolerances); watertight/manifold validation output; PNG preview rendering: HI-owned headless rasteriser (shaded with ambient occlusion, silhouette, orthographic quad-view or single-view); blueprint SVG: HI-owned dimensioned engineering drawing generator (top/front/side projections, dimension lines, scale bar); mesh export: GLB, OBJ, STL (binary and ASCII), 3MF, PLY via HI-owned serialisers; model inspection: bounding box, volume (divergence theorem), surface area, face count, vertex count, manifold check, wall thickness range, symmetry detection; lint: unused variables, unreachable operations, constraint violations |
 | **Home Environment** | Design |
 | **Also Accessible From** | Architecture Drawing (3D primitive creation for quick models), Code (script-driven model generation) |
 | **HI Interface** | Design → 3D → script editor; Preview pane; Output panel (export files, inspection results, lint); Format Converter tab |
-| **Backend / Processing** | `[ORIGINAL]` HI solid modelling engine: declarative language parser (HI-owned grammar), CSG kernel (original Rust implementation with manifold validation), headless rasteriser, blueprint generator, mesh serialisers; `[LIMITATION]` near-tangent or coplanar boolean inputs may produce degenerate geometry — HI detects and reports this instead of silently continuing; GPU preview acceleration is P2; STEP/IGES export requires a full BREP kernel and is deferred; NURBS surfaces are not supported in this phase |
+| **Backend / Processing** | `[ORIGINAL]` HI solid modelling engine: declarative language parser (HI-owned grammar), CSG kernel (original Rust implementation with manifold validation), subdivision-surface engine, lighting model, headless rasteriser, blueprint generator, mesh serialisers; `[LIMITATION]` near-tangent or coplanar boolean inputs may produce degenerate geometry — HI detects and reports this instead of silently continuing; GPU preview acceleration is P2; STEP/IGES export requires a full BREP kernel and is deferred; NURBS surfaces are not supported in this phase |
 | **Acceptance Test** | Write HI modelling script: box 100×50×20mm with four subtracted corner cylinders r=5mm; run — PNG preview shows box with four holes, GLB file created in workspace, manifold check passes; blueprint SVG shows top/front/side projections with dimension annotations; convert GLB to STL — STL file created with correct geometry |
 
 ### DS-16: Optional Service — Penpot Connector
@@ -784,12 +794,25 @@ Every other engine-style capability in this inventory — document rendering, sy
 
 | Field | Value |
 |---|---|
-| **Capability** | If the Sculta CLI binary is installed on the user's machine (built from the Sculta reference project), HI may offer an optional "Run with Sculta CLI" action on `.sculta` script files. This is a user convenience for users who wish to use Sculta's specific dialect directly. It is NOT a delivery route for any HI 3D modelling capability — HI delivers all 3D modelling independently through DS-15. |
+| **Capability** | If a Sculta-compatible external application is installed by the user, HI may offer a clearly labelled external action to open a `.sculta` file with it as a convenience. It is NOT a delivery route for any HI 3D modelling capability and HI MUST NOT invoke it to generate HI output. HI delivers all 3D modelling independently through DS-15. |
 | **Home Environment** | Design |
 | **Also Accessible From** | — |
-| **HI Interface** | File context menu → "Run with Sculta CLI" (visible only when the Sculta binary is detected) |
-| **Backend / Processing** | `[OPTIONAL-TOOL: Sculta GPL-3.0]` EngineAdapter detects and invokes only; never bundled |
-| **Acceptance Test** | Sculta CLI built and on PATH: right-click `.sculta` file, "Run with Sculta CLI" runs the binary with that file; Sculta NOT present: option absent; HI 3D modeller (DS-15) fully functional without Sculta |
+| **HI Interface** | File context menu → "Open with external Sculta" (visible only when the external application is detected) |
+| **Backend / Processing** | `[OPTIONAL-TOOL: Sculta GPL-3.0]` external launch only; never bundled, never used to deliver HI output |
+| **Acceptance Test** | External Sculta installed: right-click `.sculta` file, "Open with external Sculta" opens it; Sculta NOT present: option absent; HI 3D modeller (DS-15) fully functional without any external tool |
+
+---
+
+### DS-19: Shared Design Asset Library
+
+| Field | Value |
+|---|---|
+| **Capability** | Browse image, SVG, 3D model, and font assets with previews, metadata, dimensions, colour profile, size, tags, and version history; create named asset collections; linked asset references (by asset ID and version) usable from Office, Research, Architecture Drawing, and Clinical without duplicating files; insert or embed a linked asset; update notification when the source asset changes; export asset; author and version assets through the WorkspaceStore |
+| **Home Environment** | Design |
+| **Also Accessible From** | Office, Research, Architecture Drawing, Clinical (non-PHI assets only) |
+| **HI Interface** | Design → Assets → asset library; Insert → Asset from Design Library (cross-environment); command palette |
+| **Backend / Processing** | `[ORIGINAL]` HI asset repository, link-reference model, and preview pipeline in the Rust backend; version history via WorkspaceStore snapshots |
+| **Acceptance Test** | Create asset "Logo", insert a linked reference into an Office presentation; update the source asset — the presentation shows an update indicator and the new version after refresh; the asset file exists once in the workspace |
 
 ---
 
@@ -802,11 +825,11 @@ Every other engine-style capability in this inventory — document rendering, sy
 
 | Field | Value |
 |---|---|
-| **Capability** | Drawing tools: line (2 points, angle, horizontal, vertical, parallel at distance, perpendicular to entity, tangent to arc/circle, bisector); circle (centre+radius, 2-point diameter, 3-point, concentric, tangent to 1/2/3 entities); arc (3-point, centre+start+end angle, start+end+radius, concentric); ellipse; spline (control points or fit-through-points, degree 2–5); polyline (continuous segments, mix of lines and arcs); polygon (sides, inscribed/circumscribed, by edge); construction line (infinite xline, ray); point; hatch (predefined patterns ANSI/ISO/solid, custom pattern, angle, scale, boundary detection); coordinate entry: absolute Cartesian (X,Y), relative Cartesian (@dx,dy), absolute polar (dist<angle), relative polar (@dist<angle); ortho mode; polar tracking (N° increments); grid snapping; object snaps: endpoint, midpoint, centre, intersection, nearest, tangent, perpendicular, insertion, node, quadrant; running snaps vs click-snap; dynamic input at cursor |
+| **Capability** | Drawing tools: line (2 points, angle, horizontal, vertical, parallel at distance, perpendicular to entity, tangent to arc/circle, bisector); circle (centre+radius, 2-point diameter, 3-point, concentric, tangent to 1/2/3 entities); arc (3-point, centre+start+end angle, start+end+radius, concentric); ellipse; spline (control points or fit-through-points, degree 2–5); polyline (continuous segments, mix of lines and arcs); polygon (sides, inscribed/circumscribed, by edge); construction line (infinite xline, ray); point; hatch (predefined patterns ANSI/ISO/solid, custom pattern, angle, scale, boundary detection); coordinate entry: absolute Cartesian (X,Y), relative Cartesian (@dx,dy), absolute polar (dist<angle), relative polar (@dist<angle); ortho mode; polar tracking (N° increments); grid snapping; object snaps: endpoint, midpoint, centre, intersection, nearest, tangent, perpendicular, insertion, node, quadrant; running snaps vs click-snap; dynamic input at cursor; editable DXF import (R12–2018 common entities) into the HI drawing model |
 | **Home Environment** | Architecture Drawing |
 | **Also Accessible From** | Office (technical floor plan in a document) |
 | **HI Interface** | Architecture Drawing → Drafting → 2D canvas with drawing toolbar; command bar; snap toolbar; status bar (coordinate display, ortho/polar/snap toggles) |
-| **Backend / Processing** | `[ORIGINAL]` HI 2D CAD geometry kernel — entities as mathematical objects; `[ORIGINAL]` HI DXF writer (DXF R2007 group-code format) |
+| **Backend / Processing** | `[ORIGINAL]` HI 2D CAD geometry kernel — entities as mathematical objects; `[ORIGINAL]` HI DXF reader/writer (DXF R2007 group-code format); no reference-project CAD library or engine |
 | **Acceptance Test** | Draw floor plan: outer walls (parallel lines 200mm apart), corner connections (fillet or trim), 3 columns (circles r=300mm), window opening (arc); save as DXF R2007; open in a third-party DXF reader — all entities present with correct geometry and dimensions |
 
 ### AR-2: 2D CAD — Layers, Blocks, Dimensions, and Hatches
@@ -850,7 +873,7 @@ Every other engine-style capability in this inventory — document rendering, sy
 | **Home Environment** | Architecture Drawing |
 | **Also Accessible From** | Research (building lifecycle case studies), Shared Infrastructure (asset model management) |
 | **HI Interface** | Architecture Drawing → BIM → model tree; Property Inspector panel |
-| **Backend / Processing** | IFC STEP binary decoding via `[LIB: ifcopenshell LGPL-3.0 core]` used strictly as a format parser; `[ORIGINAL]` HI owns all hierarchy building, property traversal, quantity presentation, search, and display logic; `[LIMITATION]` only the LGPL-core parsing component is used; GPL-only companion tooling is never invoked |
+| **Backend / Processing** | `[ORIGINAL]` HI-owned ISO 10303-21 STEP parser and IFC schema layer in the Rust backend; HI owns all hierarchy building, property traversal, quantity presentation, search, and display logic; no reference-project IFC library or application is used |
 | **Acceptance Test** | Open an IFC4 sample model: storey list correct, door and wall counts correct, Pset_WallCommon for a selected wall shows all properties, unit system reported as SI, file header metadata displayed |
 
 ### AR-6: IFC Model Authoring
@@ -861,7 +884,7 @@ Every other engine-style capability in this inventory — document rendering, sy
 | **Home Environment** | Architecture Drawing |
 | **Also Accessible From** | — |
 | **HI Interface** | Architecture Drawing → BIM → element creation toolbar; Properties panel (write mode) |
-| **Backend / Processing** | `[ORIGINAL]` HI IFC writer: HI-owned generation of the IFC STEP text format — entity creation, relationship wiring, property set assignment, and schema compliance implemented in the Rust backend; round-trip verification decodes the written file through the `[LIB: ifcopenshell LGPL-core]` parser; `[LIMITATION]` geometry representation uses extruded solids — complex NURBS geometry is not authored in this phase; authoring targets IFC4 while IFC4x3 remains read-only |
+| **Backend / Processing** | `[ORIGINAL]` HI IFC writer: HI-owned generation of the IFC STEP text format — entity creation, relationship wiring, property set assignment, and schema compliance implemented in the Rust backend; round-trip verification decodes the written file through the HI-owned STRICT parser; `[LIMITATION]` geometry representation uses extruded solids — complex NURBS geometry is not authored in this phase; authoring targets IFC4 while IFC4x3 remains read-only |
 | **Acceptance Test** | Create storey "Ground Floor" (elevation 0m); add 4 walls forming a rectangular room, 1 door, 1 window, and an IfcSpace with the correct area; export IFC4; reopen in the AR-5 viewer — storey, walls, door, window, and space all present with correct properties |
 
 ### AR-7: IFC Quantity Takeoff and BOQ
@@ -872,7 +895,7 @@ Every other engine-style capability in this inventory — document rendering, sy
 | **Home Environment** | Architecture Drawing |
 | **Also Accessible From** | Office (cost estimation feed to spreadsheet) |
 | **HI Interface** | Architecture Drawing → BIM → Quantities panel; Export button |
-| **Backend / Processing** | `[ORIGINAL]` HI quantity extraction engine traversing the IFC entity graph (decoded via the `[LIB: ifcopenshell LGPL-core]` parser) and applying HI-owned geometric and property algorithms to derive areas, volumes, lengths, and counts |
+| **Backend / Processing** | `[ORIGINAL]` HI quantity extraction engine traversing the IFC entity graph (decoded by the HI-owned STEP parser) and applying HI-owned geometric and property algorithms to derive areas, volumes, lengths, and counts |
 | **Acceptance Test** | IFC model with 10 walls of known dimensions, 2 slabs, 3 windows; run takeoff — wall net area totals match manual calculation (sum of length × height); CSV export contains all rows |
 
 ### AR-8: IFC Model Validation
@@ -883,7 +906,7 @@ Every other engine-style capability in this inventory — document rendering, sy
 | **Home Environment** | Architecture Drawing |
 | **Also Accessible From** | — |
 | **HI Interface** | Architecture Drawing → BIM → Validation panel; Rule editor |
-| **Backend / Processing** | `[ORIGINAL]` HI IDS-lite rule engine and IFC query layer evaluating rules against the entity graph (decoded via the `[LIB: ifcopenshell LGPL-core]` parser); `[LIMITATION]` full XML-based IDS schema files are a later phase — this phase supports HI-authored rules |
+| **Backend / Processing** | `[ORIGINAL]` HI IDS-lite rule engine and IFC query layer evaluating rules against the entity graph (decoded by the HI-owned STEP parser); `[LIMITATION]` full XML-based IDS schema files are a later phase — this phase supports HI-authored rules |
 | **Acceptance Test** | Rule: IfcWall must have Pset_WallCommon with IsExternal; model has 5 walls of which 2 lack the pset — validation reports "2 elements fail rule"; click the failing rule — 2 wall global IDs listed |
 
 ### AR-9: 3DM Model Inspector and Editor
@@ -894,7 +917,7 @@ Every other engine-style capability in this inventory — document rendering, sy
 | **Home Environment** | Architecture Drawing |
 | **Also Accessible From** | Design (3D model review) |
 | **HI Interface** | Architecture Drawing → 3DM → model tree; Object inspector panel |
-| **Backend / Processing** | 3DM binary decoding/encoding via `[LIB: rhino3dm MIT]` used strictly as the format codec for the openNURBS file format; `[ORIGINAL]` HI owns all object editing, geometry transforms, attribute writes, and versioning logic |
+| **Backend / Processing** | `[ORIGINAL]` HI-owned openNURBS-compatible 3DM binary reader and writer; HI owns all object editing, geometry transforms, attribute writes, and versioning logic; no reference-project 3DM library is used |
 | **Acceptance Test** | Open 3DM file: layer list correct; select a mesh object, translate by (100, 0, 0) mm; add new layer "TEMP" and a NurbsCurve to it; save — reopen file: curve on TEMP layer, mesh at new position |
 
 ### AR-10: DXF File Viewer
@@ -943,6 +966,41 @@ Every other engine-style capability in this inventory — document rendering, sy
 
 ---
 
+### AR-14: BIM Coordination — Clash Detection, Model Comparison, and Issue Tracking
+
+| Field | Value |
+|---|---|
+| **Capability** | Clash detection between selected element categories or sets (hard/clearance clashes, tolerance, ignore rules); results list with element global IDs, type, storey, and clash point; conflict inspection in the 3D viewport; model comparison between two revisions (added/removed/changed elements by global ID and property); issue tracker with issue title, description, assignee, status, priority, linked global IDs, linked model revision, and screenshot; export clash/issue reports as CSV and PDF |
+| **Home Environment** | Architecture Drawing |
+| **Also Accessible From** | — |
+| **HI Interface** | Architecture Drawing → BIM → Coordination panel; Issues panel; 3D viewport |
+| **Backend / Processing** | `[ORIGINAL]` HI geometry clash engine and model-diff engine over the IFC element graph; issue repository in SQLite |
+| **Acceptance Test** | Load two IFC revisions: run clash detection — overlapping wall and duct are listed with global IDs and clash point; compare revisions — changed elements listed; create an issue linked to a wall global ID — issue persists after reopen and shows linked element |
+
+### AR-15: Parametric 3D Modelling
+
+| Field | Value |
+|---|---|
+| **Capability** | Feature tree (ordered features with edit/rollback/regenerate); constraint-based 2D sketching (lines, arcs, circles, dimensions, coincident/parallel/perpendicular/tangent/equal constraints); solid operations (extrude, revolve, loft, sweep, cut, fillet, chamfer, shell); sheet-metal operations (base flange, bend, relief, flat pattern); assemblies (part instances, mate/alignment constraints, exploded view); parametric variables and named expressions; drawing generation from 3D models (projected views with dimensions); native `.hiparam` project format |
+| **Home Environment** | Architecture Drawing |
+| **Also Accessible From** | Design (model review), Code (scripted model generation) |
+| **HI Interface** | Architecture Drawing → Models → feature tree, sketch canvas, 3D viewport, assembly panel |
+| **Backend / Processing** | `[ORIGINAL]` HI parametric feature kernel, constraint solver, and assembly engine in the Rust backend; no reference-project CAD kernel or engine |
+| **Acceptance Test** | Create a parametric part: sketch rectangle with dimension constraint, extrude, add hole, change dimension — feature tree regenerates; create an assembly of two instances with a mate constraint; export drawing views |
+
+### AR-16: Technical Documentation
+
+| Field | Value |
+|---|---|
+| **Capability** | Title blocks with project/author/date/sheet fields; drawing sheets (multi-sheet set, sheet size, plot scale, viewport placement); revision table (revision number, date, description, author, approved-by) linked to model/drawing revisions; automated revision increments on issue; publication to PDF and DXF with sheet sets and metadata; sheet-set index |
+| **Home Environment** | Architecture Drawing |
+| **Also Accessible From** | — |
+| **HI Interface** | Architecture Drawing → Documentation → Sheets, Title Block, Revisions; Publish |
+| **Backend / Processing** | `[ORIGINAL]` HI sheet-set model and publication pipeline; PDF via the HI PDF writer, DXF via the HI DXF writer |
+| **Acceptance Test** | Create 2-sheet set with title block and revision "A"; add a wall to the model; publish PDF — both sheets contain title block, revision table, and correct sheet numbers |
+
+---
+
 ## RESEARCH ENVIRONMENT
 ### Source projects: Zotero · JabRef · PDF.js · Hypothesis · Quarto
 
@@ -963,7 +1021,7 @@ Every other engine-style capability in this inventory — document rendering, sy
 
 | Field | Value |
 |---|---|
-| **Capability** | Collections: create, rename, delete, nested sub-collections, move items between collections, multi-collection membership; tags: manual text tags, colour tags (10 colours), tag cloud, tag filter, rename/delete tag, automatic tags from imported keywords; saved searches: multi-field criteria (title/author contains, year is/before/after, tag is, item type is, DOI exists, attachment exists, collection is) combined with AND/OR, auto-updating results; related items (bidirectional links); starred items; reading status per item (unread/reading/read); notes: child notes per item (rich text) and standalone notes; note search |
+| **Capability** | Full-text search across PDF attachments, child notes, and standalone notes within the library, with results grouped by item and snippet navigation; Collections: create, rename, delete, nested sub-collections, move items between collections, multi-collection membership; tags: manual text tags, colour tags (10 colours), tag cloud, tag filter, rename/delete tag, automatic tags from imported keywords; saved searches: multi-field criteria (title/author contains, year is/before/after, tag is, item type is, DOI exists, attachment exists, collection is) combined with AND/OR, auto-updating results; related items (bidirectional links); starred items; reading status per item (unread/reading/read); notes: child notes per item (rich text) and standalone notes; note search |
 | **Home Environment** | Research |
 | **Also Accessible From** | — |
 | **HI Interface** | Research → Library → sidebar (collections tree, tag cloud, saved searches); item list; item detail panel |
@@ -989,14 +1047,14 @@ Every other engine-style capability in this inventory — document rendering, sy
 | **Home Environment** | Research |
 | **Also Accessible From** | Office (PDF review), Architecture Drawing (drawing sheet review), Clinical (clinical guidelines) |
 | **HI Interface** | Research → PDFs → PDF viewer; shared via Global Tool Registry GTR-01 from all environments |
-| **Backend / Processing** | Rendering via `[LIB: pdfjs-dist 6.x Apache-2.0]`; `[ORIGINAL]` HI owns all navigation, search, labels, outline, and UI code; `[LIMITATION]` XFA forms display as static; PDF JavaScript is never executed |
+| **Backend / Processing** | `[ORIGINAL]` HI-owned PDF parser and renderer pipeline; HI owns all navigation, search, labels, outline, annotation anchoring, and UI code; general-purpose primitives only; `[LIMITATION]` XFA forms display as static; PDF JavaScript is never executed |
 | **Acceptance Test** | Open an 80-page PDF with mixed Roman/Arabic page labels, a 5-entry outline, and password encryption: enter password — file opens; click outline entry 3 — navigates to the correct page; Roman label "v" displays for page 5; search "methodology" — 3 matches highlighted; copied selection contains correct Unicode text |
 
 ### RS-5: PDF Annotation System
 
 | Field | Value |
 |---|---|
-| **Capability** | Annotation types: text highlight (five colours), underline, strikethrough, squiggly underline; sticky note (placed at click point, free text, resizable); region annotation (drag rectangle over figures); freehand ink (colour, width); text box overlay; anchor model: text anchors store page number + character start/end offsets from the text layer; note anchors store page + pixel coordinates; re-anchoring on reopen via fuzzy text search within ±2 pages; orphan detection with warning; annotation sidebar (list sorted by page; filter by type/colour/tag; search annotation text; click → jump to anchor); tags per annotation; reply threads with collapse/expand; edit annotation text/colour/type; delete annotation; export annotations as Markdown (grouped by page with quote text) and JSON (full anchor data); flatten annotations into a copy of the PDF |
+| **Capability** | Annotation types: text highlight (five colours), underline, strikethrough, squiggly underline; sticky note (placed at click point, free text, resizable); region annotation (drag rectangle over figures); freehand ink (colour, width); text box overlay; anchor model: text anchors store page number + character start/end offsets from the text layer; note anchors store page + pixel coordinates; re-anchoring on reopen via fuzzy text search within ±2 pages; orphan detection with warning; annotation sidebar (list sorted by page; filter by type/colour/tag; search annotation text; click → jump to anchor); tags per annotation; reply threads with collapse/expand; edit annotation text/colour/type; delete annotation; export annotations as Markdown (grouped by page with quote text), XFDF (ISO 19444-1), and JSON (full anchor data); flatten annotations into a copy of the PDF |
 | **Home Environment** | Research |
 | **Also Accessible From** | Office (annotate document PDFs), Clinical (annotate guideline PDFs) |
 | **HI Interface** | Research → PDFs → annotation toolbar; Annotations sidebar panel |
@@ -1011,7 +1069,7 @@ Every other engine-style capability in this inventory — document rendering, sy
 | **Home Environment** | Research |
 | **Also Accessible From** | Code (edit Markdown documentation), Office (Markdown documents) |
 | **HI Interface** | Research → Writing → editor with preview and citation picker |
-| **Backend / Processing** | Editor component via `[LIB: monaco-editor MIT]`; preview rendering via `[LIB: marked MIT]`; math via `[LIB: KaTeX MIT]`; diagram parsing via `[LIB: mermaid.js MIT]` (parse-to-AST only — HI renders diagrams); `[ORIGINAL]` HI citation picker and front-matter model linked to the reference library |
+| **Backend / Processing** | `[ORIGINAL]` HI editor component; preview rendering via `[LIB: marked MIT]`; math via `[LIB: KaTeX MIT]`; diagram parsing via `[LIB: mermaid.js MIT]` (parse-to-AST only — HI renders diagrams); `[ORIGINAL]` HI citation picker and front-matter model linked to the reference library |
 | **Acceptance Test** | Write a research document with an @-citation, a block equation, and a diagram block; preview shows the rendered bibliography entry, equation, and diagram; the citation key links to the correct library item |
 
 ### RS-7: Citation Formatting — CSL Processor
@@ -1095,7 +1153,7 @@ Every other engine-style capability in this inventory — document rendering, sy
 | **Home Environment** | Clinical |
 | **Also Accessible From** | — |
 | **HI Interface** | Clinical → Training → Generate Cohort panel |
-| **Backend / Processing** | `[ORIGINAL]` HI synthetic patient generator — simulation engine, prevalence tables, and CSV writers are HI-owned Rust/TypeScript code; the Synthea reference project (Apache-2.0) is studied for module/state-machine architecture patterns only — no Synthea source code, JAR, or module JSON files are used; `[LIMITATION]` rare-condition modules and complex multi-morbidity trajectories are deferred to a later sprint |
+| **Backend / Processing** | `[ORIGINAL]` HI synthetic patient generator — simulation engine, prevalence tables, and CSV writers are HI-owned Rust/TypeScript code; the Synthea reference project is studied for module/state-machine patterns only — no Synthea source code, JAR, module JSON, or engine is used; `[LIMITATION]` rare-condition modules and complex multi-morbidity trajectories are deferred to a later sprint |
 | **Acceptance Test** | Generate 5 patients with seed 42 under a default demographic profile; CSV tables created in the run folder; patient list shows 5 entries with plausible demographics; regenerate with the same seed and profile — identical patients produced; delete the run — folder removed |
 
 ### CL-2: Patient Demographics and Registration
@@ -1124,7 +1182,7 @@ Every other engine-style capability in this inventory — document rendering, sy
 
 | Field | Value |
 |---|---|
-| **Capability** | Problem list: ICD-10 coded conditions (search by code or description) and free-text conditions with status (active/inactive/resolved/chronic), onset and resolution dates; edit/delete; medication list: drug name, dose with unit, frequency, route, prescriber, start/stop dates, reason, status (active/discontinued/on-hold); allergy list: substance (drug/food/environmental), reaction type (anaphylaxis/rash/GI/respiratory/other), severity (mild/moderate/severe), status, date documented; immunisation record: vaccine, date, lot, site, route, dose, administrator; immunisation schedule gap display based on age and given vaccines |
+| **Capability** | Problem list: ICD-10 coded conditions (search by code or description) and free-text conditions with status (active/inactive/resolved/chronic), onset and resolution dates; edit/delete; medication list: drug name, dose with unit, frequency, route, prescriber, start/stop dates, reason, status (active/discontinued/on-hold); medication interaction visibility: local rules dataset with severity, mechanism, and source provenance (CL-13); allergy list: substance (drug/food/environmental), reaction type (anaphylaxis/rash/GI/respiratory/other), severity (mild/moderate/severe), status, date documented; immunisation record: vaccine, date, lot, site, route, dose, administrator; immunisation schedule gap display based on age and given vaccines |
 | **Home Environment** | Clinical |
 | **Also Accessible From** | — |
 | **HI Interface** | Clinical → patient chart → Problems / Medications / Allergies / Immunisations tabs |
@@ -1221,6 +1279,30 @@ Every other engine-style capability in this inventory — document rendering, sy
 
 ---
 
+### CL-13: Medication Interaction Visibility
+
+| Field | Value |
+|---|---|
+| **Capability** | Local HI-owned drug-interaction rules dataset (drug pair, severity, mechanism, management note, source citation, review date); check a synthetic patient's active medication list on chart open and medication change; display interactions with severity and source provenance; no external service call and no network requirement; clinician can acknowledge or dismiss an alert with reason recorded in audit |
+| **Home Environment** | Clinical |
+| **Also Accessible From** | — |
+| **HI Interface** | Clinical → patient chart → Medications tab → Interactions panel |
+| **Backend / Processing** | `[ORIGINAL]` HI interaction rule engine and local dataset; deterministic matching, no AI |
+| **Acceptance Test** | Add two interacting synthetic medications — interaction shown with severity and source; acknowledge with reason — audit event written; no network call is made |
+
+### CL-14: DICOM Image Viewer
+
+| Field | Value |
+|---|---|
+| **Capability** | Open local `.dcm` files from the workspace; decode DICOM metadata and pixel data; render image with window/level adjustment, zoom/pan, series navigation when a folder of slices is present; display patient/study/series tags with synthetic labelling; load only files the user selects (no storage of DICOM files in the clinical store) |
+| **Home Environment** | Clinical |
+| **Also Accessible From** | — |
+| **HI Interface** | Clinical → Imaging → DICOM viewer; any `.dcm` file → Open in DICOM viewer |
+| **Backend / Processing** | `[ORIGINAL]` HI DICOM parser and image decoder in the Rust backend with Canvas presentation; general-purpose compression primitives only |
+| **Acceptance Test** | Open a synthetic `.dcm` file — image renders, window/level changes contrast, tags display; HI stores no DICOM binary in the clinical database; the SYNTHETIC label is shown |
+
+---
+
 ## SHARED INFRASTRUCTURE ENVIRONMENT
 ### Source projects: Nextcloud · Keycloak · Syncthing · Node-RED · Restic
 
@@ -1307,7 +1389,7 @@ Every other engine-style capability in this inventory — document rendering, sy
 
 | Field | Value |
 |---|---|
-| **Capability** | Node-RED connector: configure admin URL and credentials; list flows (tabs, per-tab node counts, deployed status); runtime version and settings summary; start/stop flow tabs with confirmation; open the Node-RED editor in the system browser; deployment status badge; plus HI-owned automation rules (distinct from Node-RED): rule definition (name, trigger, conditions, actions); triggers: file-created/modified in environment, schedule (cron), manual; conditions: environment, file extension, user; approved actions: run engine operation, send HI notification, transfer file via WorkspaceStore, export report as PDF; permission scope limited to the creator's data access; dry-run mode logging what would execute; run history (last 20 runs) |
+| **Capability** | HI-owned automation rule engine and visual flow editor (reusing the AR-12 graph engine): rule/flow definition (name, trigger, conditions, actions); visual flow canvas with typed nodes; triggers: file-created/modified in environment, schedule (cron), manual; conditions: environment, file extension, user; approved actions: run engine operation, send HI notification, transfer file via WorkspaceStore, export report as PDF; permission scope limited to the creator's data access; dry-run mode logging what would execute; run history (last 20 runs). Optional Node-RED connector (not the HI engine): configure admin URL and credentials; list flows; runtime version and settings summary; start/stop flow tabs with confirmation; open the Node-RED editor in the system browser; deployment status badge |
 | **Home Environment** | Shared Infrastructure |
 | **Also Accessible From** | — |
 | **HI Interface** | Shared Infrastructure → Automation → Node-RED connector section; HI Automation Rules section |
@@ -1338,6 +1420,30 @@ Every other engine-style capability in this inventory — document rendering, sy
 
 ---
 
+### SI-11: Service Lifecycle and Logs
+
+| Field | Value |
+|---|---|
+| **Capability** | HI-owned local service lifecycle management: register a HI-managed local service, start, stop, restart, status, and view its logs with level filter and search; health check after start; log retention and rotation limits; role-checked actions and audit events; confirm before stop of an active service |
+| **Home Environment** | Shared Infrastructure |
+| **Also Accessible From** | — |
+| **HI Interface** | Shared Infrastructure → Services → Lifecycle and Logs panel |
+| **Backend / Processing** | `[ORIGINAL]` HI service supervisor in the Rust backend with child-process lifecycle, log capture, and audit; no reference-project service manager |
+| **Acceptance Test** | Start a managed local service — status becomes running; stop it — status stopped; restart — new process ID; log panel shows captured lines; a general-role user cannot stop a service |
+
+### SI-12: File Provider Configuration
+
+| Field | Value |
+|---|---|
+| **Capability** | Configure WorkspaceStore providers: local volume locations (add, remove, mount as workspace root, capacity display), optional Nextcloud WebDAV, and optional Syncthing folder status; provider-specific capability display; conflict handling when a remote file changed; explicit exclusion of clinical data directories from sync and remote providers by default; provider health and last-sync display |
+| **Home Environment** | Shared Infrastructure |
+| **Also Accessible From** | Office, Research (open/save from a configured provider) |
+| **HI Interface** | Shared Infrastructure → Providers; Settings → File Handling → Providers |
+| **Backend / Processing** | `[ORIGINAL]` HI provider registry and WorkspaceStore provider adapters; local volumes native; optional Nextcloud and Syncthing connectors only |
+| **Acceptance Test** | Add a local volume as provider — files list and save; configure an optional provider — remote files list; clinical directory is excluded by default and the exclusion cannot be silently disabled |
+
+---
+
 ## CROSS-ENVIRONMENT CAPABILITIES — GLOBAL TOOL REGISTRY
 
 Capabilities registered here are implemented once as platform services and surfaced from multiple environments. GTR entries are contextual — they appear in the command palette filtered by the active file type or selection. No GTR entry is surfaced in environments where it is irrelevant.
@@ -1355,7 +1461,7 @@ Capabilities registered here are implemented once as platform services and surfa
 | GTR-09 | Spreadsheet/CSV viewer | OF-11 | Office, Research, Clinical, Architecture Drawing | .csv or .xlsx file | Right-click .csv → Open in Spreadsheet | Clinical CSV is synthetic-flagged |
 | GTR-10 | 3D model viewer | AR-11 | Architecture Drawing, Design, Code | .glb/.obj/.stl/.3dm file | Right-click → Open in 3D Viewer; command palette | — |
 | GTR-11 | Citation insert | RS-7 | Research, Office | Active in document editor | Command palette "Insert citation"; citation picker shortcut | — |
-| GTR-12 | Shared design asset reference | DS-14 | Office, Research, Architecture Drawing | In document/drawing context | Insert → Asset from Design Library; command palette | Not surfaced in Clinical |
+| GTR-12 | Shared design asset reference | DS-19 | Office, Research, Architecture Drawing, Clinical | In document/drawing context | Insert → Asset from Design Library; command palette | Clinical access limited to non-PHI assets |
 | GTR-13 | HTTP client | CD-12 | Code, Shared Infrastructure | Always in Code/SI | Command palette "Open HTTP client" | — |
 | GTR-14 | Markdown/plain text editor | CD-1 | All environments | .md/.txt/.yaml/.json file | Command palette "Open as text"; supported text files | — |
 | GTR-15 | Audit log view | CL-9/SI-1 | Clinical, Shared Infrastructure | Always | Shared Infrastructure → Audit; Clinical Admin → Audit Trail | Restricted to audit-officer and clinical-administrator roles |
@@ -1407,3 +1513,11 @@ The following cross-cutting services ensure all seven environments operate as on
 | **Capability** | Each project carries: project ID (UUID), display name, description, creation date, associated environments, associated files per environment, tags, and a thumbnail generated from the most recent file; projects persist as `.hi/project.json` in the WorkspaceStore project root; the Home overview aggregates projects across all environments; the command palette's "Open project" searches across environments |
 | **Backend / Processing** | `[ORIGINAL]` HI project metadata repository |
 | **Acceptance Test** | Create project "Kampala Health Centre" in Architecture Drawing and associate a Research .qmd-equivalent research document; the Home project card shows both associated files; searching "Kampala" in the command palette finds the project |
+
+### IC-5: Background Task Manager
+
+| Field | Value |
+|---|---|
+| **Capability** | One cross-environment task manager showing all running and recent background operations (indexing, backup, indexing, compilation, file transfer, model processing), with progress, cancel where cancellable, error state, and completion notification; task history retained for the session; task manager reachable from the status bar and command palette |
+| **Backend / Processing** | `[ORIGINAL]` HI task registry in the Rust backend with progress events to the renderer; uses the notification bus IC-1 |
+| **Acceptance Test** | Start a backup and a build — both appear in the task manager with progress; cancel the backup — status becomes cancelled and the build continues; completion notification appears in the inbox |

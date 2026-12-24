@@ -1,5 +1,8 @@
 # HI UX and Interface Plan
 
+**Status:** Derived UX plan; it must conform to `requirements.md` Requirements 4, 5, 6, 11, 12 and `docs/PLATFORM_ARCHITECTURE_PLAN.md`.  
+**Owner:** HI lead engineering agent. **Approval:** Product owner. **Scope:** Folio interaction system and per-environment interface targets. **Acceptance criteria:** `docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md`.
+
 HI uses Folio as one consistent product identity while giving each profession a surface that suits its work. The goal is not one generic screen with seven labels: each workspace gets its own navigation hierarchy, working canvas, tools and inspector, with shared shell behavior around it.
 
 ## Folio interaction system
@@ -20,7 +23,7 @@ HI uses Folio as one consistent product identity while giving each profession a 
 - Support keyboard navigation, shortcuts, command discovery, screen-reader names, high contrast, reduced motion and zoom/reflow.
 - Show autosave state as a real state: saving, saved, pending, conflict or error. Never show success until the backend confirms persistence.
 - Make import format, export limits, overwrite behavior and data destination clear before committing an action.
-- Keep upstream branding out of ordinary workspace navigation. When an upstream app is launched as a sidecar, identify it as an external editor and explain whether edits save back automatically.
+- Keep upstream branding out of ordinary workspace navigation. When a user-installed external application is opened as a convenience, identify it as external and explain that HI does not use it to deliver a capability.
 - Do not embed AI assistants, generated content, agent chat or AI settings in any surface.
 
 ## Workspace-specific interfaces
@@ -37,7 +40,7 @@ HI uses Folio as one consistent product identity while giving each profession a 
 
 ### Office
 
-Keep document controls close to the document. Provide a file/start screen with recent items and templates; consistent toolbar groups; a clear save/export state; and contextual panels that can be opened or hidden without losing the page area. Spreadsheet editing must make formula entry, cell reference, selection and errors legible. Slides need a slide navigator and presentation preview. PDF annotations and diagrams should return through common file/project actions. Advanced upstream editors are presented as optional editing routes, with handoff and save-back behavior stated.
+Keep document controls close to the document. Provide a file/start screen with recent items and templates; consistent toolbar groups; a clear save/export state; and contextual panels that can be opened or hidden without losing the page area. Spreadsheet editing must make formula entry, cell reference, selection and errors legible. Slides need a slide navigator and presentation preview. PDF annotations and diagrams should return through common file/project actions. All editing surfaces are HI-owned; an optional user-installed application may appear only as a labelled external convenience.
 
 ### Code
 
@@ -45,15 +48,15 @@ Use IDE conventions: project tree, multi-tab editor, bottom panel for terminal/p
 
 ### Design
 
-The project/asset browser is the launch point, not the finished design environment. When a canvas capability is integrated, show tool-specific controls, layers and history. Keep raster, vector, page layout, prototypes and 3D as distinct work modes under Design with shared project/assets. Sidecar handoffs must preserve source file selection and report external save status; do not represent the HI asset preview as an editing canvas.
+The project/asset browser is the entry point, not the finished design environment. Show tool-specific controls, layers, and history for raster, paint, vector, page layout, interface design, and 3D work modes under Design with shared project/assets. All canvases are HI-owned. A user-installed application may be offered only as a labelled external convenience; never represent it or the HI asset preview as an HI editing canvas.
 
 ### Architecture Drawing
 
-Choose the primary surface from artifact type: drafting controls for DXF, a model tree/properties for IFC/3DM, and a 3D view when there is a validated authoring or viewing engine. Model inspection must be visually separate from editing. Show units, coordinate context, schema/version, validation errors and export status. Model/quantity results link to their source file and revision.
+Choose the primary surface from artifact type: drafting controls for DXF and CAD, a model tree/properties for IFC/3DM, a feature tree and viewport for parametric modelling, and a 3D view. Model inspection must be visually separate from editing. Show units, coordinate context, schema/version, validation errors, and export status. Model, clash, and quantity results link to their source file and revision.
 
 ### Research
 
-Make the reference library, reading queue and source-to-note flow easy to follow. A PDF reader needs page, zoom, search, annotation and citation context without hiding the document. Citation insertion and Quarto rendering should expose source and output paths, diagnostics and reproducible profile. Clearly distinguish local HI annotations from any connected Hypothesis service.
+Make the reference library, reading queue, and source-to-note flow easy to follow. The HI-owned PDF reader needs page, zoom, search, annotation, and citation context without hiding the document. Citation insertion and HI document rendering expose source and output paths, diagnostics, and reproducible profile. Annotations are HI-owned local records; no external annotation service is used.
 
 ### Clinical
 
@@ -61,7 +64,7 @@ Clinical uses patient-safe visual hierarchy and status. Patient identity, select
 
 ### Shared Infrastructure
 
-Use calm, operational UI: clear status, last check, capability, error, endpoint and next action. Service cards should not imply that a service is installed merely because an address was entered. Backup restore should present source, target, data scope and safety-copy status before action. Automation has a visible run history, dry-run mode and permission summary.
+Use calm, operational UI: clear status, last check, capability, error, endpoint and next action. Service cards should not imply that a service is installed merely because an address was entered. A third-party service UI opens in the system browser and is labelled external. Backup restore presents source, target, data scope, and safety-copy status before action. The HI automation flow editor has a visible run history, dry-run mode, and permission summary.
 
 ## Common states and recovery
 

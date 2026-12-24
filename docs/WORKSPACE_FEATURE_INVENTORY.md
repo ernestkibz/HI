@@ -1,6 +1,8 @@
-# HI Workspace Feature Inventory
+# HI Workspace Feature Inventory (Summary)
 
-This document defines the professional workflows HI intends to deliver and maps them to the 35 unique upstream repositories in the current catalog (36 workspace entries because Nextcloud is shared). It is a target inventory, not evidence that a feature is already implemented. For the source feature research, file formats and known constraints of each upstream project, see [`docs/inventory/`](inventory/README.md). For observed integration status, see [INTEGRATION_MATRIX.md](INTEGRATION_MATRIX.md) and [COMPLETION_MATRIX.md](COMPLETION_MATRIX.md).
+**Status:** Summary only. **Owner:** HI lead engineering agent. **Authoritative inventory:** `.kiro/specs/hi-unified-ecosystem/FEATURE_INVENTORY.md` wins for every capability ID, backend requirement, acceptance test, and limitation. **Scope:** Workspace-level summaries mapped to the 35 reference repositories (36 workspace entries because Nextcloud is shared). **Rule:** reference projects are study material only; their code, libraries, engines, and interfaces are not reused. The "Existing project contribution" columns below describe which reference projects informed the requirement, not what HI will embed.
+
+This document summarizes the professional workflows HI intends to deliver. It is a target inventory, not evidence that a feature is already implemented. For source research, file formats, and constraints of each reference project, see [`docs/inventory/`](inventory/README.md). For observed prototype status, see [INTEGRATION_MATRIX.md](INTEGRATION_MATRIX.md) and [COMPLETION_MATRIX.md](COMPLETION_MATRIX.md).
 
 Priority follows the existing inventory convention: **P0** is required to make a workspace reliably useful and safe at its basic professional level; **P1** is advanced professional workflows; **P2** is broad parity, collaboration or specialist features. Work is still dependency ordered in [SPRINT_ROADMAP.md](SPRINT_ROADMAP.md).
 

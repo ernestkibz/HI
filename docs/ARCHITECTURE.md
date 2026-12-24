@@ -1,4 +1,8 @@
-# HI Integration Architecture
+# HI Prototype Architecture (Non-Compliant Baseline)
+
+**Status:** Descriptive record of the current prototype. **This document is NOT the target architecture.** The target architecture is [`PLATFORM_ARCHITECTURE_PLAN.md`](PLATFORM_ARCHITECTURE_PLAN.md).
+
+**Owner:** HI lead engineering agent. **Scope:** How the checked-in prototype in `app/` is built today. **Compliance:** The prototype uses prohibited reference-project dependencies (`pdfjs-dist`, `monaco-editor`, `ifcopenshell`, `rhino3dm`, draw.io webapp, Synthea jar, Sculta CLI output). These must be removed under Sprint S0 of `docs/SPRINT_ROADMAP.md`. The prototype is not approved for distribution.
 
 ## Starting point
 
@@ -14,30 +18,22 @@ workflows.
 
 ## Development strategy
 
-The strategy is **COMBINE → REFACTOR → IMPROVE → UNIFY**, recorded in
-[`STRATEGY.md`](STRATEGY.md). HI reuses existing upstream source code, modules,
-engines and libraries only when their exact licenses and dependencies permit.
-Original HI work is the Folio interfaces, navigation, shared backend,
-integration layer and workflow improvements. A process or service boundary can
-be useful, but it does not by itself settle copyleft obligations; review the
-actual code relationship, packaging and deployment model. Upstream branding
-stays out of ordinary navigation, while required notices remain in
-[`../THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md). No AI features are
-active.
+The old strategy (**COMBINE → REFACTOR → IMPROVE → UNIFY**) and its reuse of
+upstream engines are **withdrawn**. The current strategy is in [`STRATEGY.md`](STRATEGY.md):
+HI is independently engineered, and the 35 repositories are functional
+references only. The target architecture is
+[`PLATFORM_ARCHITECTURE_PLAN.md`](PLATFORM_ARCHITECTURE_PLAN.md).
 
-## Decision summary
+## Prototype decision summary (historical)
 
-| Decision | Choice | Reason |
+| Decision | Prototype choice | Target under the strategy |
 | --- | --- | --- |
-| Desktop shell | Tauri 2 + React 18 + TypeScript + Vite | The requested stack; small native footprint; Rust backend for local engines and files. |
-| Upstream source handling | Keep full projects as pinned submodules; selectively reuse components after license and dependency review | Preserves upstream history while allowing focused reuse. Process or service boundaries do not automatically resolve copyleft obligations. |
-| Heavy upstream apps (LibreOffice, GIMP, FreeCAD, Zotero, OpenEMR, …) | Sidecar handoff or service connection, not reimplementation | They are full desktop/server applications. HI detects them, states their status, and sends workspace files where safe. |
-| Upstream engines that are libraries or embeddable | Integrated directly | draw.io webapp (embedded with its embed protocol), PDF.js, Monaco, IfcOpenShell, rhino3dm, Synthea, BibTeX parsing, citation formatting. Reuse more permissive modules before writing a replacement. |
-| Storage | Per-workspace folder in the OS app-data directory | Keeps user work separate from upstream source code. |
-| AI | Excluded from HI | No model, assistant, generated content, agent or AI-dependent workflow is part of the product scope. |
-
-No architectural change away from Tauri/React was needed because no prior
-implementation existed to preserve.
+| Desktop shell | Tauri 2 + React 18 + TypeScript + Vite | Keep Tauri 2 + React + TypeScript + Rust policy layer |
+| Reference repositories | Pinned submodules for study | Keep as study material only; no runtime reuse |
+| Heavy applications (LibreOffice, GIMP, FreeCAD, Zotero, OpenEMR, …) | Sidecar handoff or service check in the prototype | Remove as capability routes; optional external convenience only |
+| Format and engine libraries | draw.io webapp, PDF.js, Monaco, IfcOpenShell, rhino3dm, Synthea, Quarto, Sculta | Replace with HI-owned engines (see dependency audit) |
+| Storage | Per-workspace folder in the OS app-data directory | Per-profile encrypted partitions with verified backup and recovery |
+| AI | Excluded | Excluded |
 
 ## System view
 
@@ -132,7 +128,7 @@ Path handling: workspace paths are relative, cannot start with `/` or contain
 `..`, and cannot use `.history`. Workspace ids and Synthea run labels allow
 only alphanumeric characters, dash, underscore and dot.
 
-## Workspaces and how upstream functionality is unified
+## Workspaces in the prototype (historical; replace under Sprint S0)
 
 - **Office** — one file workspace with Documents (Markdown/text editor with
   split preview and a Folio rich-text editor for DOCX/ODT import, save and
@@ -212,6 +208,13 @@ only alphanumeric characters, dash, underscore and dot.
 - **Restraint**: no decorative buttons. Controls are either wired to real
   operations or clearly disabled with the detected reason. Engine availability
   is always shown from real detection.
+
+## Target architecture
+
+For the target architecture, persistence, per-user isolation, encryption,
+backup, recovery, and cross-environment consistency, see
+[`PLATFORM_ARCHITECTURE_PLAN.md`](PLATFORM_ARCHITECTURE_PLAN.md). The prototype
+layout below is kept only as a record of what exists today.
 
 ## Excluded functionality
 

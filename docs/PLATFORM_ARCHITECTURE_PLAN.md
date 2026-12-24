@@ -1,170 +1,232 @@
 # HI Platform Architecture Plan
 
-This target architecture extends the existing Tauri 2 desktop application with stable HI-owned contracts while preserving upstream runtimes. It is a design plan; the contracts and security controls below are not all implemented today. Current implementation evidence is in [COMPLETION_MATRIX.md](COMPLETION_MATRIX.md) and [INTEGRATION_MATRIX.md](INTEGRATION_MATRIX.md).
+**Status:** Normative architecture for the HI ecosystem. Supersedes the previous plan's reliance on upstream libraries, sidecars, and Synthea/Orthanc integration.  
+**Owner:** HI product owner.  
+**Maintainer:** HI lead engineering agent.  
+**Scope:** Original backend architecture, persistence, security, per-user isolation, encryption, backup, recovery, and cross-environment consistency.  
+**Acceptance criteria:** See `docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md` and the final section of this file.
+
+This plan describes the target architecture. The current prototype does not yet satisfy it; its reference-project integrations are scheduled for replacement in `docs/SPRINT_ROADMAP.md`.
 
 ## Platform decisions
 
 | Concern | Decision |
 | --- | --- |
-| Desktop shell | Keep Tauri 2, React/TypeScript UI and Rust native backend as the HI shell. Do not rewrite upstream projects to this stack. |
-| First platform | Windows first. Validate Windows packaging and complete workflows; then add macOS/Linux-specific key, path, installer and permission adapters. |
-| Local-first | Core authoring and ordinary file workflows work without an account server or internet. Remote services are explicit optional connectors. |
-| UI ownership | Folio owns shell, navigation, command routing, settings, native dialogs, workflow state and cross-workspace experience. |
-| Integration | Versioned Rust/TypeScript contracts wrap libraries, subprocess engines and optional services. Each original process keeps its suitable language and runtime. |
-| Data | Ordinary documents remain user-readable files in the HI workspace store. Structured domain data uses versioned repositories. Clinical PHI uses a separately protected data domain and cannot be stored in the current synthetic training area. |
-| AI | No AI capability is part of the platform API, service catalog, UI or roadmap. |
+| Desktop shell | Tauri 2 with a React/TypeScript renderer and a Rust native backend. Tauri is compiled into the binary; it is not a separate runtime dependency. |
+| First platform | Windows first. macOS and Linux follow after the Windows security and workflow baseline. |
+| Originality | HI owns every editing engine, processing engine, format adapter, data model, and workflow. No code, binary, engine, or library from the 35 reference repositories is used. |
+| General-purpose libraries | Allowed only after provenance and license review, and only when the package is not from a reference repository. Recorded in `THIRD_PARTY_NOTICES.md` and the dependency audit. |
+| Local-first | All local authoring, save, reopen, export, search, backup, and recovery work without network access. Optional services are explicit connectors. |
+| UI ownership | Folio owns shell, navigation, command routing, settings, dialogs, workflow state, and cross-environment experience. |
+| Data | Ordinary documents remain user files in the WorkspaceStore. Structured domain data uses versioned SQLite repositories. Clinical synthetic data is isolated. PHI is blocked until the Uganda gate passes. |
+| AI | No AI capability in the platform API, service catalog, UI, or roadmap. |
+| External services | Optional connectors only. A service-hosted third-party UI opens in the system browser and is labelled external. A service is never an HI editing surface and never required for a local workflow. |
+
+## Original engines HI must build
+
+Each engine is a separate Rust or TypeScript module with its own acceptance tests. None may wrap a reference-project library or application.
+
+| Engine | Capability IDs | Notes |
+| --- | --- | --- |
+| Document model and layout | OF-1..10, OF-35 | DOCX/ODT read and write through HI-owned adapters; general-purpose serialisation libraries only |
+| Spreadsheet and formula engine | OF-11..17 | 150+ function evaluator, charts, pivot tables, conditional formatting |
+| Presentation engine | OF-18..21 | Slides, masters, animations, presenter view |
+| HI PDF engine | OF-22..24, RS-4, RS-5, RS-11, GTR-01, GTR-24 | Parser, renderer, text layer, annotation, AcroForm, XFDF, flatten |
+| HI diagram engine | OF-25, OF-26 | Shape model, connector routing, layers, pages, `.hidiagram`, Mermaid/CSV/PlantUML parse adapters |
+| Relational data engine | OF-27..29 | Typed columns, formula language, views, forms, reports, query builder |
+| Calendar and tasks | OF-30, OF-31 | iCalendar, recurrence, tasks |
+| HI code editor, LSP and DAP clients | CD-1..12 | Editor component, diff/merge, project model, terminal, Git adapter, LSP, DAP, tasks, tests, .NET integration, HTTP client |
+| Raster, paint, vector and layout engines | DS-1..12 | Compositing, brush, filters, paths, booleans, page layout, PDF/X |
+| Interface design engine | DS-13 | Components, variants, tokens, prototypes |
+| HI solid modeller | DS-15 | Declarative language, CSG, subdivision, lighting, preview, mesh export |
+| Shared asset library | DS-19 | Asset metadata, linked references, versions |
+| HI 2D CAD kernel and DXF codec | AR-1..4, AR-10 | Drawing entities, snaps, blocks, dimensions, layouts, DXF read/write |
+| HI IFC STEP parser/writer | AR-5..8, AR-14 | ISO 10303-21, schema layer, authoring, takeoff, validation, clash, model diff |
+| HI 3DM reader/writer | AR-9 | openNURBS-compatible binary codec |
+| HI 3D viewer and node graph | AR-11, AR-12 | three.js scene-graph primitives allowed; scene logic is HI-owned |
+| HI parametric and sheet-metal kernel | AR-15, AR-16 | Feature tree, constraint solver, assemblies, drawing generation |
+| Reference library, CSL and renderer | RS-1..10 | BibTeX/RIS/MARC, CSL 1.0.2 processor, Markdown-to-document model, paged PDF renderer |
+| Clinical simulation and records | CL-1..14 | Synthetic generator, chart, notes, labs, audit, PHI gate, interaction rules, DICOM viewer |
+| Identity, search, backup, automation, diagnostics | SI-1..12, IC-1..5 | Local accounts, FTS5 index, encrypted deduplicating backup, rule engine, task manager |
 
 ## Logical components
 
 ```mermaid
 flowchart LR
   subgraph Desktop[HI Desktop]
-    UI[Folio shell and workspace UI]
-    API[Typed frontend facade]
+    UI[Folio shell and environment UI]
+    API[Typed renderer facade]
     CORE[Rust command and policy layer]
     STORE[WorkspaceStore]
-    META[Local metadata/search store]
-    VAULT[Clinical protected data store]
+    META[Profile metadata and FTS index]
+    DOMAIN[Domain SQLite repositories]
+    VAULT[Per-profile encrypted partition]
     ENG[EngineAdapter registry]
     SVC[ServiceAdapter registry]
+    TASK[Background task registry]
     AUDIT[Audit and diagnostics]
     UI --> API --> CORE
     CORE --> STORE
     CORE --> META
+    CORE --> DOMAIN
     CORE --> VAULT
     CORE --> ENG
     CORE --> SVC
+    CORE --> TASK
     CORE --> AUDIT
   end
-  ENG --> SIDE[Local tools and sidecars]
-  SVC --> REMOTE[Optional local or remote services]
 ```
 
-The renderer is untrusted input to the native boundary. Commands validate arguments, paths, active profile, role and data classification before accessing files, invoking engines or returning data. Sensitive data should not be placed in renderer storage, URL state, browser caches, ordinary logs or support bundles.
+The renderer is untrusted input to the native boundary. Rust validates arguments, paths, active profile, role, and data classification before any file access, engine launch, or response. Sensitive data is never placed in `localStorage`, URL state, caches, ordinary logs, or support bundles.
 
-## Stable contracts
+## Persistence model
 
-Contracts are implemented first in Rust request/response types and exposed to TypeScript through the existing backend facade. Versioned payloads should return structured errors instead of relying on parsing display strings.
+### Directory layout (Windows)
 
-### `WorkspaceStore`
+```text
+%APPDATA%\com.hi.workspace\
+  global/
+    settings.json            non-secret UI settings
+    providers.json           provider definitions (no secrets)
+    audit-export.json?       only authorized export
+  profiles\<profile-id>\
+    profile.json             display name, roles, public metadata
+    keystore.bin             wrapped data-encryption key (DPAPI + password)
+    files\                   encrypted file blobs (AES-256-GCM, chunked)
+    domain\
+      research.db            SQLite + WAL
+      clinical-synthetic.db  SQLite + WAL (synthetic tenant only)
+      relational.db          SQLite + WAL
+      projects.db            project metadata
+    index\
+      search.fts5            SQLite FTS5 index (derived, rebuildable)
+    history\
+      chunks\                content-addressed encrypted chunks
+      manifests\             snapshot manifests
+    tasks\                   transient background task state
+  backups\                   user-selected local repository path (default outside app-data if chosen)
+```
 
-Operations: `list(workspace, project)`, `read(fileRef)`, `write(fileRef, content, expectedVersion)`, `import(source, policy)`, `export(fileRef, format, destination)`, `transfer(fileRef, destinationWorkspace)`, `history(fileRef)`, and `restore(fileRef, version)`.
+No structured PHI store exists until the Uganda gate passes. The synthetic clinical database is a separate file with a `synthetic_flag` enforced at the Rust boundary.
 
-Requirements:
+### Data classes
 
-- canonical path validation at the native boundary, safe atomic writes and explicit overwrite/conflict behavior;
-- storage adapters for local workspace files and explicitly connected providers;
-- metadata including workspace, project, format, modified time, origin and version without embedding document contents in logs;
-- import/export limits, MIME/extension validation, path traversal protection and clear unsupported-format feedback;
-- every operation checks profile/role and the file's data classification.
-
-### `EngineAdapter`
-
-Operations: `detect`, `capabilities`, `preflight`, `run`, `cancel`, `collectOutputs` and `logs`.
-
-Each engine declares exact runtime/version, accepted input formats, output formats, filesystem scope, environment variables, network need, resource limits and license notice. Child processes use argument arrays, controlled working directories, explicit timeouts and cancellation. Output paths are validated before HI indexes or opens them. Engine output is not trusted just because the process exits successfully.
-
-### `ServiceAdapter`
-
-Operations: `connect`, `health`, `capabilities`, `authorize`, `request`, `disconnect` and `credentialStatus`.
-
-Service profiles store endpoint and account references, not raw credentials in frontend state. A connector identifies transmitted data, destination, retention behavior and whether it works offline. Clinical connectors are denied by default until the clinical data-flow policy allows the selected service and jurisdiction review approves it.
-
-### `IdentityPolicy` and `AuditSink`
-
-The local authorization layer supplies `actor`, `session`, `facilityScope`, `roles` and allowed capabilities for every operation. Clinical actions also carry patient/encounter context and a purpose/permission decision. The audit sink records actor, action, object reference, timestamp, outcome and policy decision, while excluding note bodies, credentials and unnecessary PHI. Audit access and export are themselves permission checked.
-
-### Domain repositories
-
-Workspace-specific repositories hold structured state that should not be represented as loosely coordinated JSON files:
-
-- **Clinical:** patient identifiers, encounters, observations, conditions, medications, orders, specimens, results, imaging links, consents/notice state, staff/facility and audit references.
-- **Research:** bibliographic identity, collection membership, attachment reference, annotation anchors, citation style and render profile.
-- **Project metadata:** project identity, workspace relationship, recent files, engine profile and user preferences.
-
-Repository schema versions and migrations are explicit. Migrations must have tested backup and rollback behavior, preserve provenance and never silently transform clinical meaning.
-
-## Data boundaries
-
-| Data class | Examples | Storage and access policy |
+| Class | Storage | Access |
 | --- | --- | --- |
-| Public | Public templates, upstream notices and app help | App resources; integrity and provenance tracked. |
-| User work product | Documents, source code, assets, drawings and research PDFs | Local workspace files with workspace/project ACL and backup policy. |
-| Sensitive personal | Account profile, private project metadata and credentials | Minimal collection; OS-protected secret store for credentials; exclude secrets from logs and exports. |
-| Clinical PHI | Identifiable patient/clinical records, orders, results and clinical documents | Separate protected clinical profile/store, authenticated session, role/purpose checks, encryption at rest and in backups, audit, explicit retention and export controls. No clinical data in browser `localStorage` or the synthetic training profile. |
-| Synthetic clinical | Synthea patients and exercises | Distinct synthetic tenant/workspace with persistent synthetic labeling and reset path. Never import into the PHI store as actual patient data. |
+| Public | Application resources | Integrity checked; read-only |
+| User work product | Encrypted profile `files\` and history chunks | Owner profile; role/policy checks for shared operations |
+| Sensitive personal | Minimal profile metadata; OS secret store for credentials/tokens | Owner profile; never in logs or exports |
+| Synthetic clinical | `clinical-synthetic.db` and labelled exports | Clinical roles; persistent synthetic label; reset path |
+| PHI (future) | Separate encrypted clinical profile, not present in this phase | Blocked by Rust PHI gate until Uganda release gate passes |
 
-The first implementation must decide the embedded database, encryption mode, key derivation, key backup/recovery and migration strategy only after the threat model and platform review. The chosen design must support encrypted files and backups, safe key handling, crash recovery and supportable Windows operations. Database encryption alone does not protect an unlocked session, exported files, screenshots, compromised OS accounts or unsafe backups; controls must address the whole data lifecycle.
+### Consistency
 
-Clinical data should not sync through Syncthing, Nextcloud or another connector by default. A later explicit clinical exchange workflow requires a documented controller/processor arrangement, access policy, transport protection, data residency/transfer analysis and facility approval.
+Every mutating operation uses this sequence:
 
-## Identity, roles and sessions
+1. Validate path, profile, role, and data classification in Rust.
+2. Write the file or domain row inside a transaction.
+3. Append an entry to a per-profile outbox (`outbox.jsonl`) with operation type, object ID, and new version.
+4. Commit the outbox entry, then update derived state (history snapshot, FTS index, project metadata).
+5. Mark the outbox entry complete.
 
-Local-first does not mean anonymous shared access. The local installation needs authenticated named users for Clinical and role-aware behavior for shared workstations. Initial roles should be derived from reviewed facility workflows rather than copied blindly from an upstream product. At minimum, define separate capabilities for clinical care, lab work, facility administration, privacy/audit administration and technical maintenance; apply facility and patient scopes where relevant.
+A background reconciler runs on startup and after crash. It repairs missing history snapshots, re-indexes stale FTS rows, and repairs project metadata from the outbox. Derived state (FTS, previews, thumbnails) can always be rebuilt from authoritative files and repositories.
 
-Required controls include:
+Domain repositories use explicit schema versions and forward-only migrations with a pre-migration backup. A failed migration restores the backup. File writes use atomic temp-file + rename.
 
-- explicit user provisioning/deactivation and role assignment;
-- session lock, reauthentication for sensitive actions and safe logout;
-- authorization in Rust/domain services, not only hidden UI controls;
-- least privilege and deny-by-default for new commands/connectors;
-- break-glass access only if a reviewed clinical workflow requires it, with reason and audit;
-- no shared default accounts or credentials;
-- secure recovery procedures that do not bypass audit or expose data.
+### WorkspaceStore contract
 
-Keycloak may support later optional federation; it does not replace HI authorization, patient scoping or audit requirements.
+Operations: `list`, `read`, `write(expectedVersion)`, `import`, `export`, `transfer`, `history`, `restore`, `snapshot`, `search`.
 
-## Security and privacy baseline
+Enforcement in Rust:
 
-Before PHI, complete and keep evidence for a threat model covering theft/loss of device, malicious local user, stolen session, renderer compromise, unsafe file path, malicious import, engine compromise, backup disclosure, accidental service transmission, insecure update and incident recovery. Implement controls in the Rust boundary and package, not merely in forms.
+- canonical path validation; workspace roots and profile boundaries;
+- atomic writes and explicit overwrite/conflict semantics;
+- per-file version numbers and compare-and-set on write;
+- large-file streaming above 100 MB with declared per-format limits;
+- every operation checks profile, role, and classification;
+- transfer records source/destination environment, actor, timestamp, and provenance metadata.
 
-The minimum PHI release controls are:
+File history is content-addressed: chunks are encrypted and stored under `history\chunks`, manifests under `history\manifests`. Restore creates a pre-restore snapshot first and never deletes intermediate manifests.
 
-1. documented intended use, data inventory, purpose, data flows, retention and deletion schedule;
-2. applicability review for Uganda's Data Protection and Privacy Act/Regulations, MoH health data guidelines, PDPO obligations and facility/controller responsibilities;
-3. locally protected clinical storage and encrypted backups with a tested key recovery path;
-4. identity, facility roles, authorization tests, session locking and auditable sensitive access/change/export;
-5. backup/restore, disaster and device-loss procedures with restore drills;
-6. privacy notices/rights workflows and lawful-basis/consent design as applicable, reviewed by qualified Ugandan counsel;
-7. redacted logs, secure update process, dependency and vulnerability review, incident response and staff operational guidance;
-8. clinical workflow validation and interoperability review against applicable Uganda MoH standards;
-9. medical software classification and any registration/approval determination before regulated intended-use claims or deployment;
-10. external security review and sign-off by the responsible operator before real patient data is entered.
+## Identity, per-user isolation, and encryption
 
-MoH's health data guidelines are aligned to Uganda's Data Protection and Privacy Act 2019 and Regulations 2021. The MoH also publishes EMR implementation and health information exchange/interoperability guidance. Current NDHPA material includes software in the device definition and describes risk-based classification. HI must confirm current law, commencement, regulations, registration obligations and the product's actual classification with local counsel and NDHPA before release: [MoH health data guidelines](https://library.health.go.ug/health-information-systems/digital-health/uganda-health-data-protection-privacy-and-confidentiality), [MoH EMR guidelines](https://library.health.go.ug/sites/default/files/resources/EMR%20System%20Implementation%20Guidelines.pdf), [Uganda HIE/interoperability guidelines](https://library.health.go.ug/node/1671), [PDPO guidance and notices](https://pdpo.go.ug/knowledge-center/registration-classification-and-guidance-notes-51fcaa2b-75f5-42b4-a91a-b20c0136099a), [NDHPA software/device scope](https://www.nda.or.ug/is-it-a-medical-device/), [classification](https://www.nda.or.ug/classify-your-medical-device/) and [official 2026 Act](https://www.nda.or.ug/wp-content/uploads/2026/12/The-National-Drug-and-Health-Products-Authority-Act-2026.pdf).
+### Local accounts
 
-This architecture plan is not a compliance certification or authorization to process PHI.
+- Named profiles with unique usernames and roles: general, clinical-care-provider, clinical-administrator, audit-officer, technical-administrator.
+- Password hashing uses Argon2id with per-user salt and reviewed parameters (or bcrypt-compatible hashing if the chosen crate is reviewed; Argon2id is preferred).
+- Session tokens are short-lived and held in memory; the OS credential store may hold a wrapped refresh token only after review.
+- Session lock timeout (5–60 minutes) requires password re-authentication. Authorization is checked in Rust, not by hidden UI controls.
 
-## Clinical interoperability and safety boundary
+### Per-user data protection
 
-Build a versioned exchange adapter against Uganda's current approved profiles. The MoH HIE guidance identifies HL7 FHIR as an exchange standard and describes exchange use cases such as encounters, observations, treatments, prescriptions, orders/results and appointments. The MoH digital health architecture also addresses registries and security/privacy. HI must identify current profiles, endpoints, terminology, patient/facility identifiers and conformance requirements with the relevant authority before connecting. Do not assume a generic FHIR endpoint is automatically nationally compliant.
+- Each profile has a random 256-bit data-encryption key (DEK).
+- The DEK is wrapped with a key derived from the user password (Argon2id) and stored in `keystore.bin`. A DPAPI-wrapped copy is stored for the same Windows user account to support fast unlock.
+- File blobs and backup archives are encrypted with AES-256-GCM using per-chunk nonces derived from a random 96-bit base and chunk counter; chunk identifiers are keyed hashes, not plaintext hashes.
+- Domain SQLite files are encrypted at rest by the same envelope scheme: either SQLCipher-compatible page encryption with a profile key, or an encrypted container with a decrypted working file in a restricted temporary directory that is cleaned on exit. The chosen mechanism is recorded as an unresolved implementation decision.
+- Profile data directories are separate. OS permissions alone are not treated as sufficient isolation.
+- A technical administrator can deactivate or reset a profile. Reset destroys the wrapped DEK unless the user supplied a recovery key. This is a documented trade-off.
+- No credentials, DEKs, or tokens are written to logs, renderer storage, support bundles, or exports.
 
-Imaging uses DICOM-compatible boundaries with a configured Orthanc candidate. Patient identity and study linkage require the same access, audit and data-sharing controls as chart data.
+### Key management and recovery
 
-Non-AI decision support must have a separately versioned clinical rules package: owner, evidence, scope, inputs, output meaning, test corpus, limitations, update/review date, clinician acknowledgement and disable/rollback path. It must not silently populate a diagnosis, order or prescription. No rule may be enabled until clinical safety and regulatory reviewers approve its intended use and release controls.
+- The user is shown a recovery key at profile creation. The recovery key wraps a second copy of the DEK with a different derivation salt.
+- Backup repositories use a separate repository key wrapped by the profile DEK and the recovery key.
+- Losing both the password and recovery key means the profile data cannot be recovered. This is stated in the UI and in `LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`.
+- The recovery procedure is tested before any PHI-capable release.
 
-## Runtime and packaging
+## Backup and recovery
 
-- Bundle only components whose licenses, source obligations and notices are cleared for that exact packaging model.
-- Detect optional runtimes with an explicit version and capability matrix. Missing runtimes produce a clear install/configure path; never silently download an engine.
-- Keep optional services offline unless a user explicitly configures and invokes them.
-- Sign installers and updates, protect update metadata, and provide rollback where practical.
-- Lazy-load workspace UI and heavy workers where possible; cap child-process output and memory-sensitive previews.
-- Keep notices, license texts and source-offer/source links available through Settings → About → Open-source notices and in shipped artifacts as required.
-- Preserve upstream submodule pins and histories; a pin change is a reviewed source/dependency change, not routine application code.
+| Concern | Rule |
+| --- | --- |
+| Scope | Encrypted profile files, settings, project metadata, SQLite database snapshots (consistent copy via SQLite backup API), history manifests, and referenced audit log. Derived FTS index and previews are excluded because they rebuild. |
+| Format | HI-owned archive with content-addressed variable-size chunks (rolling hash), snapshot manifests, timestamps, tags, file lists, and repository statistics. |
+| Encryption | AES-256-GCM of chunk contents; keyed chunk IDs; manifest authenticated; repository key wrapped by profile/recovery keys. |
+| Scheduling | HI-owned scheduler; optional OS helper task where privileges permit. Runs only while HI is open when OS registration is unavailable. |
+| Verify | Recompute chunk hashes against manifests and report missing/corrupt chunks. |
+| Restore | Require explicit selected snapshot, scope, and destination; take a pre-restore safety snapshot of current profile state; restore files, domain databases, and metadata together; run outbox reconciliation and index rebuild; verify. |
+| Clinical | Synthetic clinical data is included only in its own labelled backup set. PHI clinical data is excluded from ordinary backups and requires the PHI gate plus a separate policy-approved backup key. |
+| Retention | keep-last, keep-daily, keep-weekly, keep-monthly with dry-run preview and prune of unreferenced chunks. |
+| Failure | A failed backup or restore never deletes the previous good state. Partial chunks are garbage-collected only when unreferenced and older than a grace period. |
 
-## Observability and support
+## Cross-environment consistency
 
-Diagnostics report HI version, OS/runtime versions, engine preflight, service health and non-sensitive error codes. Support bundles redact home paths where practical, credentials, clinical identifiers, document contents and research text. Clinical audit is separate from developer logs, immutable to ordinary workspace users, exportable only by authorized roles and retained under reviewed policy.
+- One project ID (UUID) spans environments in `projects.db` and `.hi/project.json`.
+- File transfers copy content and metadata through WorkspaceStore and record an audit event.
+- Shared asset references (DS-19) store asset ID and version, not duplicated files.
+- The Global Tool Registry reads capability definitions from a static manifest validated at build time.
+- Notifications and background tasks are delivered over one Rust event channel (IC-1, IC-5).
+- The search index stores environment, project, path, classification, and content snippets; it excludes PHI and can be rebuilt.
+- Undo stacks are per-document and in-memory (IC-2). They are not shared across documents and not persisted across restarts.
+
+## Security baseline
+
+- Path traversal, symlink escape, and out-of-root access are rejected in Rust.
+- Import validates extension and content type; unsupported formats fail before writing.
+- Engine and service calls use argument arrays, explicit working directories, timeouts, cancellation, and capped output (REQ 9).
+- Engine output paths are validated inside the declared output scope.
+- Service credentials live in the OS secret store; endpoint definitions contain no secrets.
+- Diagnostics redact home paths, credentials, clinical identifiers, document content, and research text.
+- Audit log is append-only in application code with a hash chain; the limitation that it is not a hardware-backed log is recorded.
+- Updates verify installer signatures and support rollback.
+- Dependency admission is a build gate (REQ 38.8).
+
+## Clinical PHI gate and synthetic separation
+
+- The PHI gate flag is a machine-readable configuration value set only by an authorized release process outside the running app.
+- The Rust boundary checks the gate before every clinical write and returns `CLINICAL_PHI_GATE_BLOCKED` when closed.
+- Synthetic data lives in a separate database and export path. Every screen and export carries a synthetic label.
+- No migration path exists from synthetic to PHI without explicit operator authorization and audit.
+- The Uganda gate requirements in REQ 23.3 must pass before the flag can be set.
 
 ## Acceptance criteria for the architecture
 
-- Every workspace uses the same typed file/project contract for ordinary artifacts.
-- Path, profile and role checks happen in the native/domain boundary and are covered by unit/integration tests.
-- An unavailable engine or service never causes data loss; status shows capability, version and actionable error.
-- No credential or clinical content appears in renderer persistent storage, ordinary logs or diagnostics.
-- Backup restore reproduces the selected data and metadata with integrity checks; the clinical recovery path is independently verified before PHI.
-- Clinical profiles cannot be created or used for PHI before release gates pass, and synthetic/real data are visibly and technically isolated.
-- Provider, extension and workflow actions cannot exceed the grants shown to the current user.
-- Windows is release verified first; later OS support has platform-specific security, packaging and recovery evidence.
-
+- Every environment uses the same typed file/project contract for ordinary artifacts.
+- Path, profile, role, and classification checks occur in Rust and are covered by unit and integration tests.
+- Each profile's files and structured data are encrypted at rest and isolated from other profiles.
+- A missing engine or service never causes data loss; status reports capability, version, and actionable error.
+- No credential, key, synthetic patient identifier, or PHI appears in renderer persistent storage, logs, or diagnostics.
+- Backup and restore reproduce the selected data and metadata with integrity verification and a pre-restore safety snapshot.
+- Outbox reconciliation repairs derived state after a crash.
+- PHI cannot be created, imported, stored, or displayed while the gate is closed.
+- Optional services work offline; a service UI is never presented as an HI editing surface.
+- Windows is release-verified first; other platforms have their own security, packaging, and recovery evidence.

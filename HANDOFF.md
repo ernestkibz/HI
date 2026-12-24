@@ -1,5 +1,7 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+**Status:** Historical session record. **Owner:** HI lead engineering agent. **Note:** the project strategy changed after this handoff. The current normative documents are `requirements.md`, `FEATURE_INVENTORY.md`, `docs/PLATFORM_ARCHITECTURE_PLAN.md`, `docs/STRATEGY.md`, `docs/SPRINT_ROADMAP.md`, and `docs/ORIGINALITY_DEPENDENCY_AUDIT.md`. Reference-project integrations described below are non-compliant and scheduled for removal.
+
 ## Incoming handoff to Google Gemini
 
 The user's assessment is blunt: **“the current system UI and logic and product readiness is absolute garbage.”** Carry this assessment into the next review. Passing builds and a few successful workflows do not mean HI is cohesive, usable, or release-ready. Reassess the product from a user's perspective, challenge optimistic completion labels, and prioritize concrete UI, logic, integration, and reliability gaps. Treat the quoted sentence as the user's product assessment; verify each specific gap against the repository and observed behavior before describing it as a technical fact.

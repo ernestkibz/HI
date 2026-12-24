@@ -1,5 +1,7 @@
 # HI Completion Matrix
 
+**Status:** Historical status of the prototype baseline. **Owner:** HI lead engineering agent. **Scope:** Observed prototype capabilities only. **Compliance notice:** several "Complete" rows describe prohibited reference-project integrations (Monaco, PDF.js, draw.io, IfcOpenShell, rhino3dm, Synthea, Sculta). They are not acceptable under the independent-engineering strategy and are scheduled for replacement in Sprint S0 (`docs/ORIGINALITY_DEPENDENCY_AUDIT.md`). See `.kiro/specs/hi-unified-ecosystem/FEATURE_INVENTORY.md` for the authoritative capability list.
+
 Status of every advertised tool area against the functional inventory in
 [`inventory/`](inventory/README.md). This matrix is deliberately conservative:
 an item is **Complete** only when the workflow exists in the HI interface and
@@ -21,11 +23,9 @@ Status keys:
   decision or platform dependency (reason given).
 - **Excluded** — intentionally outside the HI product scope.
 
-Development strategy: **COMBINE → REFACTOR → IMPROVE → UNIFY** (see
-[`STRATEGY.md`](STRATEGY.md)). Upstream code is reused where its license
-permits and the upstream interface is replaced by the HI Folio interface.
-This matrix still measures functional coverage and observed verification, not
-the amount of reused code.
+Development strategy: **independent engineering** (see [`STRATEGY.md`](STRATEGY.md)).
+Reference repositories are study material only. This matrix records observed
+prototype status; it does not approve any reused code or upstream engine.
 
 Last reviewed: Sprint 01. Existing document format helpers are wired to the
 Folio document editor for DOCX/ODT create, import, edit, save, reopen and

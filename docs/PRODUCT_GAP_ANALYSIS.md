@@ -1,5 +1,7 @@
 # HI Product Gap Analysis
 
+**Status:** Historical gap analysis of the prototype baseline. **Owner:** HI lead engineering agent. **Scope:** Observed current prototype versus the target. **Note:** current prototype integrations that use reference-project libraries or engines are non-compliant and scheduled for removal under `docs/ORIGINALITY_DEPENDENCY_AUDIT.md` and Sprint S0. The target is defined by `requirements.md`, `FEATURE_INVENTORY.md`, and `docs/PLATFORM_ARCHITECTURE_PLAN.md`.
+
 **Baseline:** source and current matrix state inspected 24 December 2026.  
 **Purpose:** show what is actually present and what remains before HI can claim seven professional workspaces.  
 **Evidence sources:** [COMPLETION_MATRIX.md](COMPLETION_MATRIX.md), [INTEGRATION_MATRIX.md](INTEGRATION_MATRIX.md), [HANDOFF.md](../HANDOFF.md), [`app/src`](../app/src) and [`app/src-tauri`](../app/src-tauri).
@@ -38,8 +40,8 @@ The product remains an early integration shell rather than seven complete profes
 
 | Integration state | Projects / examples | Gap to close |
 | --- | --- | --- |
-| Embedded or used in workflow | Monaco, PDF.js, draw.io, Synthea, IfcOpenShell, rhino3dm, Sculta | Expand only by workflow; test native desktop persistence, format coverage and release artifacts. Keep project boundaries and license notices. |
-| Sidecar or CLI handoff | LibreOffice, GIMP, Krita, LibreCAD, FreeCAD, Quarto, .NET SDK, Syncthing and other locally detected tools | Add preflight, version/capability UI, correct context, safe arguments, save-back/conflict handling and actual Windows verification. A launch-only route stays partial. |
+| Non-compliant prototype dependencies | Monaco, PDF.js, draw.io, Synthea, IfcOpenShell, rhino3dm, Quarto, Sculta | Remove or replace with HI-owned engines per `docs/ORIGINALITY_DEPENDENCY_AUDIT.md` and Sprint S0. Do not expand these integrations. |
+| Optional external tools | LibreOffice, GIMP, Krita, LibreCAD, FreeCAD, Syncthing and other locally detected tools | External convenience only (REQ 3.3). Do not use them to deliver an HI capability. HI-owned equivalents must be built. |
 | Service address/check only | ONLYOFFICE, Grist, Nextcloud, Gitea, Keycloak, Node-RED, Orthanc | Build typed service adapters and scoped workflows; define auth, data flow, offline behavior and license obligations. |
 | Not integrated / candidate platform | Theia, IntelliJ, Penpot, Dynamo, Zotero, JabRef, OpenEMR, OpenMRS, OpenELIS | Select an explicit route (library, service, sidecar or no integration) using workflow fit, technical feasibility and license review. Avoid vague “planned integration” status. |
 | Source pin issue | Inkscape checkout recorded as README-only | Correct source provenance and pin before claiming upstream source integration. |
@@ -64,12 +66,5 @@ The catalog includes GPL/AGPL and mixed-license projects. Copying, linking, bund
 
 ## Recommended order
 
-1. Reconfirm and correct the baseline and license/source evidence (S0).
-2. Implement shared typed file, engine, service, identity and audit contracts (S1–S2).
-3. Finish everyday document and project workflows before adding specialty breadth (S3–S4).
-4. Integrate creative, CAD/BIM and research workflows behind explicit adapters (S5–S7).
-5. Build Clinical only behind privacy/security gates, then lab/imaging and separately gated non-AI decision support (S8–S10).
-6. Complete shared providers, recovery, packaging and real end-to-end Windows verification (S11–S12).
-
-See [SPRINT_ROADMAP.md](SPRINT_ROADMAP.md) for objectives, relative estimates, dependencies and acceptance evidence.
+The current order is in [`SPRINT_ROADMAP.md`](SPRINT_ROADMAP.md). It replaces the earlier reuse order: S0 removes non-compliant dependencies, S1–S2 build contracts and secure persistence, then original engines are built for each environment in dependency order, followed by cross-environment integration (S19) and release hardening (S20). Clinical stays synthetic-only until the PHI gate passes.
 

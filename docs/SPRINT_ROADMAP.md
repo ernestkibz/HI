@@ -1,196 +1,190 @@
-# HI Sprint Roadmap
+# HI Implementation Roadmap
 
-This dependency-ordered roadmap turns the target in [MASTER_PRODUCT_PLAN.md](MASTER_PRODUCT_PLAN.md) into reviewable increments. Estimates are relative and include engineering, UX, integration and verification work: **S** small, **M** medium, **L** large and **XL** extra large. There are no calendar dates or staffing assumptions.
+**Status:** Dependency-ordered roadmap for the independent-engineering strategy. Replaces the previous reuse/sidecar roadmap.  
+**Owner:** HI lead engineering agent.  
+**Approval:** Product owner.  
+**Scope:** All seven environments and their original engineering workstreams, from shared foundation through Windows release.  
+**Sources:** `requirements.md`, `FEATURE_INVENTORY.md`, `docs/PLATFORM_ARCHITECTURE_PLAN.md`.  
+**Acceptance criteria for this deliverable:** `docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md`.
 
-Each sprint is accepted through an actual Windows desktop workflow and its relevant tests. A successful compile alone does not close a workflow. No sprint may add AI functionality. Clinical sprints build toward real PHI use, but PHI remains blocked until the separate release gate passes.
+All sizing is relative: **S**, **M**, **L**, **XL**. Sizes include engineering, UX, integration, verification, and documentation. There are no calendar dates or staffing assumptions. Each sprint is accepted only through an observable Windows desktop workflow and relevant tests. No sprint may add AI, reference-project code, reference-project engines, embedded upstream UI, or sidecar delivery of an HI capability. Clinical remains synthetic-only until the PHI gate passes.
+
+## Workstreams
+
+| ID | Workstream | Primary capability IDs |
+| --- | --- | --- |
+| W1 | Platform foundation: contracts, storage, identity, encryption, backup | REQ 7–9, 19, 23; SI-1..12, IC-1..5 |
+| W2 | Folio shell, design language, settings, accessibility | REQ 4–6, 11, 12 |
+| W3 | Office: document, spreadsheet, presentation, PDF, diagram, relational data, calendar, tasks | OF-1..35 |
+| W4 | Code: editor, project, terminal, Git, LSP, DAP, tasks, tests, .NET, HTTP, notebooks | CD-1..15 |
+| W5 | Design: raster, paint, vector, layout, interface design, 3D, assets | DS-1..19 |
+| W6 | Architecture Drawing: CAD, DXF, IFC, 3DM, 3D, BIM coordination, parametric, documentation | AR-1..16 |
+| W7 | Research: library, PDF, annotation, CSL, writing, publishing, review, data | RS-1..12 |
+| W8 | Clinical: synthetic records, chart, notes, labs, imaging, audit, gate | CL-1..14 |
+| W9 | Shared services: search, service registry, lifecycle, providers, automation, diagnostics | SI-1..12 |
+| W10 | Cross-environment integration and release hardening | GTR-01..25, IC-1..5 |
 
 ## Sequence overview
 
-| Sprint | Objective | Size | Depends on | Primary priority |
+| Sprint | Objective | Size | Depends on | Workstream |
 | --- | --- | --- | --- | --- |
-| S0 | Reconfirm source, runtime, license and workflow baseline | M | — | P0 |
-| S1 | Freeze HI contracts and workspace capability registry | L | S0 | P0 |
-| S2 | Identity, secure storage, audit, backup and privacy foundation | XL | S1 | P0 |
-| S3 | Finish Office document/file workflows | XL | S1, S2 file/store contracts | P0/P1 |
-| S4 | Build Code into a project-aware environment | XL | S1, S2 | P0/P1 |
-| S5 | Connect Design tools to a cohesive asset/project workflow | XL | S1, S2 | P1 |
-| S6 | Grow Architecture Drawing from inspection to validated authoring flows | XL | S1, S2 | P1 |
-| S7 | Complete core Research reading, citation and publishing flows | L | S1, S2 | P0/P1 |
-| S8 | Clinical patient/encounter and PHI-safe foundation | XL | S0–S2; legal/security review | P0 |
-| S9 | Clinical laboratory and imaging workflows | XL | S8; interoperability/API review | P1 |
-| S10 | Non-AI clinical decision support and safety validation | XL | S8, S9 as needed; clinical/regulatory approval | P2 / hard gate |
-| S11 | Shared service, sync, automation and recovery management | L | S2; affected workspace contracts | P1/P2 |
-| S12 | Release hardening, system workflow verification and Windows packaging | XL | All release-target increments | P0 |
-| P2 | macOS/Linux support and specialist parity growth | XL per platform/area | Stable Windows baseline | P2 |
+| S0 | Documentation baseline, dependency audit, and removal of non-compliant prototype dependencies | L | — | W1 |
+| S1 | Typed contracts, error model, capability registry, and capability status matrix | L | S0 | W1 |
+| S2 | Profile model, encrypted persistence, identity, roles, audit, backup, recovery, consistency | XL | S1 | W1 |
+| S3 | Folio shell completion, design tokens, settings, command palette, accessibility base | L | S1 | W2 |
+| S4 | Office document engine | XL | S1, S2 | W3 |
+| S5 | Office spreadsheet, formula engine, charts, relational data | XL | S4 | W3 |
+| S6 | Office presentation, PDF engine, diagram engine, calendar, tasks | XL | S4 | W3 |
+| S7 | Code editor, project explorer, terminal, Git, notebooks | XL | S1, S2 | W4 |
+| S8 | Code LSP, DAP, task runner, test explorer, .NET, HTTP client | XL | S7 | W4 |
+| S9 | Design raster, painting, animation, palette, asset library | XL | S1, S2 | W5 |
+| S10 | Design vector, page layout, interface design, 3D solid modeller | XL | S9 | W5 |
+| S11 | Architecture 2D CAD, DXF, 3DM, DXF viewer | XL | S1, S2 | W6 |
+| S12 | Architecture IFC, BIM coordination, 3D viewer | XL | S11 | W6 |
+| S13 | Architecture parametric 3D, technical documentation, visual programming | XL | S12 | W6 |
+| S14 | Research library, PDF annotations, anchoring | XL | S2, S6 | W7 |
+| S15 | Research CSL, writing, publishing, literature review, data analysis | XL | S14 | W7 |
+| S16 | Clinical synthetic generator, chart, notes, labs, audit, interaction visibility, gate | XL | S2 | W8 |
+| S17 | Clinical DICOM viewer, FHIR synthetic export, imaging links | L | S16 | W8 |
+| S18 | Shared search, service registry, lifecycle, providers, automation, diagnostics | XL | S2 | W9 |
+| S19 | Cross-environment integration: GTR, IC, shared workflows | XL | S4–S18 | W10 |
+| S20 | Windows release hardening, packaging, installer, update, recovery verification | XL | S19 | W10 |
 
 ## Sprint cards
 
-### S0 — Reconfirm baseline and source reuse, M
+### S0 — Baseline, dependency removal, and documentation control
 
-- **Scope/projects:** all seven workspaces; all 35 unique upstream repositories and their pinned submodules; current Tauri/React/Rust app.
-- **HI work:** verify actual workflow/status against the current matrices; record runtime, source pin, license file, local user changes, process/service path, real test artifact and remaining limits. Fix mismatches between code and docs before deeper work.
-- **UX:** walkthrough each workspace with its current data and identify shell-level workflow friction.
-- **Backend/architecture:** define the observed file/data boundaries and establish a reproducible Windows build environment/inventory.
-- **License:** re-open each exact license at the pinned commit; record any pin/source gap (including Inkscape's README-only checkout) and dependencies for components currently shipped.
-- **Depends on:** none.
-- **Acceptance:** a reviewer can trace each workspace capability to source and observed behavior; unverified features remain partial/planned; all unique repositories are accounted for; local changes are preserved.
-- **Verification:** capture actual open/create/edit/save/reopen or launch/execute result per current workflow, runtime versions, failures and exact build/test commands. No feature promotion based only on source presence.
+- **Scope:** all seven environments; all 35 reference repositories; current prototype.
+- **Work:** apply `docs/ORIGINALITY_DEPENDENCY_AUDIT.md`; remove or disable `pdfjs-dist`, `monaco-editor`, `ifcopenshell`, `rhino3dm`, draw.io embedding, Synthea jar, and Sculta output invocation; freeze current prototype as a non-compliant baseline; confirm capability registry ranges.
+- **Acceptance:** none of the prohibited dependencies is required at runtime; the prototype still starts and shows honest "unavailable" states; the audit and notices are updated; no capability is marked complete based on removed dependencies.
+- **Verification:** dependency scan of `package.json`, `Cargo.toml`, Python requirements, and bundled assets; desktop launch check; capability status matrix updated.
 
-### S1 — Shared contracts and capability registry, L
+### S1 — Contracts and capability registry
 
-- **Scope/projects:** HI shell; all engine, library and service adapters.
-- **HI work:** specify and implement typed `WorkspaceStore`, `EngineAdapter`, `ServiceAdapter`, structured error/status, capability registry and version reporting. Migrate existing commands behind the contracts without changing user-visible behavior unnecessarily.
-- **UX:** consistent engine/service status, command placement, errors and external-editor handoff state.
-- **Backend/architecture:** centralize argument/path validation, cancellation, timeouts, output validation, capability preflight and structured logs.
-- **License:** each registry entry includes source, pin/version and license metadata; no new third-party code in this sprint unless separately reviewed.
-- **Depends on:** S0.
-- **Acceptance:** Office, Code, Design, Architecture Drawing, Research and Clinical existing integrations report capability and failures through typed responses; process launch uses safe args and controlled working directories; renderer never chooses an arbitrary executable path without validation.
-- **Verification:** contract/unit tests for invalid paths, missing runtimes, process failure, cancellation, timeout and output path; run representative existing workflows in Tauri on Windows.
+- **Work:** Rust request/response types for `WorkspaceStore`, `EngineAdapter`, `ServiceAdapter`, error codes, capability manifest, version reporting; typed renderer facade; capability status matrix generated from `FEATURE_INVENTORY.md`.
+- **Acceptance:** environments call the contracts; invalid paths, missing engines, timeouts, cancellation, and permission failures return structured errors; capability registry matches inventory IDs.
+- **Verification:** contract unit tests; desktop workflow for a file round-trip through the store.
 
-### S2 — Local identity, protected data, audit and recovery, XL
+### S2 — Identity, encrypted persistence, audit, backup, recovery
 
-- **Scope/projects:** Shared Infrastructure and Clinical; all file-consuming workspaces.
-- **HI work:** implement named local profiles, session lock/logout, roles/capabilities, permissions at the Rust/domain boundary, encrypted clinical data and backup strategy, audit storage, recovery, retention hooks, redacted diagnostics and policy-aware search primitives.
-- **UX:** profile/session status, lock/re-auth flow, role-aware action states, privacy and backup settings; no clinical identifiers in generic notifications.
-- **Backend/architecture:** threat model; select and review database/crypto/key-management choices; migrations; protected clinical vault distinct from synthetic training; encrypted backups and restore/recovery procedure.
-- **License:** review any database/encryption package selected; update `THIRD_PARTY_NOTICES.md` only if actual dependency or reused code changes.
-- **Depends on:** S1; documented Uganda privacy/legal and security review begins before implementation choices are frozen.
-- **Acceptance:** authorization enforced in native commands; sensitive records are encrypted at rest and in tested backups; role changes, reads, changes, exports and denied access generate protected audit events; recovery works without silently bypassing controls; current Clinical training stays synthetic-only.
-- **Verification:** threat-case tests for unauthorized access, locked session, path escape, backup disclosure, restore integrity, migration rollback, log redaction and profile separation; security review of packaged Windows behavior. PHI remains blocked if any gate is incomplete.
+- **Work:** per-profile directories, wrapped DEK, Argon2id/password policy, recovery key, DPAPI copy, AES-256-GCM chunk encryption, domain SQLite repositories with migrations, outbox and reconciler, audit hash chain, encrypted deduplicated backup, verify, restore with safety snapshot, scheduler, key recovery flow; implement `docs/PLATFORM_ARCHITECTURE_PLAN.md`.
+- **Acceptance:** two profiles cannot read each other's data; wrong password fails; recovery key restores access; backup/restore round-trips files and databases; crash leaves consistent recoverable state; audit events are written; no PHI can be written.
+- **Verification:** unit/integration tests for encryption, path escape, profile separation, backup/restore, migration rollback, crash recovery, and redaction; Windows manual workflow.
 
-### S3 — Office end-to-end document workflows, XL
+### S3 — Folio shell and design system
 
-- **Scope/projects:** Folio adapters, draw.io, LibreOffice, ONLYOFFICE, Grist and Nextcloud.
-- **HI work:** finish native open/create/edit/save/reopen/import/export for declared DOCX/ODT and text formats; add robust file dialogs, save status, format capability reporting and Office data workflows. Define sheet/slide gaps and optional-service contracts.
-- **UX:** profession-specific document, sheet, slide, PDF and diagram surfaces; formatting controls, formula/slide navigation, export preview and conflict state.
-- **Backend/architecture:** route all operations through `WorkspaceStore`; preserve atomic writes and version checks; isolate service files from local files with explicit sync semantics.
-- **License:** existing libraries and draw.io notices retained; separate Apache/MIT code from MPL/LGPL/GPL/AGPL candidates. Do not bundle Office suites without review.
-- **Depends on:** S1 and relevant store/security work in S2.
-- **Acceptance:** user creates/opens, edits, saves, closes and reopens representative DOCX/ODT; declared import/export round-trips are documented; a diagram persists/reopens via actual Tauri storage; CSV sheet opens/saves/exports; unsupported complex formatting produces an honest warning; no network service is required for local documents.
-- **Verification:** actual Windows desktop workflow with representative fixtures, import/export and reopened byte/content checks; test malformed files, overwrite conflicts, unavailable services, cancelled dialogs and recovery.
+- **Work:** requirements 4–6, 11, 12; tokens, themes, per-environment accents and precedence rule, command palette, notification inbox, settings sections, keyboard editor with conflicts, layout presets, empty/error states, first-run flow, reduced motion, high contrast, focus, accessible names, background task UI.
+- **Acceptance:** all environments render inside one shell; Ctrl+K searches commands/files/projects/settings; settings apply live; theme precedence resolved; accessibility checks pass for shell controls.
+- **Verification:** keyboard-only walkthrough; contrast and screen-reader name checks; reduced-motion check; no-reload environment switch.
 
-### S4 — Project-aware Code workspace, XL
+### S4 — Office document engine
 
-- **Scope/projects:** VS Code/Monaco, .NET SDK, Theia, IntelliJ and Gitea.
-- **HI work:** multi-project lifecycle, project explorer, language service configuration, structured tasks, test result navigation, Git stage/commit/diff/conflict paths and optional Gitea linking. Add debug adapters only for declared validated combinations.
-- **UX:** IDE layout with project tree, editor tabs/splits, problems, terminal, source control and debug panels; accessible command/shortcut model.
-- **Backend/architecture:** project-scoped process environments, allowlisted task launch, output streaming/cancel, file watchers and version-safe writes.
-- **License:** Monaco MIT notices; individually review VS Code/Theia/IntelliJ modules; keep .NET and Gitea as engines/services unless a library boundary is justified.
-- **Depends on:** S1/S2.
-- **Acceptance:** open a real project, edit/save/reopen, run declared build and test tasks, inspect results and use local Git diff/stage/commit through the desktop UI; missing language/debug runtime is explicit.
-- **Verification:** Windows fixtures for .NET and one additional supported language profile; test process failures, long-running cancel, file change conflicts, path restrictions and service offline behavior.
+- **Work:** OF-1..OF-10, OF-35; HI document model, styles, sections, tables, images, comments, tracked changes, mail merge, TOC/index/cross-references, footnotes, templates, spelling/grammar, DOCX/ODT read and write.
+- **Acceptance:** create/edit/save/close/reopen/export for DOCX and ODT; tracked changes accept/reject; TOC updates; table merge/formula preserved; unsupported elements listed before load.
+- **Verification:** fixtures for complex DOCX/ODT; round-trip content checks; malformed input; overwrite conflict; recovery.
 
-### S5 — Design project workflows, XL
+### S5 — Office spreadsheet, formula, charts, relational data
 
-- **Scope/projects:** GIMP, Krita, Inkscape, Scribus, Penpot and Sculta.
-- **HI work:** project/asset library, previews, metadata, linked assets, version history, correct sidecar launch/save-back reporting, Penpot service profile and Sculta outputs. Choose one end-to-end canvas/editor capability to integrate before claiming native design editing.
-- **UX:** distinct raster/paint/vector/layout/prototype/3D work modes, contextual layer/tool panels, asset linking and sidecar indicators.
-- **Backend/architecture:** safe file handoff, format sniffing, engine preflight, temporary output tracking and conflict detection.
-- **License:** GPL sidecars remain optional until distribution terms are cleared; fix Inkscape source pin before component claims; assess Penpot's MPL files and Sculta CLI distribution.
-- **Depends on:** S1/S2 and corrected source/license evidence.
-- **Acceptance:** a supported design workflow opens an asset/project, edits it in its declared editor, saves, returns to HI and reopens the saved revision without losing provenance; all other editor areas are labeled by their true integration status.
-- **Verification:** Windows save-back workflow for each claimed editor route; verify missing app, multiple versions, unsaved external changes and unsupported asset formats.
+- **Work:** OF-11..OF-17, OF-27..OF-29; 150+ function engine, dynamic arrays, circular reference handling, charts, pivot tables, conditional formatting, validation, sort/filter, sparklines, print/PDF, relational tables, formula columns, views, forms, reports, query builder.
+- **Acceptance:** XLSX/ODS/CSV round-trip; formula acceptance tests; pivot refresh; chart export; relational form and report workflow; access rules.
+- **Verification:** formula regression suite; large-sheet streaming; malformed files; permission denial.
 
-### S6 — Architecture Drawing authoring and exchange, XL
+### S6 — Office presentation, PDF, diagram, calendar, tasks
 
-- **Scope/projects:** LibreCAD, FreeCAD, IfcOpenShell/Bonsai, Dynamo, rhino3dm.
-- **HI work:** deliver a validated IFC/3DM workflow beyond inspection, choose the first supported authoring/edit operation, connect review/quantity reports to exact source revisions, and finish safe sidecar save-back for CAD.
-- **UX:** separate inspect/view/edit surfaces; units, model hierarchy, properties, validation, object selection and export state.
-- **Backend/architecture:** typed engine operations, geometry/IFC version metadata, export validation, large-file progress/cancel and format-specific backup.
-- **License:** isolate eligible LGPL IfcOpenShell core from GPL components; review FreeCAD LGPL and LibreCAD GPL handoff/distribution; retain MIT rhino3dm notices; review Dynamo dependency scope.
-- **Depends on:** S1/S2.
-- **Acceptance:** selected IFC/3DM fixture opens, inspect results match source, supported edit/export saves a new version that reopens in HI and the relevant upstream reader, with unsupported entities reported instead of discarded silently.
-- **Verification:** fixture corpus by schema/format, invalid and large models, unit conversion, export round-trip and actual Windows sidecar save/reopen.
+- **Work:** OF-18..OF-26, OF-30, OF-31; HI presentation engine, HI PDF parser/renderer/annotation/AcroForm/XFDF/flatten, HI diagram engine, calendar and tasks.
+- **Acceptance:** PPTX export and reopen in HI; presenter view; PDF text search, page labels, outline, annotations, form fill, flatten; `.hidiagram` round-trip and SVG/PNG/PDF export; iCalendar import/export.
+- **Verification:** PDF corpus; annotation anchor stability; diagram import/export; calendar recurrence; no reference-project PDF or diagram engine.
 
-### S7 — Research reading, reference and publishing, L
+### S7 — Code editor, project, terminal, Git, notebooks
 
-- **Scope/projects:** Zotero, JabRef, PDF.js, Hypothesis patterns and Quarto.
-- **HI work:** complete reference import/export and collection workflow, PDF text search and reliable annotation anchors, citation-aware writing and reproducible Quarto profile/output flow.
-- **UX:** library/reading/writing modes, source context beside notes, citation insertion and render diagnostics.
-- **Backend/architecture:** shared PDF service, metadata deduplication, stable attachment references and versioned annotation storage.
-- **License:** retain PDF.js Apache and component notices; Quarto runtime separate; review AGPL Zotero API/service use; distinguish HI-owned local annotations from upstream Hypothesis code.
-- **Depends on:** S1/S2 and Office file contract.
-- **Acceptance:** import a reference, attach/open a PDF, annotate a stable page range, cite it in a document, render an output, close/reopen and export bibliography and source files.
-- **Verification:** real Windows PDF/metadata fixtures, malformed/missing attachment, duplicate entries, moved-page anchor resilience and missing Quarto CLI.
+- **Work:** CD-1, CD-2, CD-4, CD-5, CD-6, CD-7, CD-13, CD-14, CD-15; original editor component, multi-tab/split, find/replace, multi-cursor, snippets, diff/merge, project explorer, PTY terminal, Git adapter, notebook viewer, optional Gitea connector and IntelliJ convenience.
+- **Acceptance:** edit/save/reopen real projects; diff and hunk revert; stage/commit/branch/stash/merge/rebase; terminal sessions; notebook read-only display.
+- **Verification:** multi-language fixtures; terminal cancel/kill; Git conflict scenarios; malformed notebook.
 
-### S8 — Clinical records and PHI-safe foundation, XL
+### S8 — Code intelligence, debugging, tasks, tests, .NET, HTTP
 
-- **Scope/projects:** HI Clinical, OpenEMR/OpenMRS candidates, Synthea, Shared identity/storage.
-- **HI work:** define approved patient/facility identifiers, chart/encounter schema, roles and audit semantics; build separate real-data profile behind a disabled release flag; preserve Synthea training profile and clear synthetic isolation.
-- **UX:** patient identity banner, encounter lifecycle, staff/facility scope, review/sign/amend states and role-appropriate menus.
-- **Backend/architecture:** domain repositories, migrations, access checks, protected audit, encrypted storage/backups, privacy/retention and export controls; connector evaluation for record interoperability.
-- **License:** OpenEMR GPL and OpenMRS MPL integration review before any deployment; retain Synthea Apache notice; no upstream patient data or demo credentials in production.
-- **Depends on:** S0–S2 and documented Uganda legal, privacy, security, operational and standards review.
-- **Acceptance:** using only approved synthetic fixtures, authorized users create/find a patient, create/review/close an encounter, amend through provenance-preserving process, export within role, and verify denial/audit for unauthorized users. PHI remains disabled until release-gate approval.
-- **Verification:** workflow tests for identity collision, role scope, session timeout, audit integrity, encrypted backup/restore, retention, correction, failed migration and data separation.
+- **Work:** CD-3, CD-8, CD-9, CD-10, CD-11, CD-12; LSP and DAP clients, memory inspection view, problem matchers, task runner, test parsers, .NET adapter, HTTP client.
+- **Acceptance:** LSP completions/hover/definition/rename; DAP conditional breakpoint/watch/memory view; build diagnostics navigation; test explorer pass/fail; .NET wizard/build/test; saved HTTP requests.
+- **Verification:** fixtures for each adapter; missing runtime guidance; process timeout/cancel; offline behavior.
 
-### S9 — Laboratory and imaging workflows, XL
+### S9 — Design raster, painting, animation, assets
 
-- **Scope/projects:** OpenELIS Global, Orthanc, OpenMRS/OpenEMR and HI clinical exchange adapters.
-- **HI work:** order lifecycle, specimen/accession, lab result entry/verification/release, imaging study link and report relationship, clinician review and reconciliation.
-- **UX:** order queue, specimen/status timeline, abnormal-result presentation, DICOM study list and patient-context linkage.
-- **Backend/architecture:** versioned FHIR/HL7 and DICOM adapters, terminology/unit/reference range provenance and reconciliation queues; no direct sync without access checks.
-- **License:** MPL review for OpenELIS/OpenMRS; GPL review and exact plugin/data route for Orthanc/OpenEMR; all external endpoints reviewed for PHI.
-- **Depends on:** S8 plus approved Uganda interoperability profiles and partner/service configuration.
-- **Acceptance:** synthetic order flows from clinician to specimen to verified result and back to encounter; imaging study can be linked to the correct synthetic patient and opened with permission; rejected/mismatched records stay queued for human resolution.
-- **Verification:** test identifier mismatch, duplicate result, units/reference ranges, DICOM access denial, offline service, replay/idempotency and audit completeness. Real PHI is still blocked until release gate.
+- **Work:** DS-1..DS-8, DS-14, DS-17, DS-18, DS-19; raster transforms, colour adjustments, layers/masks/blend modes, selections/channels, retouching, filters, brush engine, timeline, palette extraction, asset library and linked assets.
+- **Acceptance:** layer compositing and mask export; filter output; brush preset reload; animation GIF; palette export; asset link update across environments.
+- **Verification:** image fixture corpus; 16-bit TIFF; memory/large-image check; file round-trip.
 
-### S10 — Non-AI decision support, XL, gated
+### S10 — Design vector, layout, interface design, 3D
 
-- **Scope/projects:** HI Clinical; upstream sources only as evidence/content references, not as validated HI rules.
-- **HI work:** implement only reviewed deterministic rules with versioned evidence, input provenance, explanatory output, acknowledgement/override and safe disable/rollback.
-- **UX:** show why a rule fired, input freshness, applicable limits, source/review date and the responsible human decision; no automatic diagnosis/prescription/order.
-- **Backend/architecture:** isolated rules module, test fixtures, version controls, signing/release and audit linkage; no AI services or external generation.
-- **License:** review any rule text, terminology or content source for reuse rights; clinical sources also need evidence governance.
-- **Depends on:** S8/S9 where data is required, clinician-owned requirements, clinical safety case and Uganda regulatory classification determination.
-- **Acceptance:** each enabled rule has an approved intended-use statement, evidence/version, test corpus, false-positive/negative analysis, human review workflow, regression coverage, disable path and required NDHPA/legal approval.
-- **Verification:** independent clinical review, hazard analysis, test corpus, boundary and stale-input tests, audit trace and failure-to-disable test. If approval or evidence is absent, the feature remains disabled.
+- **Work:** DS-9..DS-13, DS-15, DS-16; Bezier and booleans, text on path, page layout and PDF/X, interface design components/variants/tokens/prototype/inspect, solid modeller with subdivision and lighting, optional Penpot connector.
+- **Acceptance:** SVG round-trip; boolean results; multi-frame text flow; PDF/X metadata and preflight; prototype interaction; CSG and subdivision preview, mesh export; inspect CSS.
+- **Verification:** geometry fixtures; PDF preflight; manifold validation; no reference-project design engine.
 
-### S11 — Shared services and recovery management, L
+### S11 — Architecture 2D CAD, DXF, 3DM
 
-- **Scope/projects:** Nextcloud, Keycloak, Syncthing, Node-RED, Restic, Gitea and shared service registry.
-- **HI work:** complete local backup/restore; add provider configuration, sync status/conflict resolution, optional identity federation, scoped automation action registry and operational diagnostics.
-- **UX:** clear local/remote state, account and endpoint detail, last backup/check, restore scope, dry-run preview, permissions and logs.
-- **Backend/architecture:** credential references, per-connector capability and data-flow policy, retry/idempotency and connector version support. Clinical scopes default deny for sync/automation.
-- **License:** review AGPL Nextcloud, Apache Keycloak/Node-RED, MPL Syncthing and BSD Restic; audit optional automation nodes separately.
-- **Depends on:** S2 and stable workspace/provider contracts; Clinical connector use additionally depends on PHI release authorization.
-- **Acceptance:** offline local operations continue; a user configures an optional provider, sees real health/capabilities, transfers or syncs an allowed test file, resolves a conflict and verifies backup/restore from the UI. No connector can exceed its granted scope.
-- **Verification:** offline, bad credentials, partial transfer, duplicate/replayed operations, conflict, restore corruption, credential removal and Clinical deny-by-default tests.
+- **Work:** AR-1..AR-4, AR-9, AR-10, AR-13; HI drawing kernel, layers, blocks, dimensions, hatches, modify tools, layouts/plot, DXF read/write, 3DM read/write, DXF viewer, optional external conveniences.
+- **Acceptance:** draw/edit/save DXF R2007 and reopen; DXFin import into editable model; DXF plot to PDF; 3DM layer/object edit and save; entity counts.
+- **Verification:** DXF fixtures; unit/coordinate checks; 3DM round-trip; malformed files.
 
-### S12 — Release hardening and Windows system verification, XL
+### S12 — Architecture IFC, BIM coordination, 3D viewer
 
-- **Scope/projects:** all seven workspaces and all packaged runtimes/services.
-- **HI work:** stabilize installer/update/uninstall, first run, migrations, crash recovery, diagnostics, accessibility, performance and legal notices. Update matrices with only observed results.
-- **UX:** complete common empty/error/conflict states and verify Folio consistency while preserving distinct work surfaces.
-- **Backend/architecture:** signed package, file associations, update/rollback, process cleanup, database upgrades, backup/restore and data export.
-- **License:** final transitive audit for npm/Cargo/Python/Java/Go/.NET and submodule assets; release manifest and required source/notices prepared.
-- **Depends on:** all release-target workspace increments and required security/regulatory approvals.
-- **Acceptance:** all declared launch workflows pass on supported Windows versions; no mandatory remote dependency; backup and restore are verified; user can export/migrate data; PHI release has explicit sign-off; no unresolved P0 defects or license gates.
-- **Verification:** clean-machine install/upgrade/uninstall; actual open-create-edit-save-reopen-import-export workflows; Rust/build checks and relevant regression suite; accessibility and security review; license artifact inspection. Record failures and supported version matrix.
+- **Work:** AR-5..AR-8, AR-11, AR-14; HI STEP parser/writer, IFC viewer/property editor, IFC4 authoring, takeoff, IDS-lite validation, 3D viewer, clash detection, model comparison, issue tracker.
+- **Acceptance:** open IFC2x3/IFC4/IFC4.3 read; author IFC4 round-trip in HI; takeoff totals; validation pass/fail; clash and model diff; issue persists linked to global ID.
+- **Verification:** IFC schema fixtures; unit conversion; malformed model; large model; no reference-project IFC engine.
 
-### P2 — macOS/Linux and specialist parity growth, XL per platform/area
+### S13 — Architecture parametric, documentation, visual programming
 
-- **Scope/projects:** Tauri platform adapters and workspace-specific optional runtimes.
-- **HI work:** add platform builds, native dialogs, key storage, file associations, sandbox/path policy and tested engine discovery; expand specialist features such as advanced layout, animation, CAD/BIM authoring, research sync and multi-facility operation as separately scoped increments.
-- **UX:** preserve Folio layouts and keyboard conventions across platform keymaps and system themes.
-- **Backend/architecture:** platform-specific security, signing, packaging, migrations and recovery evidence; no Windows assumptions in shared contracts.
-- **License:** re-run artifact and platform package audits; confirm new binaries, fonts, codecs and service distributions.
-- **Depends on:** stable Windows workflow and security baseline.
-- **Acceptance:** each supported platform completes the declared core workflows, installation/update/recovery and security checks; unsupported engines remain clearly marked.
-- **Verification:** clean-machine matrix per OS/version plus real document, project, clinical-protected-store and backup workflows.
+- **Work:** AR-12, AR-15, AR-16; node graph engine, parametric feature tree, constraint solver, sheet metal, assemblies, drawing generation, title blocks, sheet sets, revisions, publication.
+- **Acceptance:** graph run and `.higraph` round-trip; parametric model regenerates after dimension change; assembly constraint; drawing views; 2-sheet PDF/DXF publication with revision table.
+- **Verification:** deterministic graph outputs; constraint tests; empty/invalid graph; publication check.
 
-## Clinical PHI release gate
+### S14 — Research library, PDF annotations, anchoring
 
-This gate applies after technical implementation and before the first release that may store real identifiable patient data. A project owner cannot waive it with a successful build. Required evidence:
+- **Work:** RS-1..RS-6, RS-11, RS-12; reference import/export, identifier resolution, collections, tags, saved searches, library full-text search, PDF reader, annotations, XFDF, anchoring, writing editor.
+- **Acceptance:** import BibTeX/RIS/MARC/CSL JSON; DOI resolution offline failure handling; duplicate merge; library full-text search; annotation survives PDF page insertion; export BibTeX/RIS/XFDF.
+- **Verification:** reference fixtures; malformed identifiers; annotation re-anchor; missing attachment.
 
-1. Uganda-specific legal/privacy review of controller/processor responsibilities, registration, notices, rights, retention, transfer and reporting duties;
-2. confirmed intended use and written classification/registration path with qualified counsel and NDHPA where needed, including decision-support scope;
-3. threat model, independent security assessment and verified encryption, roles, session, audit, backup, recovery, deletion and incident controls;
-4. facility operating procedures, staff training, user provisioning/deactivation, support responsibility and incident contact;
-5. clinician-reviewed workflows and safety evidence, including lab/imaging provenance and decision-support controls if enabled;
-6. interoperability profile review with the relevant Uganda health authority/facility;
-7. clean-machine Windows verification and signed package/notice/source obligations;
-8. an explicit go/no-go record by the responsible product, clinical, security and legal owners.
+### S15 — Research CSL, publishing, literature review, data analysis
 
-Until every applicable item is complete, ship the clearly marked synthetic training environment only. This gate does not promise or imply legal compliance by itself.
+- **Work:** RS-7..RS-10; CSL 1.0.2 processor, writing citations, HTML/PDF/Word rendering, diagnostics, evidence tables, reading queue, citation graph, statistics and charts.
+- **Acceptance:** APA/Vancouver/Chicago/MLA/IEEE rendering; custom CSL install; multi-format render; unresolved citation diagnostic; evidence CSV; graph; statistics match spreadsheet.
+- **Verification:** CSL style fixtures; long document; missing citation; data fixtures.
 
+### S16 — Clinical synthetic foundation
+
+- **Work:** CL-1..CL-9, CL-12, CL-13; HI synthetic generator, patient registry, encounters, chart, medications/interactions, allergies, immunisations, observations, notes/templates, orders/labs, audit, reset, PHI gate.
+- **Acceptance:** deterministic cohort from seed; patient create/search/duplicate detection; encounter lifecycle; note sign/amend; interaction alert with source; audit events; reset; PHI gate rejects real-patient writes.
+- **Verification:** seed reproducibility; audit tamper checks; gate bypass attempts; synthetic labels on all screens and exports.
+
+### S17 — Clinical imaging and exchange
+
+- **Work:** CL-10, CL-11, CL-14; DICOM viewer, imaging study links, FHIR R4 synthetic export.
+- **Acceptance:** `.dcm` renders with window/level and tags; study link lists metadata; FHIR bundle resources and synthetic tags; no DICOM stored in clinical DB.
+- **Verification:** DICOM fixtures; bundle validation; external-service offline behavior.
+
+### S18 — Shared services
+
+- **Work:** SI-1..SI-12, IC-5; accounts/roles UI, FTS5 search, backup UI, service registry, lifecycle/logs, providers (local/Nextcloud/Syncthing), automation rule engine and visual flow editor, Node-RED connector, diagnostics/support bundle, background task manager.
+- **Acceptance:** role enforcement; cross-environment search with classification; backup/restore; service start/stop/logs; provider add/save; automation dry-run and run; redacted bundle.
+- **Verification:** permission matrix; search exclusion tests; provider conflict; automation permission scope; redaction checks.
+
+### S19 — Cross-environment integration
+
+- **Work:** GTR-01..GTR-25, IC-1..IC-5, REQ 20; implement every registry entry in every listed environment; shared workflows; asset references; transfer; project view; command palette context; global shortcuts; format conversion; background tasks.
+- **Acceptance:** for each GTR entry, run its acceptance test from each listed environment; no capability bypasses role or PHI rules; project context spans environments.
+- **Verification:** cross-environment test matrix; role-restricted access; offline checks.
+
+### S20 — Release hardening
+
+- **Work:** Windows installer, signing, update/rollback, uninstall, first run, migrations, crash recovery, accessibility audit, performance budgets, dependency notice audit, support bundle, capability status matrix; PHI gate remains closed unless all gate evidence passes.
+- **Acceptance:** clean-machine install/update/uninstall; all declared launch workflows pass; backup/restore verified; no P0 defects; license notices complete; accessibility and security review recorded.
+- **Verification:** clean Windows machine; packaged build; full capability matrix; release checklist.
+
+## Critical path
+
+S0 → S1 → S2 → (S4 → S5 → S6) and (S7 → S8) and (S9 → S10) and (S11 → S12 → S13) and (S14 → S15) and S16 → S17 and S18 → S19 → S20.
+
+S4–S18 can run in parallel only after S1–S2 contracts are stable. S19 requires all environments to exist. No shortcut may replace an original engine with an upstream library or sidecar; if an engine is not ready, the capability stays planned or partial and is recorded in the status matrix.
+
+## Gate record
+
+The roadmap does not authorize PHI. The Uganda PHI release gate in REQ 23 applies after S16–S17 technical work and before any release that may store real patient data. Until then, Clinical ships synthetic-only.

@@ -56,6 +56,13 @@ documented decision recorded in both documents.
 All acceptance criteria in this document are testable through observed desktop
 behavior, not builds or source presence alone.
 
+Document scope and ownership: this file is the normative product requirements
+record for the HI unified ecosystem. The product owner is the approval
+authority. The lead engineering agent maintains it. Derived documents
+(architecture, roadmap, audits, UX plan) must not contradict it. Section 39
+records the consolidation map for overlapping criteria. Acceptance criteria for
+this deliverable are in `docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md`.
+
 ---
 
 ## Glossary
@@ -73,11 +80,6 @@ replicate any upstream application's shell or design system.
 Code, Design, Architecture Drawing, Research, Clinical, Shared Infrastructure).
 Environments share platform services and may expose each other's capabilities
 where contextually appropriate. An environment is not a separate application.
-
-**Global Tool Registry** — The HI-owned catalog of all tools and capabilities
-available across all environments, used by the command palette, contextual
-toolbars, and cross-environment workflows to surface relevant actions wherever
-they are useful, regardless of which environment originally owns a capability.
 
 **WorkspaceStore** — The typed Rust/TypeScript contract governing all file and
 project operations (list, read, write, import, export, transfer, history,
@@ -200,10 +202,10 @@ Every shared capability (PDF viewer, file history, format conversion, search,
 annotation, citation insert, diagram editor, 3D viewer, etc.) is registered
 here and accessible from any environment where it is contextually appropriate.
 
-**DiagramAdapter** — The HI-owned adapter wrapping the draw.io embedded
-webapp via its postMessage embed protocol. Provides create, open, save,
-export, and import operations to the Folio shell without coupling HI logic to
-draw.io internals.
+**HI Diagram Engine** — HI's original diagram authoring and rendering engine.
+It owns the shape model, connector routing, layers, pages, and the `.hidiagram`
+format. No upstream diagram application, web frontend, or embed protocol is
+used as HI's editing surface.
 
 ---
 
@@ -319,7 +321,8 @@ subdivision, materials, lighting, and render-to-image.
 
 2.7 THE HI application SHALL implement the Architecture Drawing capability
 inventory covering at minimum: 2D CAD drafting with layers, blocks, dimensions,
-hatches, coordinate entry, object snaps, and DXF/DWG-compatible export; IFC
+hatches, coordinate entry, object snaps, and DXF import/export (DWG is not
+supported in this phase); IFC
 model authoring with element creation, property assignment, classification,
 spatial hierarchy, and model validation; parametric 3D modelling with feature
 trees, constraint-based sketching, solid operations, sheet metal, assemblies,
@@ -396,22 +399,32 @@ UI in a WebView; launching an application in headless mode to perform format
 conversion or document processing that HI owns; embedding an application's
 web frontend via postMessage or iframe as HI's editing surface.
 
-3.4 THE HI application SHALL use general-purpose libraries for binary format
-parsing and generation (such as parsing DOCX XML, rendering PDF pages, or
-reading IFC binary streams), where such libraries are permissively licensed,
-independently audited, and explicitly declared in the dependency manifest
-with repository URL, pinned version, applicable license, and HI usage context.
+3.5 THE HI application SHALL use only general-purpose libraries that are not
+part of the 35 reference repositories, for contained non-domain operations
+such as DEFLATE compression, cryptography, font metrics, or image codecs,
+where each library is permissively licensed, independently audited, and
+explicitly declared in the dependency manifest with repository URL, pinned
+version, applicable license, and HI usage context. A library, module, or
+package that is maintained by, published from, or derived from any of the 35
+reference repositories is prohibited even when its license is permissive.
 
-3.5 THE HI application SHALL implement file format read and write operations
-for all declared supported formats through HI-owned adapter code that calls
-reviewed general-purpose libraries, rather than delegating to upstream
-application processes or running upstream applications as format converters.
+3.6 THE HI application SHALL implement file format read and write operations
+for all declared supported formats through HI-owned adapter code, including
+the PDF renderer, IFC STEP parser and writer, 3DM reader and writer, diagram
+engine, and code editor component. Upstream applications or reference-project
+libraries MUST NOT be used to render, parse, convert, or author a format.
 
-3.6 THE HI application SHALL record every third-party library and component
-in THIRD_PARTY_NOTICES.md, updated before any distribution, with the
-complete provenance, license, and usage context for each entry.
+3.7 THE HI application SHALL treat user-installed general-purpose toolchains
+such as `dotnet` and `git`, language servers, and debug adapters as optional
+user tools invoked only for the user's own projects. HI MUST remain fully
+functional for its own editing and file workflows without them, and MUST NOT
+bundle, copy, or require them as a runtime component of HI.
 
-3.7 THE HI application SHALL NOT include AI assistants, LLM integrations,
+3.8 THE HI application SHALL record every third-party library and component
+in THIRD_PARTY_NOTICES.md, updated before any distribution, with the complete
+provenance, license, and usage context for each entry.
+
+3.9 THE HI application SHALL NOT include AI assistants, LLM integrations,
 generative model calls, AI-dependent workflows, AI coding tools, AI writing
 tools, or AI-generated content production features in any environment surface,
 settings panel, engine adapter, service connector, or background process.
@@ -519,9 +532,10 @@ readiness summary, notifications badge, and command-palette shortcut, with
 consistent positioning across all environments.
 
 5.6 WHEN the application starts on a supported platform, THE HI application
-SHALL complete the initial workspace surface render and report engine readiness
-within five seconds on a machine that meets the declared minimum hardware
-requirements, without requiring a network connection.
+SHALL complete the initial workspace surface render within five seconds on a
+machine that meets the declared minimum hardware requirements, without
+requiring a network connection. Engine and service readiness MUST be reported
+asynchronously (checking/ready/missing) and MUST NOT block the initial render.
 
 5.7 THE HI application SHALL support full keyboard navigation of the navigation
 rail, overlay controls, settings panels, toolbars, contextual panels, and all
@@ -662,7 +676,10 @@ can use the same machine while keeping their work and access separate.
 8.1 THE HI application SHALL provide local user account provisioning that
 creates named profiles with assigned roles, enforces authentication at login,
 and prevents access to another user's environment data without that user's
-credentials.
+credentials. Each profile's structured domain data and private files MUST be
+stored in a per-profile partition encrypted at rest (see
+`docs/PLATFORM_ARCHITECTURE_PLAN.md`); OS file permissions alone are not
+sufficient.
 
 8.2 WHEN a configured session-lock timeout elapses without user activity,
 THE HI application SHALL lock the session and require re-authentication
@@ -938,7 +955,7 @@ complete Office document capability inventory from Requirement 2.4, with named
 paragraph and character styles, sections and page breaks, tables with cell
 merging and in-cell formulas, images with text wrapping and caption, headers
 and footers with field codes, comments and tracked changes, table of contents
-generation, page numbering, and saving to and loading from DOCX and ODT.
+generation, page numbering, and saving to and loading from DOCX and ODT. Loading ODT MUST parse the ODT package into the HI document model; ODT MUST NOT be treated as write-only.
 
 13.2 THE HI application SHALL provide a spreadsheet editor implementing the
 complete Office spreadsheet capability inventory from Requirement 2.4, with
@@ -955,7 +972,7 @@ slide transitions, speaker notes, presenter view, and export to PDF and PPTX.
 Requirement 2.4 with annotation capabilities including text highlights,
 sticky notes, freehand drawing, shapes, stamps, and form field filling, with
 all annotations stored in an HI-owned annotation layer separate from the PDF
-binary and exportable to a standard annotation format.
+binary and exportable as XFDF (ISO 19444-1) and PDF appearance streams.
 
 13.5 THE HI application SHALL provide a diagram editor implementing the complete
 Office diagram capability inventory from Requirement 2.4, with diagram type
@@ -970,10 +987,15 @@ to open the file in the user's installed LibreOffice application if one is
 detected on the machine, clearly labelling it as an external application,
 rather than silently discarding unsupported content.
 
-13.7 THE HI application SHALL support optional connection to an ONLYOFFICE
-Docs service for collaborative editing and to a Grist service for relational
-data workflows, with all core document, spreadsheet, and diagram operations
-remaining available without any service connection.
+13.7 THE HI application SHALL support optional external connectors to an
+ONLYOFFICE Docs service for collaboration and to a Grist service for external
+relational data exchange. An external service is never an HI editing surface.
+Any third-party UI opens in the system browser and is labelled as external.
+All core document, spreadsheet, and diagram operations MUST remain in HI's
+own implementation and available without any service connection.
+
+13.8 THE HI application SHALL provide a visual query builder for relational
+data (OF-28) that builds filters and joins over typed tables.
 
 ---
 
@@ -985,12 +1007,12 @@ control — so I can develop software professionally within HI.
 
 #### Acceptance Criteria
 
-14.1 THE HI application SHALL provide a code editor implementing the complete
-Code capability inventory from Requirement 2.5, based on the Monaco editor
-library, with syntax highlighting for the declared supported languages,
-multiple tabs, split-pane views, dirty tracking, global find and replace with
-regex and multi-file support, symbol navigation, breadcrumb path, and
-minimap.
+14.1 THE HI application SHALL provide an HI-owned code editor implementing the
+complete Code capability inventory from Requirement 2.5, with syntax
+highlighting for the declared supported languages, multiple tabs, split-pane
+views, dirty tracking, global find and replace with regex and multi-file
+support, symbol navigation, breadcrumb path, and minimap. The editor component
+MUST be original HI code; a reference-project editor library MUST NOT be used.
 
 14.2 THE HI application SHALL provide a project explorer that opens a user-
 chosen folder, displays a file tree with file operations, supports multi-root
@@ -1026,6 +1048,9 @@ and shows test pass/fail results per test case.
 14.8 WHERE the Gitea service is configured, THE HI application SHALL provide
 a repository browser showing branches, commits, issues, and pull requests, with
 authentication through the ServiceAdapter credential store.
+
+14.9 THE HI application SHALL implement a memory inspection view in the
+debugger (CD-8) for addresses and byte values reported by the debug adapter.
 
 ---
 
@@ -1065,27 +1090,32 @@ including master pages, text flow across linked frames, paragraph and character
 styles, image frames, color profiles, bleed and crop marks, preflight check,
 and print-ready PDF export.
 
-15.5 THE HI application SHALL support an optional Penpot service connection for
-interface design workflows, displaying component libraries, prototype previews,
-and design tokens within the HI Folio shell.
+15.5 THE HI application SHALL implement the interface design canvas (DS-13)
+and may additionally offer an optional external Penpot connector that opens a
+Penpot file in the system browser or exports/imports files. Penpot MUST NOT be
+embedded as an HI editing surface and MUST NOT be required for interface
+design.
 
-15.6 THE HI application SHALL provide a project and asset library browser that
-displays image, SVG, 3D model, and font files with previews, metadata,
-dimensions, color profile, file size, and version history, with import, export,
-rename, and deletion through the WorkspaceStore.
+15.6 THE HI application SHALL provide a project and shared asset library
+browser (DS-19) that displays image, SVG, 3D model, and font files with
+previews, metadata, dimensions, color profile, file size, version history,
+and linked asset references, with import, export, rename, and deletion through
+the WorkspaceStore.
 
 15.7 THE HI application SHALL implement an original 3D solid modelling
-surface (DS-15) with an HI-owned declarative modelling language, CSG boolean
-engine, headless rasteriser for PNG previews, blueprint SVG generator, and
-mesh export to GLB, OBJ, STL, 3MF, and PLY formats. No upstream 3D application
-or engine is used to deliver this capability. Where the user has the Sculta CLI
-installed on their machine, HI may offer an optional "Run with Sculta CLI"
-action on `.sculta` files as a user convenience only (DS-18).
+surface (DS-15) with an HI-owned declarative modelling language, subdivision
+surface support, CSG boolean engine, lighting controls, headless rasteriser
+for PNG previews, blueprint SVG generator, and mesh export to GLB, OBJ, STL,
+3MF, and PLY formats. No upstream 3D application or reference-project engine
+is used to deliver this capability. A user-installed Sculta CLI may be offered
+only as a clearly labelled external convenience that delivers no HI capability
+(DS-18).
 
-15.8 WHERE GIMP, Krita, Inkscape, or Scribus is installed and detected, THE HI
-application SHALL offer a labeled handoff action that opens the selected asset
-in the appropriate sidecar, identifies the sidecar as an external application,
-and monitors for save events to reflect updated content on return.
+15.8 WHERE GIMP, Krita, Inkscape, or Scribus is installed and detected, THE
+HI application MAY offer a clearly labelled external convenience action that
+opens the selected asset in that external application. The action is optional,
+is never a delivery route for an HI capability, and HI MUST NOT depend on it
+for any Design workflow.
 
 ---
 
@@ -1106,17 +1136,17 @@ tracking, and DXF import/export.
 
 16.2 THE HI application SHALL provide an IFC model viewer and authoring
 environment implementing the complete Architecture Drawing BIM/IFC capability
-inventory from Requirement 2.7, parsing IFC files through the LGPL-core
-ifcopenshell format library for binary STEP decoding only, with all
-hierarchy traversal and display logic owned by HI
-for file parsing, and providing an HI-owned model tree, property editor,
-element creation, spatial hierarchy management, and IFC export.
+inventory from Requirement 2.7, using an HI-owned ISO 10303-21 STEP parser and
+writer for all IFC data. All hierarchy traversal, property handling, display
+logic, element creation, spatial hierarchy management, validation, and IFC
+export MUST be HI-owned. Reference-project IFC libraries and applications MUST
+NOT be used.
 
 16.3 THE HI application SHALL provide a 3DM file inspector and editor
 implementing the complete Architecture Drawing 3DM capability inventory from
-Requirement 2.7, using the rhino3dm format library (MIT) for 3DM binary
-parsing only, with all object editing, geometry transforms, and version
-writes owned by HI.
+Requirement 2.7, using an HI-owned openNURBS-compatible 3DM binary reader and
+writer, with all object editing, geometry transforms, and version writes owned
+by HI. Reference-project 3DM libraries MUST NOT be used.
 
 16.4 THE HI application SHALL provide a quantity takeoff module that reads an
 IFC model and derives element counts and estimated quantities by category,
@@ -1142,6 +1172,19 @@ previews, error display on the failing node, and graphs persisted as HI-owned
 read-only import that maps basic nodes to HI equivalents and reports
 unmapped nodes; they are never executed by an upstream runtime.
 
+16.8 THE HI application SHALL implement BIM coordination (AR-14) with
+clash detection between model elements, model version comparison, and an
+issue tracker linked to element global IDs and model revisions.
+
+16.9 THE HI application SHALL implement parametric 3D modelling (AR-15) with
+feature trees, constraint-based sketches, solid operations, sheet metal,
+assemblies, and drawing generation. It MUST be HI-owned and MUST NOT invoke a
+reference-project CAD application or engine.
+
+16.10 THE HI application SHALL implement technical documentation (AR-16) with
+title blocks, drawing sheets, revision history, and PDF/DXF publication linked
+to drawing revisions.
+
 ---
 
 ### Requirement 17: Research Environment
@@ -1166,8 +1209,8 @@ bookmarks, annotations, and page-label display.
 17.3 THE HI application SHALL provide a stable annotation system that records
 highlight and note anchors at page number and character offset, persists them
 across PDF version updates where possible, allows tagging and filtering, and
-stores all annotations in an HI-owned local repository with export to standard
-annotation formats.
+stores all annotations in an HI-owned local repository with export to XFDF and
+JSON annotation formats and flattening to a PDF copy.
 
 17.4 THE HI application SHALL support citation insertion into HI research
 documents with autocomplete from the library, formatting in APA, Vancouver,
@@ -1241,6 +1284,15 @@ prevent creation of real-patient profiles, disable any import path that
 could receive identifiable patient data, and display a clear advisory on
 every clinical screen where real data would eventually appear.
 
+18.9 THE HI application SHALL show medication interaction checks from an
+HI-owned local interaction rules dataset (CL-13), with severity and source
+provenance, without sending clinical data to any external service.
+
+18.10 THE HI application SHALL provide an HI-owned DICOM image viewer (CL-14)
+for local `.dcm` files, supporting image decode/render, window/level, series
+selection, and tag display. Imaging study links (CL-10) remain metadata and
+optional external-service links.
+
 ---
 
 ### Requirement 19: Shared Infrastructure Environment
@@ -1259,9 +1311,9 @@ and credential management, and status history.
 
 19.2 THE HI application SHALL provide a backup management surface implementing
 the complete Shared Infrastructure backup capability inventory from
-inventory from Requirement 2.10, with an HI-owned encrypted, deduplicating
-repository (local path), scheduling,
-verification, and a restore wizard with pre-restore safety snapshot.
+Requirement 2.10, with an HI-owned encrypted, deduplicating repository (local
+path), scheduling, verification, and a restore wizard with pre-restore safety
+snapshot.
 
 19.3 THE HI application SHALL provide an account management surface for
 creating, editing, deactivating, and deleting local user accounts and assigning
@@ -1277,14 +1329,24 @@ provide a sync management surface showing folder sync status, device
 connectivity, conflict items, and pause/resume controls, with explicit
 confirmation that clinical data directories are excluded from sync by default.
 
-19.6 WHERE Node-RED is installed and configured, THE HI application SHALL
-provide an automation management surface implementing the complete Shared
-Infrastructure automation capability from Requirement 2.10, with visual flow
-editing, permission-scoped triggers, run history, and safe disable controls.
+19.6 THE HI application SHALL provide an HI-owned automation rule engine and
+visual flow editor (SI-8, reusing the AR-12 graph engine) with
+permission-scoped triggers, conditions, actions, dry-run, run history, and
+safe disable controls. A user-installed Node-RED service may be connected only
+as an optional external connector; it is not the HI automation engine.
 
 19.7 THE HI application SHALL provide a diagnostics panel reporting HI version,
 OS version, runtime versions, engine preflight results, service health, and
 non-sensitive error codes in a format suitable for redacted support export.
+
+19.8 THE HI application SHALL provide service lifecycle management (SI-11)
+for HI-owned local services with start, stop, restart, status, and log access,
+with permission checks and audit events.
+
+19.9 THE HI application SHALL configure file providers (SI-12) for local
+volumes and optional Nextcloud or Syncthing connections as additional
+WorkspaceStore providers, with conflict handling and explicit clinical data
+exclusion.
 
 ---
 
@@ -1329,12 +1391,9 @@ text document in Office, or converting a Design SVG to a PNG for use in a
 presentation — with the converted file added to the target environment's
 WorkspaceStore.
 
-20.7 THE HI application SHALL apply a consistent undo/redo framework across
-all environments — the same keyboard shortcuts (Ctrl+Z, Ctrl+Shift+Z), the
-same history panel UI, and the same command pattern — so the user's mental
-model for undoing changes is identical regardless of environment. Each document
-maintains its own independent undo stack; there is no shared global editing
-history across different open documents.
+20.7 (Consolidated into Requirement 12.6 and Requirement 37.2.) The undo/redo
+framework, shortcuts, per-document stacks, and history panel are defined once
+in Requirement 12.6. This criterion adds no separate requirement.
 
 ---
 
@@ -1461,9 +1520,10 @@ maintainable across the declared supported platforms.
 #### Acceptance Criteria
 
 24.1 THE HI application SHALL be packaged as a signed Windows installer that
-installs all required HI binaries, the Rust/Tauri runtime, and the WebView2
-runtime dependency, without requiring internet access after the installer is
-downloaded.
+installs all required HI binaries and the HI application executable built with
+Tauri, and verifies or installs the WebView2 runtime dependency, without
+requiring internet access after the installer is downloaded. Tauri is compiled
+into the application binary and is not a separate runtime dependency.
 
 24.2 THE HI application SHALL provide an in-app update mechanism that checks
 for and downloads updates, verifies installer signatures before applying, and
@@ -1475,8 +1535,10 @@ cargo test, and cargo fmt, with zero errors and zero warnings treated as errors.
 
 24.4 THE HI application SHALL store all user data, settings, and workspace
 files under the declared OS app-data path (Windows: %APPDATA%\com.hi.workspace)
-and SHALL cleanly remove only application binaries and resources on uninstall,
-preserving user data unless the user explicitly opts to remove it.
+in per-profile partitions, and SHALL cleanly remove only application binaries
+and resources on uninstall, preserving user data unless the user explicitly
+opts to remove it. Encoding at rest, key management, backup scope, and recovery
+MUST follow `docs/PLATFORM_ARCHITECTURE_PLAN.md`.
 
 24.5 WHERE the application launches on a clean machine without optional engine
 prerequisites, THE HI application SHALL start fully, display engine readiness
@@ -1501,10 +1563,11 @@ is difficult to implement.
 
 25.1 THE HI application SHALL maintain a capability status matrix, derived
 from `FEATURE_INVENTORY.md`, recording for each of the inventory items
-(OF-1 through OF-29, CD-1 through CD-12, DS-1 through DS-16, AR-1 through
-AR-12, RS-1 through RS-11, CL-1 through CL-11, SI-1 through SI-10, and
-GTR-01 through GTR-25) whether the capability is fully implemented, partially
-implemented with documented gaps, or planned with a sprint reference.
+(OF-1 through OF-35, CD-1 through CD-15, DS-1 through DS-19, AR-1 through
+AR-16, RS-1 through RS-12, CL-1 through CL-14, SI-1 through SI-12, IC-1
+through IC-5, and GTR-01 through GTR-25) whether the capability is fully
+implemented, partially implemented with documented gaps, or planned with a
+sprint reference.
 
 25.2 THE HI application SHALL NOT mark any inventory capability as fully
 implemented unless it passes the acceptance test defined for that capability
@@ -1560,7 +1623,7 @@ data operations — not a simplified grid.
 #### Acceptance Criteria
 
 27.1 THE HI application SHALL implement all spreadsheet and data capabilities
-from inventory items OF-10 through OF-15 and OF-25 through OF-26, with each
+from inventory items OF-11 through OF-17 and OF-27 through OF-29, with each
 item passing its stated acceptance test.
 
 27.2 THE HI application SHALL implement the complete formula language from
@@ -1572,10 +1635,10 @@ and math categories.
 grouping by any column, multiple aggregation functions, and row/column field
 pivoting in a single drag-and-drop interface.
 
-27.4 THE HI application SHALL implement the relational data tool (OF-25,
-OF-26) with typed columns, formula columns, reference columns, forms, and
-report/dashboard pages, persisted in a local SQLite repository and exported
-to CSV and XLSX.
+27.4 THE HI application SHALL implement the relational data tool (OF-27,
+OF-28, OF-29) with typed columns, formula columns, reference columns, a query
+builder, forms, and report/dashboard pages, persisted in a local SQLite
+repository and exported to CSV and XLSX.
 
 ---
 
@@ -1588,7 +1651,7 @@ the Office environment.
 #### Acceptance Criteria
 
 28.1 THE HI application SHALL implement all presentation capabilities from
-OF-16 through OF-19, with animations and presenter view fully functional.
+OF-18 through OF-21, with animations and presenter view fully functional.
 
 28.2 THE HI application SHALL implement PDF annotation (OF-21) supporting
 at minimum highlight, underline, sticky note, freehand ink, and shape
@@ -1605,8 +1668,9 @@ connector routing, layers, pages, autosave to WorkspaceStore, and export
 to SVG, PNG, and PDF. The `.hidiagram` JSON format is HI's own. Import of
 `.drawio`/`.xml` files for migration is supported as a convenience feature.
 
-28.5 THE HI application SHALL implement calendar and tasks (OF-27) with
-iCalendar import/export, recurring event support, and task completion tracking.
+28.5 THE HI application SHALL implement calendar and tasks (OF-30 and OF-31)
+with iCalendar import/export, recurring event support, and task completion
+tracking.
 
 ---
 
@@ -1621,22 +1685,22 @@ operations — not just an editor with a terminal.
 29.1 THE HI application SHALL implement all Code capabilities from inventory
 items CD-1 through CD-12, with each item passing its stated acceptance test.
 
-29.2 THE HI application SHALL implement the LSP client (CD-2) supporting at
+29.2 THE HI application SHALL implement the LSP client (CD-3) supporting at
 minimum TypeScript/JavaScript, Python, C#, and Rust language servers, with
 configuration in Settings and per-project server discovery.
 
-29.3 THE HI application SHALL implement the DAP client (CD-7) supporting at
+29.3 THE HI application SHALL implement the DAP client (CD-8) supporting at
 minimum Node.js and .NET debug adapters, with launch configuration stored in
 the project's `.hi/launch.json` file.
 
-29.4 THE HI application SHALL implement the test explorer (CD-9) parsing
+29.4 THE HI application SHALL implement the test explorer (CD-10) parsing
 xUnit (XML), NUnit, MSTest, Jest (JSON), and Cargo test output formats.
 
-29.5 THE HI application SHALL implement the .NET SDK integration (CD-10)
+29.5 THE HI application SHALL implement the .NET SDK integration (CD-11)
 including project scaffolding from template list, build/test with diagnostics
 linked to source lines, and NuGet package browser.
 
-29.6 THE HI application SHALL implement the REST HTTP client (CD-11) with
+29.6 THE HI application SHALL implement the REST HTTP client (CD-12) with
 a saved request collection persisted in the WorkspaceStore and shareable
 across projects.
 
@@ -1651,7 +1715,9 @@ surfaces — so I can do professional creative work within the HI ecosystem.
 #### Acceptance Criteria
 
 30.1 THE HI application SHALL implement all Design capabilities from inventory
-items DS-1 through DS-16, with each item passing its stated acceptance test.
+items DS-1 through DS-16 and DS-19, with each item passing its stated
+acceptance test. DS-17 and DS-18 are optional external user tools, not HI
+capabilities.
 
 30.2 THE HI application SHALL implement the raster image editor (DS-1 through
 DS-6) as an original HI implementation with layers, blend modes, non-
@@ -1673,7 +1739,7 @@ master pages, linked text frames, and PDF/X-3 export capability.
 with components, variants, design tokens, flex/grid auto-layout, and prototype
 interactions.
 
-30.7 THE HI application SHALL implement 3D model viewing (AR-10) accessible
+30.7 THE HI application SHALL implement 3D model viewing (AR-11) accessible
 from the Design environment via the Global Tool Registry for reviewing GLB
 outputs from the HI 3D solid modeller (DS-15).
 
@@ -1688,7 +1754,7 @@ coordination tools — not just a file inspector.
 #### Acceptance Criteria
 
 31.1 THE HI application SHALL implement all Architecture Drawing capabilities
-from inventory items AR-1 through AR-12, with each item passing its stated
+from inventory items AR-1 through AR-16, with each item passing its stated
 acceptance test.
 
 31.2 THE HI application SHALL implement the 2D CAD drafting kernel (AR-1
@@ -1700,13 +1766,13 @@ producing valid DXF output.
 users to create a complete building model (project, site, building, storeys,
 walls, slabs, columns, doors, windows, spaces) and export a valid IFC file.
 
-31.4 THE HI application SHALL implement quantity takeoff (AR-6) for walls,
+31.4 THE HI application SHALL implement quantity takeoff (AR-7) for walls,
 slabs, columns, and openings, with export to CSV and XLSX.
 
-31.5 THE HI application SHALL implement IFC validation (AR-7) against IDS-lite
+31.5 THE HI application SHALL implement IFC validation (AR-8) against IDS-lite
 rules authored in the application, with per-rule pass/fail results.
 
-31.6 THE HI application SHALL implement the 3D model viewer (AR-10) with
+31.6 THE HI application SHALL implement the 3D model viewer (AR-11) with
 orbit, pan, zoom, wireframe/shaded toggle, and section plane for GLB, OBJ,
 and STL files.
 
@@ -1722,7 +1788,7 @@ publication — matching the professional depth represented by the Zotero, JabRe
 
 32.1 THE HI application SHALL implement all Research capabilities from
 inventory items RS-1 through RS-11, with each item passing its stated
-acceptance test.
+acceptance test. RS-12 is an optional external user tool.
 
 32.2 THE HI application SHALL implement DOI, ISBN, and arXiv metadata
 resolution (RS-1) for adding references by identifier, connecting to Crossref
@@ -1757,7 +1823,7 @@ environment, so the training is realistic.
 #### Acceptance Criteria
 
 33.1 THE HI application SHALL implement all Clinical capabilities from
-inventory items CL-1 through CL-11, with each item passing its stated
+inventory items CL-1 through CL-14, with each item passing its stated
 acceptance test.
 
 33.2 THE HI application SHALL implement structured clinical note templates
@@ -1788,7 +1854,7 @@ monitoring, and automation — not just health checks.
 #### Acceptance Criteria
 
 34.1 THE HI application SHALL implement all Shared Infrastructure capabilities
-from inventory items SI-1 through SI-10, with each item passing its stated
+from inventory items SI-1 through SI-12, with each item passing its stated
 acceptance test.
 
 34.2 THE HI application SHALL implement the cross-environment search index
@@ -1807,9 +1873,10 @@ allowing files to be opened, saved, and listed from a configured Nextcloud
 instance as a provider alongside local workspace storage.
 
 34.5 THE HI application SHALL implement the HI-owned automation rule engine
-(SI-8) with at minimum file-create, file-save, schedule, and manual triggers
-linked to actions (run engine operation, send notification, transfer file,
-export report), with permission scope, dry-run, and run history.
+and visual flow editor (SI-8) with at minimum file-create, file-save,
+schedule, and manual triggers linked to actions (run engine operation, send
+notification, transfer file, export report), with permission scope, dry-run,
+and run history.
 
 ---
 
@@ -1879,22 +1946,32 @@ capability entry where a constraint exists.
 
 36.2 THE HI application SHALL document the following known limitations at a
 minimum: page number computation requires a layout pass and may differ from
-LibreOffice for complex layouts (OF-7); `pdf-lib` does not natively validate
-PDF/X conformance — HI adds metadata and an independent validator should
-verify (DS-12); PPTX slide master import from existing files is not supported
-(OF-18); `select subject` uses edge detection, not ML (DS-4); GPU acceleration
-for filters is P2 (DS-5); animation frame accuracy depends on PTY escape
-sequence handling (CD-6); language servers and debug adapters are not bundled
-(CD-3, CD-8); `.dyn` files are import-mapped only and never executed by an
-upstream runtime (AR-12); IFC4X3 is supported for read; authoring targets
-IFC4 only in this phase (AR-6); OS-scheduler registration for backup
-schedules may require administrator privilege — without it, schedules run
-only while HI is open (SI-9).
+third-party readers for complex layouts (OF-7); PDF/X conformance requires an
+independent validator (DS-12); PPTX slide master import from existing files is
+not supported (OF-18); `select subject` uses edge detection, not ML (DS-4);
+GPU acceleration for filters is P2 (DS-6); full-screen TUI rendering and
+animation frame accuracy have PTY and timing limits (CD-6, DS-8); language
+servers and debug adapters are not bundled (CD-3, CD-8); `.dyn` files are
+import-mapped only and never executed by an upstream runtime (AR-12); IFC4X3
+is supported for read and authoring targets IFC4 only in this phase (AR-5,
+AR-6); `ifcopenshell`, `rhino3dm`, and other reference-project libraries are
+not used (REQ 3); OS-scheduler registration for backup schedules may require
+administrator privilege — without it, schedules run only while HI is open
+(SI-9); complex field expressions are stored as literal text (OF-8); XFA
+forms display as static content (OF-24); `.abr` import supports basic tips
+only (DS-7); multi-factor authentication (TOTP/WebAuthn) is deferred (SI-1); audit entries are
+not cryptographically signed in this phase (CL-9); HI stores imaging links and
+metadata and does not store DICOM files (CL-10); CSL macro coverage is partial
+(RS-7); GPU preview acceleration is deferred (DS-15).
 
 36.3 WHEN a limitation prevents a declared professional workflow from being
 fully implemented, THE HI application SHALL present a clear in-application
 explanation of the limitation with guidance on the available workaround or
 the sprint in which full support is planned.
+
+36.4 Documented `[LIMITATION]` entries in `FEATURE_INVENTORY.md` are the only
+accepted exceptions to REQ 2.2 and REQ 22.1. No other capability may be reduced
+for convenience, size, or schedule reasons.
 
 ---
 
@@ -1906,40 +1983,39 @@ efficient, and seamless regardless of which environment I am in.
 
 #### Acceptance Criteria
 
-37.1 THE HI application SHALL implement a unified notification bus (IC-1) that
-delivers notifications from all environments to a single persistent notification
-inbox, with toast notifications shown over any active environment.
+37.1 (Consolidated into Requirement 4.8 and inventory IC-1.) The unified
+notification bus, inbox, and toasts are defined once in Requirement 4.8 and
+IC-1. This criterion adds no separate requirement.
 
-37.2 THE HI application SHALL implement a consistent undo/redo framework (IC-2)
-using the command pattern across all environments. Every open document has its
-own independent undo stack. The undo history panel (Edit → History) is
-accessible in every environment and shows the per-document command history.
-Switching environment or switching to another open document does not merge,
-clear, or contaminate the undo stack of any other document.
+37.2 (Consolidated into Requirement 12.6 and inventory IC-2.) The per-document
+undo/redo framework, command pattern, and Edit → History panel are defined once
+in Requirement 12.6. This criterion adds no separate requirement.
 
-37.3 THE HI application SHALL implement cross-environment drag and drop (IC-3)
-where a file dragged from any environment's file panel to the navigation rail
-triggers a WorkspaceStore transfer and opens the file in the target
-environment.
+37.3 (Consolidated into Requirement 10.7 and inventory IC-3.) Cross-environment
+drag and drop is defined once in Requirement 10.7 and IC-3. This criterion adds
+no separate requirement.
 
-37.4 THE HI application SHALL implement a unified project metadata schema
-(IC-4) where a named project spans environments, linking related files from
-different environments under one project identifier navigable from the Home
-overview.
+37.4 (Consolidated into Requirement 1.5, Requirement 20.5, and inventory
+IC-4.) The unified project metadata schema is defined once in IC-4 and surfaced
+in Requirements 1.5 and 20.5. This criterion adds no separate requirement.
 
-37.5 THE HI application SHALL use the same Monaco editor component in every
-environment that presents a text or code editing surface, ensuring consistent
-keyboard shortcuts, find/replace behavior, and editing conventions regardless
-of environment.
+37.5 THE HI application SHALL use the same HI-owned text and code editor
+component in every environment that presents a text or code editing surface
+(Code, Research Markdown writing, plain-text and configuration editing),
+ensuring consistent keyboard shortcuts, find/replace behaviour, and editing
+conventions. Purpose-built document, spreadsheet, presentation, CAD, and
+clinical note editors are HI-owned surfaces conforming to the shared shortcut
+and undo conventions; Monaco or any reference-project editor is prohibited.
 
-37.6 THE HI application SHALL use the same PDF viewer component in every
-environment that opens PDF files, ensuring consistent navigation, search, and
-annotation behavior regardless of which environment the PDF was opened from.
+37.6 THE HI application SHALL use the same HI-owned PDF viewer component in
+every environment that opens PDF files, ensuring consistent navigation,
+search, and annotation behaviour regardless of which environment the PDF was
+opened from. Reference-project PDF libraries are prohibited.
 
-37.7 THE HI application SHALL use the same chart rendering engine in every
-environment that presents data charts (Office spreadsheets, Research data
-analysis, Clinical trend charts, Architecture Drawing quantity dashboards),
-ensuring consistent visual appearance and export behavior.
+37.7 THE HI application SHALL use the same HI-owned chart rendering engine in
+every environment that presents data charts (Office spreadsheets, Research
+data analysis, Clinical trend charts, Architecture Drawing quantity
+dashboards), ensuring consistent visual appearance and export behaviour.
 
 37.8 THE HI application SHALL apply the same session identity and role checks
 to every command in every environment — there is no environment that bypasses
@@ -1961,10 +2037,9 @@ we are distributing and what obligations apply.
 dependency included in the shipped application, with: package name, version,
 license, source URL, and HI usage context.
 
-38.2 THE HI application SHALL NOT use the `xlsx` library version 0.18 without
-confirming the applicable license version (Apache-2.0 is used in that version;
-verify before distribution as the project has changed licenses in later
-versions).
+38.2 THE HI application SHALL pin and review the `xlsx` library version before
+distribution. The selected version MUST have a confirmed Apache-2.0 license,
+a published security review, and an entry in `THIRD_PARTY_NOTICES.md`.
 
 38.3 THE HI application SHALL confirm that the `mammoth` library (BSD-2-Clause)
 is used only for DOCX-to-text extraction and that the `docx` library (MIT) is
@@ -1972,8 +2047,9 @@ used only for DOCX serialisation — neither is used for any application logic
 beyond its declared format I/O purpose.
 
 38.4 THE HI application SHALL confirm that TextMate grammar files used with
-Monaco for syntax highlighting are individually licensed under MIT or Apache-2.0
-and are listed in `THIRD_PARTY_NOTICES.md`.
+the HI-owned editor for syntax highlighting are individually licensed under
+MIT or Apache-2.0, are not sourced from a reference repository, and are listed
+in `THIRD_PARTY_NOTICES.md`.
 
 38.5 THE HI application SHALL NOT include the `xlsx` library's Pro/commercial
 features — only the Apache-2.0 open-source build is used.
@@ -1981,4 +2057,42 @@ features — only the Apache-2.0 open-source build is used.
 38.6 THE HI application SHALL document that `three.js` (MIT) is used for the
 3D viewer scene graph and WebGL management, and that HI owns all rendering
 logic, scene management, and viewer UI code built on top of it.
+
+38.7 THE HI application SHALL audit every proposed dependency against the 35
+reference repositories before adoption. A dependency whose source, package,
+or maintained lineage belongs to a reference repository is prohibited, even if
+its license is permissive. The audit result is recorded in
+`docs/ORIGINALITY_DEPENDENCY_AUDIT.md`.
+
+38.8 THE HI build SHALL fail when a declared dependency is absent from
+`THIRD_PARTY_NOTICES.md`, when a prohibited reference-project dependency is
+detected, or when a dependency uses a license not approved for the planned
+distribution model.
+
+---
+
+### Requirement 39: Document Consolidation and Precedence
+
+**User Story:** As a developer, I want one authoritative statement for each
+overlapping requirement so two documents cannot diverge.
+
+#### Acceptance Criteria
+
+39.1 WHERE two criteria state the same behaviour, the consolidation map in
+`docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md` SHALL identify the single normative
+criterion. The named primary criterion governs. Cross-reference criteria are
+not independent requirements and MUST NOT be restated differently.
+
+39.2 THE capability ID ranges in Requirement 25.1 SHALL match the current
+inventory: OF-1..35, CD-1..15, DS-1..19, AR-1..16, RS-1..12, CL-1..14,
+SI-1..12, IC-1..5, GTR-01..25.
+
+39.3 `docs/PLATFORM_ARCHITECTURE_PLAN.md` is the authoritative system
+architecture for persistence, per-user isolation, encryption, backup,
+recovery, and cross-environment consistency. Every requirement that touches
+storage or security MUST conform to it.
+
+39.4 The implementation roadmap is `docs/SPRINT_ROADMAP.md`. It MUST be
+derived from `FEATURE_INVENTORY.md` capability IDs and MUST NOT authorize
+reuse of reference-project code, binaries, engines, or UI.
 

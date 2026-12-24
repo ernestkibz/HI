@@ -1,12 +1,15 @@
 # HI Third-Party Notices
 
-HI is built by combining open-source projects listed in `ecosystem.json`.
-HI's own code is in `app/`; the upstream projects stay in their submodules or
-are used through declared packages and separate processes. This file records
-the attribution and license obligations of the upstream work HI uses today or
-plans to reuse first. It is updated whenever a reused component is added.
+**Status:** Dependency notice register. **Owner:** HI lead engineering agent. **Scope:** Third-party general-purpose libraries and optional user tools; reference repositories are study material only and are not runtime dependencies (see `docs/ORIGINALITY_DEPENDENCY_AUDIT.md`).
 
-The full per-project decision table is in [`docs/STRATEGY.md`](docs/STRATEGY.md).
+This file records the attribution and license obligations of third-party
+libraries and components used by HI. It is updated whenever a dependency is
+added or removed. The current prototype still includes prohibited
+reference-project dependencies (`pdfjs-dist`, `monaco-editor`, `ifcopenshell`,
+`rhino3dm`, draw.io webapp, Synthea jar, Sculta output) that are scheduled for
+removal under Sprint S0; this register does not approve them.
+
+The governing policy is in [`docs/LICENSING_AND_REUSE_PLAN.md`](docs/LICENSING_AND_REUSE_PLAN.md) and [`docs/STRATEGY.md`](docs/STRATEGY.md).
 
 This register is not a complete installer notice bundle. Before distributing
 an app or service, audit the exact npm, Cargo, Python and bundled upstream

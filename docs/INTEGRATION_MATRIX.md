@@ -1,4 +1,6 @@
-# HI Capability and Compatibility Matrix
+# HI Capability and Compatibility Matrix (Historical Prototype Baseline)
+
+**Status:** Historical record of the prototype's use of reference repositories. **Owner:** HI lead engineering agent. **Compliance notice:** the integrations marked Integrated/Sidecar/Service below are not approved under the independent-engineering strategy. Prohibited library/engine dependencies (PDF.js, Monaco, draw.io, IfcOpenShell, rhino3dm, Synthea, Quarto, Sculta) must be removed or replaced in Sprint S0. Reference repositories are study material only. See `docs/INTEGRATION_ROADMAP.md`, `docs/ORIGINALITY_DEPENDENCY_AUDIT.md`, and `docs/PLATFORM_ARCHITECTURE_PLAN.md`.
 
 This matrix covers all 35 unique upstream repositories in the HI ecosystem
 (36 workspace entries; Nextcloud is shared by Office and Shared Infrastructure;

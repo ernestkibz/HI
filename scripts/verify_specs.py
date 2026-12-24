@@ -19,6 +19,9 @@ PREFIXES = ("OF", "CD", "DS", "AR", "RS", "CL", "SI", "IC", "GTR")
 ID_RE = re.compile(r"\b(OF|CD|DS|AR|RS|CL|SI|IC|GTR)-(\d{1,2})\b")
 SECTION_HEAD_RE = re.compile(r"^([A-Z]{2})-(\d{1,2}):")
 GTR_ROW_RE = re.compile(r"^\|\s*(GTR-\d{2})\s*\|", re.MULTILINE)
+RANGE_RE = re.compile(
+    r"\b(OF|CD|DS|AR|RS|CL|SI|IC|GTR)-(\d{1,2})\s+through\s+(OF|CD|DS|AR|RS|CL|SI|IC|GTR)-(\d{1,2})\b"
+)
 
 # Inventory section ranges that must all be present and checked for fields.
 EXPECTED = {
@@ -68,7 +71,7 @@ def main() -> int:
         errors.append("duplicate Requirement number")
     seen_criteria: dict[str, list[int]] = {}
     for i, line in enumerate(req.splitlines(), start=1):
-        m = re.match(r"^(\d+\.\d+)\s+(THE|WHEN|IF|WHERE|WHILE)\b", line)
+        m = re.match(r"^(\d+\.\d+)\s+", line)
         if m:
             seen_criteria.setdefault(m.group(1), []).append(i)
     duplicates = {k: v for k, v in seen_criteria.items() if len(v) > 1}
@@ -79,6 +82,7 @@ def main() -> int:
     inv_ids: set[str] = set()
     section_count = 0
     limitation_ids: set[str] = set()
+    withdrawn_ids: set[str] = set()
     chunks = re.split(r"(?m)^### ", inv)
     for chunk in chunks[1:]:
         head = chunk.splitlines()[0] if chunk.splitlines() else ""
@@ -102,6 +106,13 @@ def main() -> int:
             errors.append(f"{cid} missing acceptance test field")
         if "[LIMITATION]" in body:
             limitation_ids.add(cid)
+        is_withdrawn = "Withdrawn" in head
+        if is_withdrawn:
+            withdrawn_ids.add(cid)
+            if "[WITHDRAWN]" not in body:
+                errors.append(f"withdrawn tombstone {cid} missing [WITHDRAWN] backend tag")
+        elif "[WITHDRAWN]" in body:
+            errors.append(f"{cid} carries [WITHDRAWN] but its section is not a withdrawn tombstone")
 
     # Validate GTR registry separately (table rows, not ### sections).
     gtr_rows: dict[str, list[str]] = {}
@@ -191,9 +202,41 @@ def main() -> int:
     if len(re.findall(r"^3\.4\s+THE", req, re.MULTILINE)) > 1:
         errors.append("requirement 3.4 still duplicated")
 
-    # 8. GTR-12 maps to DS-19.
-    if "| GTR-12 | Shared design asset reference | DS-19 |" not in inv:
-        errors.append("GTR-12 does not map to DS-19")
+    # 8. GTR-12 maps to DS-19 (parsed from the registry row, not string-matched).
+    gtr12 = gtr_rows.get("GTR-12")
+    if gtr12 is None:
+        errors.append("GTR-12 registry row missing; cannot verify DS-19 mapping")
+    else:
+        source_ids = {
+            normalize_id(m.group(1), m.group(2)) for m in ID_RE.finditer(gtr12[2])
+        }
+        if "DS-19" not in source_ids:
+            errors.append("GTR-12 source column does not map to DS-19")
+
+    # 9. Bidirectional coverage: explicit requirement references plus
+    # "X-1 through Y" range clauses must jointly cover every non-withdrawn
+    # inventory capability and every GTR registry row. This limits (but does
+    # not eliminate) the wrong-but-existing-ID blind spot recorded in
+    # docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md.
+    covered: set[str] = set(req_ids)
+    range_count = 0
+    for m in RANGE_RE.finditer(req):
+        start_prefix, start_s, end_prefix, end_s = m.group(1), int(m.group(2)), m.group(3), int(m.group(4))
+        range_count += 1
+        if start_prefix != end_prefix:
+            errors.append(f"requirement range {m.group(0)} mixes prefixes {start_prefix} and {end_prefix}")
+            continue
+        if end_s < start_s:
+            errors.append(f"requirement range {m.group(0)} is inverted")
+            continue
+        for n in range(start_s, end_s + 1):
+            covered.add(normalize_id(start_prefix, str(n)))
+    uncovered = sorted((inv_ids - withdrawn_ids) - covered)
+    for cid in uncovered:
+        errors.append(f"inventory capability {cid} is not covered by any requirement reference or range")
+    uncovered_gtr = sorted(gtr_ids - covered)
+    for cid in uncovered_gtr:
+        errors.append(f"GTR registry row {cid} is not covered by any requirement reference or range")
 
     print(f"Inventory IDs found: {len(all_inventory_ids)} ({len(inv_ids)} capability sections + {len(gtr_ids)} GTR rows)")
     print(f"Capability sections checked: {section_count}")
@@ -202,6 +245,10 @@ def main() -> int:
     print(f"Limitations register capability refs: {len(register_ids)}")
     print(f"Requirements criterion lines: {len(seen_criteria)}")
     print(f"Requirement ID references checked: {len(req_ids)}")
+    print(f"Requirement range clauses checked: {range_count}")
+    print(f"Requirement coverage check: {len(covered)} distinct capability/GTR IDs covered")
+    print(f"Inventory capability sections covered: {len(inv_ids) - len(withdrawn_ids)} non-withdrawn of {len(inv_ids)}")
+    print(f"Withdrawn tombstones checked: {len(withdrawn_ids)} ({', '.join(sorted(withdrawn_ids))})")
     if warnings:
         print("WARNINGS:")
         for w in warnings:

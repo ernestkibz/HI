@@ -355,7 +355,7 @@ and clinical note authoring with structured templates; medication list
 management with interaction visibility; allergy and adverse reaction recording;
 observation entry and trend visualization; order creation and status tracking;
 laboratory result entry, abnormal flag display, and reference range comparison;
-diagnostic imaging study link and DICOM viewer handoff; clinical document
+diagnostic imaging study link with opening of stored studies in the HI DICOM viewer; clinical document
 templates and digital signature workflow for training; and discharge summary
 and referral letter generation using synthetic data.
 
@@ -672,6 +672,19 @@ folder structure, starter files, and default settings.
 100 MB, streaming content rather than loading it fully into memory, and
 displaying file size, estimated load time, and a progress indicator before
 and during the operation.
+
+7.11 THE HI application SHALL persist every authoritative mutation through the
+durable write-ahead intent journal, staging, and outbox reconciliation defined
+in `docs/PLATFORM_ARCHITECTURE_PLAN.md`, such that a crash or unexpected exit
+between file persistence and metadata, history, or index updates cannot leave
+untracked or unrecoverable data: every mutation is recorded as a fsynced
+intent before any authoritative change is applied, file writes use an atomic
+same-volume staged replacement whose rename and directory-entry durability is
+not assumed, domain SQLite mutations commit
+together with their correlated outbox row in one transaction, and startup
+recovery rolls each recorded intent forward or aborts it before any write is
+served, with unreferenced managed files quarantined and reported rather than
+silently retained or deleted.
 
 ---
 
@@ -1615,8 +1628,9 @@ I can produce publication-quality documents without opening LibreOffice.
 #### Acceptance Criteria
 
 26.1 THE HI application SHALL implement all document capabilities from
-inventory items OF-1 through OF-9, with each item passing its stated
-acceptance test.
+inventory items OF-1 through OF-10, with each item passing its stated
+acceptance test. OF-35 is withdrawn and defines no product feature,
+interface, or roadmap work.
 
 26.2 THE HI application SHALL implement mail merge (OF-6) allowing a user
 to generate merged output from a CSV data source without requiring LibreOffice
@@ -1633,6 +1647,11 @@ and allowing users to save any document as a custom template.
 26.5 THE HI application SHALL implement comments and tracked changes (OF-5)
 with a full accept/reject workflow, displaying author identity and timestamp
 for each change, and exporting changes in DOCX compatible format.
+
+26.6 THE HI application SHALL implement spelling, grammar, and autocorrect
+support (OF-10) including spell-check with user-installable or built-in
+dictionaries, autocorrect entries with user editing, and rule-based grammar
+checking, as an original HI implementation with no external engine.
 
 ---
 
@@ -1653,7 +1672,7 @@ OF-11 as an original HI formula engine, covering at minimum 150 functions
 across arithmetic, text, date/time, logical, lookup, statistical, financial,
 and math categories.
 
-27.3 THE HI application SHALL implement pivot tables (OF-15) supporting
+27.3 THE HI application SHALL implement pivot tables (OF-16) supporting
 grouping by any column, multiple aggregation functions, and row/column field
 pivoting in a single drag-and-drop interface.
 
@@ -1675,12 +1694,12 @@ the Office environment.
 28.1 THE HI application SHALL implement all presentation capabilities from
 OF-18 through OF-21, with animations and presenter view fully functional.
 
-28.2 THE HI application SHALL implement PDF annotation (OF-21) supporting
+28.2 THE HI application SHALL implement PDF annotation (OF-23) supporting
 at minimum highlight, underline, sticky note, freehand ink, and shape
 annotations, all stored in an HI-owned annotation layer and flattenable
 to a PDF binary.
 
-28.3 THE HI application SHALL implement PDF form filling (OF-22) for AcroForm
+28.3 THE HI application SHALL implement PDF form filling (OF-24) for AcroForm
 documents with text fields, checkboxes, radio buttons, and dropdowns.
 
 28.4 THE HI application SHALL implement the diagram editor (OF-25, OF-26)
@@ -1705,7 +1724,9 @@ operations — not just an editor with a terminal.
 #### Acceptance Criteria
 
 29.1 THE HI application SHALL implement all Code capabilities from inventory
-items CD-1 through CD-12, with each item passing its stated acceptance test.
+items CD-1 through CD-14, with each item passing its stated acceptance test.
+CD-15 is withdrawn and defines no product feature, interface, or roadmap
+work.
 
 29.2 THE HI application SHALL implement the LSP client (CD-3) supporting at
 minimum TypeScript/JavaScript, Python, C#, and Rust language servers, with
@@ -1725,6 +1746,17 @@ linked to source lines, and NuGet package browser.
 29.6 THE HI application SHALL implement the REST HTTP client (CD-12) with
 a saved request collection persisted in the WorkspaceStore and shareable
 across projects.
+
+29.7 THE HI application SHALL implement read-only notebook display (CD-13)
+rendering notebook documents with their cell structure, Markdown cells, code
+cells as formatted listings, and outputs, without executing any notebook
+kernel.
+
+29.8 THE HI application SHALL implement the optional Gitea connector (CD-14)
+as an external service connector for repository, issue, and review exchange
+through the documented REST API only, with any third-party service UI opened
+in the system browser and labelled external, and no embedded editor or
+service processing engine delivering an HI Code capability.
 
 ---
 

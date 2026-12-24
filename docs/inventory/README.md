@@ -48,15 +48,17 @@ Totals: 36 workspace entries, 35 unique repositories (Nextcloud counted once).
 - **No reuse:** no reference-repository source, binary, library, or engine is
   copied, linked, bundled, embedded, or required.
 - **HI interface:** all screens are Folio/HI-owned. Upstream names appear only
-  in reference notes, optional external-tool menus, and legal notices.
+  in reference notes and legal notices; HI provides no launch action or menu
+  entry for any reference application.
 - **Capability parity first:** deliver the user-visible operation with HI-owned
   implementation and workflow improvements.
 - **Format registry:** every format in this inventory has a reader, writer, or
   explicit unsupported state in HI.
 - **Test against the inventory:** each capability is verified through its
   inventory acceptance test before it is marked complete.
-- **No sidecar delivery:** optional external applications are user conveniences
-  only.
+- **No sidecar delivery:** optional external applications are reference study
+  only; HI provides no launch action or handoff for them, and no sidecar or
+  service ever implements a professional capability.
 - **No AI:** no AI capability in any environment or reference-derived workflow.
 
 ## Next work

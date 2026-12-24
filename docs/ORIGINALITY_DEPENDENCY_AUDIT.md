@@ -35,34 +35,36 @@ Shared Infrastructure: Keycloak, Syncthing, Node-RED, Restic.
 | `rhino3dm` | rhino3dm | AR-9 3DM codec | **Prohibited; removed** | HI-owned openNURBS-compatible 3DM reader/writer |
 | draw.io webapp / embed protocol | draw.io | Glossary DiagramAdapter; Office diagrams | **Prohibited; removed** | HI diagram engine (OF-25/OF-26); `.drawio` import only |
 | Synthea jar / modules | Synthea | CL-1 generation | **Prohibited; removed from specs** | HI clinical population simulation engine (CL-1) |
-| Sculta CLI as capability engine | Sculta | DS-18 generation | **Prohibited as capability; demoted** | HI solid modeller (DS-15); external launch only |
+| Sculta CLI as capability engine | Sculta | DS-18 generation | **Prohibited; DS-18 withdrawn — no external launch** | HI solid modeller (DS-15); no Sculta launch action, bundling, or invocation |
 | Quarto CLI renderer | Quarto | RS-8 publishing | **Prohibited as dependency** | HI document renderer (RS-8); no Quarto runtime |
 
-## Allowed general-purpose libraries (not from the 35 references)
+## General-purpose library candidates (not from the 35 references)
 
-| Library (license) | Use | Audit result |
+These packages are provenance-checked against the 35 reference repositories only. None is approved yet: each remains pending pin, license, notice, and transitive dependency review under `THIRD_PARTY_NOTICES.md` Section 1 and Section 3 before it may enter a release build. Entries marked "prototype-recorded" are present in the checked-in prototype manifests and are recorded as legacy non-compliant-baseline dependencies in `THIRD_PARTY_NOTICES.md` Section 2; prototype presence is not approval of a target dependency.
+
+| Library (license) | Planned contained use | Audit result |
 | --- | --- | --- |
-| docx (MIT) | DOCX serialisation | Allowed; preserve notice |
-| jszip (MIT) | ODT packaging | Allowed |
-| xlsx (Apache-2.0) | Spreadsheet serialisation | Allowed after version/CVE pin review; license confirmation required |
-| mammoth (BSD-2-Clause) | DOCX text extraction | Allowed |
-| pptxgenjs (MIT) | PPTX serialisation | Allowed |
-| pdf-lib (MIT) | PDF write/flatten/AcroForm | Allowed; not a reference project |
-| ical.js (MIT) | iCalendar parsing | Allowed |
-| nspell (MIT) | Spelling | Allowed |
-| elkjs (MIT) | Diagram auto-layout | Allowed |
-| mermaid.js (MIT) | Text-to-diagram parse only | Allowed; parsing as data, HI renders |
-| KaTeX (MIT) | Math typesetting | Allowed |
-| marked (MIT) | Markdown rendering | Allowed |
-| opentype.js (MIT) | Font metrics | Allowed |
-| gifenc (MIT) | GIF encoding | Allowed |
-| image-rs (MIT) | Raster encode/decode | Allowed |
-| ring (BSD/ISC-style) | AES-GCM primitives | Allowed |
-| three.js (MIT) | 3D scene graph/WebGL | Allowed; scene and viewer logic HI-owned |
-| Argon2id Rust crate | Password hashing and password-based key derivation (DEK wrapping) | Selected; exact crate version and parameter set blocked by D-2; bcrypt not used |
-| SQLite | Storage | Allowed; public-domain-style |
-| CSL style files | User-installable data | Allowed data |
-| TextMate grammars | Syntax definitions | Allowed data only after per-grammar license check |
+| docx (MIT) | DOCX serialisation | Prototype-recorded; target adoption pending pin and notice review |
+| jszip (MIT) | ODT packaging | Prototype-recorded; target adoption pending pin and notice review |
+| xlsx (Apache-2.0) | Spreadsheet serialisation | Candidate; blocked by decision D-5 (exact version, CVE status, license confirmation) |
+| mammoth (BSD-2-Clause) | DOCX text extraction | Prototype-recorded; target adoption pending pin and notice review |
+| pptxgenjs (MIT) | PPTX serialisation | Prototype-recorded; target adoption pending pin and notice review |
+| pdf-lib (MIT) | PDF write/flatten/AcroForm | Prototype-recorded; target adoption pending pin and notice review |
+| ical.js (MIT) | iCalendar parsing | Candidate; pending pin, license, notice, and transitive review |
+| nspell (MIT) | Spelling | Candidate; pending pin, license, notice, and transitive review |
+| elkjs (MIT) | Diagram auto-layout | Candidate; pending pin, license, notice, and transitive review |
+| mermaid.js (MIT) | Text-to-diagram parse only | Candidate; pending pin, license, notice, and transitive review |
+| KaTeX (MIT) | Math typesetting | Candidate; pending pin, license, notice, and transitive review |
+| marked (MIT) | Markdown rendering | Candidate; pending pin, license, notice, and transitive review |
+| opentype.js (MIT) | Font metrics | Candidate; pending pin, license, notice, and transitive review |
+| gifenc (MIT) | GIF encoding | Candidate; pending pin, license, notice, and transitive review |
+| image-rs (MIT) | Raster encode/decode | Candidate; pending pin, license, notice, and transitive review |
+| ring (BSD/ISC-style) | AES-GCM primitives | Candidate; pending pin, license, notice, and transitive review |
+| three.js (MIT) | 3D scene graph/WebGL | Candidate; pending pin, license, notice, and transitive review |
+| Argon2id Rust crate | Password hashing and password-based key derivation (DEK wrapping) | Mechanism selected (sole password-based KDF); crate version and parameter set blocked by decision D-2; bcrypt not used |
+| SQLite | Storage | Candidate; pending notice record |
+| CSL style files | User-installable data | Data; per-item license review required |
+| TextMate grammars | Syntax definitions | Data; per-grammar license check required |
 
 ## Optional user tools and toolchains (not bundled, not capability delivery)
 
@@ -92,4 +94,4 @@ The checked-in prototype still depends on `pdfjs-dist`, `monaco-editor`, `ifcope
 
 ## Verification
 
-`python scripts/verify_specs.py` was run on 2026-12-25 after the corrections. Result: ALL STRUCTURAL CHECKS PASSED (153 IDs, 128 capability sections, 25 GTR rows, 57 limitation capabilities represented, 93 requirement ID references). Prohibited dependency statements were removed from target capability definitions; remaining occurrences of reference-project names are prohibition statements, limitations, external-service labels, or historical prototype records. The prototype manifests and lockfiles (`app/package.json`, `app/package-lock.json`, `app/src-tauri/Cargo.toml`, `app/src-tauri/Cargo.lock`, `app/engines/*.py`) were inspected and their actual non-compliant dependencies are recorded in `THIRD_PARTY_NOTICES.md` Section 2. Prototype removal and the release dependency gate remain Sprint S0/S20 work.
+`python scripts/verify_specs.py` was re-run from the repository root after the corrective documentation pass. Result: ALL STRUCTURAL CHECKS PASSED (153 IDs: 128 capability sections + 25 GTR rows; 57 limitation capabilities represented in the register; 96 distinct requirement ID references plus 24 range clauses covering all 122 non-withdrawn capability sections and all 25 GTR rows; 6 withdrawn tombstones verified with `[WITHDRAWN]` tags; GTR-12 parsed and mapped to DS-19). Prohibited dependency statements were removed from target capability definitions; remaining occurrences of reference-project names are prohibition statements, limitations, external-service labels, or historical prototype records. General-purpose library candidates are recorded as pending pin/license/notice/transitive review, never as approved; the prototype manifests and lockfiles (`app/package.json`, `app/package-lock.json`, `app/src-tauri/Cargo.toml`, `app/src-tauri/Cargo.lock`, `app/engines/*.py`) were inspected and their actual non-compliant dependencies are recorded in `THIRD_PARTY_NOTICES.md` Section 2. Prototype removal and the release dependency gate remain Sprint S0/S20 work.

@@ -55,7 +55,7 @@ The current audit is in `docs/ORIGINALITY_DEPENDENCY_AUDIT.md`. The build fails 
 
 User-installed general-purpose development toolchains (`dotnet`, `git`, language servers, debug adapters, test frameworks) and optional media codecs (`ffmpeg`) may be invoked through `EngineAdapter` for the user's own projects. HI must work without them for its own editing and file workflows. They are never bundled and never provide an HI professional capability.
 
-Optional external applications (LibreOffice, GIMP, Krita, Inkscape, Scribus, LibreCAD, FreeCAD, Zotero, JabRef, IntelliJ, Sculta) may be offered as clearly labelled "Open in ..." conveniences only.
+Optional external applications (LibreOffice, GIMP, Krita, Inkscape, Scribus, LibreCAD, FreeCAD, Zotero, JabRef, IntelliJ, Sculta) are reference study only. HI provides no launch action, menu entry, or "Open in [App]" convenience for them; the withdrawn inventory tombstones (OF-35, CD-15, DS-17, DS-18, AR-13, RS-12) define no product interface and no roadmap work.
 
 ## Capability standards
 

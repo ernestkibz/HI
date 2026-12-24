@@ -90,7 +90,8 @@ capability; they are removed as dependencies during S0):
 
 - Python `ifcopenshell` and `rhino3dm` — prohibited; remove.
 - Synthea jar — prohibited for CL-1; replace with the HI generator.
-- Sculta CLI — external convenience only; HI solid modeller is DS-15.
+- Sculta CLI — prohibited; removed with the prototype in Sprint S0. DS-18 is
+  withdrawn with no external launch; the HI solid modeller is DS-15.
 
 Engine readiness is visible in the top bar (**Engines**) at any time.
 

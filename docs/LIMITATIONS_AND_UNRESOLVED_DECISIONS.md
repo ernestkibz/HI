@@ -64,6 +64,8 @@ These are the only accepted exceptions to REQ 2.2 and REQ 22.1 (REQ 36.4).
 | Cross-environment | Undo stacks are not persisted across restarts | IC-2 |
 | Platform | PHI is blocked until the Uganda release gate passes | REQ 23, CL-12 |
 
+Reference-count note: the register cites 62 distinct capability IDs while the inventory carries 57 `[LIMITATION]`-tagged capabilities. The difference is intentional and consists of five scope references that are not `[LIMITATION]` exceptions: AR-5 (its geometry-authoring boundary is folded into the AR-5/AR-6 row alongside the AR-6 tag), RS-11 (anchoring engine cited for context beside the RS-5 tag), CL-12 (PHI-gate row anchored to REQ 23), CL-13 (interaction-rules dataset scope), and CL-14 (DICOM transfer-syntax scope, decision D-6). No untagged capability other than these five is cited as a limitation.
+
 ## Unresolved decisions
 
 | ID | Decision | Options | Owner | Blocks |

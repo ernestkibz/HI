@@ -54,7 +54,7 @@ Folio Office should cover document creation and editing, spreadsheets, presentat
 
 | Capability group | Target features | Existing project contribution | Priority |
 | --- | --- | --- | --- |
-| Asset workspace | Projects, linked assets, metadata, tags, versions, preview, import/export and safe handoff | HI asset library plus file handling | P0 |
+| Asset workspace | Projects, linked assets, metadata, tags, versions, preview, import/export and cross-environment transfer through the WorkspaceStore | HI asset library plus file handling; no external application handoff | P0 |
 | Raster and photo | Layers, masks, selections, transforms, color controls, filters, compositing and common raster formats | Reference study only: GIMP. HI-owned raster engine; no sidecar or handoff. | P1 |
 | Painting and animation | Brushes, stabilizers, palettes, layers, frames, onion skin, timeline and export | Reference study only: Krita. HI-owned paint engine; no sidecar or handoff. | P1/P2 |
 | Vector and typography | Paths, nodes, shapes, text, alignment, page/artboard management and SVG/PDF export | Reference study only: Inkscape; pinned submodule source needs correction before any further study use | P1 |
@@ -100,7 +100,7 @@ Clinical is a real professional EHR/laboratory product target with synthetic tra
 | Workflow and encounters | Scheduling/check-in, clinician assignment, configurable encounter templates, notes, review/sign/close, referrals and follow-up | OpenEMR/OpenMRS workflows; HI-native shell and policy layer | P0/P1 |
 | Orders and medication | Human-authorized orders, medication reconciliation, prescription/dispense records, contraindication visibility and change history | OpenEMR/OpenMRS; local workflow and safety rules | P1, subject to scope and validation |
 | Laboratory | Order collection, specimen identifiers, accession, processing, result entry/verification, reference ranges, abnormal flags, result release and audit | OpenELIS Global; FHIR/HL7 integration boundary | P1 |
-| Imaging | Study/order link, DICOM metadata, retrieval, viewer handoff, report linkage and access audit | Orthanc; DICOM standards | P1/P2 |
+| Imaging | Study/order link, DICOM metadata, retrieval, opening studies in the HI DICOM viewer, report linkage and access audit | Orthanc external link only; DICOM standards | P1/P2 |
 | Human decision support | Versioned deterministic rules, evidence/source, input provenance, explanation, clinician acknowledgement/override, validation dataset and safe disable path | HI-owned rules engine; upstream sources inform workflows but do not supply validated HI rules | P2 and regulatory gate |
 | Training | Explicit synthetic tenant/profile, HI-generated synthetic records, resettable exercises and synthetic-only indicators | Reference study only: Synthea; HI simulation engine CL-1 generates synthetic records | P0 for training; strictly separated from PHI |
 | Data exchange | Patient and facility identity, encounters, observations, medication, orders/results, referral and imaging exchange using approved local profiles | OpenMRS/OpenELIS/Orthanc APIs; Uganda HIE guidance and standards | P1 |

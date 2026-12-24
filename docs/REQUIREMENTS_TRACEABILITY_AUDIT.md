@@ -7,8 +7,9 @@
 
 ## Method
 
-`python scripts/verify_specs.py` was executed from the repository root on
-2026-12-25. The script checks:
+`python scripts/verify_specs.py` was executed from the repository root,
+re-run after the corrective documentation pass on this branch. The script
+checks:
 
 1. Requirement numbers and criterion numbers are unique.
 2. Inventory IDs are unique and cover the declared ranges:
@@ -19,14 +20,20 @@
    exists in `FEATURE_INVENTORY.md`.
 4. Every one of the 128 inventory capability sections is parsed and checked
    for a Backend / Processing field and an Acceptance Test field. The 25 GTR
-   table rows are validated separately as a registry with all required fields.
-5. Every inventory capability carrying `[LIMITATION]` appears in
+   table rows are validated separately as a registry with all required fields,
+   and GTR-12's source column is parsed to confirm its DS-19 mapping rather
+   than string-matching the whole row.
+5. Coverage is checked in both directions: requirement references plus
+   prefix-consistent `X-1 through Y` range clauses (mixed-prefix and inverted
+   ranges are rejected) must jointly cover every non-withdrawn inventory
+   capability and every GTR registry row, and each withdrawn tombstone section
+   must carry the `[WITHDRAWN]` backend tag.
+6. Every inventory capability carrying `[LIMITATION]` appears in
    `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`.
-6. No `[LIB]` or `[ENGINE]` tag in the inventory names a prohibited
+7. No `[LIB]` or `[ENGINE]` tag in the inventory names a prohibited
    reference-project library or engine, and removed embedded-editor phrases
    are absent.
-7. The duplicate Requirement 3.4 is resolved.
-8. GTR-12 maps to DS-19.
+8. The duplicate Requirement 3.4 is resolved.
 
 ## Verification result
 
@@ -44,19 +51,31 @@ Capability sections checked: 128
 GTR registry rows checked: 25
 Inventory capabilities with [LIMITATION]: 57
 Limitations register capability refs: 62
-Requirements criterion lines: 265
-Requirement ID references checked: 93
+Requirements criterion lines: 277
+Requirement ID references checked: 96
+Requirement range clauses checked: 24
+Requirement coverage check: 153 distinct capability/GTR IDs covered
+Inventory capability sections covered: 122 non-withdrawn of 128
+Withdrawn tombstones checked: 6 (AR-13, CD-15, DS-17, DS-18, OF-35, RS-12)
 ALL STRUCTURAL CHECKS PASSED
 ```
 
 Exit code: 0.
 
 The previous `\d{2}` ID regex missed one-digit identifiers and reported only
-48 distinct requirement references. The corrected `\d{1,2}` regex now checks
-93 distinct requirement ID references. All 128 capability sections are
-checked for backend and acceptance fields; the GTR registry is checked
-separately as 25 table rows; and all 57 inventory capabilities with a
-`[LIMITATION]` tag are represented in the limitations register.
+48 distinct requirement references. The corrected `\d{1,2}` regex now checks 96 distinct requirement ID
+references and 24 `X-1 through Y` range clauses. All 128 capability sections
+are checked for backend and acceptance fields; the GTR registry is checked
+separately as 25 table rows with a parsed GTR-12 → DS-19 mapping; all 57
+inventory capabilities with a `[LIMITATION]` tag are represented in the
+limitations register; and the new bidirectional coverage check confirms that
+every non-withdrawn capability (122 of 128 sections) and all 25 GTR rows are
+covered by explicit requirement references or range clauses, with all six
+withdrawn tombstones (AR-13, CD-15, DS-17, DS-18, OF-35, RS-12) carrying the
+`[WITHDRAWN]` backend tag. The criterion detector now matches any `N.N ` line,
+not only lines starting with THE/WHEN/IF/WHERE/WHILE, so consolidated and
+explanatory criteria (37.1–37.4, 36.4, and similar) are counted and checked
+for duplicate IDs.
 
 The script is a structural text check. It does not run application code and
 does not prove product correctness. Actual prototype dependencies were
@@ -72,23 +91,32 @@ and corrected in `requirements.md`:
 
 | Requirement | Old reference | Corrected reference |
 | --- | --- | --- |
+| 7.11 | (absent) | New criterion: durable write-ahead intent/outbox no-untracked-data invariant |
 | 25.1 | OF-1..29, CD-1..12, DS-1..16, AR-1..12, RS-1..11, CL-1..11 | OF-1..35, CD-1..15, DS-1..19, AR-1..16, RS-1..12, CL-1..14, SI-1..12, IC-1..5, GTR-01..25 |
+| 26.1 | OF-1 through OF-9 | OF-1 through OF-10; OF-35 is a withdrawn tombstone |
+| 26.6 | (absent) | New criterion: spelling, grammar, and autocorrect (OF-10) |
 | 27.1 | OF-10..15, OF-25..26 | OF-11..17, OF-27..29 |
+| 27.3 | OF-15 | OF-16 (pivot tables; OF-15 is charts) |
 | 27.4 | OF-25, OF-26 | OF-27, OF-28, OF-29 |
 | 28.1 | OF-16..19 | OF-18..21 |
+| 28.2 | OF-21 | OF-23 (PDF annotation; OF-21 is presenter view) |
+| 28.3 | OF-22 | OF-24 (PDF form filling; OF-22 is PDF viewing) |
 | 28.5 | OF-27 | OF-30, OF-31 |
+| 29.1 | CD-1 through CD-12 | CD-1 through CD-14; CD-15 is a withdrawn tombstone |
 | 29.2 | CD-2 | CD-3 |
 | 29.3 | CD-7 | CD-8 |
 | 29.4 | CD-9 | CD-10 |
 | 29.5 | CD-10 | CD-11 |
 | 29.6 | CD-11 | CD-12 |
-| 30.1 | DS-1..16 | DS-1..16, DS-19 (DS-17/18 optional tools) |
+| 29.7 | (absent) | New criterion: read-only notebook display (CD-13) |
+| 29.8 | (absent) | New criterion: optional Gitea connector as an external service link only (CD-14) |
+| 30.1 | DS-1..16 | DS-1..16, DS-19; DS-17 and DS-18 are withdrawn tombstones, not optional-tool routes |
 | 30.7 | AR-10 | AR-11 |
 | 31.1 | AR-1..12 | AR-1..16 |
 | 31.4 | AR-6 | AR-7 |
 | 31.5 | AR-7 | AR-8 |
 | 31.6 | AR-10 | AR-11 |
-| 32.1 | RS-1..11 | RS-1..11 (RS-12 optional tool) |
+| 32.1 | RS-1..11 | RS-1..11; RS-12 is a withdrawn tombstone, not an optional-tool route |
 | 33.1 | CL-1..11 | CL-1..14 |
 | 34.1 | SI-1..10 | SI-1..12 |
 | 34.5 | SI-8 rule engine | SI-8 HI rule engine + visual flow editor |
@@ -126,7 +154,7 @@ Amended inventory items:
 | Glossary DiagramAdapter, OF-25/26 | draw.io embedded webapp | HI diagram engine; `.drawio` import only |
 | CL-1 | Synthea jar | HI clinical population simulation engine |
 | RS-8 | Quarto CLI | HI document renderer |
-| DS-15/DS-18 | Sculta CLI output | HI solid modeller; external launch only |
+| DS-15/DS-18 | Sculta CLI output | HI solid modeller (DS-15); DS-18 withdrawn — no external launch, invocation, or bundling |
 
 ## Service connector and handoff corrections
 
@@ -156,6 +184,14 @@ Amended inventory items:
 - Requirement 13–19 and 26–35 remain two views (surface requirements versus
   inventory-ID coverage). They are consolidated by the precedence map in
   `docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md`; the IDs now agree.
+- Recorded verifier blind spot: the script's existence checks cannot detect a
+  requirement citing a wrong-but-existing capability ID (the pre-pass defects
+  in 26.1, 27.3, 28.2, 28.3, and 29.1 were exactly this class and were fixed
+  by inspection), and it reads only `requirements.md`,
+  `FEATURE_INVENTORY.md`, and the limitations register, so contradictions
+  among the other governing documents remain a human review responsibility.
+  The new bidirectional coverage and withdrawn-tombstone checks narrow, but
+  do not eliminate, this blind spot.
 
 ## Acceptance
 

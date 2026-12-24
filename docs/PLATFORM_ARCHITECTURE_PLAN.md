@@ -28,15 +28,15 @@ Each engine is a separate Rust or TypeScript module with its own acceptance test
 
 | Engine | Capability IDs | Notes |
 | --- | --- | --- |
-| Document model and layout | OF-1..10, OF-35 | DOCX/ODT read and write through HI-owned adapters; general-purpose serialisation libraries only |
+| Document model and layout | OF-1..10 | DOCX/ODT read and write through HI-owned adapters; general-purpose serialisation libraries only; OF-35 is withdrawn and adds no engine work |
 | Spreadsheet and formula engine | OF-11..17 | 150+ function evaluator, charts, pivot tables, conditional formatting |
 | Presentation engine | OF-18..21 | Slides, masters, animations, presenter view |
 | HI PDF engine | OF-22..24, RS-4, RS-5, RS-11, GTR-01, GTR-24 | Parser, renderer, text layer, annotation, AcroForm, XFDF, flatten |
 | HI diagram engine | OF-25, OF-26 | Shape model, connector routing, layers, pages, `.hidiagram`, Mermaid/CSV/PlantUML parse adapters |
 | Relational data engine | OF-27..29 | Typed columns, formula language, views, forms, reports, query builder |
 | Calendar and tasks | OF-30, OF-31 | iCalendar, recurrence, tasks |
-| HI code editor, LSP and DAP clients | CD-1..12 | Editor component, diff/merge, project model, terminal, Git adapter, LSP, DAP, tasks, tests, .NET integration, HTTP client |
-| Raster, paint, vector and layout engines | DS-1..12 | Compositing, brush, filters, paths, booleans, page layout, PDF/X |
+| HI code editor, LSP and DAP clients | CD-1..13 | Editor component, diff/merge, project model, terminal, Git adapter, LSP, DAP, tasks, tests, .NET integration, HTTP client, read-only notebook renderer; CD-15 is withdrawn and adds no engine work |
+| Raster, paint, vector and layout engines | DS-1..12, DS-14 | Compositing, brush, filters, paths, booleans, page layout, PDF/X, colour palette extraction |
 | Interface design engine | DS-13 | Components, variants, tokens, prototypes |
 | HI solid modeller | DS-15 | Declarative language, CSG, subdivision, lighting, preview, mesh export |
 | Shared asset library | DS-19 | Asset metadata, linked references, versions |
@@ -129,15 +129,18 @@ file persistence and metadata updates cannot leave untracked data:
 
 1. Validate path, profile, role, and data classification in Rust.
 2. Prepare the new content or domain parameters in a per-operation staging area.
-   For file writes, write `staging/<op-id>.tmp` and fsync the file and directory.
+   For file writes, write `staging/<op-id>.tmp` through a write-through file
+   handle as described under "Durability semantics on Windows" below.
 3. Append a durable intent record to `journal/intents.jsonl` (operation ID, actor,
    profile, operation type, target object ID or path, expected version, data
    classification, content hash or SQL parameters, timestamp, state=`PREPARED`)
    and fsync the journal before changing any authoritative file or domain row.
 4. Apply the mutation:
-   - **File write/delete/import/transfer:** check expected version, atomically rename
-     the fsynced staging file to the target (or rename the old target out for a
-     delete), then fsync the target directory. Mark the intent `APPLIED` and fsync.
+   - **File write/delete/import/transfer:** check expected version, atomically replace
+     the target with the flushed staging file (or rename the old target out for a
+     delete) using an atomic same-volume replacement, then record completion in the
+     durable journal. Directory-entry durability is neither assumed nor required;
+     recovery is driven by the durable intent, content hash, and expected version.
    - **Domain SQLite mutation:** execute the row change and an `outbox` row carrying
      the operation ID inside one SQLite transaction; commit atomically. The intent
      and outbox are correlated by operation ID.
@@ -147,6 +150,52 @@ file persistence and metadata updates cannot leave untracked data:
    with the authoritative mutation they describe, never before it and never only
    in memory. Derived state (FTS, previews, thumbnails, history) can always be
    rebuilt from authoritative files and repositories.
+
+**Durability semantics on Windows.** This plan deliberately makes no claim of
+directory-entry or rename durability, because the supported Windows API surface
+does not provide it: `FlushFileBuffers` is documented for file handles opened
+with write access, flushing a whole volume requires elevation, `ReplaceFileW`'s
+`REPLACEFILE_WRITE_THROUGH` flag is documented as unsupported, and the
+write-through guarantee documented for `MoveFileExW` applies to a move performed
+as copy-and-delete rather than to a same-volume rename. HI therefore neither
+flushes directory handles nor invokes volume flushes and does not pass
+write-through flags whose guarantees are not documented for the operation being
+performed. What the protocol does rely on is fully supported semantics:
+
+1. **Durable-before-authoritative ordering.** The journal append and the staging
+   file are written through file handles opened with `FILE_FLAG_WRITE_THROUGH`
+   (or explicitly flushed with `FlushFileBuffers` on those file handles, which is
+   the documented use) before any authoritative file or domain row changes.
+   The `PREPARED` intent, its content hash, and the expected version are
+   therefore durable before the mutation is applied.
+2. **Atomic replacement without a durability claim.** The target is replaced
+   atomically on the same volume (`ReplaceFileW`, or `MoveFileExW` with
+   `MOVEFILE_REPLACE_EXISTING`, never copy-then-delete). Whether the rename
+   itself survives an abrupt crash is not assumed; the recovery rules below
+   make the outcome irrelevant to correctness.
+3. **Recovery does not depend on rename durability.** On startup the reconciler
+   re-reads the durable journal and the managed tree itself: a `PREPARED`
+   intent whose target hash equals the new content hash is rolled forward (the
+   rename persisted); a `PREPARED` intent whose target is still at the expected
+   old version is rolled back and its staging discarded (the rename did not
+   persist); a managed file with no intent, version record, or snapshot
+   reference is quarantined and reported. Because the scan covers files,
+   `staging\`, the journal, and the outbox, a directory entry that gained or
+   lost persistence — including a rename that did not survive — is always
+   reconciled or quarantined, never silently untracked.
+4. **Domain atomicity.** Domain SQLite repositories run in WAL mode with
+   `PRAGMA synchronous = FULL`, so the domain mutation and its correlated
+   outbox row commit atomically. SQLite's own documented guarantees are the
+   only ones claimed for this path.
+5. **Release gate.** Sprint S2 verifies the REQ 7.11 invariant with
+   crash-injection tests that abruptly terminate the process (and, where
+   feasible, hard power-off class tests) between staging flush, journal append,
+   replacement, intent update, and outbox commit; every run must end in a
+   rolled-forward, rolled-back, or quarantined state with no untracked data.
+   Any implementation that relies on an undocumented flush behaviour is a
+   release blocker. Other platforms map steps 1–2 to their native
+   fsync-of-file-and-directory equivalents, where directory fsync is a real
+   primitive.
 
 **Crash recovery.** On startup, after a crash, before serving any write, the
 reconciler scans `journal/intents.jsonl`, `staging/`, and the outbox:
@@ -267,6 +316,7 @@ File history is content-addressed: chunks are encrypted and stored under `histor
 - No credential, key, synthetic patient identifier, or PHI appears in renderer persistent storage, logs, or diagnostics.
 - Backup and restore reproduce the selected data and metadata with integrity verification and a pre-restore safety snapshot.
 - Write-ahead intent recovery and outbox reconciliation repair derived state after a crash; a crash between file persistence and metadata updates cannot leave untracked data.
+- The Windows durability semantics specified above (write-through staging and journal file handles, atomic same-volume replacement with no assumed rename or directory-entry durability, scan-based reconciliation with quarantine, SQLite WAL with FULL synchronous mode) are verified by Sprint S2 abrupt-crash injection tests that terminate the process between staging flush, journal append, replacement, intent update, and outbox commit; reliance on any undocumented flush behaviour is a release blocker.
 - Password hashing and DEK wrapping use Argon2id with separate salts and domain separation; bcrypt is absent.
 - No third-party service editor is embedded; external service UI opens only in the system browser and is labelled external; no service conversion engine delivers an HI capability.
 - PHI cannot be created, imported, stored, or displayed while the gate is closed.

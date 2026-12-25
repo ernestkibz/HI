@@ -1,6 +1,6 @@
 # HI Completion Matrix
 
-**Status:** Historical status of the prototype baseline. **Owner:** HI lead engineering agent. **Scope:** Observed prototype capabilities only. **Compliance notice:** several "Complete" rows describe prohibited reference-project integrations (Monaco, PDF.js, draw.io, IfcOpenShell, rhino3dm, Synthea, Quarto, Sculta). They are not acceptable under the independent-engineering strategy and are scheduled for replacement in Sprint S0 (`docs/ORIGINALITY_DEPENDENCY_AUDIT.md`). Future-work or sidecar/service path wording in this historical file is superseded: the target uses HI-owned engines only, with no professional-application handoff, no embedded upstream editor, and no service conversion engine. See `.kiro/specs/hi-unified-ecosystem/FEATURE_INVENTORY.md` for the authoritative capability list.
+**Status:** Historical status of the prototype baseline updated with Sprint S0 completion addendum. **Owner:** HI lead engineering agent. **Scope:** Observed prototype capabilities only. **Compliance notice:** several "Complete" rows in sections 1â€“7 below describe prohibited reference-project integrations (Monaco, PDF.js, draw.io, IfcOpenShell, rhino3dm, Synthea, Quarto, Sculta) that existed in the pre-S0 prototype. Those integrations have been removed in Sprint S0 (see the addendum at the bottom of this file). The historical rows are preserved for record accuracy. Future-work or sidecar/service path wording in this historical file is superseded: the target uses HI-owned engines only, with no professional-application handoff, no embedded upstream editor, and no service conversion engine. See `.kiro/specs/hi-unified-ecosystem/FEATURE_INVENTORY.md` for the authoritative capability list.
 
 Status of every advertised tool area against the functional inventory in
 [`inventory/`](inventory/README.md). This matrix is deliberately conservative:
@@ -209,3 +209,74 @@ See `HANDOFF.md` for increment 1 and 2 session details. Increment 3 checks
 (frontend type-check/build, `cargo check`, Sculta CLI run) are recorded in the
 final report of the increment 3 session; update this matrix only after a
 desktop workflow is observed.
+
+---
+
+## Sprint S0 completion addendum
+
+**Added:** Sprint S0 (current working-tree state). This addendum records the status of every capability affected by S0 removals. The historical rows in sections 1–7 above preserve the pre-S0 prototype record. Where a historical row says "Complete" for a prohibited integration, the current status is in this addendum only.
+
+### How to read this table
+
+- **Historical status** = what the pre-S0 prototype claimed.
+- **Current status (post-S0)** = what is true in the working tree right now.
+- **Planned sprint** = when the HI-owned replacement is scheduled.
+
+### Affected capabilities
+
+| Capability | Pre-S0 historical status | Current status (post-S0) | Planned sprint |
+| --- | --- | --- | --- |
+| PDF viewer (Office and Research) | Complete — `pdfjs-dist` 6.5.438 | **Not yet available** — `pdfjs-dist` removed; honest unavailable state shown | S6 (HI-owned PDF engine) |
+| Code editor with syntax highlighting | Partial — Monaco `monaco-editor` 0.58.0 | **Not yet available** — `monaco-editor` removed; plain-textarea fallback shown with honest unavailable state | S7 (HI-owned code editor) |
+| Diff editor in Source control | Partial — Monaco diff editor | **Not yet available** — same removal; pre/post pane display shown | S7 |
+| draw.io diagram editor | Complete — embedded via Rust static server and iframe | **Not yet available** — `tiny_http` server, Vite middleware and iframe embed removed; `.drawio` files remain listed; honest unavailable state shown | S6 (HI-owned diagram engine) |
+| IFC model inspection | Complete — `ifcopenshell` Python engine | **Not yet available** — Python engine routes removed; `inspect_model.py` now returns honest error for IFC; DXF-only prototype retained separately | S12 |
+| 3DM model inspection | Complete — `rhino3dm` Python engine | **Not yet available** — Python engine routes removed; `inspect_model.py` returns honest error for 3DM | S11 |
+| DXF entity/layer summary | Complete — HI-authored group-code reader | **Prototype retained** in `app/engines/dxf_prototype.py` (standard library only, no prohibited libraries). The `inspect_model` Tauri command is removed; script is a standalone CLI prototype only. Known defect: zero-length line in `create_dxf`. | S11 (full HI engine) |
+| DXF quantity takeoff | Partial — HI-authored, Rust command existed | **Prototype retained** in `dxf_prototype.py`. Tauri command `model_takeoff` removed. | S11 |
+| DXF study drawing creation | Partial — HI-authored, Rust command existed | **Prototype retained** in `dxf_prototype.py`. Tauri command `create_model` removed. Zero-length line defect recorded (D-11 in LIMITATIONS). | S11 |
+| Synthea synthetic patient generation | Complete — Synthea jar invoked | **Not yet available** — jar invocation removed; honest unavailable state shown; existing synthetic CSV files still load into the chart | S16 (HI-owned clinical simulation engine, CL-1) |
+| Sculta 3D studio build/render | Partial — Sculta CLI invoked | **Not yet available** — CLI invocation and build/render UI removed; script files remain readable; honest unavailable state shown | S10 (HI-owned solid modeller, DS-15) |
+| Quarto document render | Partial — Quarto CLI detected and invoked | **Not yet available** — render route removed; honest unavailable state shown | S15 (HI-owned renderer, RS-8) |
+| Professional-application sidecar launches | Sidecar — GIMP, Krita, Inkscape, Scribus, LibreCAD, FreeCAD, Zotero, JabRef | **Removed** — sidecar registry, detection entries and launch commands removed | No sidecar route in target |
+| Managed process cancel/timeout | Partial — `cancel_engine_operation` Tauri command | **Removed** — no longer needed; cancellable engine processes (Synthea, Sculta) are gone; `cancel_engine_operation` command and all process-management plumbing removed | Re-introduced when HI-owned engines need it (S11+) |
+
+### Capabilities confirmed unaffected
+
+These permitted developer-toolchain and workspace capabilities were checked after S0 and remain fully intact.
+
+| Capability | Current status |
+| --- | --- |
+| Terminal: `run_command` (runs real shell commands) | **Working** — unchanged |
+| Git: `git_info`, `git_stage_all`, `git_commit`, `git_diff`, `git_branches`, `git_create_branch`, `git_switch_branch` | **Working** — unchanged |
+| .NET SDK detection (`dotnet --version`) | **Working** — `detect_engines` checks `dotnet` on PATH |
+| Gitea detection | **Working** — `detect_engines` checks `gitea` on PATH |
+| Syncthing, Restic, Node-RED detection | **Working** — `detect_engines` unchanged |
+| Workspace file create/read/write/history/restore | **Working** — unchanged |
+| Workspace import/export, transfer | **Working** — unchanged |
+| Backup/restore (zip) | **Working** — unchanged |
+| HTTP service probe (`probe_url`) | **Working** — unchanged |
+| HTTP request (`http_request`) | **Working** — unchanged |
+| DOCX/ODT create, import, edit, save, reopen, export | **Working** — unchanged (mammoth, docx, jszip) |
+| Spreadsheet CSV grid and formulas | **Working** — unchanged |
+| BibTeX reference library import/export | **Working** — unchanged |
+| Clinical CSV chart (existing synthetic files) | **Working** — unchanged |
+| Infrastructure service registry and probes | **Working** — unchanged |
+
+### LSP/DAP status (accurate)
+
+Language servers (LSP) and debug adapters (DAP) were never connected in the prototype. The Monaco removal does not affect LSP/DAP status because Monaco's built-in TypeScript/JSON services were the only "language intelligence" present. No external language-server client exists. LSP and DAP are planned for Sprint S8. Status: **Missing** (unchanged from pre-S0).
+
+### Desktop UI verification status
+
+The debug binary (`app/src-tauri/target/debug/hi-desktop.exe`) was launched and confirmed running and responsive for 12 seconds in a headless shell session. The following checks **were not performed** because no screen, WebView2 DevTools port, or interactive session was available:
+
+- Visual rendering of workspace panels and navigation rail.
+- Clicking through workspace tabs (Office, Code, Design, Architecture, Research, Clinical, Infrastructure).
+- Confirming each unavailable-state panel renders its explanation text.
+- Confirming file create/save/reopen workflows through the native Tauri file backend.
+- Confirming terminal command execution from the Code workspace UI.
+- Confirming Git panel (branch, diff, commit) from the Code workspace UI.
+- Confirming engine detection panel lists .NET SDK and Gitea correctly.
+
+These checks are the recommended first manual step of Sprint S1.

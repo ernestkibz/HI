@@ -168,3 +168,60 @@ workflows pass. No dependency or reused upstream source changed in Sprint 01;
   workspaces is a next step.
 - File formats: Markdown, text, CSV (formulas), `.drawio`, PDF, BibTeX/JSON,
   `.ifc`, `.3dm`, `.dxf` (summary), images/SVG, and Synthea CSV records.
+
+---
+
+## Sprint S0 addendum — integration status after prohibited-dependency removal
+
+**Added:** Sprint S0. This section records which integrations listed above remain active, which were removed, and which are retained as standard-library prototypes. The historical table rows above are preserved unchanged as a record of the pre-S0 prototype. Where a row says "Integrated", the current status is in this section.
+
+### Removed integrations (no longer active in the application)
+
+| Project | Pre-S0 status | Post-S0 status | Evidence of removal |
+| --- | --- | --- | --- |
+| draw.io (`jgraph/drawio`) | Integrated — Rust `tiny_http` static server + iframe embed | **Removed** | `tiny_http` removed from `Cargo.toml`/`Cargo.lock`; `start_drawio_server` Tauri command deleted; Vite dev middleware deleted; `DrawioEmbed` iframe component replaced by `DiagramUnavailable` |
+| VS Code / Monaco (`microsoft/vscode`) | Integrated — `monaco-editor` 0.58.0 | **Removed** | `monaco-editor` removed from `package.json`/`package-lock.json`; `CodeEditor`/`DiffEditor` components replaced by honest unavailable states with plain-textarea fallback |
+| PDF.js (`mozilla/pdf.js`) | Integrated — `pdfjs-dist` 6.5.438 | **Removed** | `pdfjs-dist` removed from `package.json`/`package-lock.json`; `PdfViewer` component replaced by honest unavailable state |
+| IfcOpenShell (`IfcOpenShell/IfcOpenShell`) | Integrated — Python `ifcopenshell` via engine script | **Removed** | `inspect_model` and `create_model` Tauri commands deleted; engine script now returns honest error for IFC; no `ifcopenshell` import anywhere in active code |
+| rhino3dm (`mcneel/rhino3dm`) | Integrated — Python `rhino3dm` via engine script | **Removed** | Same as above; script returns honest error for 3DM; no `rhino3dm` import anywhere in active code |
+| Synthea (`synthetichealth/synthea`) | Integrated — Rust `run_synthea` command invoked Java jar | **Removed** | `run_synthea` Tauri command deleted; Clinical generation UI replaced by honest unavailable state |
+| Sculta (`wrong-nebula/sculta`) | Integrated (partial) — Rust `run_sculta` command invoked CLI | **Removed** | `run_sculta` Tauri command deleted; Design studio build/render UI replaced by honest unavailable state |
+| Quarto (`quarto-dev/quarto-cli`) | Partial — `quarto render` invoked from Research Writing | **Removed** | Render button and `renderQuarto` function deleted; Research Writing shows honest unavailable state |
+| GIMP, Krita, Inkscape, Scribus (sidecar) | Sidecar — `launch_app` via sidecar registry | **Removed** | `launch_app` Tauri command and sidecar registry deleted; all detection entries for sidecar apps removed from `detect_engines` |
+| LibreCAD, FreeCAD (sidecar) | Sidecar — Architecture Drawing handoff | **Removed** | Same as above; Architecture workspace shows static model list with honest unavailable state |
+| Zotero, JabRef (sidecar) | Sidecar — Research detection and launch | **Removed** | Same as above |
+
+### Retained as dependency-free prototype (standard library only)
+
+| Component | Location | What is retained | Limitations |
+| --- | --- | --- | --- |
+| DXF group-code reader | `app/engines/dxf_prototype.py` | `inspect_dxf`, `read_dxf_entities`, `takeoff_dxf` — HI-authored, no external library | Prototype only; `inspect_model` Tauri command is removed; script is a standalone CLI |
+| DXF R12 ASCII writer | `app/engines/dxf_prototype.py` | `create_dxf` — HI-authored, no external library | Zero-length line defect in wall panels (D-11); `create_model` Tauri command is removed |
+
+### Integrations confirmed unchanged
+
+| Project | Status | Notes |
+| --- | --- | --- |
+| HI Folio DOCX/ODT adapters (`docx`, `mammoth`, `jszip`) | **Active** | All three npm packages remain; DOCX/ODT create, import, edit, save, reopen and export continue to work |
+| Tauri 2 / React 18 / Vite 6 | **Active** | Core shell unchanged |
+| .NET SDK detection | **Active** | `detect_engines` checks `dotnet` via PATH; not removed |
+| Gitea detection | **Active** | `detect_engines` checks `gitea` via PATH; not removed |
+| Syncthing, Restic, Node-RED detection | **Active** | `detect_engines` unchanged |
+| All service checks (ONLYOFFICE, Grist, Nextcloud, Keycloak, Orthanc, etc.) | **Active** | `probe_url`/`http_request` commands unchanged; Infrastructure service registry unchanged |
+| Git commands (info, stage, commit, diff, branches, switch) | **Active** | Unchanged |
+| Terminal `run_command` | **Active** | Unchanged |
+| Workspace file API (list, read, write, history, restore, import, export, transfer, backup) | **Active** | Unchanged |
+
+### Bundled runtime libraries — post-S0 state
+
+| Component | Pre-S0 status | Post-S0 status |
+| --- | --- | --- |
+| `monaco-editor` 0.58.0 | Bundled npm dependency | **Removed** |
+| `pdfjs-dist` 6.5.438 | Bundled npm dependency | **Removed** |
+| `tiny_http` 0.12 | Direct Rust crate | **Removed** |
+| draw.io webapp (submodule) | Served at runtime | **Not served** (submodule still present on disk as historical record; not accessed by the application) |
+| IfcOpenShell (Python, user-installed) | Called via engine script | **Not called** |
+| rhino3dm (Python, user-installed) | Called via engine script | **Not called** |
+| Synthea jar (user-built) | Invoked via Rust command | **Not invoked** |
+| Sculta CLI (user-built) | Invoked via Rust command | **Not invoked** |
+| `docx` 9.19.0, `mammoth` 1.13.1, `jszip` 3.10.2 | Active npm dependencies | **Unchanged — still active** |

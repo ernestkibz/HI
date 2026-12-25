@@ -14,8 +14,9 @@ export default function Home() {
           <div className="eyebrow">HI · Unified Professional Workspace</div>
           <h1 className="serif">One workspace for seven professions.</h1>
           <p>
-            HI brings the engines of 34 open-source repositories into seven connected environments. Pick a workspace to
-            write, calculate, read, draw, model, research, train or operate your local services.
+            HI is one independently engineered workspace with seven connected professional environments. Pick a workspace to
+            write, calculate, read, draw, model, research, train or operate your local services. HI-owned engines for
+            PDF, code editing, diagrams, models and clinical simulation are planned in upcoming sprints.
           </p>
           <div className="hero-actions">
             <button className="btn primary" onClick={() => setWorkspace('office')}>
@@ -115,7 +116,7 @@ export default function Home() {
             </li>
             <li>
               <strong>Use the engines</strong>
-              <span>PDF.js, draw.io, Monaco, IfcOpenShell, rhino3dm and Synthea are ready where installed.</span>
+              <span>HI-owned engines are planned; prohibited prototype dependencies were removed in Sprint S0.</span>
             </li>
             <li>
               <strong>Check Help</strong>

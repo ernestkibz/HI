@@ -5,7 +5,7 @@
 **Scope:** Actual dependencies present in the current prototype, recorded separately from target dependency candidates, plus the independent dependency admission policy.
 **Governing policy:** [`docs/LICENSING_AND_REUSE_PLAN.md`](docs/LICENSING_AND_REUSE_PLAN.md), [`docs/STRATEGY.md`](docs/STRATEGY.md), `requirements.md` Requirement 3 and Requirement 38, and [`docs/ORIGINALITY_DEPENDENCY_AUDIT.md`](docs/ORIGINALITY_DEPENDENCY_AUDIT.md).
 
-**Compliance statement:** The current prototype is **not compliant** with the independent-engineering specification. It still contains prohibited reference-project libraries, an embedded upstream web application, and user-installed reference engines. These entries are preserved here only for notice accuracy and are scheduled for removal under Sprint S0 of [`docs/SPRINT_ROADMAP.md`](docs/SPRINT_ROADMAP.md). This register does not approve them.
+**Compliance statement:** Sprint S0 removed the prohibited reference-project dependencies from active runtime use in the application: `pdfjs-dist` and `monaco-editor` were removed from `app/package.json` and the lockfile; `tiny_http` was removed from `app/src-tauri/Cargo.toml` (it served only the embedded draw.io server); the Synthea jar invocation, Sculta CLI invocation, draw.io embedded server, ifcopenshell/rhino3dm Python engine routes, and all sidecar/application-handoff launches were removed from application code. The rows below are retained for historical accuracy; they are not approvals. Remaining prototype rows describe dependencies that are still present in the prototype baseline and remain pending review or scheduled removal.
 
 ## 1. Independent dependency admission policy
 
@@ -28,8 +28,8 @@ These are the actual dependencies found in the checked-in prototype manifests an
 
 | Package | Declared version | License | Prototype use | Status |
 | --- | --- | --- | --- | --- |
-| `pdfjs-dist` | `^6.5.438` | Apache-2.0 | PDF rendering in Office and Research (`app/src/components/PdfViewer.tsx`) | **Prohibited reference-project library (PDF.js). Non-compliant; remove in S0.** |
-| `monaco-editor` | `^0.58.0` | MIT | Code editor and diff view (`app/src/components/CodeEditor.tsx`) | **Prohibited reference-project library (VS Code/Monaco). Non-compliant; remove in S0.** |
+| `pdfjs-dist` | `^6.5.438` | Apache-2.0 | PDF rendering in Office and Research (`app/src/components/PdfViewer.tsx`) | **Prohibited reference-project library (PDF.js). Removed in Sprint S0: dependency deleted, viewer replaced by an honest unavailable state.** |
+| `monaco-editor` | `^0.58.0` | MIT | Code editor and diff view (`app/src/components/CodeEditor.tsx`) | **Prohibited reference-project library (VS Code/Monaco). Removed in Sprint S0: dependency deleted, editor replaced by an honest unavailable state.** |
 | `docx` | `^9.19.0` | MIT | DOCX generation in Folio documents | General-purpose candidate; prototype use only. Full notice: `app/public/licenses/docx-MIT.txt`. |
 | `mammoth` | `^1.13.1` | BSD-2-Clause | DOCX-to-HTML/text import | General-purpose candidate; prototype use only. Full notice: `app/public/licenses/mammoth-BSD-2-Clause.txt`. |
 | `jszip` | `^3.10.2` | MIT (or GPL-3.0 dual) | ODT/DOCX package read/write | General-purpose candidate; prototype uses the MIT option. Full notice: `app/public/licenses/jszip-LICENSE.markdown`. |
@@ -45,16 +45,16 @@ Legacy npm development dependencies declared in `app/package.json`: `@tauri-apps
 
 ### 2.2 Legacy Rust crates (declared in `app/src-tauri/Cargo.toml`; lockfile `app/src-tauri/Cargo.lock`)
 
-Direct crates: `tauri` 2, `tauri-plugin-dialog` 2, `serde` 1, `serde_json` 1, `base64` 0.22, `tiny_http` 0.12, `ureq` 2, `zip` 2. Build dependency: `tauri-build` 2. `Cargo.lock` records the full transitive crate tree. None of these is claimed as an approved target dependency; the target uses Argon2id, which is not yet present in the prototype manifest.
+Direct crates: `tauri` 2, `tauri-plugin-dialog` 2, `serde` 1, `serde_json` 1, `base64` 0.22, `ureq` 2, `zip` 2. `tiny_http` 0.12 was a direct crate before Sprint S0 and served only the embedded draw.io static server; it has been removed from `Cargo.toml` and the lockfile regenerated. Build dependency: `tauri-build` 2. `Cargo.lock` records the full transitive crate tree. None of these is claimed as an approved target dependency; the target uses Argon2id, which is not yet present in the prototype manifest.
 
 ### 2.3 Legacy Python engine imports (no manifest or lockfile present)
 
 | Module | Source | Prototype use | Status |
 | --- | --- | --- | --- |
-| `ifcopenshell` | `IfcOpenShell/IfcOpenShell` (reference repository) | IFC inspection and generation in `app/engines/inspect_model.py` and `app/engines/model_tools.py` | **Prohibited reference-project library; user-installed, not pinned in a manifest. Non-compliant; remove in S0.** |
-| `rhino3dm` | `mcneel/rhino3dm` (reference repository) | 3DM inspection and creation in `app/engines/inspect_model.py` and `app/engines/model_tools.py` | **Prohibited reference-project library; user-installed, not pinned in a manifest. Non-compliant; remove in S0.** |
+| `ifcopenshell` | `IfcOpenShell/IfcOpenShell` (reference repository) | IFC inspection and generation in `app/engines/inspect_model.py` and `app/engines/model_tools.py` | **Prohibited reference-project library. Removed in Sprint S0: engine scripts replaced by honest unavailable-state stubs; Rust commands deleted.** |
+| `rhino3dm` | `mcneel/rhino3dm` (reference repository) | 3DM inspection and creation in `app/engines/inspect_model.py` and `app/engines/model_tools.py` | **Prohibited reference-project library. Removed in Sprint S0: engine scripts replaced by honest unavailable-state stubs; Rust commands deleted.** |
 
-The prototype also invokes user-installed reference engines not represented in a manifest: the draw.io webapp served from the pinned submodule, the Synthea jar, the Sculta CLI, the Quarto CLI, and detected sidecar applications (LibreOffice, GIMP, Krita, Inkscape, Scribus, LibreCAD, FreeCAD, Zotero, JabRef, IntelliJ). These are **non-compliant prototype behaviours** and are removed from the product interface and roadmap.
+The prototype also invoked user-installed reference engines not represented in a manifest: the draw.io webapp served from the pinned submodule (removed in Sprint S0 along with its `tiny_http` Rust server and Vite dev middleware), the Synthea jar (invocation removed in Sprint S0), the Sculta CLI (invocation removed in Sprint S0), the Quarto CLI render route (removed in Sprint S0), and detected sidecar applications (LibreOffice, GIMP, Krita, Inkscape, Scribus, LibreCAD, FreeCAD, Zotero, JabRef, IntelliJ — detection and handoff routes removed in Sprint S0). These were non-compliant prototype behaviours and are no longer present in the product interface.
 
 ### 2.4 Legacy full license texts present in the prototype
 

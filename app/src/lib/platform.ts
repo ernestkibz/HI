@@ -7,7 +7,6 @@ import type {
   EngineReadiness,
   EngineVersionState,
   ServiceAdapter,
-  SidecarEngineId,
   WorkspaceStore,
 } from './types';
 
@@ -54,14 +53,6 @@ export function integrationFailure(operation: string, cause: unknown): Integrati
   return new IntegrationFailure(code, operation, message, code === 'timeout' || code === 'unavailable');
 }
 
-export function createOperationId(prefix: string): string {
-  const safePrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 32) || 'engine';
-  const random = typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  return `${safePrefix}-${random}`;
-}
-
 async function boundary<T>(operation: string, action: () => Promise<T>): Promise<T> {
   try {
     return await action();
@@ -93,28 +84,7 @@ export const workspaceStore: WorkspaceStore = {
 };
 
 export const ENGINE_CAPABILITIES: Readonly<Record<string, readonly EngineCapability[]>> = {
-  drawio: ['diagram-edit'],
-  pdfjs: ['pdf-render'],
-  monaco: ['code-edit'],
-  synthea: ['synthetic-patient-generate'],
-  ifcopenshell: ['ifc-inspect', 'ifc-takeoff'],
-  rhino3dm: ['3dm-inspect', '3dm-create'],
-  quarto: ['research-render'],
   dotnet: ['dotnet-build-test'],
-  gitea: ['repository-service'],
-  syncthing: ['file-sync'],
-  restic: ['backup'],
-  'node-red': ['workflow-automation'],
-  sculta: ['3d-evaluate', '3d-render'],
-  soffice: ['office-document-sidecar'],
-  gimp: ['raster-edit-sidecar'],
-  krita: ['painting-sidecar'],
-  inkscape: ['vector-edit-sidecar'],
-  scribus: ['page-layout-sidecar'],
-  librecad: ['2d-cad-sidecar'],
-  freecad: ['parametric-cad-sidecar'],
-  zotero: ['reference-manager-sidecar'],
-  jabref: ['bibliography-sidecar'],
 };
 
 export type ServiceCapability = 'files' | 'calendar' | 'contacts' | 'identity' | 'device-sync' | 'workflow' | 'backup' | 'repository' | 'documents' | 'relational-data' | 'medical-imaging';
@@ -124,7 +94,6 @@ export const SERVICE_CAPABILITIES: Readonly<Record<string, readonly ServiceCapab
   keycloak: ['identity'],
   syncthing: ['device-sync'],
   'node-red': ['workflow'],
-  restic: ['backup'],
   orthanc: ['medical-imaging'],
   gitea: ['repository'],
   onlyoffice: ['documents'],
@@ -170,16 +139,6 @@ export const engineAdapter: EngineAdapter = {
     };
   }),
   runCommand: (cwd, command) => boundary('engine.command', () => backend.runCommand(cwd, command)),
-  runSynthea: (count, seed, folder, operationId) =>
-    boundary('engine.synthea.run', () => backend.runSynthea(count, seed, folder, operationId)),
-  runSculta: (path, operationId) => boundary('engine.sculta.run', () => backend.runSculta(path, operationId)),
-  cancel: (operationId) => boundary('engine.cancel', () => backend.cancelEngineOperation(operationId)),
-  launchSidecar: (engineId: SidecarEngineId, workspace, path) =>
-    boundary('engine.sidecar.launch', () => backend.launchApp(engineId, workspace, path)),
-  inspectModel: (workspace, path) => boundary('engine.model.inspect', () => backend.inspectModel(workspace, path)),
-  createModel: (workspace, kind, path, spec) =>
-    boundary('engine.model.create', () => backend.createModel(workspace, kind, path, spec)),
-  modelTakeoff: (workspace, path) => boundary('engine.model.takeoff', () => backend.modelTakeoff(workspace, path)),
 };
 
 export const serviceAdapter: ServiceAdapter = {

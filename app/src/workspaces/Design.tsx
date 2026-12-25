@@ -3,20 +3,11 @@ import { FileExplorer, formatSize } from '../components/FileExplorer';
 import { EmptyState, StatusPill } from '../components/Common';
 import { Icon } from '../components/Icon';
 import { backend, fileExt, isTauri } from '../lib/backend';
-import { createOperationId, engineAdapter, IntegrationFailure, workspaceStore } from '../lib/platform';
+import { workspaceStore } from '../lib/platform';
 import { useApp } from '../lib/context';
-import type { EngineInfo, FileEntry, ScultaResult, SidecarEngineId } from '../lib/types';
+import type { FileEntry } from '../lib/types';
 
 const VISUAL_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'];
-const SCRIPT_EXTENSION = 'sculta';
-
-const SCULTA_TEMPLATE = `# HI 3D model — Sculta-Pipe script
-# Run builds <name>.glb and <name>.png next to this file.
-flange = box(4, 2, 0.4)
-  | mat("brushed_steel", color=(0.55, 0.68, 0.85), metallic=0.9, roughness=0.25)
-  | cut(cyl(0.5, 1))
-  | cut(cyl(0.25, 1), at=[(-1.4, -0.5, 0), (-1.4, 0.5, 0), (1.4, -0.5, 0), (1.4, 0.5, 0)])
-`;
 
 function mimeFor(path: string): string {
   const ext = fileExt(path);
@@ -66,18 +57,8 @@ function extractPalette(img: HTMLImageElement): string[] {
   }
 }
 
-function uniqueScriptName(files: FileEntry[]): string {
-  const taken = new Set(files.filter((f) => !f.isDir).map((f) => f.path));
-  if (!taken.has('model.sculta')) return 'model.sculta';
-  for (let i = 2; i < 500; i += 1) {
-    const name = `model-${i}.sculta`;
-    if (!taken.has(name)) return name;
-  }
-  return `model-${Date.now()}.sculta`;
-}
-
 export default function Design() {
-  const { filesByWorkspace, openRequest, consumeOpenRequest, notify, engines, refreshWorkspaceFiles } = useApp();
+  const { filesByWorkspace, openRequest, consumeOpenRequest, notify, refreshWorkspaceFiles } = useApp();
   const [tab, setTab] = useState<'assets' | 'studio'>('assets');
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedScript, setSelectedScript] = useState<string | null>(null);
@@ -94,17 +75,15 @@ export default function Design() {
     [files],
   );
   const scripts = useMemo(
-    () => files.filter((f) => !f.isDir && fileExt(f.path) === SCRIPT_EXTENSION),
+    () => files.filter((f) => !f.isDir && fileExt(f.path) === 'sculta'),
     [files],
   );
   const selectedEntry = assets.find((asset) => asset.path === selected) || null;
-  const designEngines = engines.filter((engine) => engine.workspace === 'design');
-  const scultaEngine = designEngines.find((engine) => engine.id === 'sculta');
 
   useEffect(() => {
     if (openRequest && openRequest.workspace === 'design') {
       const path = openRequest.path;
-      if (path && fileExt(path) === SCRIPT_EXTENSION) {
+      if (path && fileExt(path) === 'sculta') {
         setTab('studio');
         setSelectedScript(path);
       } else if (path && VISUAL_EXTENSIONS.includes(fileExt(path))) {
@@ -170,17 +149,6 @@ export default function Design() {
     else setPalette([]);
   };
 
-  const launch = async (engineId: SidecarEngineId, label: string) => {
-    const target = selected;
-    if (!target) return;
-    try {
-      await engineAdapter.launchSidecar(engineId, 'design', target);
-      notify('success', `${label} started`, target);
-    } catch (err) {
-      notify('error', `Could not start ${label}`, String(err));
-    }
-  };
-
   const exportAsset = async () => {
     if (!selectedEntry) return;
     const name = selectedEntry.name;
@@ -205,19 +173,8 @@ export default function Design() {
     }
   };
 
-  const isVector = selected ? fileExt(selected) === 'svg' : false;
-  const gimp = designEngines.find((e) => e.id === 'gimp');
-  const krita = designEngines.find((e) => e.id === 'krita');
-  const inkscape = designEngines.find((e) => e.id === 'inkscape');
-  const sidecars: { id: SidecarEngineId; label: string; engine: EngineInfo | undefined }[] = isVector
-    ? [{ id: 'inkscape', label: 'Inkscape', engine: inkscape }]
-    : [
-        { id: 'gimp', label: 'GIMP', engine: gimp },
-        { id: 'krita', label: 'Krita', engine: krita },
-      ];
-
   const openFromExplorer = (path: string) => {
-    if (fileExt(path) === SCRIPT_EXTENSION) {
+    if (fileExt(path) === 'sculta') {
       setTab('studio');
       setSelectedScript(path);
     } else if (VISUAL_EXTENSIONS.includes(fileExt(path))) {
@@ -233,12 +190,12 @@ export default function Design() {
           workspace="design"
           onOpen={openFromExplorer}
           activePath={tab === 'studio' ? selectedScript : selected}
-          fileFilter={(entry: FileEntry) => !entry.isDir && (VISUAL_EXTENSIONS.includes(fileExt(entry.path)) || fileExt(entry.path) === SCRIPT_EXTENSION)}
+          fileFilter={(entry: FileEntry) => !entry.isDir && (VISUAL_EXTENSIONS.includes(fileExt(entry.path)) || fileExt(entry.path) === 'sculta')}
           title="Creative assets"
         />
         <div className="ws-sidebar-note">
-          <div className="eyebrow">Publishing</div>
-          <p>Use Scribus for page layout and Penpot for interface design. HI manages the assets and the 3D studio; the upstream suites handle export and print.</p>
+          <div className="eyebrow">Design engines</div>
+          <p>HI-owned raster, painting, vector, page-layout, interface-design and 3D engines are planned for Sprints S9–S10. Reference suites are study material only.</p>
         </div>
       </div>
       <div className="ws-main">
@@ -251,22 +208,14 @@ export default function Design() {
           </button>
           <div className="tool-tabs-info">
             {tab === 'assets'
-              ? `${assets.length} visual assets · colour, preview and handoff`
-              : `${scripts.length} model script${scripts.length === 1 ? '' : 's'} · Sculta engine`}
+              ? `${assets.length} visual assets · preview and palette`
+              : `${scripts.length} model script${scripts.length === 1 ? '' : 's'} · 3D studio`}
           </div>
         </div>
 
         {tab === 'studio' ? (
           <div className="tool-surface studio-surface">
-            <ModelStudio
-              scripts={scripts}
-              files={files}
-              active={selectedScript}
-              onActive={setSelectedScript}
-              onChanged={() => refreshWorkspaceFiles('design')}
-              notify={notify}
-              engine={scultaEngine}
-            />
+            <ModelStudio scripts={scripts} active={selectedScript} onActive={setSelectedScript} />
           </div>
         ) : (
           <div className="design-layout tool-surface">
@@ -302,7 +251,7 @@ export default function Design() {
             </div>
             <div className="asset-inspector">
               {!selectedEntry && (
-                <EmptyState icon="palette" title="Asset inspector" text="Select an asset to preview it, inspect its palette and hand it to a creative suite." />
+                <EmptyState icon="palette" title="Asset inspector" text="Select an asset to preview it and inspect its colour palette." />
               )}
               {selectedEntry && (
                 <>
@@ -361,24 +310,23 @@ export default function Design() {
                   )}
 
                   <div className="sidecar-block">
-                    <div className="eyebrow">Send to creative suite</div>
-                    {sidecars.map(({ id, label, engine }) => (
-                      <div className="sidecar-row" key={id}>
-                        <div>
-                          <strong>{label}</strong>
-                          <span className="engine-project">{engine?.project}</span>
-                          <span className="engine-detail">{engine?.available ? 'Detected on this device.' : engine?.detail}</span>
-                        </div>
-                        {engine?.available ? (
-                          <button className="btn small" onClick={() => launch(id, label)}>
-                            <Icon name="external" size={12} /> Open
-                          </button>
-                        ) : (
-                          <StatusPill ok={false} label="Not detected" />
-                        )}
+                    <div className="eyebrow">Design engines — planned</div>
+                    <div className="sidecar-row">
+                      <div>
+                        <strong>HI solid modeller</strong>
+                        <span className="engine-project">DS-15 · Sprint S10</span>
+                        <span className="engine-detail">3D modelling is not yet available. The Sculta CLI integration was a prohibited reference-project dependency and has been removed in Sprint S0.</span>
                       </div>
-                    ))}
-                    <p className="muted small-text">Open in page layout (Scribus) and interface design (Penpot) are on the next integration increment.</p>
+                      <StatusPill ok={false} label="Not yet available" />
+                    </div>
+                    <div className="sidecar-row">
+                      <div>
+                        <strong>HI raster / paint / vector / layout engines</strong>
+                        <span className="engine-project">DS-1..DS-12 · Sprints S9–S10</span>
+                        <span className="engine-detail">Editing surfaces are not yet available. External-application handoffs (GIMP, Krita, Inkscape, Scribus) were prohibited routes and have been removed.</span>
+                      </div>
+                      <StatusPill ok={false} label="Not yet available" />
+                    </div>
                   </div>
                 </>
               )}
@@ -392,46 +340,21 @@ export default function Design() {
 
 function ModelStudio({
   scripts,
-  files,
   active,
   onActive,
-  onChanged,
-  notify,
-  engine,
 }: {
   scripts: FileEntry[];
-  files: FileEntry[];
   active: string | null;
   onActive: (path: string | null) => void;
-  onChanged: () => Promise<unknown> | void;
-  notify: (kind: 'success' | 'info' | 'error', title: string, detail?: string) => void;
-  engine: EngineInfo | undefined;
 }) {
   const [text, setText] = useState('');
   const [dirty, setDirty] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [activeOperationId, setActiveOperationId] = useState<string | null>(null);
-  const [result, setResult] = useState<ScultaResult | null>(null);
-  const [render, setRender] = useState('');
-
-  const pngPathFor = (path: string) => path.replace(/\.sculta$/i, '.png');
-
-  const loadRender = useCallback(async (path: string) => {
-    try {
-      const b64 = await workspaceStore.readBinary('design', pngPathFor(path));
-      setRender(`data:image/png;base64,${b64}`);
-    } catch {
-      setRender('');
-    }
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
-    setResult(null);
     if (!active) {
       setText('');
       setDirty(false);
-      setRender('');
       return;
     }
     (async () => {
@@ -440,90 +363,31 @@ function ModelStudio({
         if (cancelled) return;
         setText(content);
         setDirty(false);
-      } catch (err) {
-        if (!cancelled) notify('error', 'Could not open Sculta script', String(err));
+      } catch {
+        if (!cancelled) {
+          setText('');
+          setDirty(false);
+        }
       }
-      if (!cancelled) await loadRender(active);
     })();
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, loadRender]);
+  }, [active]);
 
   useEffect(() => {
     if (!active && scripts.length) onActive(scripts[0].path);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scripts, active]);
 
-  const createScript = async () => {
-    const name = uniqueScriptName(files);
-    try {
-      await workspaceStore.writeText('design', name, SCULTA_TEMPLATE, false);
-      await onChanged();
-      onActive(name);
-      setText(SCULTA_TEMPLATE);
-      setDirty(false);
-      setResult(null);
-      setRender('');
-      notify('success', 'Sculta script created', name);
-    } catch (err) {
-      notify('error', 'Could not create script', String(err));
-    }
-  };
-
-  const save = async (): Promise<boolean> => {
-    if (!active) return false;
+  const save = async () => {
+    if (!active) return;
     try {
       await workspaceStore.writeText('design', active, text);
       setDirty(false);
-      await onChanged();
-      return true;
-    } catch (err) {
-      notify('error', 'Save failed', String(err));
-      return false;
-    }
-  };
-
-  const run = async () => {
-    if (!active) return;
-    const operationId = createOperationId('sculta');
-    setActiveOperationId(operationId);
-    setBusy(true);
-    try {
-      if (dirty) {
-        const saved = await save();
-        if (!saved) return;
-      }
-      const res = await engineAdapter.runSculta(active, operationId);
-      setResult(res);
-      await loadRender(active);
-      await onChanged();
-      if (res.exitCode === 0) {
-        notify('success', 'Model built', res.outputs.length ? `Outputs: ${res.outputs.join(', ')}` : 'Sculta finished with no output files.');
-      } else {
-        notify('error', 'Sculta reported an error', res.stderr.trim().split('\n').slice(-1)[0] || `Exit code ${res.exitCode}`);
-      }
-    } catch (err) {
-      setResult(null);
-      if (err instanceof IntegrationFailure && err.code === 'cancelled') {
-        notify('info', 'Sculta build cancelled', 'The active build process was stopped.');
-      } else {
-        notify('error', 'Sculta failed', String(err));
-      }
-    } finally {
-      setBusy(false);
-      setActiveOperationId(null);
-    }
-  };
-
-  const cancelBuild = async () => {
-    if (!activeOperationId) return;
-    try {
-      const cancelled = await engineAdapter.cancel(activeOperationId);
-      if (!cancelled) notify('info', 'Build is finishing', 'No active Sculta process was available to cancel.');
-    } catch (err) {
-      notify('error', 'Could not cancel build', String(err));
+    } catch {
+      /* the unavailable state below explains the engine status */
     }
   };
 
@@ -533,14 +397,11 @@ function ModelStudio({
         <div className="pane-heading compact">
           <div>
             <h3>Model scripts</h3>
-            <span className="muted small-text">Sculta-Pipe · .sculta</span>
+            <span className="muted small-text">3D studio · .sculta</span>
           </div>
-          <button className="btn small" onClick={createScript} title="Create a new Sculta script">
-            <Icon name="plus" size={12} /> New
-          </button>
         </div>
         {scripts.length === 0 ? (
-          <p className="muted small-text">Create a script to start modelling. The template makes a flanged plate and renders a preview.</p>
+          <p className="muted small-text">No model scripts in this workspace yet.</p>
         ) : (
           <div className="studio-scripts">
             {scripts.map((script) => (
@@ -560,13 +421,14 @@ function ModelStudio({
           <div className="eyebrow">Engine</div>
           <div className="sidecar-row">
             <div>
-              <strong>Sculta</strong>
-              <span className="engine-project">{engine?.project || 'wrong-nebula/sculta'}</span>
+              <strong>HI solid modeller</strong>
+              <span className="engine-project">DS-15 · Sprint S10</span>
               <span className="engine-detail">
-                {engine?.available ? `Sculta CLI detected${engine.version ? ` · ${engine.version}` : ''}.` : engine?.detail || 'Sculta is detected in the desktop app.'}
+                3D modelling is not yet available. The Sculta CLI integration was a prohibited
+                reference-project dependency and has been removed in Sprint S0.
               </span>
             </div>
-            {engine?.available ? <StatusPill ok label="Ready" /> : <StatusPill ok={false} label="Not ready" />}
+            <StatusPill ok={false} label="Not yet available" />
           </div>
         </div>
       </div>
@@ -576,7 +438,7 @@ function ModelStudio({
           <EmptyState
             icon="cube"
             title="3D studio"
-            text="Write a Sculta-Pipe script, then press Build. Sculta creates a GLB model and a studio PNG preview in the Design workspace."
+            text="3D modelling is not yet available. The HI-owned solid modeller (DS-15) is planned for Sprint S10."
           />
         ) : (
           <>
@@ -586,48 +448,18 @@ function ModelStudio({
                 <span className="muted small-text">{dirty ? 'Unsaved changes' : 'Saved in the Design workspace'}</span>
               </div>
               <div className="studio-actions">
-                <button className="btn ghost small" onClick={save} disabled={busy || !dirty}>
+                <button className="btn ghost small" onClick={save} disabled={!dirty}>
                   <Icon name="save" size={13} /> Save
                 </button>
-                <button className="btn primary small" onClick={run} disabled={busy}>
-                  <Icon name="play" size={13} /> {busy ? 'Building…' : 'Build model'}
-                </button>
-                {busy && <button className="btn ghost small" onClick={cancelBuild}>Cancel build</button>}
               </div>
             </div>
-            <div className="studio-columns">
-              <div className="studio-editor">
-                <textarea
-                  value={text}
-                  onChange={(event) => {
-                    setText(event.target.value);
-                    setDirty(true);
-                  }}
-                  spellCheck={false}
-                  aria-label="Sculta-Pipe script"
-                />
-              </div>
-              <div className="studio-output">
-                <div className="eyebrow">Render preview</div>
-                {render ? (
-                  <div className="studio-render">
-                    <img src={render} alt={`Studio render of ${active}`} />
-                  </div>
-                ) : (
-                  <p className="muted small-text">No render yet. Press Build model to run Sculta and write a PNG preview and GLB file next to the script.</p>
-                )}
-                {result && (
-                  <div className="studio-result">
-                    <div className="studio-result-head">
-                      <StatusPill ok={result.exitCode === 0} label={result.exitCode === 0 ? 'Build succeeded' : `Exit code ${result.exitCode}`} />
-                      {result.outputs.length > 0 && <span className="muted small-text">{result.outputs.join(' · ')}</span>}
-                    </div>
-                    {(result.stderr.trim() || result.stdout.trim()) && (
-                      <pre className="studio-log">{[result.stderr.trim(), result.stdout.trim()].filter(Boolean).join('\n\n')}</pre>
-                    )}
-                  </div>
-                )}
-              </div>
+            <div className="engine-unavailable">
+              <strong>3D modelling — not yet available</strong>
+              <p>
+                The HI-owned solid modeller (DS-15) is planned for Sprint S10. The Sculta CLI
+                build integration was a prohibited reference-project dependency and has been
+                removed in Sprint S0. Existing script files remain readable above.
+              </p>
             </div>
           </>
         )}

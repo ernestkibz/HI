@@ -635,16 +635,13 @@ function WritingTool({
   path: string | null;
   onPick: (path: string | null) => void;
 }) {
-  const { notify, refreshWorkspaceFiles, addRecent, engines } = useApp();
+  const { notify, refreshWorkspaceFiles, addRecent } = useApp();
   const [content, setContent] = useState('');
   const [saved, setSaved] = useState('');
   const [refs, setRefs] = useState<Reference[]>([]);
   const [citeKey, setCiteKey] = useState('');
-  const [quartoLog, setQuartoLog] = useState('');
-  const [rendering, setRendering] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dirty = content !== saved;
-  const quarto = engines.find((engine) => engine.id === 'quarto');
 
   const load = useCallback(async () => {
     if (!path) return;
@@ -753,29 +750,10 @@ function WritingTool({
     }
   };
 
-  const renderQuarto = async () => {
-    if (!path) return;
-    setRendering(true);
-    try {
-      const abs = await workspaceStore.filePath(workspace, path);
-      const separator = abs.includes('\\') ? '\\' : '/';
-      const dir = abs.slice(0, abs.lastIndexOf(separator));
-      const result = await backend.runCommand(dir, `quarto render "${abs}"`);
-      setQuartoLog([result.stdout, result.stderr].filter(Boolean).join('\n'));
-      if (result.exitCode === 0) notify('success', 'Quarto render finished', path);
-      else notify('error', 'Quarto render failed', `Exit code ${result.exitCode}`);
-    } catch (err) {
-      setQuartoLog(String(err));
-      notify('error', 'Quarto render failed', String(err));
-    } finally {
-      setRendering(false);
-    }
-  };
-
   if (!path) {
     return (
       <div className="writing-empty">
-        <EmptyState icon="edit" title="Start writing" text="Create a Markdown note or select a Markdown/Quarto file. Add references from your library, then export to HTML.">
+        <EmptyState icon="edit" title="Start writing" text="Create a Markdown note or select a Markdown file. Add references from your library, then export to HTML. Document rendering to PDF and Word is planned for a later sprint.">
           <button className="btn primary" onClick={create}>
             <Icon name="plus" size={14} /> New note
           </button>
@@ -817,15 +795,6 @@ function WritingTool({
           <button className="btn ghost small" onClick={exportHtml}>
             <Icon name="download" size={13} /> Export HTML
           </button>
-          {quarto?.available ? (
-            <button className="btn ghost small" onClick={renderQuarto} disabled={rendering}>
-              <Icon name="play" size={13} /> {rendering ? 'Rendering…' : 'Render with Quarto'}
-            </button>
-          ) : (
-            <span className="muted small-text" title={quarto?.detail || 'Quarto CLI is not detected.'}>
-              Quarto CLI not detected
-            </span>
-          )}
           <button className="btn primary small" onClick={save} disabled={!dirty}>
             <Icon name="save" size={14} /> Save
           </button>
@@ -848,13 +817,14 @@ function WritingTool({
         />
         <article className="doc-preview markdown-body" dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }} />
       </div>
-      {quartoLog && (
-        <pre className="quarto-log">{quartoLog}</pre>
-      )}
       <div className="editor-status">
         <span>{content.trim() ? content.trim().split(/\s+/).length : 0} words</span>
         <span>{refs.length} references available for citation</span>
-        <span>PDF.js reads PDFs · references from BibTeX · Quarto renders .qmd when installed</span>
+        <span>Document renderer (RS-8) planned for Sprint S15 · references from BibTeX</span>
+      </div>
+      <div className="engine-unavailable compact">
+        <strong>Document renderer — not yet available</strong>
+        <p>The HI-owned renderer (RS-8) is planned for Sprint S15. The Quarto CLI render integration was a prohibited reference-project dependency and has been removed in Sprint S0.</p>
       </div>
     </div>
   );

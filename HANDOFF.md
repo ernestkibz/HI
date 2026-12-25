@@ -257,3 +257,71 @@ Planning documents:
 - [`docs/LICENSING_AND_REUSE_PLAN.md`](docs/LICENSING_AND_REUSE_PLAN.md)
 - [`docs/SPRINT_ROADMAP.md`](docs/SPRINT_ROADMAP.md)
 - [`docs/PRODUCT_GAP_ANALYSIS.md`](docs/PRODUCT_GAP_ANALYSIS.md)
+
+
+---
+
+## Sprint S0 closure — independent audit record
+
+**Status:** Working-tree state; not committed. **Branch:** `feature/unified-workspaces`. **HEAD:** `2523020bab4be9abf12ff8d85bc6b361580faeff`.
+
+### S0 changes applied
+
+Sprint S0 removed all prohibited runtime integrations from the working prototype and replaced them with honest not-yet-available states. No new functionality was introduced.
+
+| File | S0 change |
+| --- | --- |
+| `app/package.json` / `app/package-lock.json` | Removed `monaco-editor ^0.58.0` and `pdfjs-dist ^6.5.438` |
+| `app/src-tauri/Cargo.toml` / `Cargo.lock` | Removed `tiny_http = "0.12"` |
+| `app/vite.config.ts` | Removed draw.io dev-server Vite plugin (58 lines) |
+| `app/src/components/CodeEditor.tsx` | Replaced Monaco implementation with honest unavailable state |
+| `app/src/components/PdfViewer.tsx` | Replaced PDF.js implementation with honest unavailable state |
+| `app/src/lib/backend.ts` | Removed drawioBaseUrl, inspectModel, runSynthea, runSculta, cancelEngineOperation, launchApp, createModel, modelTakeoff; removed browser stubs for gitea/syncthing/restic/node-red binary detection |
+| `app/src/lib/platform.ts` | Removed ENGINE\_CAPABILITIES entries for all prohibited engines and sidecars; removed runSynthea, runSculta, cancel, launchSidecar, inspectModel, createModel, modelTakeoff, createOperationId |
+| `app/src/lib/types.ts` | Removed SidecarEngineId, SyntheaResult, ScultaResult, ModelInspection, ModelCreateResult, ModelTakeoff; removed all sidecar/prohibited EngineCapability entries; removed cancel from EngineAdapter |
+| `app/src/lib/help.ts` | Updated all seven workspace help entries to remove claims about embedded or live prohibited tools |
+| `app/src/workspaces/Office.tsx` | Removed createDiagram, BLANK\_DRAWIO, DrawioEmbed; replaced with DiagramUnavailable |
+| `app/src/workspaces/Architecture.tsx` | Removed inspect/sidecar logic; replaced with unavailable state |
+| `app/src/workspaces/Clinical.tsx` | Removed Synthea generation UI; replaced with unavailable state |
+| `app/src/workspaces/Design.tsx` | Removed Sculta build/run/render; model studio is read-only text display |
+| `app/src/workspaces/Research.tsx` | Removed Quarto render route; replaced with unavailable state |
+| `app/src/workspaces/Code.tsx` | Removed Monaco and gitea-binary-detection mentions |
+| `app/src/workspaces/Home.tsx` | Removed reference-engine availability claim |
+| `app/src/workspaces/Infrastructure.tsx` | Removed Restic binary detection UI |
+| `app/src/workspaces/Design.tsx` | Removed uniqueScriptName dead helper |
+| `app/src-tauri/src/lib.rs` | Removed draw.io server, run\_synthea, run\_sculta, launch\_app, inspect\_model, create\_model, model\_takeoff, cancel\_engine\_operation, sidecar registry, all process plumbing, restic/gitea/syncthing/node-red binary detection; replaced 4 test cases with 2 lightweight S0 tests |
+| `app/engines/inspect_model.py` | Replaced IfcOpenShell/rhino3dm engine with stub returning honest error for IFC/3DM; DXF path calls dxf\_prototype |
+| `app/engines/model_tools.py` | Replaced IFC/3DM creation+takeoff with stubs; DXF path calls dxf\_prototype |
+| `THIRD\_PARTY\_NOTICES.md` | Updated compliance statement to record S0 removals |
+| `docs/ARCHITECTURE.md` | Status paragraph updated |
+| `docs/COMPLETION\_MATRIX.md` | S0 completion addendum added |
+| `docs/INTEGRATION\_MATRIX.md` | S0 integration status addendum added |
+| `docs/LIMITATIONS\_AND\_UNRESOLVED\_DECISIONS.md` | D-11 DXF writer zero-length line defect added |
+| `docs/ORIGINALITY\_DEPENDENCY\_AUDIT.md` | Non-compliance section updated |
+
+### Untracked S0-related files preserved
+
+| File | Notes |
+| --- | --- |
+| `app/engines/dxf_prototype.py` | HI-owned DXF group-code reader/writer; standard library only; D-11 defect recorded |
+
+### S0 verification results
+
+| Check | Result |
+| --- | --- |
+| `python scripts/verify_specs.py` | PASSED |
+| `npm ci` | PASSED — 122 packages |
+| `npm run build` | PASSED — 390 modules, 0 TypeScript errors |
+| `cargo check` | PASSED — 0 errors |
+| `cargo test` | PASSED — 2/2 tests (safe\_rel, workspace\_ids) |
+| `cargo fmt -- --check` | PASSED |
+| `git diff --check` | PASSED |
+| Prohibited-integration scan | ALL CLEAR |
+
+### Desktop launch
+
+Binary launched and stayed running (Responding=True). Visual UI states not interactively verified — no screen access.
+
+### S1 work (kept separately in original working tree)
+
+S1 (Office XLSX multi-sheet import/export) is preserved in the original working tree at `c:\Users\earne\Downloads\HI`. It is not present in this S0 review worktree.

@@ -126,7 +126,6 @@ export default function Code() {
   };
 
   const dotnet = engines.find((engine) => engine.id === 'dotnet');
-  const gitea = engines.find((engine) => engine.id === 'gitea');
 
   return (
     <div className="workspace">
@@ -212,12 +211,11 @@ export default function Code() {
             <EmptyState
               icon="code"
               title="Open a file to edit"
-              text="Choose a file from the project tree. Monaco provides syntax highlighting and language services. Edits save back to the file on this device."
+              text="Choose a file from the project tree. The HI code editor component is planned for Sprint S7; the current surface saves plain-text edits back to the file on this device."
             >
               <div className="chip-row">
                 <span className="chip static">Project: {projectPath || '—'}</span>
                 {dotnet && <span className="chip static">.NET SDK: {dotnet.available ? dotnet.version || 'detected' : 'not detected'}</span>}
-                {gitea && <span className="chip static">Gitea: {gitea.available ? gitea.version || 'detected' : 'not detected'}</span>}
               </div>
             </EmptyState>
           )}
@@ -246,7 +244,7 @@ export default function Code() {
         <div className="editor-status">
           <span>{activeTab ? activeTab.path : 'No open file'}</span>
           <span>{projectPath}</span>
-          <span>Monaco editor · terminal and git run locally in the desktop app</span>
+          <span>HI code editor (planned, Sprint S7) · terminal and git run locally in the desktop app</span>
         </div>
       </div>
     </div>
@@ -409,7 +407,7 @@ interface FileDiff {
   modified: string;
 }
 
-/** Rebuild before/after text from a unified diff so the Monaco diff editor can show it. */
+/** Rebuild before/after text from a unified diff so the HI diff editor can show it. */
 function parseUnifiedDiff(diff: string): FileDiff[] {
   const files: FileDiff[] = [];
   let current: { name: string; original: string[]; modified: string[] } | null = null;

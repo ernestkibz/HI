@@ -2,7 +2,7 @@
 
 **Status:** Descriptive record of the current prototype. **This document is NOT the target architecture.** The target architecture is [`PLATFORM_ARCHITECTURE_PLAN.md`](PLATFORM_ARCHITECTURE_PLAN.md).
 
-**Owner:** HI lead engineering agent. **Scope:** How the checked-in prototype in `app/` is built today. **Compliance:** The prototype uses prohibited reference-project dependencies (`pdfjs-dist`, `monaco-editor`, `ifcopenshell`, `rhino3dm`, draw.io webapp, Synthea jar, Sculta CLI output). These must be removed under Sprint S0 of `docs/SPRINT_ROADMAP.md`. The prototype is not approved for distribution.
+**Owner:** HI lead engineering agent. **Scope:** How the checked-in prototype in `app/` is built today. **Compliance:** Sprint S0 removed the prohibited reference-project dependencies and handoff routes from active runtime code: `pdfjs-dist`, `monaco-editor`, the draw.io embedded server (tiny_http), the Synthea jar invocation, the Sculta CLI invocation, the Quarto render route, the ifcopenshell/rhino3dm Python engine commands, and all sidecar/application handoffs. Affected capabilities now render honest unavailable states. The description below records the pre-S0 prototype baseline and remains accurate as history; it is not the target architecture (see `docs/PLATFORM_ARCHITECTURE_PLAN.md`). The prototype is not approved for distribution.
 
 ## Starting point
 

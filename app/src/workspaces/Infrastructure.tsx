@@ -269,10 +269,6 @@ export default function Infrastructure() {
                   <li>Files that exist only in the current data are not deleted.</li>
                 </ul>
               </div>
-              <div className="model-section">
-                <h3>Backup tools detected</h3>
-                <p className="muted small-text">Restic is detected as an optional external tool. HI's built-in archive works without any extra install. Restic runs stay external for now.</p>
-              </div>
             </div>
             <div className="model-section">
               <h3>Activity</h3>

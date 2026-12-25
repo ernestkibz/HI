@@ -80,9 +80,9 @@ These packages are provenance-checked against the 35 reference repositories only
 
 ONLYOFFICE, Grist, Nextcloud, Gitea, Keycloak, Syncthing, Node-RED, Orthanc. All are optional external connectors for external collaboration or file/data exchange only. No service is embedded in a WebView, tab, or iframe, no service is an HI editing surface, and no service conversion, rendering, formatting, or content engine is used to deliver an HI capability. Third-party UI opens in the system browser and is labelled external.
 
-## Current prototype non-compliance (to remove in Sprint S0)
+## Current prototype non-compliance (removal status after Sprint S0)
 
-The checked-in prototype still depends on `pdfjs-dist`, `monaco-editor`, `ifcopenshell`, `rhino3dm`, the draw.io submodule webapp (embedded editor), the Synthea jar, Sculta CLI output, Quarto CLI rendering, and sidecar/handoff launches. The npm, Cargo, and Python manifest evidence is recorded in `THIRD_PARTY_NOTICES.md` Section 2. These are declared non-compliant with the specification and scheduled for replacement. The prototype is not approved for distribution.
+Sprint S0 removed the prohibited runtime dependencies from the checked-in application: `pdfjs-dist` and `monaco-editor` from the npm manifest and lockfile; the draw.io embedded server (Rust `tiny_http` server, Vite dev middleware, iframe embed protocol) and its `tiny_http` crate; the Synthea jar invocation command; the Sculta CLI invocation command; the Quarto CLI render route; the `ifcopenshell`/`rhino3dm` Python engine commands and their engine scripts (replaced by honest unavailable-state stubs); and every professional-application sidecar/handoff detection and launch route. Affected capabilities now display honest "not yet available" states naming the planned HI-owned replacement sprint. The notice evidence for the pre-S0 baseline is retained in `THIRD_PARTY_NOTICES.md` Section 2 for historical accuracy. The prototype remains non-compliant in other documented ways (prototype-only library presence, transitive notice audit) and is still not approved for distribution.
 
 ## Remaining review items
 

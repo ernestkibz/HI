@@ -45,31 +45,7 @@ export interface EngineInfo {
 }
 
 export type EngineCapability =
-  | 'diagram-edit'
-  | 'pdf-render'
-  | 'code-edit'
-  | 'synthetic-patient-generate'
-  | 'ifc-inspect'
-  | 'ifc-takeoff'
-  | '3dm-inspect'
-  | '3dm-create'
-  | 'research-render'
-  | 'dotnet-build-test'
-  | 'repository-service'
-  | 'file-sync'
-  | 'backup'
-  | 'workflow-automation'
-  | '3d-evaluate'
-  | '3d-render'
-  | 'office-document-sidecar'
-  | 'raster-edit-sidecar'
-  | 'painting-sidecar'
-  | 'vector-edit-sidecar'
-  | 'page-layout-sidecar'
-  | '2d-cad-sidecar'
-  | 'parametric-cad-sidecar'
-  | 'reference-manager-sidecar'
-  | 'bibliography-sidecar';
+  | 'dotnet-build-test';
 
 export type EngineReadiness = 'ready' | 'missing';
 export type EngineVersionState = 'reported' | 'bundled' | 'unreported';
@@ -88,17 +64,6 @@ export interface EnginePreflight {
   capabilities: EngineCapability[];
   detail: string;
 }
-
-export type SidecarEngineId =
-  | 'soffice'
-  | 'gimp'
-  | 'krita'
-  | 'inkscape'
-  | 'scribus'
-  | 'librecad'
-  | 'freecad'
-  | 'zotero'
-  | 'jabref';
 
 /** Stable local file contract consumed by workspaces instead of Tauri commands. */
 export interface WorkspaceStore {
@@ -123,13 +88,6 @@ export interface EngineAdapter {
   discover(): Promise<EngineDescriptor[]>;
   preflight(engineId: string): Promise<EnginePreflight>;
   runCommand(cwd: string, command: string): Promise<CommandResult>;
-  runSynthea(count: number, seed: number | null, folder: string, operationId: string): Promise<SyntheaResult>;
-  runSculta(path: string, operationId: string): Promise<ScultaResult>;
-  cancel(operationId: string): Promise<boolean>;
-  launchSidecar(engineId: SidecarEngineId, workspace: string, path: string): Promise<void>;
-  inspectModel(workspace: string, path: string): Promise<ModelInspection>;
-  createModel(workspace: string, kind: string, path: string, spec: Record<string, unknown>): Promise<ModelCreateResult>;
-  modelTakeoff(workspace: string, path: string): Promise<ModelTakeoff>;
 }
 
 /** HTTP service boundary used by the Infrastructure workspace. */
@@ -159,13 +117,6 @@ export interface CommandResult {
   durationMs: number;
 }
 
-export interface SyntheaResult {
-  exitCode: number;
-  csvFiles: string[];
-  directory: string;
-  stdoutTail: string;
-}
-
 export interface AppPaths {
   dataDir: string;
   repoRoot: string;
@@ -190,51 +141,6 @@ export interface BackupResult {
 export interface RestoreResult {
   files: number;
   safetyBackup: string;
-}
-
-export interface ModelTakeoffRow {
-  category: string;
-  item: string;
-  count: number;
-  quantity: number;
-  unit: string;
-  detail: string;
-}
-
-export interface ModelTakeoff {
-  kind: string;
-  engine: string;
-  rows: ModelTakeoffRow[];
-}
-
-export interface ScultaResult {
-  exitCode: number;
-  stdout: string;
-  stderr: string;
-  outputs: string[];
-}
-
-export interface ModelCreateResult {
-  ok: boolean;
-  kind: string;
-  engine: string;
-  file: string;
-  summary: string;
-}
-
-export interface ModelInspection {
-  kind: string;
-  engine: string;
-  file: string;
-  schema?: string;
-  units?: string;
-  entityCount?: number | null;
-  summary?: { label: string; count: number }[];
-  details?: { label: string; value: string }[];
-  storeys?: { name: string; elevation?: number | null }[];
-  spaces?: string[];
-  layers?: (string | { name: string; visible?: boolean })[];
-  namedObjects?: string[];
 }
 
 export interface WorkspaceDefinition {
@@ -270,8 +176,8 @@ export const WORKSPACES: WorkspaceDefinition[] = [
     id: 'design',
     name: 'Design',
     short: 'DS',
-    tagline: 'Assets, 3D models, colour, vector and creative handoff',
-    description: 'One creative environment for visual assets, palettes, previews, 3D model scripts and handoff to the upstream creative suites.',
+    tagline: 'Assets, 3D models, colour and vector work',
+    description: 'One creative environment for visual assets, palettes, previews and 3D model scripts. HI-owned editing engines are planned.',
     capabilities: ['Asset library', 'Preview', '3D modelling', 'Colour', 'Vector', 'Publishing'],
     projects: ['GIMP', 'Krita', 'Inkscape', 'Scribus', 'Penpot', 'Sculta'],
   },
@@ -280,7 +186,7 @@ export const WORKSPACES: WorkspaceDefinition[] = [
     name: 'Architecture Drawing',
     short: 'AR',
     tagline: 'BIM, CAD models and engineering data',
-    description: 'One coordination environment for IFC, 3DM and DXF models, with engine-backed inspection and CAD handoff.',
+    description: 'One coordination environment for IFC, 3DM and DXF models. HI-owned inspection and CAD engines are planned.',
     capabilities: ['IFC / BIM', '3DM exchange', 'DXF drafting', 'Model review', 'Computational design'],
     projects: ['LibreCAD', 'FreeCAD', 'IfcOpenShell / Bonsai', 'Dynamo', 'rhino3dm'],
   },
@@ -298,7 +204,7 @@ export const WORKSPACES: WorkspaceDefinition[] = [
     name: 'Clinical',
     short: 'CL',
     tagline: 'Synthetic patient training environment',
-    description: 'A local training workspace where Synthea generates fictional patients and HI presents records, encounters and a full audit trail. Synthetic data only.',
+    description: 'A local training workspace for synthetic patients with records, encounters and a full audit trail. Synthetic data only.',
     capabilities: ['Synthetic patients', 'Records', 'Encounters', 'Notes', 'Audit trail'],
     projects: ['OpenEMR', 'OpenMRS', 'Synthea', 'OpenELIS Global', 'Orthanc'],
   },
@@ -309,7 +215,7 @@ export const WORKSPACES: WorkspaceDefinition[] = [
     tagline: 'Services, sync, automation and backup',
     description: 'Shared services for HI: local service registry with live checks, detected infrastructure tools and setup guidance.',
     capabilities: ['Services', 'Authentication', 'Sync', 'Automation', 'Backup'],
-    projects: ['Nextcloud', 'Keycloak', 'Syncthing', 'Node-RED', 'Restic'],
+    projects: ['Nextcloud', 'Keycloak', 'Syncthing', 'Node-RED', 'Orthanc'],
   },
 ];
 

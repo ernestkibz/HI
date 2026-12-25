@@ -9,14 +9,8 @@ import type {
   GitInfo,
   HistorySnapshot,
   HttpResult,
-  ModelCreateResult,
-  ModelInspection,
-  ModelTakeoff,
   ProbeResult,
   RestoreResult,
-  SidecarEngineId,
-  ScultaResult,
-  SyntheaResult,
 } from './types';
 
 export const isTauri =
@@ -75,7 +69,7 @@ export function base64ToBytes(b64: string): Uint8Array {
 const BROWSER_SEEDS: Record<string, Record<string, string>> = {
   office: {
     'Welcome.md':
-      '# Welcome to HI Office\n\nThis document lives in the HI Office workspace.\n\n## What is here\n\n- **Documents** for Markdown and plain text work.\n- **Sheets** for CSV tables and formulas such as `=SUM(A1:A4)`.\n- **PDF** for reading and checking documents with PDF.js.\n- **Diagrams** for draw.io diagrams saved in this workspace.\n\n> HI keeps each saved version in history, so you can restore earlier work.\n',
+      '# Welcome to HI Office\n\nThis document lives in the HI Office workspace.\n\n## What is here\n\n- **Documents** for Markdown and plain text work.\n- **Sheets** for CSV tables and formulas such as `=SUM(A1:A4)`.\n- **PDF** files stored in this workspace (HI-owned viewer planned).\n- **Diagrams** stored in this workspace (HI-owned diagram engine planned).\n\n> HI keeps each saved version in history, so you can restore earlier work.\n',
     'Budget.csv': 'Item,Units,Unit cost,Total\nPaper reams,12,4.5,=B2*C2\nInk cartridges,3,28,=B3*C3\nFolders,40,0.8,=B4*C4\nTotal,,,=SUM(D2:D4)\n',
   },
   research: {
@@ -473,21 +467,6 @@ export const backend = {
     return invoke<string>('git_switch_branch', { path, name });
   },
 
-  async createModel(
-    workspace: string,
-    kind: string,
-    path: string,
-    spec: Record<string, unknown>,
-  ): Promise<ModelCreateResult> {
-    if (!isTauri) throw new Error('Model creation uses local Python engines in the HI desktop app.');
-    return invoke<ModelCreateResult>('create_model', { workspace, kind, path, spec });
-  },
-
-  async modelTakeoff(workspace: string, path: string): Promise<ModelTakeoff> {
-    if (!isTauri) throw new Error('Quantity takeoff uses local Python engines in the HI desktop app.');
-    return invoke<ModelTakeoff>('model_takeoff', { workspace, path });
-  },
-
   async workspaceFilePath(workspace: string, path: string): Promise<string> {
     if (!isTauri) return path;
     return invoke<string>('workspace_file_path', { workspace, path });
@@ -561,13 +540,7 @@ export const backend = {
         detail,
       });
       return [
-        base('drawio', 'draw.io', 'jgraph/drawio', 'office', true, 'Served from the pinned draw.io submodule (dev server).'),
-        base('pdfjs', 'PDF.js', 'mozilla/pdf.js', 'research', true, 'PDF rendering library (pdfjs-dist) used by Office and Research.'),
-        base('monaco', 'Monaco Editor', 'microsoft/vscode', 'code', true, 'Editor component from the VS Code codebase (monaco-editor).'),
-        base('synthea', 'Synthea', 'synthetichealth/synthea', 'clinical', false, 'Synthetic patient generation is available in the desktop app.', 'jar'),
-        base('ifcopenshell', 'IfcOpenShell', 'IfcOpenShell/IfcOpenShell', 'architecture-drawing', false, 'Model inspection runs in the desktop app with Python.', 'python'),
-        base('rhino3dm', 'rhino3dm', 'mcneel/rhino3dm', 'architecture-drawing', false, 'Model inspection runs in the desktop app with Python.', 'python'),
-        base('sculta', 'Sculta', 'wrong-nebula/sculta', 'design', false, '3D modelling runs in the desktop app with the Sculta CLI.', 'binary'),
+        base('dotnet', '.NET SDK', 'dotnet/sdk', 'code', false, 'Install the .NET SDK for C# builds.', 'binary'),
       ];
     }
     return invoke<EngineInfo[]>('detect_engines');
@@ -578,36 +551,6 @@ export const backend = {
       return { ok: false, status: 0, latencyMs: 0, error: 'Service checks run in the desktop app.' };
     }
     return invoke<ProbeResult>('probe_url', { url });
-  },
-
-  async drawioBaseUrl(): Promise<string> {
-    if (!isTauri) return '/drawio';
-    return invoke<string>('start_drawio_server');
-  },
-
-  async inspectModel(workspace: string, path: string): Promise<ModelInspection> {
-    if (!isTauri) throw new Error('Model inspection uses local Python engines in the HI desktop app.');
-    return invoke<ModelInspection>('inspect_model', { workspace, path });
-  },
-
-  async runSynthea(count: number, seed: number | null, folder: string, operationId: string): Promise<SyntheaResult> {
-    if (!isTauri) throw new Error('Synthea generation runs in the HI desktop app.');
-    return invoke<SyntheaResult>('run_synthea', { count, seed, folder, operationId });
-  },
-
-  async runSculta(path: string, operationId: string): Promise<ScultaResult> {
-    if (!isTauri) throw new Error('Sculta 3D modelling runs in the HI desktop app.');
-    return invoke<ScultaResult>('run_sculta', { path, operationId });
-  },
-
-  async cancelEngineOperation(operationId: string): Promise<boolean> {
-    if (!isTauri) throw new Error('Engine process controls are available in the HI desktop app.');
-    return invoke<boolean>('cancel_engine_operation', { operationId });
-  },
-
-  async launchApp(engineId: SidecarEngineId, workspace: string, path: string): Promise<void> {
-    if (!isTauri) throw new Error('Starting desktop applications is available in the HI desktop app.');
-    return invoke<void>('launch_app', { engineId, workspace, path });
   },
 };
 
@@ -624,7 +567,7 @@ export function fileExt(path: string): string {
 export function isTextFile(path: string): boolean {
   const ext = fileExt(path);
   return [
-    'md', 'txt', 'csv', 'tsv', 'json', 'bib', 'qmd', 'html', 'htm', 'css', 'js', 'ts', 'tsx', 'jsx', 'py', 'rs', 'toml',
+    'md', 'txt', 'csv', 'tsv', 'json', 'bib', 'html', 'htm', 'css', 'js', 'ts', 'tsx', 'jsx', 'py', 'rs', 'toml',
     'yml', 'yaml', 'xml', 'drawio', 'svg', 'ifc', 'dxf', '3dm', 'gitignore', 'sql', 'ics', 'xml',
   ].includes(ext) || !ext;
 }

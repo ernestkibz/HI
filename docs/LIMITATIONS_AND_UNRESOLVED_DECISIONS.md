@@ -77,6 +77,7 @@ Reference-count note: the register cites 62 distinct capability IDs while the in
 | D-5 | Exact `xlsx` version and license confirmation | Pin reviewed Apache-2.0 version with CVE check | Lead engineering agent | S5 |
 | D-6 | Which local DICOM transfer syntaxes are in CL-14 scope | Uncompressed + common RLE/JPEG baseline first | Lead engineering agent | S17 |
 | D-7 | Storage format for editor-specific documents | HI native JSON/package formats plus OOXML/ODF/SVG/etc. adapters | Lead engineering agent | S4–S13 |
+| D-11 | DXF writer zero-length line defect in prototype | `create_dxf` in `dxf_prototype.py` writes one zero-length LINE per wall bay (fourth panel segment has equal start and end coords). Root cause: `(x0, y1, x0, y1)` should be `(x0, y1, x0, 0)`. Must be corrected and tested before any S11 DXF write capability is claimed. | Lead engineering agent | S11 |
 | D-8 | Licence of bundled fonts and TextMate grammars | Per-item review | Lead engineering agent | S3, S7 |
 | D-9 | Whether optional Keycloak federation is in the first Windows release | Defer to after local accounts are verified | Product owner | S18 |
 | D-10 | PHI release timing and evidence | Uganda gate only; no date assumed | Product owner + counsel | Post-S20 |

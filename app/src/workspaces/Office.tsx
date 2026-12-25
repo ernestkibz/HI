@@ -87,18 +87,6 @@ export default function Office() {
     }
   };
 
-  const createDiagram = async () => {
-    try {
-      const name = uniqueName(files, 'diagram', 'drawio');
-      await workspaceStore.writeText('office', name, BLANK_DRAWIO, false);
-      await refreshWorkspaceFiles('office');
-      setDiagramPath(name);
-      notify('success', 'Diagram created', name);
-    } catch (err) {
-      notify('error', 'Could not create diagram', String(err));
-    }
-  };
-
   return (
     <div className="workspace">
       <div className="ws-sidebar">
@@ -146,7 +134,6 @@ export default function Office() {
               diagrams={diagrams}
               path={diagramPath}
               onPick={setDiagramPath}
-              onCreate={createDiagram}
             />
           )}
         </div>
@@ -585,7 +572,7 @@ function SheetsTool({
           placeholder="Value, text or formula (for example =SUM(B2:B5))"
           spellCheck={false}
         />
-        <span className="cell-result">= {evaluateCell(rows, active.r, active.c) || '—'}</span>
+        <span className="cell-result">= {evaluateCell(rows, active.r, active.c) || 'ΓÇö'}</span>
       </div>
       <div className="sheet-scroll">
         <table className="sheet-grid">
@@ -603,7 +590,7 @@ function SheetsTool({
             {loading ? (
               <tr>
                 <td colSpan={colCount + 1} className="pane-message">
-                  Opening sheet…
+                  Opening sheetΓÇª
                 </td>
               </tr>
             ) : (
@@ -642,7 +629,6 @@ function SheetsTool({
     </div>
   );
 }
-
 /* -------------------------------- PDF -------------------------------- */
 
 function PdfTool({
@@ -721,28 +707,20 @@ function PdfTool({
 
 /* ------------------------------ Diagrams ----------------------------- */
 
-const BLANK_DRAWIO =
-  '<mxfile host="HI"><diagram id="hi-diagram" name="Page-1"><mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>';
-
 function DiagramsTool({
   workspace,
   diagrams,
   path,
   onPick,
-  onCreate,
 }: {
   workspace: string;
   diagrams: FileEntry[];
   path: string | null;
   onPick: (path: string | null) => void;
-  onCreate: () => void;
 }) {
   if (!path) {
     return (
-      <EmptyState icon="diagram" title="Draw a diagram" text="Create a diagram with the embedded draw.io editor. Diagrams are saved as .drawio files in this workspace.">
-        <button className="btn primary" onClick={onCreate}>
-          <Icon name="plus" size={14} /> New diagram
-        </button>
+      <EmptyState icon="diagram" title="Diagrams" text="Diagram editing is not yet available in HI. The HI-owned diagram engine (OF-25/OF-26) is planned for Sprint S6.">
         {diagrams.length > 0 && (
           <div className="chip-row">
             {diagrams.slice(0, 6).map((file) => (
@@ -772,117 +750,39 @@ function DiagramsTool({
               ))}
             </select>
           )}
-          <button className="btn ghost small" onClick={onCreate}>
-            <Icon name="plus" size={13} /> New
-          </button>
         </div>
       </div>
-      <DrawioEmbed workspace={workspace} path={path} />
+      <DiagramUnavailable workspace={workspace} path={path} />
     </div>
   );
 }
 
-function DrawioEmbed({ workspace, path }: { workspace: string; path: string }) {
-  const { notify } = useApp();
-  const [baseUrl, setBaseUrl] = useState('');
+function DiagramUnavailable({ workspace, path }: { workspace: string; path: string }) {
   const [xml, setXml] = useState<string | null>(null);
-  const [status, setStatus] = useState('Connecting to draw.io…');
-  const [error, setError] = useState('');
-  const iframeRef = useRef<HTMLIFrameElement>(null);
-  const xmlRef = useRef<string | null>(null);
-  const saveTimer = useRef<number | null>(null);
-
   useEffect(() => {
     let cancelled = false;
-    setXml(null);
-    setError('');
-    setStatus('Connecting to draw.io…');
-    Promise.all([backend.drawioBaseUrl(), workspaceStore.readText(workspace, path)])
-      .then(([url, text]) => {
-        if (cancelled) return;
-        setBaseUrl(url);
-        xmlRef.current = text;
-        setXml(text);
-        setStatus('Ready');
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(String(err));
-        setStatus('draw.io is not available');
-      });
+    workspaceStore.readText(workspace, path).then((text) => {
+      if (!cancelled) setXml(text);
+    }).catch(() => {
+      if (!cancelled) setXml(null);
+    });
     return () => {
       cancelled = true;
     };
   }, [workspace, path]);
-
-  useEffect(() => {
-    const persist = async (nextXml: string) => {
-      try {
-        setStatus('Saving…');
-        await workspaceStore.writeText(workspace, path, nextXml, true);
-        setStatus(`Saved ${new Date().toLocaleTimeString()}`);
-      } catch (err) {
-        setStatus('Save failed');
-        notify('error', 'Could not save diagram', String(err));
-      }
-    };
-
-    const onMessage = (event: MessageEvent) => {
-      if (event.source !== iframeRef.current?.contentWindow) return;
-      let data: Record<string, unknown>;
-      try {
-        data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-      } catch {
-        return;
-      }
-      if (!data || typeof data !== 'object') return;
-      const post = (payload: Record<string, unknown>) => {
-        iframeRef.current?.contentWindow?.postMessage(JSON.stringify(payload), '*');
-      };
-      if (data.event === 'init') {
-        post({ action: 'load', xml: xmlRef.current || BLANK_DRAWIO, autosave: 1 });
-      } else if (data.event === 'configure') {
-        post({ action: 'configure', config: {} });
-      } else if (data.event === 'save' || data.event === 'autosave') {
-        const next = typeof data.xml === 'string' ? data.xml : null;
-        if (next && next !== xmlRef.current) {
-          xmlRef.current = next;
-          setXml(next);
-          if (saveTimer.current) window.clearTimeout(saveTimer.current);
-          saveTimer.current = window.setTimeout(() => persist(next), 500);
-        }
-      }
-    };
-    window.addEventListener('message', onMessage);
-    return () => {
-      window.removeEventListener('message', onMessage);
-      if (saveTimer.current) window.clearTimeout(saveTimer.current);
-    };
-  }, [workspace, path, notify]);
-
-  if (error) {
-    return (
-      <EmptyState icon="diagram" title="draw.io is not available" text={error}>
-        <p className="muted">Run git submodule update --init projects/office/drawio, then reload the app.</p>
-      </EmptyState>
-    );
-  }
-
   return (
-    <div className="drawio-wrap">
-      <div className="drawio-status">
-        <span className={`status-dot ${status.startsWith('Saved') ? 'ok' : status.startsWith('Save failed') ? 'err' : ''}`} />
-        {status}
-        <span className="muted">· draw.io engine runs locally from the submodule. Changes save back to this workspace file.</span>
-      </div>
-      {(!baseUrl || xml === null) && <div className="pane-message">Starting draw.io…</div>}
-      {baseUrl && xml !== null && (
-        <iframe
-          ref={iframeRef}
-          className="drawio-frame"
-          title={`draw.io editor — ${path}`}
-          src={`${baseUrl}/index.html?embed=1&proto=json&spin=0&noSaveBtn=1&noExitBtn=1`}
-        />
+    <div className="engine-unavailable">
+      <strong>Diagram editor — not yet available</strong>
+      <p>
+        The HI-owned diagram engine (OF-25/OF-26) is planned for Sprint S6. The
+        embedded draw.io editor was a prohibited reference-project integration
+        and has been removed in Sprint S0.
+      </p>
+      {xml !== null && (
+        <details>
+          <summary>Diagram XML source (read-only)</summary>
+          <pre className="code-block">{xml}</pre>
+        </details>
       )}
     </div>
   );

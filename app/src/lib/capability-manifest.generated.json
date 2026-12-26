@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 0,
-    "partial": 46,
-    "planned": 86,
+    "partial": 54,
+    "planned": 78,
     "unavailable": 15,
     "withdrawn": 6,
     "total": 153
@@ -25,15 +25,15 @@
       "title": "Document Editor — Core Text Editing and Styles",
       "environment": "office",
       "status": "partial",
-      "evidence": "Folio document editor supports basic headings, inline formatting, lists and tables; advanced styles and layout missing.",
+      "evidence": "HI document model, DOCX/ODT codecs and Documents editor support paragraph/character styles, headings, nested lists, direct marks and clear formatting; ODT style fidelity and native Windows desktop verification are incomplete.",
       "kind": "capability"
     },
     {
       "id": "OF-2",
       "title": "Document Editor — Page Layout",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI layout model, DOCX/ODT codecs and Layout panel support page size, orientation, margins, columns, headers/footers, first-page/odd-even and page borders; per-section/mirrored/paper-source settings and native desktop verification are missing.",
       "kind": "capability"
     },
     {
@@ -41,63 +41,63 @@
       "title": "Document Editor — Tables",
       "environment": "office",
       "status": "partial",
-      "evidence": "Imported tables remain editable in the Folio editor; new table creation and cell merge/formula are missing.",
+      "evidence": "HI table model covers merge/split, borders/shading, header repeat, formulas, sort and table-text conversion with DOCX/ODT roundtrip tests; editor exposes insert, rows/columns, merge/split, sort, formulas and shading; drag resize, context menu and formula wizard are missing.",
       "kind": "capability"
     },
     {
       "id": "OF-4",
       "title": "Document Editor — Images, Frames, and Objects",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI object model and editor support images with wrap, crop, border, alt/caption, shapes and grouping; DOCX/ODT roundtrip tested; brightness/contrast/saturation, free positioning, group UI and ODT crop/shape fidelity are partial.",
       "kind": "capability"
     },
     {
       "id": "OF-5",
       "title": "Document Editor — Comments and Tracked Changes",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI comments, reply/resolve/delete, tracked insert/delete/format, accept/reject, compare-with-saved and DOCX roundtrip are implemented; ODT saves tracked changes as accepted text; change navigation/display options and Word verification are missing.",
       "kind": "capability"
     },
     {
       "id": "OF-6",
       "title": "Document Editor — Mail Merge",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI mail merge parses CSV, inserts {{fields}} and generates per-row documents; editor inserts fields and writes merged DOCX/ODT files; preview, concatenated/PDF output, email merge and envelope/label layouts are missing.",
       "kind": "capability"
     },
     {
       "id": "OF-7",
       "title": "Document Editor — Table of Contents, Indexes, and Cross-References",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI model builds TOC from heading styles, list-of-figures/tables, indexes and cross-references with DOCX/ODT roundtrip tests; editor insertion and automatic update exist; dot-leader display and multiple-section TOC options are partial.",
       "kind": "capability"
     },
     {
       "id": "OF-8",
       "title": "Document Editor — Footnotes, Endnotes, Bookmarks, Hyperlinks, Fields",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI model and editor support footnotes/endnotes, bookmarks, hyperlinks, fields and index marks with DOCX/ODT roundtrip tests; ODT cross-references export as text and native desktop verification is incomplete.",
       "kind": "capability"
     },
     {
       "id": "OF-9",
       "title": "Document Editor — Templates and Styles Management",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI built-in templates (blank, letter, report, resume, invoice, meeting minutes, project brief), style manager and template serialisation exist; new DOCX/ODT creation from templates verified in browser preview; custom template library UI is missing.",
       "kind": "capability"
     },
     {
       "id": "OF-10",
       "title": "Document Editor — Spelling, Grammar, and Autocorrect",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI built-in dictionary, spelling suggestions, basic grammar rules, autocorrect, thesaurus, word count and editor Tools panel are implemented; context-menu spelling, advanced grammar and native Windows desktop verification are missing.",
       "kind": "capability"
     },
     {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileExplorer } from '../components/FileExplorer';
 import { PdfViewer } from '../components/PdfViewer';
+import { DocumentEditor } from '../components/DocumentEditor';
 import { HistoryMenu } from '../components/HistoryMenu';
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
@@ -10,6 +11,9 @@ import { useApp } from '../lib/context';
 import { renderMarkdown } from '../lib/markdown';
 import { columnName, evaluateCell, parseCSV, toCSV } from '../lib/csv';
 import { exportDocx, exportOdt, htmlToPlainText, importDocx, importOdt } from '../lib/office-docs';
+import { exportDocxFromModel } from '../lib/document-docx';
+import { exportOdtFromModel } from '../lib/document-odt';
+import { createFromTemplate, listBuiltinTemplates } from '../lib/document-model';
 import { extOf, readWorkbookFromBytes, writeWorkbookBytes } from '../lib/office-sheets';
 import type { WorkbookData, SheetData } from '../lib/office-sheets';
 import type { FileEntry } from '../lib/types';
@@ -117,12 +121,21 @@ export default function Office() {
         </div>
         <div className="tool-surface">
           {tool === 'documents' && (
-            <DocumentsTool
-              workspace="office"
-              files={files}
-              path={docPath}
-              onPick={setDocPath}
-            />
+            docPath && ['docx', 'odt'].includes(fileExt(docPath)) ? (
+              <DocumentEditor
+                key={docPath}
+                workspace="office"
+                path={docPath}
+                format={fileExt(docPath) as 'docx' | 'odt'}
+              />
+            ) : (
+              <DocumentsTool
+                workspace="office"
+                files={files}
+                path={docPath}
+                onPick={setDocPath}
+              />
+            )
           )}
           {tool === 'sheets' && (
             <SheetsTool workspace="office" files={files} path={sheetPath} onPick={setSheetPath} />
@@ -178,6 +191,7 @@ function DocumentsTool({
   const [loading, setLoading] = useState(false);
   const [view, setView] = useState<'edit' | 'split' | 'preview'>('split');
   const [saving, setSaving] = useState(false);
+  const [templateId, setTemplateId] = useState('blank');
   const richEditorRef = useRef<HTMLDivElement>(null);
   const dirty = richFormat ? richRevision !== savedRichRevision : content !== saved;
 
@@ -291,15 +305,20 @@ function DocumentsTool({
 
   const create = async (format: 'md' | 'docx' | 'odt' = 'md') => {
     const ext = format;
-    const name = uniqueName(files, format === 'md' ? 'Untitled' : 'Document', ext);
     try {
       if (format === 'md') {
+        const name = uniqueName(files, 'Untitled', ext);
         await workspaceStore.writeText(workspace, name, '# New document\n\n', false);
-      } else {
-        const html = '<h1>New document</h1><p></p>';
-        const bytes = format === 'docx' ? await exportDocx(html, 'New document') : await exportOdt(html, 'New document');
-        await workspaceStore.writeBinary(workspace, name, bytesToBase64(bytes), false);
+        await refreshWorkspaceFiles(workspace);
+        onPick(name);
+        return;
       }
+      const template = listBuiltinTemplates().find((item) => item.id === templateId) || listBuiltinTemplates()[0];
+      const doc = createFromTemplate(template.id, 'Author');
+      const bytes = format === 'docx' ? await exportDocxFromModel(doc) : await exportOdtFromModel(doc);
+      const base = template.id === 'blank' ? 'Document' : template.name.replace(/[^A-Za-z0-9]+/g, '-');
+      const name = uniqueName(files, base, ext);
+      await workspaceStore.writeBinary(workspace, name, bytesToBase64(bytes), false);
       await refreshWorkspaceFiles(workspace);
       onPick(name);
     } catch (err) {
@@ -309,11 +328,21 @@ function DocumentsTool({
 
   if (!path) {
     return (
-      <EmptyState icon="file" title="Start a document" text="Create a Markdown, DOCX or ODT file, or import a document from the workspace file list.">
-        <div className="document-create-actions">
-          <button className="btn primary" onClick={() => create('md')}><Icon name="plus" size={14} /> New Markdown</button>
-          <button className="btn ghost" onClick={() => create('docx')}><Icon name="file" size={14} /> New DOCX</button>
-          <button className="btn ghost" onClick={() => create('odt')}><Icon name="file" size={14} /> New ODT</button>
+      <EmptyState icon="file" title="Start a document" text="Create a Markdown, DOCX or ODT file from a built-in template, or open a document from the workspace file list.">
+        <div className="document-create-panel">
+          <label className="document-template-picker">
+            <span>Template for DOCX / ODT</span>
+            <select value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
+              {listBuiltinTemplates().map((template) => (
+                <option key={template.id} value={template.id}>{template.name} — {template.description}</option>
+              ))}
+            </select>
+          </label>
+          <div className="document-create-actions">
+            <button className="btn primary" onClick={() => create('md')}><Icon name="plus" size={14} /> New Markdown</button>
+            <button className="btn ghost" onClick={() => create('docx')}><Icon name="file" size={14} /> New DOCX</button>
+            <button className="btn ghost" onClick={() => create('odt')}><Icon name="file" size={14} /> New ODT</button>
+          </div>
         </div>
       </EmptyState>
     );

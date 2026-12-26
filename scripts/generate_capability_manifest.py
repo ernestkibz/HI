@@ -59,8 +59,16 @@ GTR_ROW_RE = re.compile(r"^\|\s*(GTR-\d{2})\s*\|\s*([^|]+?)\s*\|", re.MULTILINE)
 # Windows desktop workflow; keep evidence notes short and factual.
 OVERRIDES: dict[str, tuple[str, str]] = {
     # Office
-    "OF-1": ("partial", "Folio document editor supports basic headings, inline formatting, lists and tables; advanced styles and layout missing."),
-    "OF-3": ("partial", "Imported tables remain editable in the Folio editor; new table creation and cell merge/formula are missing."),
+    "OF-1": ("partial", "HI document model, DOCX/ODT codecs and Documents editor support paragraph/character styles, headings, nested lists, direct marks and clear formatting; ODT style fidelity and native Windows desktop verification are incomplete."),
+    "OF-2": ("partial", "HI layout model, DOCX/ODT codecs and Layout panel support page size, orientation, margins, columns, headers/footers, first-page/odd-even and page borders; per-section/mirrored/paper-source settings and native desktop verification are missing."),
+    "OF-3": ("partial", "HI table model covers merge/split, borders/shading, header repeat, formulas, sort and table-text conversion with DOCX/ODT roundtrip tests; editor exposes insert, rows/columns, merge/split, sort, formulas and shading; drag resize, context menu and formula wizard are missing."),
+    "OF-4": ("partial", "HI object model and editor support images with wrap, crop, border, alt/caption, shapes and grouping; DOCX/ODT roundtrip tested; brightness/contrast/saturation, free positioning, group UI and ODT crop/shape fidelity are partial."),
+    "OF-5": ("partial", "HI comments, reply/resolve/delete, tracked insert/delete/format, accept/reject, compare-with-saved and DOCX roundtrip are implemented; ODT saves tracked changes as accepted text; change navigation/display options and Word verification are missing."),
+    "OF-6": ("partial", "HI mail merge parses CSV, inserts {{fields}} and generates per-row documents; editor inserts fields and writes merged DOCX/ODT files; preview, concatenated/PDF output, email merge and envelope/label layouts are missing."),
+    "OF-7": ("partial", "HI model builds TOC from heading styles, list-of-figures/tables, indexes and cross-references with DOCX/ODT roundtrip tests; editor insertion and automatic update exist; dot-leader display and multiple-section TOC options are partial."),
+    "OF-8": ("partial", "HI model and editor support footnotes/endnotes, bookmarks, hyperlinks, fields and index marks with DOCX/ODT roundtrip tests; ODT cross-references export as text and native desktop verification is incomplete."),
+    "OF-9": ("partial", "HI built-in templates (blank, letter, report, resume, invoice, meeting minutes, project brief), style manager and template serialisation exist; new DOCX/ODT creation from templates verified in browser preview; custom template library UI is missing."),
+    "OF-10": ("partial", "HI built-in dictionary, spelling suggestions, basic grammar rules, autocorrect, thesaurus, word count and editor Tools panel are implemented; context-menu spelling, advanced grammar and native Windows desktop verification are missing."),
     "OF-11": ("partial", "CSV grid plus XLSX/ODS multi-sheet import/export wired in Sheets; native desktop round-trip not yet verified."),
     "OF-12": ("partial", "HI formula evaluator covers a small subset (SUM, AVERAGE, MIN, MAX, COUNT, ROUND and similar)."),
     "OF-18": ("partial", "Slide model and PPTX export/import helpers exist; no presentation UI."),

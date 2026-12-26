@@ -1,16 +1,33 @@
 import { invoke } from '@tauri-apps/api/core';
+import { CAPABILITY_MANIFEST } from './capabilityRegistry';
 import type {
   AbsEntry,
+  AbsReadResponse,
+  AbsWriteResponse,
   AppPaths,
   BackupResult,
   CommandResult,
+  CommandRunOptions,
+  EngineCancelResponse,
+  EngineDiscoveryResponse,
   EngineInfo,
+  EnginePreflightResponse,
   FileEntry,
   GitInfo,
   HistorySnapshot,
   HttpResult,
   ProbeResult,
   RestoreResult,
+  VersionInfo,
+  WorkspaceAckResponse,
+  WorkspaceFilePathResponse,
+  WorkspaceHistoryResponse,
+  WorkspaceImportResponse,
+  WorkspaceListResponse,
+  WorkspaceReadBinaryResponse,
+  WorkspaceReadTextResponse,
+  WorkspaceTransferResponse,
+  WorkspaceWriteResponse,
 } from './types';
 
 export const isTauri =
@@ -259,27 +276,36 @@ export const backend = {
 
   async listWorkspaceFiles(workspace: string): Promise<FileEntry[]> {
     if (!isTauri) return browserEntries(loadBrowserWs(workspace));
-    return invoke<FileEntry[]>('list_workspace_files', { workspace });
+    const response = await invoke<WorkspaceListResponse>('list_workspace_files', { request: { workspace } });
+    return response.entries;
   },
 
   async readWorkspaceText(workspace: string, path: string): Promise<string> {
     if (!isTauri) return browserReadText(loadBrowserWs(workspace), path);
-    return invoke<string>('read_workspace_text', { workspace, path });
+    const response = await invoke<WorkspaceReadTextResponse>('read_workspace_text', { request: { workspace, path } });
+    return response.content;
   },
 
   async readWorkspaceBinary(workspace: string, path: string): Promise<string> {
     if (!isTauri) return browserReadB64(loadBrowserWs(workspace), path);
-    return invoke<string>('read_workspace_binary', { workspace, path });
+    const response = await invoke<WorkspaceReadBinaryResponse>('read_workspace_binary', { request: { workspace, path } });
+    return response.dataB64;
   },
 
   async writeWorkspaceText(workspace: string, path: string, content: string, snapshot = true): Promise<number> {
     if (!isTauri) return browserWrite(workspace, path, content, undefined, snapshot);
-    return invoke<number>('write_workspace_text', { workspace, path, content, snapshot });
+    const response = await invoke<WorkspaceWriteResponse>('write_workspace_text', {
+      request: { workspace, path, content, snapshot },
+    });
+    return response.modified;
   },
 
   async writeWorkspaceBinary(workspace: string, path: string, dataB64: string, snapshot = true): Promise<number> {
     if (!isTauri) return browserWrite(workspace, path, undefined, dataB64, snapshot);
-    return invoke<number>('write_workspace_binary', { workspace, path, dataB64, snapshot });
+    const response = await invoke<WorkspaceWriteResponse>('write_workspace_binary', {
+      request: { workspace, path, dataB64, snapshot },
+    });
+    return response.modified;
   },
 
   async createWorkspaceFolder(workspace: string, path: string): Promise<void> {
@@ -290,7 +316,7 @@ export const backend = {
       saveBrowserWs(workspace, data);
       return;
     }
-    return invoke<void>('create_workspace_folder', { workspace, path });
+    await invoke<WorkspaceAckResponse>('create_workspace_folder', { request: { workspace, path } });
   },
 
   async deleteWorkspaceEntry(workspace: string, path: string): Promise<void> {
@@ -302,7 +328,7 @@ export const backend = {
       saveBrowserWs(workspace, data);
       return;
     }
-    return invoke<void>('delete_workspace_entry', { workspace, path });
+    await invoke<WorkspaceAckResponse>('delete_workspace_entry', { request: { workspace, path } });
   },
 
   async renameWorkspaceEntry(workspace: string, from: string, to: string): Promise<void> {
@@ -320,7 +346,7 @@ export const backend = {
       saveBrowserWs(workspace, data);
       return;
     }
-    return invoke<void>('rename_workspace_entry', { workspace, from, to });
+    await invoke<WorkspaceAckResponse>('rename_workspace_entry', { request: { workspace, from, to } });
   },
 
   async listWorkspaceHistory(workspace: string, path: string): Promise<HistorySnapshot[]> {
@@ -328,7 +354,8 @@ export const backend = {
       const data = loadBrowserWs(workspace);
       return (data.history[path] || []).map(({ id, modified, size }) => ({ id, modified, size }));
     }
-    return invoke<HistorySnapshot[]>('list_workspace_history', { workspace, path });
+    const response = await invoke<WorkspaceHistoryResponse>('list_workspace_history', { request: { workspace, path } });
+    return response.snapshots;
   },
 
   async restoreWorkspaceSnapshot(workspace: string, path: string, id: string): Promise<void> {
@@ -342,7 +369,7 @@ export const backend = {
       browserWrite(workspace, path, text, undefined, false);
       return;
     }
-    return invoke<void>('restore_workspace_snapshot', { workspace, path, id });
+    await invoke<WorkspaceAckResponse>('restore_workspace_snapshot', { request: { workspace, path, id } });
   },
 
   async pickFiles(): Promise<string[]> {
@@ -357,12 +384,15 @@ export const backend = {
 
   async importIntoWorkspace(workspace: string, destDir: string, sourcePaths: string[]): Promise<string[]> {
     if (!isTauri) return [];
-    return invoke<string[]>('import_into_workspace', { workspace, destDir, sourcePaths });
+    const response = await invoke<WorkspaceImportResponse>('import_into_workspace', {
+      request: { workspace, destDir, sourcePaths },
+    });
+    return response.imported;
   },
 
   async exportFromWorkspace(workspace: string, path: string, destPath: string): Promise<void> {
     if (!isTauri) return;
-    return invoke<void>('export_from_workspace', { workspace, path, destPath });
+    await invoke<WorkspaceAckResponse>('export_from_workspace', { request: { workspace, path, destPath } });
   },
 
   async saveDialog(defaultPath: string): Promise<string | null> {
@@ -399,17 +429,20 @@ export const backend = {
       saveBrowserWs(toWorkspace, data);
       return name;
     }
-    return invoke<string>('transfer_workspace_file', { fromWorkspace, fromPath, toWorkspace, toPath: toPath ?? null });
+    const response = await invoke<WorkspaceTransferResponse>('transfer_workspace_file', {
+      request: { fromWorkspace, fromPath, toWorkspace, toPath: toPath ?? null },
+    });
+    return response.path;
   },
 
   async createBackup(destPath: string): Promise<BackupResult> {
     if (!isTauri) throw new Error('Backup archives are created in the HI desktop app.');
-    return invoke<BackupResult>('create_backup', { destPath });
+    return invoke<BackupResult>('create_backup', { request: { destPath } });
   },
 
   async restoreBackup(archivePath: string): Promise<RestoreResult> {
     if (!isTauri) throw new Error('Backup restore runs in the HI desktop app.');
-    return invoke<RestoreResult>('restore_backup', { archivePath });
+    return invoke<RestoreResult>('restore_backup', { request: { archivePath } });
   },
 
   async httpRequest(
@@ -434,42 +467,43 @@ export const backend = {
         durationMs: Math.round(performance.now() - started),
       };
     }
-    return invoke<HttpResult>('http_request', { method, url, headers, body: body ?? null });
+    return invoke<HttpResult>('http_request', { request: { method, url, headers, body: body ?? null } });
   },
 
   async gitStageAll(path: string): Promise<void> {
     if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
-    return invoke<void>('git_stage_all', { path });
+    await invoke<WorkspaceAckResponse>('git_stage_all', { request: { path } });
   },
 
   async gitCommit(path: string, message: string): Promise<string> {
     if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
-    return invoke<string>('git_commit', { path, message });
+    return invoke<string>('git_commit', { request: { path, message } });
   },
 
   async gitDiff(path: string, staged: boolean): Promise<string> {
     if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
-    return invoke<string>('git_diff', { path, staged });
+    return invoke<string>('git_diff', { request: { path, staged } });
   },
 
   async gitBranches(path: string): Promise<string[]> {
     if (!isTauri) return ['preview'];
-    return invoke<string[]>('git_branches', { path });
+    return invoke<string[]>('git_branches', { request: { path } });
   },
 
   async gitCreateBranch(path: string, name: string): Promise<string> {
     if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
-    return invoke<string>('git_create_branch', { path, name });
+    return invoke<string>('git_create_branch', { request: { path, name } });
   },
 
   async gitSwitchBranch(path: string, name: string): Promise<string> {
     if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
-    return invoke<string>('git_switch_branch', { path, name });
+    return invoke<string>('git_switch_branch', { request: { path, name } });
   },
 
   async workspaceFilePath(workspace: string, path: string): Promise<string> {
     if (!isTauri) return path;
-    return invoke<string>('workspace_file_path', { workspace, path });
+    const response = await invoke<WorkspaceFilePathResponse>('workspace_file_path', { request: { workspace, path } });
+    return response.path;
   },
 
   async listAbsDir(path: string): Promise<AbsEntry[]> {
@@ -489,12 +523,13 @@ export const backend = {
       }
       return [];
     }
-    return invoke<AbsEntry[]>('list_abs_dir', { path });
+    return invoke<AbsEntry[]>('list_abs_dir', { request: { path } });
   },
 
   async readAbsText(path: string): Promise<string> {
     if (!isTauri) return previewRead(path);
-    return invoke<string>('read_abs_text', { path });
+    const response = await invoke<AbsReadResponse>('read_abs_text', { request: { path } });
+    return response.content;
   },
 
   async writeAbsText(path: string, content: string): Promise<number> {
@@ -504,7 +539,8 @@ export const backend = {
       localStorage.setItem('hi.preview.files', JSON.stringify(overrides));
       return Date.now();
     }
-    return invoke<number>('write_abs_text', { path, content });
+    const response = await invoke<AbsWriteResponse>('write_abs_text', { request: { path, content } });
+    return response.modified;
   },
 
   async gitInfo(path: string): Promise<GitInfo> {
@@ -516,14 +552,59 @@ export const backend = {
         commits: [{ hash: 'preview', subject: 'Preview repository (desktop app reads real Git data)', date: 'today' }],
       };
     }
-    return invoke<GitInfo>('git_info', { path });
+    return invoke<GitInfo>('git_info', { request: { path } });
   },
 
-  async runCommand(cwd: string, command: string): Promise<CommandResult> {
+  async runCommand(cwd: string, command: string, options?: CommandRunOptions): Promise<CommandResult> {
     if (!isTauri) {
-      throw new Error('Terminal commands run in the HI desktop app.');
+      throw new Error('Terminal commands are unavailable in the browser preview.');
     }
-    return invoke<CommandResult>('run_command', { cwd, command });
+    return invoke<CommandResult>('run_command', {
+      request: {
+        cwd,
+        command,
+        timeoutMs: options?.timeoutMs ?? null,
+        operationId: options?.operationId ?? null,
+      },
+    });
+  },
+
+  async cancelOperation(operationId: string): Promise<boolean> {
+    if (!isTauri) {
+      throw new Error('Command cancellation is unavailable in the browser preview.');
+    }
+    const response = await invoke<EngineCancelResponse>('cancel_operation', { request: { operationId } });
+    return response.requested;
+  },
+
+  async enginePreflight(engineId: string, capability?: string): Promise<EnginePreflightResponse> {
+    if (!isTauri) {
+      const error = new Error(`Engine '${engineId}' is not available in the browser preview.`) as Error & {
+        code: string;
+        operation: string;
+        retryable: boolean;
+      };
+      error.code = 'missing-capability';
+      error.operation = 'engine.preflight';
+      error.retryable = false;
+      throw error;
+    }
+    return invoke<EnginePreflightResponse>('engine_preflight', {
+      request: { engineId, capability: capability ?? null },
+    });
+  },
+
+  async versionInfo(): Promise<VersionInfo> {
+    if (!isTauri) {
+      return {
+        product: 'Human Intelligence',
+        appVersion: CAPABILITY_MANIFEST.productVersion,
+        contractsVersion: CAPABILITY_MANIFEST.contractsVersion,
+        platform: 'browser',
+        capabilities: CAPABILITY_MANIFEST,
+      };
+    }
+    return invoke<VersionInfo>('version_info');
   },
 
   async detectEngines(): Promise<EngineInfo[]> {
@@ -543,14 +624,15 @@ export const backend = {
         base('dotnet', '.NET SDK', 'dotnet/sdk', 'code', false, 'Install the .NET SDK for C# builds.', 'binary'),
       ];
     }
-    return invoke<EngineInfo[]>('detect_engines');
+    const response = await invoke<EngineDiscoveryResponse>('detect_engines');
+    return response.engines;
   },
 
   async probeUrl(url: string): Promise<ProbeResult> {
     if (!isTauri) {
       return { ok: false, status: 0, latencyMs: 0, error: 'Service checks run in the desktop app.' };
     }
-    return invoke<ProbeResult>('probe_url', { url });
+    return invoke<ProbeResult>('probe_url', { request: { url } });
   },
 };
 

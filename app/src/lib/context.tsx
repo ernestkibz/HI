@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { backend, isTextFile } from './backend';
 import { engineAdapter, workspaceStore } from './platform';
-import { WORKSPACES, type AppPaths, type EngineDescriptor, type FileEntry, type ThemeId, type WorkspaceId } from './types';
+import { WORKSPACES, type AppPaths, type EngineDescriptor, type FileEntry, type ThemeId, type VersionInfo, type WorkspaceId } from './types';
 
 export interface Prefs {
   theme: ThemeId;
@@ -61,6 +61,7 @@ interface AppState {
   recent: RecentFile[];
   engines: EngineDescriptor[];
   enginesLoading: boolean;
+  versionInfo: VersionInfo | null;
   paths: AppPaths | null;
   filesByWorkspace: Partial<Record<string, FileEntry[]>>;
   openRequest: OpenRequest | null;
@@ -119,6 +120,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   });
   const [engines, setEngines] = useState<EngineDescriptor[]>([]);
   const [enginesLoading, setEnginesLoading] = useState(true);
+  const [versionInfo, setVersionInfo] = useState<VersionInfo | null>(null);
   const [paths, setPaths] = useState<AppPaths | null>(null);
   const [filesByWorkspace, setFilesByWorkspace] = useState<Partial<Record<string, FileEntry[]>>>({});
   const [openRequest, setOpenRequest] = useState<OpenRequest | null>(null);
@@ -149,6 +151,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       const list = await engineAdapter.discover();
       setEngines(list);
+      try {
+        setVersionInfo(await engineAdapter.versionInfo());
+      } catch {
+        setVersionInfo(null);
+      }
     } catch (err) {
       setEngines([]);
       setNotifications((list) => [
@@ -308,6 +315,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       recent,
       engines,
       enginesLoading,
+      versionInfo,
       paths,
       filesByWorkspace,
       openRequest,
@@ -334,6 +342,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       recent,
       engines,
       enginesLoading,
+      versionInfo,
       paths,
       filesByWorkspace,
       openRequest,

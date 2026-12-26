@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Generate the HI capability status manifest from FEATURE_INVENTORY.md.
+
+The inventory is the authoritative source for every stable capability ID and
+title. This script parses it, applies a curated, conservative status table with
+evidence notes, and writes the manifest consumed by the Rust version interface
+and the renderer capability registry.
+
+Statuses:
+  implemented  - full capability verified end-to-end on Windows desktop
+  partial      - real implementation exists, but capability is incomplete
+  planned      - no implementation yet
+  unavailable  - a surface may exist, but the capability cannot work in this build
+  withdrawn    - tombstone identifier with no product interface
+
+Usage:
+  python scripts/generate_capability_manifest.py          # write manifest
+  python scripts/generate_capability_manifest.py --check  # fail if stale
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+INVENTORY = ROOT / ".kiro" / "specs" / "hi-unified-ecosystem" / "FEATURE_INVENTORY.md"
+OUTPUT = ROOT / "app" / "src" / "lib" / "capability-manifest.generated.json"
+PACKAGE_JSON = ROOT / "app" / "package.json"
+CARGO_TOML = ROOT / "app" / "src-tauri" / "Cargo.toml"
+
+ENV_BY_PREFIX = {
+    "OF": "office",
+    "CD": "code",
+    "DS": "design",
+    "AR": "architecture-drawing",
+    "RS": "research",
+    "CL": "clinical",
+    "SI": "shared-infrastructure",
+    "IC": "platform",
+    "GTR": "cross-environment",
+}
+
+EXPECTED_COUNTS = {
+    "capability_sections": 128,
+    "gtr_rows": 25,
+    "withdrawn": 6,
+}
+
+STATUSES = ("implemented", "partial", "planned", "unavailable", "withdrawn")
+
+SECTION_RE = re.compile(r"^### (OF|CD|DS|AR|RS|CL|SI|IC)-(\d+): (.+?)\s*$", re.MULTILINE)
+HEADING_RE = re.compile(r"^### ", re.MULTILINE)
+GTR_ROW_RE = re.compile(r"^\|\s*(GTR-\d{2})\s*\|\s*([^|]+?)\s*\|", re.MULTILINE)
+
+# Curated status table. Anything not listed is "planned" unless the inventory
+# marks it withdrawn. Never mark a capability implemented without a verified
+# Windows desktop workflow; keep evidence notes short and factual.
+OVERRIDES: dict[str, tuple[str, str]] = {
+    # Office
+    "OF-1": ("partial", "Folio document editor supports basic headings, inline formatting, lists and tables; advanced styles and layout missing."),
+    "OF-3": ("partial", "Imported tables remain editable in the Folio editor; new table creation and cell merge/formula are missing."),
+    "OF-11": ("partial", "CSV grid plus XLSX/ODS multi-sheet import/export wired in Sheets; native desktop round-trip not yet verified."),
+    "OF-12": ("partial", "HI formula evaluator covers a small subset (SUM, AVERAGE, MIN, MAX, COUNT, ROUND and similar)."),
+    "OF-18": ("partial", "Slide model and PPTX export/import helpers exist; no presentation UI."),
+    "OF-22": ("unavailable", "PDF.js dependency removed in S0; HI-owned PDF engine is planned for S6. Honest unavailable state shown."),
+    "OF-23": ("unavailable", "PDF viewer is unavailable after S0; annotation helper exists but has no working surface."),
+    "OF-24": ("unavailable", "PDF form filling is not available; HI-owned PDF engine is planned for S6."),
+    "OF-25": ("unavailable", "Embedded diagram editor removed in S0; HI-owned diagram engine is planned for S6."),
+    "OF-26": ("unavailable", "Embedded diagram editor removed in S0; .hidiagram import/export is not implemented."),
+    "OF-32": ("partial", "Optional ONLYOFFICE service entry and HTTP probe exist; API exchange and external-browser link are missing."),
+    "OF-33": ("partial", "Optional Grist service entry and HTTP probe exist; API exchange and external-browser link are missing."),
+    "OF-34": ("partial", "Optional Nextcloud service entry and HTTP probe exist; CalDAV/CardDAV exchange is missing."),
+    # Code
+    "CD-1": ("unavailable", "Monaco dependency removed in S0; plain textarea fallback only. HI-owned code editor is planned for S7."),
+    "CD-2": ("unavailable", "Monaco language services removed in S0; navigation and symbol tools are unavailable."),
+    "CD-4": ("unavailable", "Monaco diff editor removed in S0; pre/post text panes only. HI-owned diff/merge is planned for S7."),
+    "CD-5": ("partial", "Code workspace has a real folder tree and tabs for an opened folder; full project/solution model is missing."),
+    "CD-6": ("partial", "Integrated terminal runs real shell commands through EngineAdapter; no PTY, sessions or environment management."),
+    "CD-7": ("partial", "Real git branch, status, commit, branch switch/create and diff operations; merge, rebase, stash, tag and remotes missing."),
+    "CD-11": ("partial", ".NET SDK detection only; build/test wizard and diagnostics are missing."),
+    "CD-12": ("partial", "Rust http_request backend exists; no HTTP client UI."),
+    "CD-14": ("partial", "Optional Gitea service entry and HTTP probe exist; repository connector UI is missing."),
+    # Design
+    "DS-14": ("partial", "Dominant-colour extraction with click-to-copy in Design asset preview; palette files and ICC management missing."),
+    "DS-15": ("unavailable", "Sculta CLI invocation removed in S0; HI solid modeller is planned for S10."),
+    "DS-19": ("partial", "Design workspace asset library lists and previews workspace assets; linked assets and shared metadata missing."),
+    # Architecture Drawing
+    "AR-5": ("unavailable", "IfcOpenShell dependency removed in S0; IFC inspection is unavailable. HI STEP parser is planned for S12."),
+    "AR-9": ("unavailable", "rhino3dm dependency removed in S0; 3DM inspection is unavailable. HI 3DM codec is planned for S11."),
+    # Research
+    "RS-1": ("partial", "reference library with BibTeX import/export and manual metadata editing; DOI/ISBN/URL resolution and RIS/MARC import missing."),
+    "RS-3": ("partial", "BibTeX export and citation-key generation work in the browser-verified library; other exchange formats missing."),
+    "RS-4": ("unavailable", "PDF.js dependency removed in S0; PDF reader is unavailable. HI PDF engine is planned for S14/S6."),
+    "RS-5": ("unavailable", "PDF viewer is unavailable after S0; annotation helper has no working surface."),
+    "RS-6": ("partial", "Markdown writing surface with citation insertion and HTML export; full editor features are missing."),
+    "RS-7": ("partial", "APA, Vancouver and author-year citation formatting implemented; CSL 1.0.2 processor and other styles missing."),
+    "RS-8": ("unavailable", "Quarto CLI render removed in S0; HI document renderer is planned for S15."),
+    "RS-10": ("partial", "stats.ts helper implements summary statistics; no Data tool interface."),
+    # Clinical (synthetic training only)
+    "CL-1": ("unavailable", "Synthea jar invocation removed in S0; existing synthetic CSV files still load. HI synthetic generator is planned for S16."),
+    "CL-3": ("partial", "Clinical chart loads encounters from existing synthetic CSV files; local encounter authoring missing."),
+    "CL-4": ("partial", "Clinical chart displays synthetic diagnoses, medications, allergies and procedures from CSV; local editing missing."),
+    "CL-5": ("partial", "Observations load from synthetic CSV; vital-sign entry and trend authoring missing."),
+    "CL-7": ("partial", "Notes save to synthetic patient records; templates, signing and amendment are missing."),
+    "CL-9": ("partial", "Clinical audit trail appends JSONL entries; hash chain and tamper verification are not implemented yet."),
+    "CL-12": ("partial", "Synthetic-only notice gate and persistent labels exist; reset workflow and verified PHI enforcement are incomplete."),
+    # Shared Infrastructure
+    "SI-2": ("partial", "Command palette searches text in the current or all workspaces; FTS5 index and classification filters are missing."),
+    "SI-3": ("partial", "Rust zip backup/restore commands and Infrastructure UI exist; end-to-end zip restore not verified."),
+    "SI-4": ("partial", "Editable local service registry with real HTTP probes; lifecycle, logs and health history missing."),
+    "SI-5": ("partial", "Optional Nextcloud service entry and HTTP probe exist; provider integration is missing."),
+    "SI-6": ("partial", "Optional Keycloak service entry and HTTP probe exist; OIDC federation is missing."),
+    "SI-7": ("partial", "Optional Syncthing service entry and HTTP probe exist; sync manager integration is missing."),
+    "SI-8": ("partial", "Optional Node-RED service entry and HTTP probe exist; automation connector is missing."),
+    # Cross-cutting
+    "IC-1": ("partial", "Toast stack exists in the renderer; Rust notification bus, persistent inbox and categories are missing."),
+    "IC-3": ("partial", "File explorer transfer between workspaces exists; shell-wide drag-and-drop routing is missing."),
+    # Global Tool Registry
+    "GTR-02": ("partial", "Per-file version history and restore exist through WorkspaceStore; cross-environment browser is incomplete."),
+    "GTR-05": ("partial", "Palette text search works across workspaces; FTS5 and classification-aware exclusions are missing."),
+    "GTR-06": ("partial", "Cross-workspace file transfer exists in the file explorer; Clinical exclusion and drag routing are incomplete."),
+    "GTR-07": ("partial", "Snapshot history and restore work per file through WorkspaceStore; desktop verification pending."),
+    "GTR-14": ("partial", "Plain text and Markdown editor surfaces exist; full HI editor is planned."),
+    "GTR-16": ("partial", "Topbar Engine readiness panel shows real engine state plus version and capability registry."),
+    "GTR-17": ("partial", "Service probes exist in Shared Infrastructure; no global topbar service health panel yet."),
+    "GTR-19": ("partial", "Statistics helper exists; no interface for CSV analysis."),
+    "GTR-25": ("partial", "F1 opens the shortcut reference overlay; desktop visual verification pending."),
+}
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def normalize_id(prefix: str, number: str) -> str:
+    if prefix == "GTR":
+        return f"GTR-{int(number):02d}"
+    return f"{prefix}-{int(number)}"
+
+
+def parse_inventory(text: str) -> list[dict[str, str]]:
+    entries: list[dict[str, str]] = []
+    matches = list(SECTION_RE.finditer(text))
+    for index, match in enumerate(matches):
+        prefix, number, title = match.group(1), match.group(2), match.group(3).strip()
+        start = match.end()
+        next_heading = HEADING_RE.search(text, start)
+        end = next_heading.start() if next_heading else len(text)
+        chunk = text[start:end]
+        cid = normalize_id(prefix, number)
+        withdrawn = title.lower().startswith("withdrawn") or "[WITHDRAWN]" in chunk
+        if withdrawn:
+            status = "withdrawn"
+            evidence = "Withdrawn identifier; defines no product interface and no roadmap work."
+        elif cid in OVERRIDES:
+            status, evidence = OVERRIDES[cid]
+        else:
+            status = "planned"
+            evidence = "No implementation yet; scheduled by the sprint roadmap."
+        entries.append(
+            {
+                "id": cid,
+                "title": title,
+                "environment": ENV_BY_PREFIX[prefix],
+                "status": status,
+                "evidence": evidence,
+                "kind": "capability",
+            }
+        )
+    for match in GTR_ROW_RE.finditer(text):
+        cid = normalize_id("GTR", match.group(1).split("-")[1])
+        title = re.sub(r"\s+", " ", match.group(2)).strip()
+        if cid in OVERRIDES:
+            status, evidence = OVERRIDES[cid]
+        else:
+            status = "planned"
+            evidence = "No implementation yet; scheduled by the sprint roadmap."
+        entries.append(
+            {
+                "id": cid,
+                "title": title,
+                "environment": ENV_BY_PREFIX["GTR"],
+                "status": status,
+                "evidence": evidence,
+                "kind": "gtr",
+            }
+        )
+    return entries
+
+
+def validate(entries: list[dict[str, str]], inventory_text: str) -> list[str]:
+    errors: list[str] = []
+    seen: set[str] = set()
+    for entry in entries:
+        cid = entry["id"]
+        if cid in seen:
+            errors.append(f"duplicate capability id {cid}")
+        seen.add(cid)
+        if entry["status"] not in STATUSES:
+            errors.append(f"{cid} has invalid status {entry['status']}")
+        if not entry["evidence"].strip():
+            errors.append(f"{cid} is missing evidence text")
+    for cid in OVERRIDES:
+        if cid not in seen:
+            errors.append(f"status override references unknown id {cid}")
+        entry = next((item for item in entries if item["id"] == cid), None)
+        if entry and entry["status"] == "withdrawn":
+            errors.append(f"status override must not change withdrawn id {cid}")
+    sections = sum(1 for item in entries if item["kind"] == "capability")
+    gtrs = sum(1 for item in entries if item["kind"] == "gtr")
+    withdrawn = sum(1 for item in entries if item["status"] == "withdrawn")
+    if sections != EXPECTED_COUNTS["capability_sections"]:
+        errors.append(f"capability sections: found {sections}, expected {EXPECTED_COUNTS['capability_sections']}")
+    if gtrs != EXPECTED_COUNTS["gtr_rows"]:
+        errors.append(f"GTR rows: found {gtrs}, expected {EXPECTED_COUNTS['gtr_rows']}")
+    if withdrawn != EXPECTED_COUNTS["withdrawn"]:
+        errors.append(f"withdrawn tombstones: found {withdrawn}, expected {EXPECTED_COUNTS['withdrawn']}")
+    # Every GTR row and section heading in the inventory must be represented.
+    for match in SECTION_RE.finditer(inventory_text):
+        cid = normalize_id(match.group(1), match.group(2))
+        if cid not in seen:
+            errors.append(f"inventory id {cid} missing from manifest")
+    for match in GTR_ROW_RE.finditer(inventory_text):
+        cid = normalize_id("GTR", match.group(1).split("-")[1])
+        if cid not in seen:
+            errors.append(f"inventory id {cid} missing from manifest")
+    return errors
+
+
+def read_versions() -> tuple[str, str]:
+    package = json.loads(read(PACKAGE_JSON))
+    product_version = str(package.get("version", "")).strip()
+    cargo = read(CARGO_TOML)
+    match = re.search(r'(?m)^version\s*=\s*"([^"]+)"', cargo)
+    cargo_version = match.group(1) if match else ""
+    return product_version, cargo_version
+
+
+def build_manifest() -> tuple[str, list[str]]:
+    inventory_text = read(INVENTORY)
+    entries = parse_inventory(inventory_text)
+    errors = validate(entries, inventory_text)
+    product_version, cargo_version = read_versions()
+    if not product_version:
+        errors.append("app/package.json has no version")
+    if product_version != cargo_version:
+        errors.append(f"version mismatch: package.json {product_version} vs Cargo.toml {cargo_version}")
+    counts = {status: 0 for status in STATUSES}
+    counts["total"] = len(entries)
+    for entry in entries:
+        counts[entry["status"]] += 1
+    manifest = {
+        "schemaVersion": 1,
+        "productVersion": product_version,
+        "contractsVersion": "1.0.0",
+        "source": ".kiro/specs/hi-unified-ecosystem/FEATURE_INVENTORY.md",
+        "generatedBy": "scripts/generate_capability_manifest.py",
+        "statuses": list(STATUSES),
+        "counts": counts,
+        "capabilities": entries,
+    }
+    return json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", errors
+
+
+def main(argv: list[str]) -> int:
+    check = "--check" in argv
+    text, errors = build_manifest()
+    if errors:
+        print("CAPABILITY MANIFEST FAILED:")
+        for error in errors:
+            print(f" - {error}")
+        return 1
+    if check:
+        if not OUTPUT.is_file():
+            print(f"MISSING manifest: {OUTPUT.relative_to(ROOT)}")
+            return 1
+        current = read(OUTPUT)
+        if current != text:
+            print("STALE manifest: run scripts/generate_capability_manifest.py")
+            return 1
+        payload = json.loads(text)
+        print(
+            "Capability manifest is current: "
+            f"{payload['counts']['total']} IDs "
+            f"({payload['counts']['implemented']} implemented, "
+            f"{payload['counts']['partial']} partial, "
+            f"{payload['counts']['planned']} planned, "
+            f"{payload['counts']['unavailable']} unavailable, "
+            f"{payload['counts']['withdrawn']} withdrawn)"
+        )
+        return 0
+    OUTPUT.write_text(text, encoding="utf-8", newline="\n")
+    payload = json.loads(text)
+    print(
+        f"Wrote {OUTPUT.relative_to(ROOT)}: "
+        f"{payload['counts']['total']} IDs "
+        f"({payload['counts']['implemented']} implemented, "
+        f"{payload['counts']['partial']} partial, "
+        f"{payload['counts']['planned']} planned, "
+        f"{payload['counts']['unavailable']} unavailable, "
+        f"{payload['counts']['withdrawn']} withdrawn)"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

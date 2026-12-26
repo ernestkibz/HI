@@ -1,24 +1,43 @@
 import { backend } from './backend';
 import type {
+  CommandRunOptions,
   EngineAdapter,
   EngineCapability,
   EngineDescriptor,
   EnginePreflight,
   EngineReadiness,
   EngineVersionState,
+  ErrorCode,
   ServiceAdapter,
+  StructuredFailure,
   WorkspaceStore,
 } from './types';
 
-export type IntegrationFailureCode =
-  | 'cancelled'
-  | 'timeout'
-  | 'not-found'
-  | 'invalid-input'
-  | 'permission-denied'
-  | 'conflict'
-  | 'unavailable'
-  | 'backend-failure';
+export type IntegrationFailureCode = ErrorCode;
+
+const ERROR_CODES: readonly ErrorCode[] = [
+  'invalid-path',
+  'missing-capability',
+  'permission-denied',
+  'timeout',
+  'cancelled',
+  'persistence-failure',
+  'malformed-input',
+  'not-found',
+  'conflict',
+  'unavailable',
+  'backend-failure',
+];
+
+function isErrorCode(value: unknown): value is ErrorCode {
+  return typeof value === 'string' && (ERROR_CODES as readonly string[]).includes(value);
+}
+
+function isStructuredFailure(value: unknown): value is StructuredFailure {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<StructuredFailure>;
+  return isErrorCode(candidate.code) && typeof candidate.message === 'string';
+}
 
 export class IntegrationFailure extends Error {
   readonly name = 'IntegrationFailure';
@@ -40,17 +59,39 @@ export class IntegrationFailure extends Error {
 
 export function integrationFailure(operation: string, cause: unknown): IntegrationFailure {
   if (cause instanceof IntegrationFailure) return cause;
-  const message = cause instanceof Error ? cause.message : String(cause);
+  // Native commands reject with a serialized HiError object. Preserve its
+  // structured code instead of flattening it into a generic failure.
+  if (isStructuredFailure(cause)) {
+    const structuredOperation = typeof cause.operation === 'string' ? cause.operation : operation;
+    const retryable = typeof cause.retryable === 'boolean'
+      ? cause.retryable
+      : cause.code === 'timeout' || cause.code === 'unavailable';
+    return new IntegrationFailure(cause.code, structuredOperation, cause.message, retryable);
+  }
+  const raw =
+    cause && typeof cause === 'object' && 'message' in cause
+      ? String((cause as { message: unknown }).message)
+      : String(cause);
+  const message = raw || 'Unknown failure';
   const normalized = message.toLowerCase();
   let code: IntegrationFailureCode = 'backend-failure';
   if (normalized.includes('cancel')) code = 'cancelled';
   else if (normalized.includes('timed out') || normalized.includes('timeout')) code = 'timeout';
-  else if (normalized.includes('not found') || normalized.includes('not built') || normalized.includes('not detected')) code = 'not-found';
-  else if (normalized.includes('invalid') || normalized.includes('not allowed') || normalized.includes('choose a ')) code = 'invalid-input';
   else if (normalized.includes('permission denied') || normalized.includes('unauthorized')) code = 'permission-denied';
-  else if (normalized.includes('conflict') || normalized.includes('already exists')) code = 'conflict';
-  else if (normalized.includes('offline') || normalized.includes('unavailable') || normalized.includes('not installed')) code = 'unavailable';
-  return new IntegrationFailure(code, operation, message, code === 'timeout' || code === 'unavailable');
+  else if (normalized.includes('invalid path') || normalized.includes('absolute paths') || normalized.includes('reserved or invalid path') || normalized.includes('invalid workspace')) code = 'invalid-path';
+  else if (normalized.includes('not found') || normalized.includes('not built') || normalized.includes('not detected')) code = 'not-found';
+  else if (normalized.includes('already exists') || normalized.includes('conflict')) code = 'conflict';
+  else if (normalized.includes('not valid') || normalized.includes('invalid base64') || normalized.includes('invalid snapshot') || normalized.includes('unsupported http') || normalized.includes('only http')) code = 'malformed-input';
+  else if (normalized.includes('invalid') || normalized.includes('not allowed') || normalized.includes('choose a ') || normalized.includes('enter a ')) code = 'malformed-input';
+  else if (normalized.includes('missing capability') || normalized.includes('does not declare capability') || normalized.includes('not registered')) code = 'missing-capability';
+  else if (normalized.includes('offline') || normalized.includes('unavailable') || normalized.includes('not installed') || normalized.includes('not available')) code = 'unavailable';
+  else if (normalized.includes('could not write') || normalized.includes('could not save') || normalized.includes('could not create')) code = 'persistence-failure';
+  return new IntegrationFailure(
+    code,
+    operation,
+    message,
+    code === 'timeout' || code === 'unavailable' || code === 'cancelled',
+  );
 }
 
 async function boundary<T>(operation: string, action: () => Promise<T>): Promise<T> {
@@ -117,28 +158,21 @@ function describeEngine(info: Awaited<ReturnType<typeof backend.detectEngines>>[
 
 export const engineAdapter: EngineAdapter = {
   discover: () => boundary('engine.discover', async () => (await backend.detectEngines()).map(describeEngine)),
-  preflight: (engineId): Promise<EnginePreflight> => boundary('engine.preflight', async () => {
-    const engine = (await engineAdapter.discover()).find((item) => item.id === engineId);
-    if (!engine) {
-      return {
-        engineId,
-        ready: false,
-        readiness: 'missing',
-        version: '',
-        capabilities: [],
-        detail: `Engine '${engineId}' is not registered in HI.`,
-      };
-    }
+  preflight: (engineId, capability): Promise<EnginePreflight> => boundary('engine.preflight', async () => {
+    const engine = await backend.enginePreflight(engineId, capability);
     return {
-      engineId,
-      ready: engine.readiness === 'ready',
-      readiness: engine.readiness,
+      engineId: engine.engineId,
+      ready: engine.ready,
+      readiness: engine.readiness === 'ready' ? 'ready' : 'missing',
       version: engine.version,
       capabilities: engine.capabilities,
       detail: engine.detail,
     };
   }),
-  runCommand: (cwd, command) => boundary('engine.command', () => backend.runCommand(cwd, command)),
+  runCommand: (cwd, command, options?: CommandRunOptions) =>
+    boundary('engine.command', () => backend.runCommand(cwd, command, options)),
+  cancel: (operationId) => boundary('engine.cancel', () => backend.cancelOperation(operationId)),
+  versionInfo: () => boundary('engine.version', () => backend.versionInfo()),
 };
 
 export const serviceAdapter: ServiceAdapter = {

@@ -1,0 +1,1248 @@
+{
+  "schemaVersion": 1,
+  "productVersion": "0.1.0",
+  "contractsVersion": "1.0.0",
+  "source": ".kiro/specs/hi-unified-ecosystem/FEATURE_INVENTORY.md",
+  "generatedBy": "scripts/generate_capability_manifest.py",
+  "statuses": [
+    "implemented",
+    "partial",
+    "planned",
+    "unavailable",
+    "withdrawn"
+  ],
+  "counts": {
+    "implemented": 0,
+    "partial": 45,
+    "planned": 87,
+    "unavailable": 15,
+    "withdrawn": 6,
+    "total": 153
+  },
+  "capabilities": [
+    {
+      "id": "OF-1",
+      "title": "Document Editor — Core Text Editing and Styles",
+      "environment": "office",
+      "status": "partial",
+      "evidence": "Folio document editor supports basic headings, inline formatting, lists and tables; advanced styles and layout missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-2",
+      "title": "Document Editor — Page Layout",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-3",
+      "title": "Document Editor — Tables",
+      "environment": "office",
+      "status": "partial",
+      "evidence": "Imported tables remain editable in the Folio editor; new table creation and cell merge/formula are missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-4",
+      "title": "Document Editor — Images, Frames, and Objects",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-5",
+      "title": "Document Editor — Comments and Tracked Changes",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-6",
+      "title": "Document Editor — Mail Merge",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-7",
+      "title": "Document Editor — Table of Contents, Indexes, and Cross-References",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-8",
+      "title": "Document Editor — Footnotes, Endnotes, Bookmarks, Hyperlinks, Fields",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-9",
+      "title": "Document Editor — Templates and Styles Management",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-10",
+      "title": "Document Editor — Spelling, Grammar, and Autocorrect",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-11",
+      "title": "Spreadsheet Editor — Workbook and Navigation",
+      "environment": "office",
+      "status": "partial",
+      "evidence": "CSV grid plus XLSX/ODS multi-sheet import/export wired in Sheets; native desktop round-trip not yet verified.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-12",
+      "title": "Spreadsheet Editor — Formula Engine",
+      "environment": "office",
+      "status": "partial",
+      "evidence": "HI formula evaluator covers a small subset (SUM, AVERAGE, MIN, MAX, COUNT, ROUND and similar).",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-13",
+      "title": "Spreadsheet Editor — Formatting and Conditional Formatting",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-14",
+      "title": "Spreadsheet Editor — Sorting, Filtering, Validation, Named Tables",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-15",
+      "title": "Spreadsheet Editor — Charts",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-16",
+      "title": "Spreadsheet Editor — Pivot Tables",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-17",
+      "title": "Spreadsheet Editor — Sparklines and Print",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-18",
+      "title": "Presentation Editor — Slides and Masters",
+      "environment": "office",
+      "status": "partial",
+      "evidence": "Slide model and PPTX export/import helpers exist; no presentation UI.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-19",
+      "title": "Presentation Editor — Content and Shapes",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-20",
+      "title": "Presentation Editor — Animations and Transitions",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-21",
+      "title": "Presentation Editor — Speaker Notes and Presenter View",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-22",
+      "title": "PDF Tool — Viewing",
+      "environment": "office",
+      "status": "unavailable",
+      "evidence": "PDF.js dependency removed in S0; HI-owned PDF engine is planned for S6. Honest unavailable state shown.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-23",
+      "title": "PDF Tool — Annotation",
+      "environment": "office",
+      "status": "unavailable",
+      "evidence": "PDF viewer is unavailable after S0; annotation helper exists but has no working surface.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-24",
+      "title": "PDF Tool — Form Filling",
+      "environment": "office",
+      "status": "unavailable",
+      "evidence": "PDF form filling is not available; HI-owned PDF engine is planned for S6.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-25",
+      "title": "Diagram Editor — Canvas, Shapes, and Connectors",
+      "environment": "office",
+      "status": "unavailable",
+      "evidence": "Embedded diagram editor removed in S0; HI-owned diagram engine is planned for S6.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-26",
+      "title": "Diagram Editor — Import/Export and Text-to-Diagram",
+      "environment": "office",
+      "status": "unavailable",
+      "evidence": "Embedded diagram editor removed in S0; .hidiagram import/export is not implemented.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-27",
+      "title": "Relational Data Tool — Tables and Typed Columns",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-28",
+      "title": "Relational Data Tool — Formula Columns and Views",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-29",
+      "title": "Relational Data Tool — Forms, Reports, and Access Control",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-30",
+      "title": "Calendar",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-31",
+      "title": "Tasks",
+      "environment": "office",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-32",
+      "title": "Optional Service — ONLYOFFICE External Connector",
+      "environment": "office",
+      "status": "partial",
+      "evidence": "Optional ONLYOFFICE service entry and HTTP probe exist; API exchange and external-browser link are missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-33",
+      "title": "Optional Service — Grist External Connector",
+      "environment": "office",
+      "status": "partial",
+      "evidence": "Optional Grist service entry and HTTP probe exist; API exchange and external-browser link are missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-34",
+      "title": "Optional Service — Nextcloud CalDAV/CardDAV Connector",
+      "environment": "office",
+      "status": "partial",
+      "evidence": "Optional Nextcloud service entry and HTTP probe exist; CalDAV/CardDAV exchange is missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "OF-35",
+      "title": "Withdrawn — LibreOffice Application Handoff",
+      "environment": "office",
+      "status": "withdrawn",
+      "evidence": "Withdrawn identifier; defines no product interface and no roadmap work.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-1",
+      "title": "Code Editor — Core Editing",
+      "environment": "code",
+      "status": "unavailable",
+      "evidence": "Monaco dependency removed in S0; plain textarea fallback only. HI-owned code editor is planned for S7.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-2",
+      "title": "Code Editor — Navigation and Symbols",
+      "environment": "code",
+      "status": "unavailable",
+      "evidence": "Monaco language services removed in S0; navigation and symbol tools are unavailable.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-3",
+      "title": "Code Editor — LSP Client",
+      "environment": "code",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-4",
+      "title": "Code Editor — Diff and Merge",
+      "environment": "code",
+      "status": "unavailable",
+      "evidence": "Monaco diff editor removed in S0; pre/post text panes only. HI-owned diff/merge is planned for S7.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-5",
+      "title": "Project Explorer and Workspace",
+      "environment": "code",
+      "status": "partial",
+      "evidence": "Code workspace has a real folder tree and tabs for an opened folder; full project/solution model is missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-6",
+      "title": "Integrated Terminal",
+      "environment": "code",
+      "status": "partial",
+      "evidence": "Integrated terminal runs real shell commands through EngineAdapter; no PTY, sessions or environment management.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-7",
+      "title": "Source Control — Git Operations",
+      "environment": "code",
+      "status": "partial",
+      "evidence": "Real git branch, status, commit, branch switch/create and diff operations; merge, rebase, stash, tag and remotes missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-8",
+      "title": "Debug Adapter Protocol Client",
+      "environment": "code",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-9",
+      "title": "Task Runner",
+      "environment": "code",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-10",
+      "title": "Test Explorer",
+      "environment": "code",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-11",
+      "title": ".NET SDK Integration",
+      "environment": "code",
+      "status": "partial",
+      "evidence": ".NET SDK detection only; build/test wizard and diagnostics are missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-12",
+      "title": "REST/HTTP Client",
+      "environment": "code",
+      "status": "partial",
+      "evidence": "Rust http_request backend exists; no HTTP client UI.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-13",
+      "title": "Notebooks — Read-Only Display",
+      "environment": "code",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-14",
+      "title": "Optional Service — Gitea Connector",
+      "environment": "code",
+      "status": "partial",
+      "evidence": "Optional Gitea service entry and HTTP probe exist; repository connector UI is missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "CD-15",
+      "title": "Withdrawn — IntelliJ IDEA Application Handoff",
+      "environment": "code",
+      "status": "withdrawn",
+      "evidence": "Withdrawn identifier; defines no product interface and no roadmap work.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-1",
+      "title": "Raster Editor — Image Operations and Transform",
+      "environment": "design",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-2",
+      "title": "Raster Editor — Colour Adjustments (Non-destructive)",
+      "environment": "design",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-3",
+      "title": "Raster Editor — Layers and Compositing",
+      "environment": "design",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-4",
+      "title": "Raster Editor — Selection Tools and Channels",
+      "environment": "design",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-5",
+      "title": "Raster Editor — Painting and Retouching Tools",
+      "environment": "design",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-6",
+      "title": "Raster Editor — Filters",
+      "environment": "design",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-7",
+      "title": "Digital Painting — Brush Engine",
+      "environment": "design",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-8",
+      "title": "Digital Painting — Animation Timeline",
+      "environment": "design",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-9",
+      "title": "Vector Editor — Drawing Tools and Paths",
+      "environment": "design",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-10",
+      "title": "Vector Editor — Shapes, Text, and Typography",
+      "environment": "design",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-11",
+      "title": "Vector Editor — Boolean Operations, Effects, and Object Management",
+      "environment": "design",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-12",
+      "title": "Page Layout Editor",
+      "environment": "design",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-13",
+      "title": "Interface Design Canvas",
+      "environment": "design",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-14",
+      "title": "Colour Palette Extraction and Library",
+      "environment": "design",
+      "status": "partial",
+      "evidence": "Dominant-colour extraction with click-to-copy in Design asset preview; palette files and ICC management missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-15",
+      "title": "3D Modelling — HI Solid Modeller",
+      "environment": "design",
+      "status": "unavailable",
+      "evidence": "Sculta CLI invocation removed in S0; HI solid modeller is planned for S10.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-16",
+      "title": "Optional Service — Penpot External Connector",
+      "environment": "design",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-17",
+      "title": "Withdrawn — GIMP, Krita, Inkscape, Scribus Application Handoffs",
+      "environment": "design",
+      "status": "withdrawn",
+      "evidence": "Withdrawn identifier; defines no product interface and no roadmap work.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-18",
+      "title": "Withdrawn — Sculta CLI Handoff",
+      "environment": "design",
+      "status": "withdrawn",
+      "evidence": "Withdrawn identifier; defines no product interface and no roadmap work.",
+      "kind": "capability"
+    },
+    {
+      "id": "DS-19",
+      "title": "Shared Design Asset Library",
+      "environment": "design",
+      "status": "partial",
+      "evidence": "Design workspace asset library lists and previews workspace assets; linked assets and shared metadata missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-1",
+      "title": "2D CAD — Drawing Kernel and Tools",
+      "environment": "architecture-drawing",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-2",
+      "title": "2D CAD — Layers, Blocks, Dimensions, and Hatches",
+      "environment": "architecture-drawing",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-3",
+      "title": "2D CAD — Modify and Edit Tools",
+      "environment": "architecture-drawing",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-4",
+      "title": "2D CAD — Views, Layouts, and Plot",
+      "environment": "architecture-drawing",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-5",
+      "title": "IFC Model Viewer — Full Inspection",
+      "environment": "architecture-drawing",
+      "status": "unavailable",
+      "evidence": "IfcOpenShell dependency removed in S0; IFC inspection is unavailable. HI STEP parser is planned for S12.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-6",
+      "title": "IFC Model Authoring",
+      "environment": "architecture-drawing",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-7",
+      "title": "IFC Quantity Takeoff and BOQ",
+      "environment": "architecture-drawing",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-8",
+      "title": "IFC Model Validation",
+      "environment": "architecture-drawing",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-9",
+      "title": "3DM Model Inspector and Editor",
+      "environment": "architecture-drawing",
+      "status": "unavailable",
+      "evidence": "rhino3dm dependency removed in S0; 3DM inspection is unavailable. HI 3DM codec is planned for S11.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-10",
+      "title": "DXF File Viewer",
+      "environment": "architecture-drawing",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-11",
+      "title": "3D Model Viewer",
+      "environment": "architecture-drawing",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-12",
+      "title": "Visual Programming — HI Node Graph Engine",
+      "environment": "architecture-drawing",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-13",
+      "title": "Withdrawn — LibreCAD, FreeCAD, Bonsai/Blender Application Handoffs",
+      "environment": "architecture-drawing",
+      "status": "withdrawn",
+      "evidence": "Withdrawn identifier; defines no product interface and no roadmap work.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-14",
+      "title": "BIM Coordination — Clash Detection, Model Comparison, and Issue Tracking",
+      "environment": "architecture-drawing",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-15",
+      "title": "Parametric 3D Modelling",
+      "environment": "architecture-drawing",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "AR-16",
+      "title": "Technical Documentation",
+      "environment": "architecture-drawing",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "RS-1",
+      "title": "Reference Library — Import, Identifier Resolution, and Metadata",
+      "environment": "research",
+      "status": "partial",
+      "evidence": "reference library with BibTeX import/export and manual metadata editing; DOI/ISBN/URL resolution and RIS/MARC import missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "RS-2",
+      "title": "Reference Library — Organisation and Search",
+      "environment": "research",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "RS-3",
+      "title": "Reference Library — Export and Citation Keys",
+      "environment": "research",
+      "status": "partial",
+      "evidence": "BibTeX export and citation-key generation work in the browser-verified library; other exchange formats missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "RS-4",
+      "title": "PDF Reader — Full Viewer",
+      "environment": "research",
+      "status": "unavailable",
+      "evidence": "PDF.js dependency removed in S0; PDF reader is unavailable. HI PDF engine is planned for S14/S6.",
+      "kind": "capability"
+    },
+    {
+      "id": "RS-5",
+      "title": "PDF Annotation System",
+      "environment": "research",
+      "status": "unavailable",
+      "evidence": "PDF viewer is unavailable after S0; annotation helper has no working surface.",
+      "kind": "capability"
+    },
+    {
+      "id": "RS-6",
+      "title": "Research Writing — Markdown Editor",
+      "environment": "research",
+      "status": "partial",
+      "evidence": "Markdown writing surface with citation insertion and HTML export; full editor features are missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "RS-7",
+      "title": "Citation Formatting — CSL Processor",
+      "environment": "research",
+      "status": "partial",
+      "evidence": "APA, Vancouver and author-year citation formatting implemented; CSL 1.0.2 processor and other styles missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "RS-8",
+      "title": "Research Publishing — HI Document Renderer",
+      "environment": "research",
+      "status": "unavailable",
+      "evidence": "Quarto CLI render removed in S0; HI document renderer is planned for S15.",
+      "kind": "capability"
+    },
+    {
+      "id": "RS-9",
+      "title": "Literature Review — Evidence Tables and Reading Queues",
+      "environment": "research",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "RS-10",
+      "title": "Research Data Analysis",
+      "environment": "research",
+      "status": "partial",
+      "evidence": "stats.ts helper implements summary statistics; no Data tool interface.",
+      "kind": "capability"
+    },
+    {
+      "id": "RS-11",
+      "title": "Annotation Anchoring — Local Engine",
+      "environment": "research",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "RS-12",
+      "title": "Withdrawn — Zotero, JabRef Application Handoffs",
+      "environment": "research",
+      "status": "withdrawn",
+      "evidence": "Withdrawn identifier; defines no product interface and no roadmap work.",
+      "kind": "capability"
+    },
+    {
+      "id": "CL-1",
+      "title": "Synthetic Patient Generation — HI Generator",
+      "environment": "clinical",
+      "status": "unavailable",
+      "evidence": "Synthea jar invocation removed in S0; existing synthetic CSV files still load. HI synthetic generator is planned for S16.",
+      "kind": "capability"
+    },
+    {
+      "id": "CL-2",
+      "title": "Patient Demographics and Registration",
+      "environment": "clinical",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "CL-3",
+      "title": "Clinical Chart — Visits and Encounters",
+      "environment": "clinical",
+      "status": "partial",
+      "evidence": "Clinical chart loads encounters from existing synthetic CSV files; local encounter authoring missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "CL-4",
+      "title": "Clinical Chart — Problem List, Medications, Allergies, Immunisations",
+      "environment": "clinical",
+      "status": "partial",
+      "evidence": "Clinical chart displays synthetic diagnoses, medications, allergies and procedures from CSV; local editing missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "CL-5",
+      "title": "Clinical Chart — Vital Signs and Observations",
+      "environment": "clinical",
+      "status": "partial",
+      "evidence": "Observations load from synthetic CSV; vital-sign entry and trend authoring missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "CL-6",
+      "title": "Clinical Chart — Orders and Laboratory Results",
+      "environment": "clinical",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "CL-7",
+      "title": "Clinical Notes with Structured Templates",
+      "environment": "clinical",
+      "status": "partial",
+      "evidence": "Notes save to synthetic patient records; templates, signing and amendment are missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "CL-8",
+      "title": "Clinical Documents — Discharge and Referral",
+      "environment": "clinical",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "CL-9",
+      "title": "Clinical Audit Trail",
+      "environment": "clinical",
+      "status": "partial",
+      "evidence": "Clinical audit trail appends JSONL entries; hash chain and tamper verification are not implemented yet.",
+      "kind": "capability"
+    },
+    {
+      "id": "CL-10",
+      "title": "Imaging Study Link and DICOM Support",
+      "environment": "clinical",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "CL-11",
+      "title": "FHIR R4 Synthetic Export",
+      "environment": "clinical",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "CL-12",
+      "title": "Synthetic Data Reset and PHI Gate",
+      "environment": "clinical",
+      "status": "partial",
+      "evidence": "Synthetic-only notice gate and persistent labels exist; reset workflow and verified PHI enforcement are incomplete.",
+      "kind": "capability"
+    },
+    {
+      "id": "CL-13",
+      "title": "Medication Interaction Visibility",
+      "environment": "clinical",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "CL-14",
+      "title": "DICOM Image Viewer",
+      "environment": "clinical",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "SI-1",
+      "title": "Local User Account Management",
+      "environment": "shared-infrastructure",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "SI-2",
+      "title": "Cross-Environment Full-Text Search",
+      "environment": "shared-infrastructure",
+      "status": "partial",
+      "evidence": "Command palette searches text in the current or all workspaces; FTS5 index and classification filters are missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "SI-3",
+      "title": "Backup — HI Backup Engine",
+      "environment": "shared-infrastructure",
+      "status": "partial",
+      "evidence": "Rust zip backup/restore commands and Infrastructure UI exist; end-to-end zip restore not verified.",
+      "kind": "capability"
+    },
+    {
+      "id": "SI-4",
+      "title": "Service Registry and Health Monitoring",
+      "environment": "shared-infrastructure",
+      "status": "partial",
+      "evidence": "Editable local service registry with real HTTP probes; lifecycle, logs and health history missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "SI-5",
+      "title": "Optional Service — Nextcloud File Provider",
+      "environment": "shared-infrastructure",
+      "status": "partial",
+      "evidence": "Optional Nextcloud service entry and HTTP probe exist; provider integration is missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "SI-6",
+      "title": "Optional Service — Keycloak OIDC Federation",
+      "environment": "shared-infrastructure",
+      "status": "partial",
+      "evidence": "Optional Keycloak service entry and HTTP probe exist; OIDC federation is missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "SI-7",
+      "title": "Optional Service — Syncthing Sync Manager",
+      "environment": "shared-infrastructure",
+      "status": "partial",
+      "evidence": "Optional Syncthing service entry and HTTP probe exist; sync manager integration is missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "SI-8",
+      "title": "Optional Service — Node-RED Automation Connector",
+      "environment": "shared-infrastructure",
+      "status": "partial",
+      "evidence": "Optional Node-RED service entry and HTTP probe exist; automation connector is missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "SI-9",
+      "title": "Backup Scheduling and Repository Maintenance",
+      "environment": "shared-infrastructure",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "SI-10",
+      "title": "Diagnostics and Support Bundles",
+      "environment": "shared-infrastructure",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "SI-11",
+      "title": "Service Lifecycle and Logs",
+      "environment": "shared-infrastructure",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "SI-12",
+      "title": "File Provider Configuration",
+      "environment": "shared-infrastructure",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "IC-1",
+      "title": "Unified Notification Bus",
+      "environment": "platform",
+      "status": "partial",
+      "evidence": "Toast stack exists in the renderer; Rust notification bus, persistent inbox and categories are missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "IC-2",
+      "title": "Per-Document Undo/Redo Framework",
+      "environment": "platform",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "IC-3",
+      "title": "Cross-Environment Drag and Drop",
+      "environment": "platform",
+      "status": "partial",
+      "evidence": "File explorer transfer between workspaces exists; shell-wide drag-and-drop routing is missing.",
+      "kind": "capability"
+    },
+    {
+      "id": "IC-4",
+      "title": "Unified Project Metadata Schema",
+      "environment": "platform",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "IC-5",
+      "title": "Background Task Manager",
+      "environment": "platform",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "capability"
+    },
+    {
+      "id": "GTR-01",
+      "title": "PDF viewer",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-02",
+      "title": "File history browser",
+      "environment": "cross-environment",
+      "status": "partial",
+      "evidence": "Per-file version history and restore exist through WorkspaceStore; cross-environment browser is incomplete.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-03",
+      "title": "File format conversion",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-04",
+      "title": "Colour palette extraction",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-05",
+      "title": "Full-text search",
+      "environment": "cross-environment",
+      "status": "partial",
+      "evidence": "Palette text search works across workspaces; FTS5 and classification-aware exclusions are missing.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-06",
+      "title": "Cross-environment file transfer",
+      "environment": "cross-environment",
+      "status": "partial",
+      "evidence": "Cross-workspace file transfer exists in the file explorer; Clinical exclusion and drag routing are incomplete.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-07",
+      "title": "File snapshot history",
+      "environment": "cross-environment",
+      "status": "partial",
+      "evidence": "Snapshot history and restore work per file through WorkspaceStore; desktop verification pending.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-08",
+      "title": "Diagram editor",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-09",
+      "title": "Spreadsheet/CSV viewer",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-10",
+      "title": "3D model viewer",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-11",
+      "title": "Citation insert",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-12",
+      "title": "Shared design asset reference",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-13",
+      "title": "HTTP client",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-14",
+      "title": "Markdown/plain text editor",
+      "environment": "cross-environment",
+      "status": "partial",
+      "evidence": "Plain text and Markdown editor surfaces exist; full HI editor is planned.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-15",
+      "title": "Audit log view",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-16",
+      "title": "Engine status panel",
+      "environment": "cross-environment",
+      "status": "partial",
+      "evidence": "Topbar Engine readiness panel shows real engine state plus version and capability registry.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-17",
+      "title": "Service health panel",
+      "environment": "cross-environment",
+      "status": "partial",
+      "evidence": "Service probes exist in Shared Infrastructure; no global topbar service health panel yet.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-18",
+      "title": "Print / export to PDF",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-19",
+      "title": "Statistical analysis",
+      "environment": "cross-environment",
+      "status": "partial",
+      "evidence": "Statistics helper exists; no interface for CSV analysis.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-20",
+      "title": "Cross-environment project context",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-21",
+      "title": "Document render (HI renderer)",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-22",
+      "title": "IFC inspection",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-23",
+      "title": "3DM inspection",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-24",
+      "title": "PDF annotation",
+      "environment": "cross-environment",
+      "status": "planned",
+      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "kind": "gtr"
+    },
+    {
+      "id": "GTR-25",
+      "title": "Keyboard shortcut reference",
+      "environment": "cross-environment",
+      "status": "partial",
+      "evidence": "F1 opens the shortcut reference overlay; desktop visual verification pending.",
+      "kind": "gtr"
+    }
+  ]
+}

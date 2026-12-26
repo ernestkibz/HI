@@ -61,7 +61,7 @@ export interface EnginePreflight {
   ready: boolean;
   readiness: EngineReadiness;
   version: string;
-  capabilities: EngineCapability[];
+  capabilities: string[];
   detail: string;
 }
 
@@ -86,8 +86,10 @@ export interface WorkspaceStore {
 /** Typed registry over HI's known local engines and explicitly supported runs. */
 export interface EngineAdapter {
   discover(): Promise<EngineDescriptor[]>;
-  preflight(engineId: string): Promise<EnginePreflight>;
-  runCommand(cwd: string, command: string): Promise<CommandResult>;
+  preflight(engineId: string, capability?: string): Promise<EnginePreflight>;
+  runCommand(cwd: string, command: string, options?: CommandRunOptions): Promise<CommandResult>;
+  cancel(operationId: string): Promise<boolean>;
+  versionInfo(): Promise<VersionInfo>;
 }
 
 /** HTTP service boundary used by the Infrastructure workspace. */
@@ -141,6 +143,133 @@ export interface BackupResult {
 export interface RestoreResult {
   files: number;
   safetyBackup: string;
+}
+
+export type ErrorCode =
+  | 'invalid-path'
+  | 'missing-capability'
+  | 'permission-denied'
+  | 'timeout'
+  | 'cancelled'
+  | 'persistence-failure'
+  | 'malformed-input'
+  | 'not-found'
+  | 'conflict'
+  | 'unavailable'
+  | 'backend-failure';
+
+export interface StructuredFailure {
+  code: ErrorCode;
+  operation: string;
+  message: string;
+  retryable: boolean;
+}
+
+export type CapabilityStatus = 'implemented' | 'partial' | 'planned' | 'unavailable' | 'withdrawn';
+
+export interface CapabilityEntry {
+  id: string;
+  title: string;
+  environment: string;
+  status: CapabilityStatus;
+  evidence: string;
+  kind: string;
+}
+
+export interface CapabilityCounts {
+  implemented: number;
+  partial: number;
+  planned: number;
+  unavailable: number;
+  withdrawn: number;
+  total: number;
+}
+
+export interface CapabilityManifest {
+  schemaVersion: number;
+  productVersion: string;
+  contractsVersion: string;
+  source: string;
+  generatedBy: string;
+  statuses: CapabilityStatus[];
+  counts: CapabilityCounts;
+  capabilities: CapabilityEntry[];
+}
+
+export interface VersionInfo {
+  product: string;
+  appVersion: string;
+  contractsVersion: string;
+  platform: string;
+  capabilities: CapabilityManifest;
+}
+
+export interface WorkspaceListResponse {
+  workspace: string;
+  entries: FileEntry[];
+}
+
+export interface WorkspaceReadTextResponse {
+  content: string;
+}
+
+export interface WorkspaceReadBinaryResponse {
+  dataB64: string;
+}
+
+export interface WorkspaceWriteResponse {
+  modified: number;
+}
+
+export interface WorkspaceAckResponse {
+  ok: boolean;
+}
+
+export interface WorkspaceHistoryResponse {
+  snapshots: HistorySnapshot[];
+}
+
+export interface WorkspaceImportResponse {
+  imported: string[];
+}
+
+export interface WorkspaceTransferResponse {
+  path: string;
+}
+
+export interface WorkspaceFilePathResponse {
+  path: string;
+}
+
+export interface EngineDiscoveryResponse {
+  engines: EngineInfo[];
+}
+
+export interface EnginePreflightResponse {
+  engineId: string;
+  ready: boolean;
+  readiness: string;
+  version: string;
+  capabilities: string[];
+  detail: string;
+}
+
+export interface EngineCancelResponse {
+  operationId: string;
+  requested: boolean;
+}
+
+export interface AbsReadResponse {
+  content: string;
+}
+
+export interface AbsWriteResponse {
+  modified: number;
+}
+
+export interface CommandRunOptions {
+  timeoutMs?: number;
+  operationId?: string;
 }
 
 export interface WorkspaceDefinition {

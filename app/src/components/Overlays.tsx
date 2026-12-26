@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp, type SearchHit } from '../lib/context';
 import { HELP_TOPICS, SHORTCUTS } from '../lib/help';
-import { THEMES, WORKSPACES, type ThemeId, type WorkspaceId } from '../lib/types';
+import {
+  CAPABILITY_ENVIRONMENT_LABELS,
+  CAPABILITY_STATUS_LABELS,
+  CAPABILITY_STATUS_ORDER,
+} from '../lib/capabilityRegistry';
+import { THEMES, WORKSPACES, type CapabilityStatus, type ThemeId, type WorkspaceId } from '../lib/types';
 import { Icon, WORKSPACE_ICONS, type IconName } from './Icon';
 import { StatusPill } from './Common';
 
@@ -447,7 +452,9 @@ export function SettingsPanel() {
 /* --------------------------- Engine readiness ------------------------ */
 
 export function EnginePanel() {
-  const { engines, enginesLoading, refreshEngines, openOverlay, paths } = useApp();
+  const { engines, enginesLoading, versionInfo, refreshEngines, openOverlay, paths } = useApp();
+  const [capStatus, setCapStatus] = useState<'all' | CapabilityStatus>('all');
+  const [capEnv, setCapEnv] = useState('all');
   const groups = useMemo(() => {
     const map = new Map<string, typeof engines>();
     for (const engine of engines) {
@@ -458,6 +465,19 @@ export function EnginePanel() {
     return map;
   }, [engines]);
   const available = engines.filter((engine) => engine.available).length;
+  const manifest = versionInfo?.capabilities ?? null;
+  const environments = useMemo(() => {
+    if (!manifest) return [] as string[];
+    return Array.from(new Set(manifest.capabilities.map((entry) => entry.environment)));
+  }, [manifest]);
+  const filteredCapabilities = useMemo(() => {
+    if (!manifest) return [];
+    return manifest.capabilities.filter(
+      (entry) =>
+        (capStatus === 'all' || entry.status === capStatus) &&
+        (capEnv === 'all' || entry.environment === capEnv),
+    );
+  }, [manifest, capStatus, capEnv]);
 
   return (
     <Modal onClose={() => openOverlay(null)} wide className="engines-modal">
@@ -520,6 +540,75 @@ export function EnginePanel() {
         {!enginesLoading && engines.length === 0 && (
           <div className="palette-empty">No engine status is available. Open this in the desktop app to check local engines.</div>
         )}
+        <section className="engine-group capability-registry" aria-label="Capability registry">
+          <div className="eyebrow">
+            <Icon name="cpu" size={13} /> Capability registry
+          </div>
+          {versionInfo && manifest ? (
+            <>
+              <p className="muted small-text capability-meta">
+                {versionInfo.product} {versionInfo.appVersion} · contracts {versionInfo.contractsVersion} ·{' '}
+                {versionInfo.platform} · {manifest.counts.total} inventory IDs from {manifest.source}
+              </p>
+              <div className="capability-summary" role="group" aria-label="Filter by capability status">
+                <button
+                  type="button"
+                  className={`capability-chip ${capStatus === 'all' ? 'active' : ''}`}
+                  onClick={() => setCapStatus('all')}
+                >
+                  All {manifest.counts.total}
+                </button>
+                {CAPABILITY_STATUS_ORDER.map((status) => (
+                  <button
+                    type="button"
+                    key={status}
+                    className={`capability-chip ${status} ${capStatus === status ? 'active' : ''}`}
+                    onClick={() => setCapStatus(status)}
+                  >
+                    {CAPABILITY_STATUS_LABELS[status]} {manifest.counts[status]}
+                  </button>
+                ))}
+              </div>
+              <div className="capability-filters">
+                <label>
+                  Environment
+                  <select value={capEnv} onChange={(event) => setCapEnv(event.target.value)}>
+                    <option value="all">All environments</option>
+                    {environments.map((environment) => (
+                      <option key={environment} value={environment}>
+                        {CAPABILITY_ENVIRONMENT_LABELS[environment] || environment}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span className="muted small-text">
+                  Showing {filteredCapabilities.length} of {manifest.counts.total} capabilities. Status is recorded honestly;
+                  nothing is marked implemented without a verified Windows desktop workflow.
+                </span>
+              </div>
+              <div className="capability-list">
+                {filteredCapabilities.map((entry) => (
+                  <div className="capability-row" key={entry.id}>
+                    <div className="capability-main">
+                      <strong>
+                        {entry.id} · {entry.title}
+                      </strong>
+                      <span className="engine-detail">{entry.evidence}</span>
+                    </div>
+                    <span className={`capability-status ${entry.status}`}>
+                      {CAPABILITY_STATUS_LABELS[entry.status]}
+                    </span>
+                  </div>
+                ))}
+                {filteredCapabilities.length === 0 && (
+                  <div className="palette-empty">No capability matches these filters.</div>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="palette-empty">Version and capability information is not available from the native layer.</div>
+          )}
+        </section>
       </div>
       <div className="palette-footer">
         <span>Engines marked Not detected stay unavailable in tools. HI never fakes an engine result.</span>

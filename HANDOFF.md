@@ -1,5 +1,61 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-26 — S4 Office Documents sprint (OF-1..OF-10)
+
+**Working branch:** `agent/freebuff-foundation-burst`; checkpoint `c666de354f7d2b8535a1ad29c2bbdefa63918858`; new commit `49be8424adb96f8bd97a85001d7acffdb778082a` (`feat: S4 document model, DOCX/ODT codecs and Documents editor`). `main` and `feature/unified-workspaces` were not modified.
+
+### S4 implemented work (OF-1..OF-10, all `partial` in the capability manifest)
+
+| ID | Status | What was built |
+| --- | --- | --- |
+| OF-1 | partial | `app/src/lib/document-model.ts`: HI document model with paragraph/character styles, inheritance, default styles, H1–H6 headings, ordered (decimal/alpha/roman) and unordered lists to 6 levels, direct marks, clear formatting, style create/delete/modify/apply. `app/src/components/DocumentEditor.tsx` ribbon, Styles panel and Write/Preview views. |
+| OF-2 | partial | Layout model + DOCX/ODT serialisation and Layout panel: page size (A4/A3/Letter/Legal/Custom), orientation, margins/gutter, columns + gutter, default and first-page headers/footers with `{page}`/`{pages}`, odd/even settings, vertical alignment, page borders. Per-section layout, mirrored margins and paper source are not implemented. |
+| OF-3 | partial | Table model with insert, row/column add/delete, horizontal/vertical merge, split, column widths, cell alignment/shading/borders, header repeat, in-cell formulas (`SUM`, `AVERAGE`, `COUNT`, `PRODUCT` over ranges), column sort and table↔text conversion. Editor exposes insert dialog, table bar, cell editing, merge/split, sort, header toggle, formula entry and shading. Drag resize, context menu and formula wizard are absent. |
+| OF-4 | partial | Image model/editor with PNG/JPEG/GIF/WebP validation, width/height, aspect lock, wrap modes, crop, border, alt text, auto-numbered captions, inspector controls, DOCX/ODT roundtrip. Shapes (line/rectangle/ellipse/arrow/textbox) exist in the model with text editing in the editor; brightness/contrast/saturation, free positioning, group/ungroup UI and full ODT shape fidelity are partial/missing. |
+| OF-5 | partial | Comment threads (add anchored to selection, reply, resolve/reopen, delete), tracked insert/delete/format changes, accept/reject single and all, compare-with-saved as tracked changes, DOCX comment/revision roundtrip. ODT exports tracked changes as accepted text and flattens replies into the root annotation. Change navigation/display options and third-party Word verification remain open. |
+| OF-6 | partial | Mail merge parses CSV, inserts `{{Field}}` tokens, previews field names and generates per-row DOCX/ODT files in the workspace from the Tools panel. A merged-result preview step, concatenated/PDF batch output, SMTP email merge and envelope/label layouts are missing. |
+| OF-7 | partial | TOC from heading styles with 1–9 levels, list-of-figures/tables, indexes and cross-references with page/number/text formats; `updateFields` recalculates fields/pages; DOCX/ODT roundtrip tests. Dot-leader display and multiple-TOC options are partial. |
+| OF-8 | partial | Footnotes, endnotes, bookmarks, internal/external hyperlinks, fields (page, pages, date, author, filename, word count, sequence) and index marks; insert dialogs and Notes/Bookmarks lists; DOCX/ODT codecs. ODT cross-references export as text; advanced field editing is partial. |
+| OF-9 | partial | Built-in templates (blank, letter, report, resume, invoice, meeting minutes, project brief), template serialisation and style management. Office start screen offers a template picker for new DOCX/ODT files. A custom template library UI/import-export is missing. |
+| OF-10 | partial | HI-owned dictionary (`dictionary.ts`), spell check + suggestions (`spelling.ts`), basic grammar rules, autocorrect, thesaurus lookup, word statistics and Tools panel with ignore-word list. Context-menu spelling and advanced grammar are missing. |
+
+### Files and interfaces added or changed
+
+- `app/src/lib/document-model.ts`: pure HI document model (no DOM dependency), including `createBlankDocument`, `cloneDocument`, style operations, text editing with tracked changes, comment/revision operations, table operations/formulas, images/shapes, notes/bookmarks/links/fields/xrefs/index marks, `estimatePages`, `updateFields`, word count, built-in templates and mail merge.
+- `app/src/lib/document-docx.ts`, `document-docx-read.ts`: DOCX export with the existing `docx` 9.19.0 + `jszip` dependencies; HI-owned OOXML reader for comments, revisions, styles, numbering, layout, notes, bookmarks, fields, TOC, tables and images; reports unsupported elements instead of silently dropping them.
+- `app/src/lib/document-odt.ts`, `document-odt-read.ts`: HI-owned ODT writer/reader using `jszip` + `xml-lite` (no external office engine). Covers structure, styles, lists, tables, images, layout, comments, notes, bookmarks, links, fields and TOC; documented ODT limitations: tracked changes saved as accepted text, comment replies flattened into the root annotation, shapes exported as text.
+- `app/src/lib/xml-lite.ts`: minimal XML parser/serializer used by both codecs.
+- `app/src/lib/dictionary.ts`, `spelling.ts`: built-in English dictionary/thesaurus, Damerau-Levenshtein suggestions, basic grammar rules, autocorrect and word stats.
+- `app/src/components/DocumentEditor.tsx` (+ `app/src/styles/document-editor.css`, `app/src/styles/office.css`): model-driven Documents editor with Write/Preview modes, ribbon, side panels (Review, Insert & references, Styles, Layout, Tools), dialogs, image/cell/shape editors, comments, revisions, templates and mail merge. `Office.tsx` routes DOCX/ODT files to it and uses model templates for new files.
+- `app/tests/document-model.test.ts`, `document-docx.test.ts`, `document-odt.test.ts`: 24 tests total.
+- `scripts/generate_capability_manifest.py` updated; `app/src/lib/capability-manifest.generated.json` regenerated: 153 IDs (0 implemented, 54 partial, 78 planned, 15 unavailable, 6 withdrawn).
+
+### Verification performed
+
+- `cd app && node --test tests/document-model.test.ts tests/document-docx.test.ts tests/document-odt.test.ts`: **24 passed, 0 failed** (9 model, 8 DOCX, 7 ODT tests). Covers OF-1..OF-10 roundtrips, malformed packages, unsupported-element reporting and templates.
+- `cd app && npm run build`: passed (`tsc --noEmit` clean; Vite production build succeeded).
+- `cd app/src-tauri && cargo test`: **15 passed, 0 failed** (no Rust changes; manifest JSON still valid).
+- `python scripts/generate_capability_manifest.py --check`: current. `python scripts/verify_specs.py`: ALL STRUCTURAL CHECKS PASSED.
+- Browser preview (Vite dev server + Chrome via agent-browser, browser fallback storage, not Windows desktop): created `Report.docx` from the Report template, edited the title and body paragraph, saved, reloaded the page and reopened `Report.docx` — edited text persisted and Save returned to disabled; checked Preview rendering (headings, body, table); opened the Tools panel; inserted a 3×3 table from the dialog and saw the table action bar. No console/runtime errors appeared in these steps.
+
+### S4 gaps and honest limits
+
+- OF-1..OF-10 remain `partial`; Windows desktop (Tauri/WebView2) workflow and third-party Word/LibreOffice verification have not been run yet.
+- Missing/partial capability details are listed per ID in the table above. Highest-impact gaps: OF-2 per-section layout/mirrored/paper source; OF-3 drag resize/context menu/formula wizard; OF-4 adjustments/free positioning/group UI/ODT fidelity; OF-5 change navigation and ODT tracked changes; OF-6 preview/concatenation/PDF/email; OF-9 custom template library; OF-10 context-menu spelling/advanced grammar.
+- ODT write/read is solid for the core model but not a full ODF 1.2 implementation (no true tracked-change regions, no reply thread semantics, no shapes).
+- No new services or dependencies were added. No AI features were added. No reference-project code/engines/UI were used.
+- Browser preview test wrote to browser localStorage fallback; no workspace files in the repository were created by that test. `app/.tmp-editor.png` screenshot was removed.
+
+### S1–S3 dependencies for Kiro
+
+- S4 uses the existing S1 contracts/layout and stores documents through `workspaceStore.writeBinary`/`readBinary`; no new persistence path was invented. Native desktop verification still depends on the S1/S2 foundation pass.
+- Document author metadata defaults to `Author` for newly created templates; user identity integration belongs to the S2/S3 profile work.
+- Email merge remains unconnected to shared mail services; it is a future SI/S2 integration, not implemented here.
+
+### Next task
+
+S4 is delivered to a working, tested partial state; **S5 — Professional Spreadsheets has not been started**. Next task: start S5 with OF-11 (workbook/navigation model) and OF-12 (expanded HI-owned formula engine) on top of the existing `app/src/lib/office-sheets.ts`/`csv.ts` and the preserved XLSX work, then integrate a workbook UI for Sheets; preserve all existing XLSX behavior. See `docs/SPRINT_ROADMAP.md` S5 sequence.
+
 ## Session 2026-12-26 — Agent foundation burst (S1 completion, S2 vault slice, S3 version UI)
 
 **Working branch:** `agent/freebuff-foundation-burst` (created from `feature/unified-workspaces` at `0a87df1e986be6ba4b396b0e0ab5bb373295794e`; `feature/unified-workspaces` and `main` were not modified).

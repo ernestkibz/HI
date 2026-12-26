@@ -1200,11 +1200,31 @@ const UNSUPPORTED_ELEMENTS: Record<string, string> = {
 };
 
 export async function importDocxBytes(bytes: Uint8Array): Promise<DocxImportResult> {
+  // Guard against oversized packages before decompression.
+  const MAX_PACKAGE_BYTES = 100 * 1024 * 1024; // 100 MB compressed
+  if (bytes.length > MAX_PACKAGE_BYTES) {
+    throw new Error(`DOCX package exceeds maximum allowed size (${MAX_PACKAGE_BYTES / 1024 / 1024} MB).`);
+  }
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(bytes);
   } catch {
     throw new Error('This file is not a valid DOCX package.');
+  }
+  // Guard against zip bombs: check decompressed size of XML files before parsing.
+  const MAX_XML_BYTES = 50 * 1024 * 1024; // 50 MB per XML file
+  const MAX_TOTAL_DECOMPRESSED = 200 * 1024 * 1024; // 200 MB total decompressed
+  let totalDecompressed = 0;
+  for (const [name, file] of Object.entries(zip.files)) {
+    if (file.dir) continue;
+    const size = (file as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0;
+    totalDecompressed += size;
+    if (name.endsWith('.xml') && size > MAX_XML_BYTES) {
+      throw new Error(`DOCX package entry '${name}' is too large (${Math.round(size / 1024 / 1024)} MB).`);
+    }
+    if (totalDecompressed > MAX_TOTAL_DECOMPRESSED) {
+      throw new Error('DOCX package total decompressed size exceeds maximum allowed size.');
+    }
   }
   const documentFile = zip.file('word/document.xml');
   if (!documentFile) throw new Error('The DOCX package has no main document.');

@@ -31,11 +31,18 @@ export function decodeXmlText(value: string): string {
   return value.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (whole, entity: string) => {
     if (entity.startsWith('#x') || entity.startsWith('#X')) {
       const code = Number.parseInt(entity.slice(2), 16);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : whole;
+      // Reject surrogates and non-characters that would create invalid Unicode.
+      if (!Number.isFinite(code) || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+        return whole;
+      }
+      return String.fromCodePoint(code);
     }
     if (entity.startsWith('#')) {
       const code = Number.parseInt(entity.slice(1), 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : whole;
+      if (!Number.isFinite(code) || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) {
+        return whole;
+      }
+      return String.fromCodePoint(code);
     }
     return ENTITIES[entity] ?? whole;
   });
@@ -70,10 +77,23 @@ function parseAttrs(source: string): Record<string, string> {
 
 /** Parse an XML document and return its root element. Throws on malformed input. */
 export function parseXml(source: string): XmlElement {
+  // Security guards — applied before any parsing.
+  if (source.length > 50 * 1024 * 1024) {
+    throw new Error('XML document exceeds maximum allowed size (50 MB)');
+  }
+  if (source.includes('\0')) {
+    throw new Error('XML document must not contain null bytes');
+  }
+  if (/<!DOCTYPE\s/i.test(source)) {
+    throw new Error('DOCTYPE declarations are not allowed (XXE prevention)');
+  }
+
   let pos = 0;
   const length = source.length;
   const stack: XmlElement[] = [];
   let root: XmlElement | null = null;
+  let depth = 0;
+  const MAX_DEPTH = 100;
 
   const pushText = (text: string) => {
     if (!text || !stack.length) return;
@@ -128,6 +148,7 @@ export function parseXml(source: string): XmlElement {
       if (expected.name !== name) {
         throw new Error(`Mismatched closing tag </${name}> for <${expected.name}>`);
       }
+      depth--;
       continue;
     }
 
@@ -141,7 +162,13 @@ export function parseXml(source: string): XmlElement {
     if (stack.length) stack[stack.length - 1].children.push(node);
     else if (root) throw new Error('Multiple root elements');
     else root = node;
-    if (!selfClosing) stack.push(node);
+    if (!selfClosing) {
+      depth++;
+      if (depth > MAX_DEPTH) {
+        throw new Error(`XML nesting exceeds maximum allowed depth (${MAX_DEPTH})`);
+      }
+      stack.push(node);
+    }
   }
 
   if (stack.length) throw new Error(`Unclosed XML element <${stack[stack.length - 1].name}>`);

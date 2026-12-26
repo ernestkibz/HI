@@ -2021,6 +2021,20 @@ export function estimatePages(doc: HiDocument): { totalPages: number; pageByBloc
       const spaceBefore = block.spaceBefore ?? style.spaceBefore ?? 0;
       const spaceAfter = block.spaceAfter ?? style.spaceAfter ?? 0;
       const height = lines * lineHeight + (spaceBefore + spaceAfter) * twipsToMm;
+      // pageBreakBefore forces a new page before this paragraph.
+      if (block.pageBreakBefore && y > 0) {
+        page += 1;
+        y = 0;
+      }
+      // Count inline page-break runs — each one forces a new page at that point.
+      let inlineBreaks = 0;
+      for (const run of block.runs) {
+        if (run.type === 'break' && run.breakKind === 'page') inlineBreaks++;
+      }
+      if (inlineBreaks > 0) {
+        page += inlineBreaks;
+        y = 0;
+      }
       place(block.id, height);
       continue;
     }

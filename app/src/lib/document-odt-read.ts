@@ -11,6 +11,7 @@ import {
   runTextLength,
   updateFields,
   type CellBorder,
+  type ChangeInfo,
   type DocComment,
   type DocStyle,
   type HiDocument,
@@ -81,6 +82,8 @@ interface InlineState {
   annotations: AnnotationCapture[];
   openAnnotations: Map<string, AnnotationCapture>;
   hadSoftPageBreak: boolean;
+  /** Active tracked change (from text:change-start) applied to appended runs. */
+  activeChange?: ChangeInfo;
 }
 
 interface ImportContext {
@@ -94,6 +97,8 @@ interface ImportContext {
   listStyles: Map<string, ListInfo>;
   unsupported: string[];
   noteCounter: number;
+  /** ODF 1.2 tracked-change regions keyed by change id. */
+  trackedChanges: Map<string, ChangeInfo>;
 }
 
 function addUnsupported(ctx: ImportContext, message: string): void {
@@ -512,11 +517,23 @@ function stateOffset(state: InlineState): number {
 function appendText(state: InlineState, text: string, marks: RunMarks): void {
   if (!text) return;
   const clean = Object.keys(marks).length ? marks : undefined;
+  const change = state.activeChange;
   const last = state.runs[state.runs.length - 1];
-  if (last && last.type === 'text' && JSON.stringify(last.marks || undefined) === JSON.stringify(clean) && !last.change) {
-    last.text += text;
+  const lastText = last && last.type === 'text' ? last : undefined;
+  const sameChange = (lastText?.change?.id ?? undefined) === (change?.id ?? undefined);
+  if (
+    lastText
+    && JSON.stringify(lastText.marks || undefined) === JSON.stringify(clean)
+    && sameChange
+  ) {
+    lastText.text += text;
   } else {
-    state.runs.push({ type: 'text', text, ...(clean ? { marks: clean } : {}) });
+    state.runs.push({
+      type: 'text',
+      text,
+      ...(clean ? { marks: clean } : {}),
+      ...(change ? { change: { ...change } } : {}),
+    });
   }
 }
 
@@ -673,8 +690,17 @@ async function parseInlineChildren(
       }
     } else if (name === 'frame') {
       await parseImageFrame(child, ctx, state, inheritedMarks);
-    } else if (name === 'change-start' || name === 'change-end' || name === 'change' || name === 'changed-region' || name === 'tracked-changes') {
-      addUnsupported(ctx, 'Tracked changes in ODT are imported as accepted text.');
+    } else if (name === 'change-start') {
+      const changeId = attr(child, 'change-id');
+      const info = changeId ? ctx.trackedChanges.get(changeId) : undefined;
+      if (info) state.activeChange = info;
+      else addUnsupported(ctx, 'A tracked-change marker references an unknown change id.');
+    } else if (name === 'change-end') {
+      state.activeChange = undefined;
+    } else if (name === 'change') {
+      // Point change marker: the changed content is not present in the body
+      // (deletion without retained text). Nothing to import for it.
+      continue;
     } else if (name === 'annotation-ref' || name === 'bookmark-end' || name === 'note-citation') {
       continue;
     } else if (name === 'custom-shape' || name === 'rect' || name === 'circle' || name === 'ellipse' || name === 'line' || name === 'polyline' || name === 'polygon' || name === 'connector' || name === 'measure') {
@@ -926,6 +952,26 @@ function readMeta(xml: string | null, ctx: ImportContext): void {
   }
 }
 
+/** Parse an ODF 1.2 <text:tracked-changes> section into change metadata. */
+function readTrackedChanges(node: XmlElement, ctx: ImportContext): void {
+  for (const region of childElements(node, 'changed-region')) {
+    const id = attr(region, 'id');
+    if (!id) continue;
+    const insertion = firstChild(region, 'insertion');
+    const deletion = firstChild(region, 'deletion');
+    if (!insertion && !deletion) continue;
+    const changeInfo = insertion ? firstChild(insertion, 'change-info') : firstChild(deletion!, 'change-info');
+    const author = (changeInfo ? textOf(firstChild(changeInfo, 'creator')) : '') || ctx.doc.author || 'Unknown';
+    const date = (changeInfo ? textOf(firstChild(changeInfo, 'date')) : '') || nowIso();
+    ctx.trackedChanges.set(id, {
+      id,
+      kind: deletion ? 'delete' : 'insert',
+      author,
+      date,
+    });
+  }
+}
+
 async function parseBodyContainer(container: XmlElement, ctx: ImportContext, blocks: Array<HiDocument['blocks'][number]>): Promise<void> {
   for (const child of childElements(container)) {
     const name = localName(child.name);
@@ -945,8 +991,11 @@ async function parseBodyContainer(container: XmlElement, ctx: ImportContext, blo
       blocks.push({ id: newId(ctx.doc, 'toc'), type: 'toc', title, levels, entries: [] });
     } else if (name === 'section') {
       await parseBodyContainer(child, ctx, blocks);
-    } else if (name === 'changed-region' || name === 'tracked-changes') {
-      addUnsupported(ctx, 'Tracked changes in ODT are imported as accepted text.');
+    } else if (name === 'tracked-changes') {
+      readTrackedChanges(child, ctx);
+    } else if (name === 'changed-region') {
+      // Regions only appear inside a tracked-changes section; ignore strays.
+      continue;
     } else if (name === 'sequence-decls' || name === 'forms' || name === 'soft-page-break') {
       continue;
     } else if (name === 'frame') {
@@ -962,11 +1011,31 @@ async function parseBodyContainer(container: XmlElement, ctx: ImportContext, blo
 }
 
 export async function importOdtBytes(bytes: Uint8Array): Promise<OdtImportResult> {
+  // Guard against oversized packages before decompression.
+  const MAX_PACKAGE_BYTES = 100 * 1024 * 1024; // 100 MB compressed
+  if (bytes.length > MAX_PACKAGE_BYTES) {
+    throw new Error(`ODT package exceeds maximum allowed size (${MAX_PACKAGE_BYTES / 1024 / 1024} MB).`);
+  }
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(bytes);
   } catch {
     throw new Error('This file is not a valid ODT package.');
+  }
+  // Guard against zip bombs: check decompressed size of XML files before parsing.
+  const MAX_XML_BYTES = 50 * 1024 * 1024; // 50 MB per XML file
+  const MAX_TOTAL_DECOMPRESSED = 200 * 1024 * 1024; // 200 MB total
+  let totalDecompressed = 0;
+  for (const [name, file] of Object.entries(zip.files)) {
+    if (file.dir) continue;
+    const size = (file as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0;
+    totalDecompressed += size;
+    if (name.endsWith('.xml') && size > MAX_XML_BYTES) {
+      throw new Error(`ODT package entry '${name}' is too large (${Math.round(size / 1024 / 1024)} MB).`);
+    }
+    if (totalDecompressed > MAX_TOTAL_DECOMPRESSED) {
+      throw new Error('ODT package total decompressed size exceeds maximum allowed size.');
+    }
   }
   const contentFile = zip.file('content.xml');
   if (!contentFile) throw new Error('The ODT package has no main content.');
@@ -992,6 +1061,7 @@ export async function importOdtBytes(bytes: Uint8Array): Promise<OdtImportResult
     listStyles: new Map(),
     unsupported: [],
     noteCounter: 0,
+    trackedChanges: new Map(),
   };
   const stylesFile = zip.file('styles.xml');
   const stylesXml = stylesFile ? await stylesFile.async('string') : null;

@@ -19,7 +19,9 @@ import type {
   HistorySnapshot,
   HttpResult,
   ProbeResult,
+  ProfileBackupResult,
   ProfileCreated,
+  ProfileRestoreResult,
   ProfileSummary,
   ProfileUnlocked,
   RestoreResult,
@@ -708,6 +710,16 @@ export const backend = {
   async vaultVerifyAudit(profileId: string): Promise<AuditVerification> {
     if (!isTauri) throw new Error('Profiles are unavailable in the browser preview.');
     return invoke<AuditVerification>('vault_verify_audit', { request: { profileId } });
+  },
+
+  async profileBackup(profileId: string, destPath: string): Promise<ProfileBackupResult> {
+    if (!isTauri) throw new Error('Profiles are unavailable in the browser preview.');
+    return invoke<ProfileBackupResult>('profile_backup', { request: { profileId, destPath } });
+  },
+
+  async profileRestoreBackup(archivePath: string): Promise<ProfileRestoreResult> {
+    if (!isTauri) throw new Error('Profiles are unavailable in the browser preview.');
+    return invoke<ProfileRestoreResult>('profile_restore_backup', { request: { archivePath } });
   },
 };
 

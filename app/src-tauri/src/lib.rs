@@ -13,9 +13,10 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{Manager, State};
 use vault::{
-    AuditEntry, AuditVerification, ProfileCreateRequest, ProfileCreateResponse, ProfileIdRequest,
-    ProfileListResponse, ProfileManager, ProfileRecoveryUnlockRequest, ProfileResetPasswordRequest,
-    ProfileUnlockRequest, ProfileUnlockedResponse, Vault, VaultAuditRequest,
+    AuditEntry, AuditVerification, ProfileBackupRequest, ProfileBackupResult, ProfileCreateRequest,
+    ProfileCreateResponse, ProfileIdRequest, ProfileListResponse, ProfileManager,
+    ProfileRecoveryUnlockRequest, ProfileResetPasswordRequest, ProfileRestoreBackupRequest,
+    ProfileRestoreResult, ProfileUnlockRequest, ProfileUnlockedResponse, Vault, VaultAuditRequest,
     VaultListFilesResponse, VaultReadFileRequest, VaultReadFileResponse, VaultWriteFileRequest,
     VaultWriteFileResponse,
 };
@@ -1141,6 +1142,33 @@ fn profile_lock(
 }
 
 #[tauri::command]
+fn profile_backup(
+    app: tauri::AppHandle,
+    request: ProfileBackupRequest,
+) -> Result<ProfileBackupResult, HiError> {
+    let manager = profile_manager(&app)?;
+    manager.create_backup(&request.profile_id, &request.dest_path)
+}
+
+#[tauri::command]
+fn profile_restore_backup(
+    app: tauri::AppHandle,
+    state: State<'_, VaultSessions>,
+    request: ProfileRestoreBackupRequest,
+) -> Result<ProfileRestoreResult, HiError> {
+    let manager = profile_manager(&app)?;
+    let result = manager.restore_backup(&request.archive_path)?;
+    {
+        let mut sessions = state
+            .0
+            .lock()
+            .map_err(|_| HiError::backend_failure("profile.restore", "Session store is locked."))?;
+        sessions.remove(&result.profile_id);
+    }
+    Ok(result)
+}
+
+#[tauri::command]
 fn vault_write_file(
     state: State<'_, VaultSessions>,
     request: VaultWriteFileRequest,
@@ -1286,6 +1314,8 @@ pub fn run() {
             profile_unlock_recovery,
             profile_reset_password,
             profile_lock,
+            profile_backup,
+            profile_restore_backup,
             vault_write_file,
             vault_read_file,
             vault_list_files,

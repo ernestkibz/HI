@@ -19,7 +19,7 @@ use hkdf::Hkdf;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -1231,6 +1231,326 @@ impl ProfileManager {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Encrypted profile backup and restore with safety snapshot                  */
+/* -------------------------------------------------------------------------- */
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+struct ProfileBackupManifest {
+    format: String,
+    version: u32,
+    profile_id: String,
+    created_at_ms: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileBackupResult {
+    pub path: String,
+    pub files: u32,
+    pub bytes: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileRestoreResult {
+    pub profile_id: String,
+    pub files: u32,
+    pub safety_backup: Option<String>,
+}
+
+fn collect_backup_files(
+    dir: &Path,
+    base: &Path,
+    out: &mut Vec<(String, PathBuf)>,
+) -> Result<(), HiError> {
+    let entries = fs::read_dir(dir)
+        .map_err(|e| HiError::from_io("profile.backup", "Could not read profile folder", &e))?;
+    for entry in entries.filter_map(|e| e.ok()) {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name == "staging" {
+            continue;
+        }
+        if path.is_dir() {
+            collect_backup_files(&path, base, out)?;
+        } else if path.is_file() {
+            let rel = path
+                .strip_prefix(base)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .replace('\\', "/");
+            out.push((rel, path));
+        }
+    }
+    Ok(())
+}
+
+fn restore_allowed_entry(name: &str) -> bool {
+    name == "profile.json"
+        || name == "keystore.bin"
+        || name == "audit/chain.jsonl"
+        || (name.starts_with("files/") && name.ends_with(".blob"))
+}
+
+impl ProfileManager {
+    /// Write an encrypted profile backup archive. File blobs stay encrypted
+    /// with the profile DEK; the keystore keeps the password/recovery wraps.
+    pub fn create_backup(
+        &self,
+        profile_id: &str,
+        dest_path: &str,
+    ) -> Result<ProfileBackupResult, HiError> {
+        validate_profile_id(profile_id)?;
+        let dir = profile_dir(&self.root, profile_id)?;
+        if !dir.is_dir() {
+            return Err(HiError::not_found(
+                "profile.backup",
+                format!("Profile '{profile_id}' was not found."),
+            ));
+        }
+        let _metadata = read_metadata(&dir, profile_id)?;
+        let _keystore = read_keystore(&dir)?;
+        let verification = verify_audit_file(&audit_file(&dir));
+        if !verification.valid {
+            return Err(HiError::persistence_failure(
+                "profile.backup",
+                format!(
+                    "Refusing to back up an invalid audit chain: {}",
+                    verification.detail
+                ),
+            ));
+        }
+        let dest = Path::new(dest_path);
+        if dest_path.trim().is_empty() {
+            return Err(HiError::malformed_input(
+                "profile.backup",
+                "Choose a backup file path.",
+            ));
+        }
+        if let Some(parent) = dest.parent() {
+            fs::create_dir_all(parent).map_err(|e| {
+                HiError::from_io("profile.backup", "Could not create backup folder", &e)
+            })?;
+        }
+        let file = File::create(dest).map_err(|e| {
+            HiError::from_io("profile.backup", "Could not create backup archive", &e)
+        })?;
+        let mut writer = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        let manifest = ProfileBackupManifest {
+            format: "hi-profile-backup".into(),
+            version: 1,
+            profile_id: profile_id.to_string(),
+            created_at_ms: now_ms(),
+        };
+        let manifest_bytes = serde_json::to_vec_pretty(&manifest)
+            .map_err(|e| HiError::backend_failure("profile.backup", e.to_string()))?;
+        writer
+            .start_file::<_, ()>("manifest.json", options)
+            .map_err(|e| HiError::persistence_failure("profile.backup", e.to_string()))?;
+        writer
+            .write_all(&manifest_bytes)
+            .map_err(|e| HiError::persistence_failure("profile.backup", e.to_string()))?;
+
+        let mut entries = Vec::new();
+        collect_backup_files(&dir, &dir, &mut entries)?;
+        entries.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut files = 0u32;
+        let mut bytes = 0u64;
+        for (rel, path) in entries {
+            let data = fs::read(&path).map_err(|e| {
+                HiError::from_io("profile.backup", "Could not read profile file", &e)
+            })?;
+            writer
+                .start_file::<_, ()>(format!("profile/{rel}"), options)
+                .map_err(|e| HiError::persistence_failure("profile.backup", e.to_string()))?;
+            writer
+                .write_all(&data)
+                .map_err(|e| HiError::persistence_failure("profile.backup", e.to_string()))?;
+            files += 1;
+            bytes += data.len() as u64;
+        }
+        writer
+            .finish()
+            .map_err(|e| HiError::persistence_failure("profile.backup", e.to_string()))?;
+        Ok(ProfileBackupResult {
+            path: dest_path.to_string(),
+            files,
+            bytes,
+        })
+    }
+
+    /// Restore an encrypted profile backup. Existing profile data is copied to
+    /// a safety snapshot first; malformed or unsupported archives are rejected.
+    pub fn restore_backup(&self, archive_path: &str) -> Result<ProfileRestoreResult, HiError> {
+        let archive_file = File::open(archive_path)
+            .map_err(|e| HiError::from_io("profile.restore", "Could not open backup", &e))?;
+        let mut archive = zip::ZipArchive::new(archive_file).map_err(|e| {
+            HiError::malformed_input("profile.restore", format!("Not a valid zip backup: {e}"))
+        })?;
+        let manifest_text = {
+            let mut entry = archive
+                .by_name("manifest.json")
+                .map_err(|_| corrupt_file("profile.restore", "Backup manifest is missing."))?;
+            let mut text = String::new();
+            entry
+                .read_to_string(&mut text)
+                .map_err(|_| corrupt_file("profile.restore", "Backup manifest is unreadable."))?;
+            text
+        };
+        let manifest: ProfileBackupManifest = serde_json::from_str(&manifest_text)
+            .map_err(|_| corrupt_file("profile.restore", "Backup manifest is malformed."))?;
+        if manifest.format != "hi-profile-backup" || manifest.version != 1 {
+            return Err(corrupt_file(
+                "profile.restore",
+                "This archive is not a supported HI profile backup.",
+            ));
+        }
+        validate_profile_id(&manifest.profile_id)?;
+
+        let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
+        for i in 0..archive.len() {
+            let mut entry = archive
+                .by_index(i)
+                .map_err(|e| HiError::persistence_failure("profile.restore", e.to_string()))?;
+            if entry.is_dir() {
+                continue;
+            }
+            let Some(path) = entry.enclosed_name().map(|p| p.to_path_buf()) else {
+                return Err(corrupt_file(
+                    "profile.restore",
+                    "Backup contains an unsafe path.",
+                ));
+            };
+            let name = path.to_string_lossy().replace('\\', "/");
+            if name == "manifest.json" {
+                continue;
+            }
+            let Some(rest) = name.strip_prefix("profile/") else {
+                return Err(corrupt_file(
+                    "profile.restore",
+                    "Backup contains an unexpected entry.",
+                ));
+            };
+            if !restore_allowed_entry(rest) || safe_rel(rest).is_err() {
+                return Err(corrupt_file(
+                    "profile.restore",
+                    "Backup contains an unsupported or unsafe entry.",
+                ));
+            }
+            let mut data = Vec::new();
+            entry
+                .read_to_end(&mut data)
+                .map_err(|e| HiError::persistence_failure("profile.restore", e.to_string()))?;
+            entries.push((rest.to_string(), data));
+        }
+        if !entries.iter().any(|(name, _)| name == "profile.json")
+            || !entries.iter().any(|(name, _)| name == "keystore.bin")
+        {
+            return Err(corrupt_file(
+                "profile.restore",
+                "Backup is missing profile metadata or keystore.",
+            ));
+        }
+
+        let profiles_dir = self.root.clone();
+        fs::create_dir_all(&profiles_dir).map_err(|e| {
+            HiError::from_io("profile.restore", "Could not prepare profiles folder", &e)
+        })?;
+        let temp_dir = profiles_dir.join(format!(
+            ".restore-{}-{}-{}",
+            manifest.profile_id,
+            now_ms(),
+            TEMP_COUNTER.fetch_add(1, Ordering::SeqCst)
+        ));
+        fs::create_dir_all(&temp_dir).map_err(|e| {
+            HiError::from_io("profile.restore", "Could not create restore staging", &e)
+        })?;
+        let write_result = (|| -> Result<(), HiError> {
+            for (rel, data) in &entries {
+                let safe = safe_rel(rel)?;
+                let target = temp_dir.join(&safe);
+                if let Some(parent) = target.parent() {
+                    fs::create_dir_all(parent).map_err(|e| {
+                        HiError::from_io("profile.restore", "Could not create restore folder", &e)
+                    })?;
+                }
+                fs::write(&target, data).map_err(|e| {
+                    HiError::from_io("profile.restore", "Could not restore profile file", &e)
+                })?;
+            }
+            // The restored profile metadata must name the manifest profile id.
+            let restored = read_metadata(&temp_dir, &manifest.profile_id)?;
+            if restored.profile_id != manifest.profile_id {
+                return Err(corrupt_file(
+                    "profile.restore",
+                    "Backup profile metadata does not match its manifest.",
+                ));
+            }
+            let _ = read_keystore(&temp_dir)?;
+            let audit = verify_audit_file(&audit_file(&temp_dir));
+            if !audit.valid {
+                return Err(corrupt_file(
+                    "profile.restore",
+                    &format!("Backup audit chain is invalid: {}", audit.detail),
+                ));
+            }
+            Ok(())
+        })();
+        if let Err(error) = write_result {
+            let _ = fs::remove_dir_all(&temp_dir);
+            return Err(error);
+        }
+
+        let target_dir = profiles_dir.join(&manifest.profile_id);
+        let mut safety_backup: Option<String> = None;
+        if target_dir.is_dir() {
+            let safety_root = profiles_dir
+                .parent()
+                .unwrap_or(&profiles_dir)
+                .join("backups")
+                .join("restore-safety");
+            let safety_dir = safety_root.join(format!("{}-{}", manifest.profile_id, now_ms()));
+            if let Err(error) = crate::contracts::copy_dir_all(&target_dir, &safety_dir) {
+                let _ = fs::remove_dir_all(&temp_dir);
+                return Err(HiError::from_io(
+                    "profile.restore",
+                    "Could not create safety snapshot",
+                    &error,
+                ));
+            }
+            safety_backup = Some(safety_dir.to_string_lossy().to_string());
+            if let Err(error) = fs::remove_dir_all(&target_dir) {
+                let _ = fs::remove_dir_all(&temp_dir);
+                return Err(HiError::from_io(
+                    "profile.restore",
+                    "Could not replace existing profile",
+                    &error,
+                ));
+            }
+        }
+        if let Err(error) = fs::rename(&temp_dir, &target_dir) {
+            let _ = fs::remove_dir_all(&temp_dir);
+            if let Some(safety) = &safety_backup {
+                let _ = crate::contracts::copy_dir_all(Path::new(safety), &target_dir);
+            }
+            return Err(HiError::from_io(
+                "profile.restore",
+                "Could not commit restored profile",
+                &error,
+            ));
+        }
+        Ok(ProfileRestoreResult {
+            profile_id: manifest.profile_id,
+            files: entries.len() as u32,
+            safety_backup,
+        })
+    }
+}
+
+/* -------------------------------------------------------------------------- */
 /* Tauri-facing request/response structures                                   */
 /* -------------------------------------------------------------------------- */
 
@@ -1330,6 +1650,19 @@ pub struct VaultAuditRequest {
     pub profile_id: String,
     pub event: String,
     pub detail: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileBackupRequest {
+    pub profile_id: String,
+    pub dest_path: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileRestoreBackupRequest {
+    pub archive_path: String,
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1632,6 +1965,120 @@ mod tests {
             .append_audit("document.saved", "local", "Should fail")
             .unwrap_err();
         assert_eq!(blocked.code, ErrorCode::PersistenceFailure);
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn encrypted_profile_backup_restore_and_safety_snapshot_round_trip() {
+        let (data, manager) = manager("vault-backup");
+        manager
+            .create_profile("backup", "Backup Tester", PASSWORD_A)
+            .expect("create profile");
+        let archive = data.join("exports").join("backup.hi.zip");
+        let archive_text = archive.to_string_lossy().to_string();
+        {
+            let vault = manager.unlock("backup", PASSWORD_A).expect("unlock");
+            vault
+                .write_file("docs/letter.txt", b"original secret letter")
+                .expect("write");
+            vault
+                .append_audit("document.saved", "local", "Saved letter.")
+                .expect("audit");
+        }
+
+        // Backup keeps encrypted blobs; plaintext must not appear in the file.
+        let backup = manager
+            .create_backup("backup", &archive_text)
+            .expect("create backup");
+        assert!(backup.files >= 3);
+        assert!(backup.bytes > 0);
+        let raw = fs::read(&archive).expect("read archive");
+        let secret = b"original secret letter";
+        assert!(!raw.windows(secret.len()).any(|window| window == secret));
+
+        // Mutate the profile after the backup, then restore it.
+        let vault = manager.unlock("backup", PASSWORD_A).expect("unlock again");
+        vault
+            .write_file("docs/letter.txt", b"changed letter")
+            .expect("write changed");
+        vault
+            .write_file("docs/extra.txt", b"extra file")
+            .expect("write extra");
+        drop(vault);
+
+        let restored = manager
+            .restore_backup(&archive_text)
+            .expect("restore backup");
+        assert_eq!(restored.profile_id, "backup");
+        assert!(restored.files >= 3);
+        let safety = restored.safety_backup.expect("safety snapshot path");
+        let safety_dir = Path::new(&safety);
+        assert!(safety_dir.join("profile.json").is_file());
+        assert!(safety_dir
+            .join("files")
+            .join("docs")
+            .join("extra.txt.blob")
+            .is_file());
+
+        // Restored data opens with the original password and has the original content.
+        let vault = manager
+            .unlock("backup", PASSWORD_A)
+            .expect("unlock restored");
+        assert_eq!(
+            vault.read_file("docs/letter.txt").expect("read letter"),
+            b"original secret letter"
+        );
+        assert_eq!(
+            vault.read_file("docs/extra.txt").unwrap_err().code,
+            ErrorCode::NotFound
+        );
+        assert_eq!(
+            vault.list_files().expect("list restored"),
+            vec!["docs/letter.txt"]
+        );
+        let audit = vault.verify_audit();
+        assert!(audit.valid, "{}", audit.detail);
+        // archived: created, unlocked, saved; then this unlock appends one entry.
+        assert_eq!(audit.entries, 4);
+
+        // Restoring into an absent profile works and creates no safety snapshot.
+        fs::remove_dir_all(data.join("profiles").join("backup")).expect("remove profile dir");
+        let restored_fresh = manager
+            .restore_backup(&archive_text)
+            .expect("restore fresh");
+        assert!(restored_fresh.safety_backup.is_none());
+        let vault = manager
+            .unlock("backup", PASSWORD_A)
+            .expect("unlock fresh restore");
+        assert_eq!(
+            vault.read_file("docs/letter.txt").expect("read fresh"),
+            b"original secret letter"
+        );
+
+        // Invalid inputs are structured failures.
+        assert_eq!(
+            manager
+                .restore_backup(&data.join("missing.zip").to_string_lossy())
+                .unwrap_err()
+                .code,
+            ErrorCode::NotFound
+        );
+        let not_zip = data.join("not-a-backup.zip");
+        fs::write(&not_zip, b"not a zip archive").expect("write not zip");
+        assert_eq!(
+            manager
+                .restore_backup(&not_zip.to_string_lossy())
+                .unwrap_err()
+                .code,
+            ErrorCode::MalformedInput
+        );
+        assert_eq!(
+            manager
+                .create_backup("missing", &archive_text)
+                .unwrap_err()
+                .code,
+            ErrorCode::NotFound
+        );
         let _ = fs::remove_dir_all(&data);
     }
 

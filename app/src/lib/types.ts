@@ -307,6 +307,18 @@ export interface AuditVerification {
   detail: string;
 }
 
+export interface ProfileBackupResult {
+  path: string;
+  files: number;
+  bytes: number;
+}
+
+export interface ProfileRestoreResult {
+  profileId: string;
+  files: number;
+  safetyBackup: string | null;
+}
+
 /** S2 profile vault boundary. Keys stay in the Rust process; only data crosses. */
 export interface ProfileVaultAdapter {
   listProfiles(): Promise<ProfileSummary[]>;
@@ -321,6 +333,8 @@ export interface ProfileVaultAdapter {
   deleteFile(profileId: string, path: string): Promise<void>;
   appendAudit(profileId: string, event: string, detail: string): Promise<AuditEntry>;
   verifyAudit(profileId: string): Promise<AuditVerification>;
+  createBackup(profileId: string, destPath: string): Promise<ProfileBackupResult>;
+  restoreBackup(archivePath: string): Promise<ProfileRestoreResult>;
 }
 
 export interface WorkspaceDefinition {

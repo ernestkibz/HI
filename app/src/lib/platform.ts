@@ -200,4 +200,8 @@ export const profileVault: ProfileVaultAdapter = {
   appendAudit: (profileId, event, detail) =>
     boundary('audit.append', () => backend.vaultAppendAudit(profileId, event, detail)),
   verifyAudit: (profileId) => boundary('audit.verify', () => backend.vaultVerifyAudit(profileId)),
+  createBackup: (profileId, destPath) =>
+    boundary('profile.backup', () => backend.profileBackup(profileId, destPath)),
+  restoreBackup: (archivePath) =>
+    boundary('profile.restore', () => backend.profileRestoreBackup(archivePath)),
 };

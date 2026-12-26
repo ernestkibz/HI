@@ -913,7 +913,7 @@
       "title": "Local User Account Management",
       "environment": "shared-infrastructure",
       "status": "partial",
-      "evidence": "Rust profile vault implements Argon2id password auth, DEK wrapping, recovery key, AES-256-GCM file store and audit hash chain with tests; profile UI, roles enforcement and SQLite repositories are not built yet.",
+      "evidence": "Rust profile vault implements Argon2id password auth, DEK wrapping, recovery key, AES-256-GCM file store, audit hash chain, and encrypted profile backup/restore with safety snapshot (tests pass); profile UI, roles enforcement and SQLite repositories are not built yet.",
       "kind": "capability"
     },
     {

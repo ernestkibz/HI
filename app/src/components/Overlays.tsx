@@ -344,7 +344,7 @@ const THEME_SWATCHES: Record<ThemeId, string[]> = {
 };
 
 export function SettingsPanel() {
-  const { prefs, updatePrefs, setTheme, openOverlay, paths, notify } = useApp();
+  const { prefs, updatePrefs, setTheme, openOverlay, paths, notify, versionInfo } = useApp();
   return (
     <Modal onClose={() => openOverlay(null)} className="settings-modal">
       <div className="pane-heading">
@@ -427,6 +427,18 @@ export function SettingsPanel() {
           <div>
             <dt>HI repository</dt>
             <dd className="break-all">{paths?.repoRoot || '—'}</dd>
+          </div>
+          <div>
+            <dt>HI version</dt>
+            <dd>{versionInfo ? `${versionInfo.appVersion} · contracts ${versionInfo.contractsVersion}` : '—'}</dd>
+          </div>
+          <div>
+            <dt>Capability registry</dt>
+            <dd>
+              {versionInfo
+                ? `${versionInfo.capabilities.counts.total} IDs · ${versionInfo.capabilities.counts.partial} partial · ${versionInfo.capabilities.counts.unavailable} unavailable`
+                : '—'}
+            </dd>
           </div>
         </dl>
         <button

@@ -32,6 +32,7 @@ export function AppShell() {
     openOverlay,
     overlay,
     engines,
+    versionInfo,
     paths,
   } = useApp();
   const current = WORKSPACES.find((item) => item.id === workspace) || null;
@@ -142,7 +143,9 @@ export function AppShell() {
             <span className="status-spacer" />
             <span>{engines.length ? `${availableEngines}/${engines.length} engines ready` : 'Checking engines…'}</span>
             <span>Theme: {themeLabel}</span>
-            <span>HI 0.1.0</span>
+            <span title={versionInfo ? `Contracts ${versionInfo.contractsVersion} · ${versionInfo.platform}` : undefined}>
+              HI {versionInfo?.appVersion || '—'}
+            </span>
           </footer>
         )}
       </div>

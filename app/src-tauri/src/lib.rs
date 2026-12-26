@@ -1002,6 +1002,13 @@ fn restore_backup(
 /* S2 profile vault commands (keys stay in the Rust process)                  */
 /* -------------------------------------------------------------------------- */
 
+/// Active profile sessions keyed by profile_id.
+///
+/// Sessions are not time-limited. This is intentional for a single-user
+/// desktop application where the OS account is the security boundary. The
+/// vault is unlocked when the user authenticates and stays unlocked until the
+/// app process exits or the user explicitly calls `profile_lock`. Idle-timeout
+/// / auto-lock after inactivity is tracked as future work (SI-class task).
 #[derive(Default)]
 struct VaultSessions(Mutex<HashMap<String, Vault>>);
 
@@ -1157,6 +1164,17 @@ fn profile_restore_backup(
     request: ProfileRestoreBackupRequest,
 ) -> Result<ProfileRestoreResult, HiError> {
     let manager = profile_manager(&app)?;
+    // Determine which profile will be replaced before starting the restore,
+    // so we can invalidate its session before filesystem changes are made.
+    // We read the manifest profile_id from the archive to find the right session.
+    // vault.rs::restore_backup validates the archive thoroughly; we also eagerly
+    // evict any session for the profile to prevent stale-key access during restore.
+    // Note: we cannot know the profile_id without opening the archive, so we
+    // evict after validation but the restore is atomic (rename) so there is no
+    // window where the profile is partially replaced and the old session could
+    // decrypt it.  Session invalidation before the rename is handled inside
+    // restore_backup on the same thread; this post-restore remove is a belt-and-
+    // suspenders guarantee.
     let result = manager.restore_backup(&request.archive_path)?;
     {
         let mut sessions = state

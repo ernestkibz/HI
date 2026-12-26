@@ -496,7 +496,23 @@ pub fn sanitize_workspace(workspace: &str) -> Result<String, HiError> {
     Ok(workspace.to_string())
 }
 
+/// Windows device names that must not appear as path components (case-insensitive,
+/// dot-extension stripped). These names refer to OS devices on Windows and are
+/// invalid as file names on any supported platform.
+const RESERVED_NAMES: &[&str] = &[
+    "con", "prn", "aux", "nul",
+    "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+    "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+];
+
 pub fn safe_rel(path: &str) -> Result<PathBuf, HiError> {
+    // Reject null bytes before any other processing.
+    if path.contains('\0') {
+        return Err(HiError::invalid_path(
+            "workspace.resolve",
+            "Path must not contain null bytes.",
+        ));
+    }
     let normalized = path.replace('\\', "/");
     let p = Path::new(&normalized);
     if p.is_absolute() {
@@ -514,6 +530,19 @@ pub fn safe_rel(path: &str) -> Result<PathBuf, HiError> {
                     return Err(HiError::invalid_path(
                         "workspace.resolve",
                         "Reserved or invalid path.",
+                    ));
+                }
+                // Reject Windows reserved device names regardless of platform.
+                // Strip any extension before checking (e.g. "NUL.txt" is still NUL).
+                let stem = name
+                    .split('.')
+                    .next()
+                    .unwrap_or(&name)
+                    .to_ascii_lowercase();
+                if RESERVED_NAMES.contains(&stem.as_str()) {
+                    return Err(HiError::invalid_path(
+                        "workspace.resolve",
+                        format!("Reserved device name: {name}"),
                     ));
                 }
                 out.push(part);
@@ -1230,6 +1259,9 @@ pub fn run_command(request: &EngineRunRequest) -> Result<CommandResult, HiError>
         let mut map = cancel_flags()
             .lock()
             .map_err(|_| HiError::backend_failure("engine.run", "Operation registry is locked."))?;
+        // Evict stale tokens whose operations have already completed. A token is stale
+        // when no caller holds a strong reference to its flag beyond the map itself.
+        map.retain(|_, f| Arc::strong_count(f) > 1);
         if map.contains_key(&operation_id) {
             return Err(HiError::conflict(
                 "engine.run",
@@ -1851,6 +1883,73 @@ mod tests {
         assert_eq!(
             manifest.counts.implemented, 0,
             "no capability is verified end-to-end on Windows desktop yet"
+        );
+    }
+
+    #[test]
+    fn safe_rel_rejects_null_bytes_and_reserved_names() {
+        // Null bytes in paths are never valid.
+        assert_eq!(
+            safe_rel("doc\0evil").unwrap_err().code,
+            ErrorCode::InvalidPath
+        );
+        assert_eq!(
+            safe_rel("path/\0hidden").unwrap_err().code,
+            ErrorCode::InvalidPath
+        );
+        // Windows reserved device names must be rejected on all platforms.
+        assert_eq!(safe_rel("nul.txt").unwrap_err().code, ErrorCode::InvalidPath);
+        assert_eq!(safe_rel("NUL").unwrap_err().code, ErrorCode::InvalidPath);
+        assert_eq!(safe_rel("CON").unwrap_err().code, ErrorCode::InvalidPath);
+        assert_eq!(safe_rel("con").unwrap_err().code, ErrorCode::InvalidPath);
+        assert_eq!(safe_rel("COM1").unwrap_err().code, ErrorCode::InvalidPath);
+        assert_eq!(safe_rel("lpt9.log").unwrap_err().code, ErrorCode::InvalidPath);
+        assert_eq!(safe_rel("PRN").unwrap_err().code, ErrorCode::InvalidPath);
+        assert_eq!(safe_rel("AUX.txt").unwrap_err().code, ErrorCode::InvalidPath);
+        // Normal filenames continue to pass.
+        assert!(safe_rel("hello.txt").is_ok());
+        assert!(safe_rel("notes/plan.md").is_ok());
+        assert!(safe_rel("exports/Budget.xlsx").is_ok());
+        // Subdirectory containing a reserved name in the stem is also rejected.
+        assert_eq!(
+            safe_rel("docs/nul.txt").unwrap_err().code,
+            ErrorCode::InvalidPath
+        );
+    }
+
+    #[test]
+    fn history_snapshot_limit_is_enforced() {
+        let base = temp_workspace("history-limit");
+        // Write the same file 35 times with snapshot=true.  After pruning, only
+        // MAX_HISTORY_SNAPSHOTS (30) snapshots should remain.
+        for i in 0..35usize {
+            write_text(
+                &base,
+                "notes/limit.md",
+                &format!("# Version {i}\n"),
+                true,
+            )
+            .expect("write version");
+        }
+        let snapshots = history(&base, "notes/limit.md").expect("list history");
+        assert_eq!(
+            snapshots.len(),
+            MAX_HISTORY_SNAPSHOTS,
+            "history must be pruned to MAX_HISTORY_SNAPSHOTS={MAX_HISTORY_SNAPSHOTS}"
+        );
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn version_info_product_name_and_platform() {
+        let info = version_info().expect("version info");
+        assert_eq!(info.product, PRODUCT_NAME);
+        assert_eq!(info.contracts_version, CONTRACTS_VERSION);
+        assert!(!info.app_version.is_empty());
+        assert!(
+            ["windows", "macos", "linux"].contains(&info.platform.as_str()),
+            "platform must be one of windows/macos/linux, got '{}'",
+            info.platform
         );
     }
 }

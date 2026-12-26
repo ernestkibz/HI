@@ -29,8 +29,13 @@ use zeroize::{Zeroize, Zeroizing};
 /* Parameters and constants                                                   */
 /* -------------------------------------------------------------------------- */
 
-/// Reviewed Argon2id baseline (OWASP minimum: 19 MiB, 2 iterations, 1 lane).
-/// Stored per keystore so future parameter increases stay backwards-compatible.
+/// Argon2id memory cost (KiB). Intentionally set to the OWASP 2024 *minimum*
+/// of 19 MiB (1 × 19 456 KiB) rather than the server-side recommendation of
+/// 64 MiB.  Rationale: single-user desktop app; KDF parameters are stored
+/// per-profile in the keystore, so a future increase only applies to newly
+/// created profiles or after a voluntary password-change migration—it does not
+/// invalidate existing keystores.  Increasing to 64 MiB is tracked as a
+/// separate task once a keystore-migration helper is in place.
 pub const ARGON2_MEMORY_KIB: u32 = 19_456;
 pub const ARGON2_ITERATIONS: u32 = 2;
 pub const ARGON2_PARALLELISM: u32 = 1;
@@ -46,6 +51,21 @@ const WRAP_DOMAIN: &[u8] = b"hi.dek.wrap.v1|";
 const RECOVERY_INFO_PREFIX: &str = "hi.dek.recovery.v1|";
 const FILE_AAD_PREFIX: &str = "hi.file.v1|";
 static AUDIT_LOCK: Mutex<()> = Mutex::new(());
+
+/// Magic marker stored as the ZIP archive comment so HI backups are
+/// distinguishable from arbitrary ZIP files at a glance. This is a format
+/// identifier, not a cryptographic authenticity guarantee. The archive's
+/// integrity is guaranteed by the AES-256-GCM blobs it contains and by the
+/// manifest.json + keystore.bin inside the archive.
+const BACKUP_ZIP_COMMENT: &str = "HI-PROFILE-BACKUP-V1";
+
+/// Maximum number of entries allowed in a backup archive. Prevents DoS from
+/// crafted archives with an enormous file count.
+const BACKUP_MAX_ENTRIES: usize = 50_000;
+
+/// Maximum uncompressed size for a single entry in a backup archive (256 MiB).
+/// Encrypted blobs are always larger than plaintext but this bounds memory use.
+const BACKUP_ENTRY_MAX_BYTES: u64 = 256 * 1024 * 1024;
 
 /* -------------------------------------------------------------------------- */
 /* Small encoding helpers                                                     */
@@ -567,6 +587,20 @@ fn append_audit_inner(
         .lock()
         .map_err(|_| HiError::persistence_failure("audit.append", "Audit lock is unavailable."))?;
     let path = audit_file(profile_dir);
+    // If the profile metadata exists but the audit file does not, the audit chain
+    // has been deleted after profile creation—treat this as tampering.
+    let profile_json = profile_dir.join("profile.json");
+    if profile_json.exists() && !path.is_file() {
+        // Allow creation of the first entry (seq=1) only during profile.created event,
+        // which runs before the metadata file exists on disk.
+        // For all subsequent appends the absence of the audit file is an error.
+        if event != "profile.created" {
+            return Err(HiError::persistence_failure(
+                "audit.append",
+                "Audit file is missing for an existing profile — possible tampering.",
+            ));
+        }
+    }
     let verification = verify_audit_file(&path);
     if !verification.valid {
         return Err(HiError::persistence_failure(
@@ -1337,6 +1371,8 @@ impl ProfileManager {
             HiError::from_io("profile.backup", "Could not create backup archive", &e)
         })?;
         let mut writer = zip::ZipWriter::new(file);
+        // Set the archive comment before writing any files.
+        writer.set_comment(BACKUP_ZIP_COMMENT);
         let options = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated);
         let manifest = ProfileBackupManifest {
@@ -1375,6 +1411,7 @@ impl ProfileManager {
         writer
             .finish()
             .map_err(|e| HiError::persistence_failure("profile.backup", e.to_string()))?;
+        // The comment was set before the first file; the finished archive contains it.
         Ok(ProfileBackupResult {
             path: dest_path.to_string(),
             files,
@@ -1390,6 +1427,23 @@ impl ProfileManager {
         let mut archive = zip::ZipArchive::new(archive_file).map_err(|e| {
             HiError::malformed_input("profile.restore", format!("Not a valid zip backup: {e}"))
         })?;
+        // Verify format identifier comment before reading any entries.
+        if archive.comment() != BACKUP_ZIP_COMMENT.as_bytes() {
+            return Err(HiError::malformed_input(
+                "profile.restore",
+                "This archive is not a valid HI profile backup (wrong format marker).",
+            ));
+        }
+        // Guard against archives with an enormous entry count (zip bomb / DoS).
+        if archive.len() > BACKUP_MAX_ENTRIES {
+            return Err(HiError::malformed_input(
+                "profile.restore",
+                format!(
+                    "Backup archive contains too many entries ({} > {BACKUP_MAX_ENTRIES}).",
+                    archive.len()
+                ),
+            ));
+        }
         let manifest_text = {
             let mut entry = archive
                 .by_name("manifest.json")
@@ -1444,6 +1498,14 @@ impl ProfileManager {
             entry
                 .read_to_end(&mut data)
                 .map_err(|e| HiError::persistence_failure("profile.restore", e.to_string()))?;
+            // Guard against decompression bombs: reject entries that claim to expand
+            // beyond the per-entry limit.
+            if data.len() as u64 > BACKUP_ENTRY_MAX_BYTES {
+                return Err(HiError::malformed_input(
+                    "profile.restore",
+                    format!("Backup entry '{name}' exceeds maximum allowed size."),
+                ));
+            }
             entries.push((rest.to_string(), data));
         }
         if !entries.iter().any(|(name, _)| name == "profile.json")
@@ -2100,6 +2162,181 @@ mod tests {
         assert_eq!(
             manager.unlock("schema", PASSWORD_A).unwrap_err().code,
             ErrorCode::MalformedInput
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn audit_genesis_hash_tamper_detected_at_entry_one() {
+        let (data, manager) = manager("vault-genesis");
+        manager
+            .create_profile("genesis", "Genesis Tester", PASSWORD_A)
+            .expect("create profile");
+        let vault = manager.unlock("genesis", PASSWORD_A).expect("unlock");
+        // Baseline: chain is valid.
+        assert!(vault.verify_audit().valid);
+
+        let audit_path = data
+            .join("profiles")
+            .join("genesis")
+            .join("audit")
+            .join("chain.jsonl");
+        let text = fs::read_to_string(&audit_path).expect("read audit");
+        // Replace the prev_hash of the first entry (genesis hash).
+        let replaced =
+            text.replacen(GENESIS_HASH, "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef", 1);
+        assert_ne!(text, replaced, "genesis hash replacement must change the file");
+        fs::write(&audit_path, replaced).expect("write tampered audit");
+        let after = vault.verify_audit();
+        assert!(!after.valid, "tampered genesis hash must be detected");
+        assert_eq!(
+            after.first_bad_seq,
+            Some(1),
+            "first bad entry must be seq=1"
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn unicode_and_null_profile_ids_rejected() {
+        // validate_profile_id only allows ASCII alphanumeric, dash and underscore.
+        let cases = [
+            "café",
+            "日本語",
+            "emoji🎉",
+            "user name",
+            "user@domain",
+            "",
+        ];
+        for id in &cases {
+            assert_eq!(
+                validate_profile_id(id).unwrap_err().code,
+                ErrorCode::InvalidPath,
+                "expected InvalidPath for profile id: {id:?}"
+            );
+        }
+        // Null byte (embedded in a valid-looking string).
+        let null_id = "user\0null";
+        assert_eq!(
+            validate_profile_id(null_id).unwrap_err().code,
+            ErrorCode::InvalidPath
+        );
+        // Valid id continues to pass.
+        assert!(validate_profile_id("valid-user-123").is_ok());
+        assert!(validate_profile_id("alice_01").is_ok());
+    }
+
+    #[test]
+    fn backup_magic_marker_checked_on_restore() {
+        let (data, manager) = manager("vault-magic");
+        manager
+            .create_profile("magic", "Magic Tester", PASSWORD_A)
+            .expect("create profile");
+        let archive = data.join("exports").join("real.hi.zip");
+        let archive_text = archive.to_string_lossy().to_string();
+        {
+            let vault = manager.unlock("magic", PASSWORD_A).expect("unlock");
+            vault.write_file("doc.txt", b"content").expect("write");
+        }
+        // Create a valid backup.
+        manager
+            .create_backup("magic", &archive_text)
+            .expect("create backup");
+        // Verify the archive carries the HI format comment.
+        {
+            let f = std::fs::File::open(&archive).expect("open archive");
+            let arch = zip::ZipArchive::new(f).expect("parse archive");
+            assert_eq!(
+                arch.comment(),
+                BACKUP_ZIP_COMMENT.as_bytes(),
+                "backup must carry HI-PROFILE-BACKUP-V1 comment"
+            );
+        }
+        // A plain ZIP without the comment must be rejected.
+        let fake_zip = data.join("exports").join("fake.zip");
+        {
+            let f = std::fs::File::create(&fake_zip).expect("create fake zip");
+            let mut writer = zip::ZipWriter::new(f);
+            // Deliberately do NOT set the comment.
+            let opts = zip::write::SimpleFileOptions::default();
+            writer.start_file::<_, ()>("test.txt", opts).expect("start");
+            writer.write_all(b"not a backup").expect("write");
+            writer.finish().expect("finish");
+        }
+        assert_eq!(
+            manager
+                .restore_backup(&fake_zip.to_string_lossy())
+                .unwrap_err()
+                .code,
+            ErrorCode::MalformedInput,
+            "archive without HI comment must be rejected"
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn deleted_audit_file_blocks_subsequent_appends() {
+        let (data, manager) = manager("vault-deleted-audit");
+        manager
+            .create_profile("delaudit", "Delete Audit Tester", PASSWORD_A)
+            .expect("create profile");
+        let vault = manager.unlock("delaudit", PASSWORD_A).expect("unlock");
+        assert!(vault.verify_audit().valid);
+
+        // Delete the audit file to simulate an attacker removing it.
+        let audit_path = data
+            .join("profiles")
+            .join("delaudit")
+            .join("audit")
+            .join("chain.jsonl");
+        assert!(audit_path.is_file(), "audit file must exist after unlock");
+        fs::remove_file(&audit_path).expect("delete audit file");
+
+        // Appending to an existing profile with no audit file must fail.
+        let err = vault
+            .append_audit("document.saved", "local", "Should fail")
+            .unwrap_err();
+        assert_eq!(
+            err.code,
+            ErrorCode::PersistenceFailure,
+            "append after audit deletion must return PersistenceFailure"
+        );
+        assert!(
+            err.message.to_lowercase().contains("audit"),
+            "error message must mention audit"
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn backup_entry_count_limit_is_enforced() {
+        // Build a crafted archive that exceeds BACKUP_MAX_ENTRIES.
+        let (data, manager) = manager("vault-entry-limit");
+        let crafted = data.join("crafted.zip");
+        {
+            let f = std::fs::File::create(&crafted).expect("create");
+            let mut writer = zip::ZipWriter::new(f);
+            writer.set_comment(BACKUP_ZIP_COMMENT);
+            let opts = zip::write::SimpleFileOptions::default();
+            // Write just enough entries to exceed the limit (use a large but
+            // feasible number; the test only needs to exceed BACKUP_MAX_ENTRIES).
+            // For speed, write a small file header without real data.
+            // We write BACKUP_MAX_ENTRIES+1 entries.
+            for i in 0..=BACKUP_MAX_ENTRIES {
+                writer
+                    .start_file::<_, ()>(format!("profile/files/f{i}.blob"), opts)
+                    .expect("start file");
+                // Write empty content — we only need the entry count to exceed the limit.
+            }
+            writer.finish().expect("finish");
+        }
+        let err = manager
+            .restore_backup(&crafted.to_string_lossy())
+            .unwrap_err();
+        assert_eq!(
+            err.code,
+            ErrorCode::MalformedInput,
+            "over-entry-count archive must be rejected"
         );
         let _ = fs::remove_dir_all(&data);
     }

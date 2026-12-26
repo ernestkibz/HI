@@ -249,9 +249,11 @@ These permitted developer-toolchain and workspace capabilities were checked afte
 | --- | --- |
 | Terminal: `run_command` (runs real shell commands) | **Working** — unchanged |
 | Git: `git_info`, `git_stage_all`, `git_commit`, `git_diff`, `git_branches`, `git_create_branch`, `git_switch_branch` | **Working** — unchanged |
-| .NET SDK detection (`dotnet --version`) | **Working** — `detect_engines` checks `dotnet` on PATH |
-| Gitea detection | **Working** — `detect_engines` checks `gitea` on PATH |
-| Syncthing, Restic, Node-RED detection | **Working** — `detect_engines` unchanged |
+| .NET SDK detection (`dotnet --version`) | **Working — binary detection retained** — the sole remaining `engine_from_binary` entry in S0; `detect_engines` calls `dotnet --version` via PATH |
+| Gitea | **Service only — binary detection removed** — `gitea --version` PATH check removed in S0; Gitea remains a URL-based service entry (`repository` capability in `SERVICE_CAPABILITIES`); address field and HTTP probe in Shared Infrastructure unchanged |
+| Syncthing | **Service only — binary detection removed** — `syncthing --version` PATH check removed; remains a URL-based service entry (`device-sync` capability); address field and HTTP probe unchanged |
+| Node-RED | **Service only — binary detection removed** — `node-red --version` PATH check removed; remains a URL-based service entry (`workflow` capability); address field and HTTP probe unchanged |
+| Restic | **Fully removed** — both `restic version` binary detection and the Infrastructure panel entry were removed in S0; no service check or detection remains |
 | Workspace file create/read/write/history/restore | **Working** — unchanged |
 | Workspace import/export, transfer | **Working** — unchanged |
 | Backup/restore (zip) | **Working** — unchanged |

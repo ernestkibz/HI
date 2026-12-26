@@ -1,6 +1,173 @@
 # HI Handoff — Unified Professional Workspace Integration
 
-**Status:** Historical session record. **Owner:** HI lead engineering agent. **Note:** the project strategy changed after this handoff. The current normative documents are `requirements.md`, `FEATURE_INVENTORY.md`, `docs/PLATFORM_ARCHITECTURE_PLAN.md`, `docs/STRATEGY.md`, `docs/SPRINT_ROADMAP.md`, and `docs/ORIGINALITY_DEPENDENCY_AUDIT.md`. Reference-project integrations described below are non-compliant and scheduled for removal.
+**Status:** S0 committed and pushed; S1 XLSX work in progress (unstaged). **Branch:** `feature/unified-workspaces`. **S0 commit:** `6b473410d61e2cb6ed4b51d8f9828d16ca09c2d6` — pushed to `origin/feature/unified-workspaces`.
+
+---
+
+## S0 Closure — What was verified (session 2026-12-24)
+
+### Independent audit findings
+
+All 21 specified files were read from disk. All prohibited items are absent; all required items are present. Summary:
+
+| Check | Result |
+| --- | --- |
+| `monaco-editor` absent from package.json and imports | ✅ Absent |
+| `pdfjs-dist` absent from package.json and imports | ✅ Absent |
+| `tiny_http` absent from Cargo.toml | ✅ Absent |
+| `start_drawio_server`, draw.io iframe, `DrawioEmbed` | ✅ Absent |
+| `run_synthea` Tauri command | ✅ Absent |
+| `run_sculta` Tauri command | ✅ Absent |
+| `renderQuarto` / quarto render as Tauri command | ✅ Absent |
+| `ifcopenshell`, `rhino3dm` imports in Python engines | ✅ Absent |
+| `launch_app` / sidecar launch commands | ✅ Absent |
+| `cancel_engine_operation` Tauri command | ✅ Absent |
+| `restic` binary detection | ✅ Absent |
+| `gitea`, `syncthing`, `node-red` via `engine_from_binary` | ✅ Absent |
+| `.NET SDK` detection via `dotnet --version` | ✅ Present |
+| All 7 Git Tauri commands | ✅ Present |
+| `run_command` for terminal | ✅ Present |
+| Gitea, Syncthing, Node-RED in `SERVICE_CAPABILITIES` (URL only) | ✅ Present |
+| `mammoth`, `docx`, `jszip` in package.json | ✅ Present |
+| `dxf_prototype.py` preserved | ✅ Present |
+| `inspect_model.py` returns honest error for IFC/3DM, calls dxf_prototype for DXF | ✅ Present |
+| Clinical workspace: synthetic-only gate, no PHI | ✅ Present |
+| Honest unavailable states (PDF, editor, diagrams, models, Synthea, Sculta, Quarto) | ✅ Present |
+| `workspace_file_path`, `list_abs_dir`, `read_abs_text`, `write_abs_text` | ✅ Present |
+| All workspace CRUD commands | ✅ Present |
+| History commands | ✅ Present |
+| Import/export/transfer commands | ✅ Present |
+| Backup commands | ✅ Present |
+| `probe_url`, `http_request` | ✅ Present |
+| `uniqueScriptName` function GONE from Design.tsx | ✅ Absent |
+| `SCRIPT_EXTENSION` constant GONE from Design.tsx | ✅ Absent |
+| `SidecarEngineId`, `SyntheaResult`, `ScultaResult`, `ModelInspection`, `ModelCreateResult`, `ModelTakeoff` GONE from types.ts | ✅ Absent |
+| `createOperationId` export GONE from platform.ts | ✅ Absent |
+| `cancel` method GONE from engineAdapter | ✅ Absent |
+| draw.io dev server plugin GONE from vite.config.ts | ✅ Absent |
+
+### Verification suite results
+
+```
+python scripts/verify_specs.py
+  → ALL STRUCTURAL CHECKS PASSED (exit 0)
+  → 153 capability/GTR IDs covered; 3 passes; 0 failures
+
+npm ci  (c:\Users\earne\Downloads\HI\app)
+  → 122 packages installed, exit 0
+  → 3 high-severity audit warnings (pre-existing in xlsx package)
+
+npm run build
+  → tsc --noEmit: 0 errors
+  → vite production build: ✓ 390 modules transformed (pre-S1)
+                           ✓ 392 modules transformed (post-S1 XLSX)
+  → exit 0
+
+cargo check --manifest-path app/src-tauri/Cargo.toml
+  → Finished dev profile, exit 0
+
+cargo test --manifest-path app/src-tauri/Cargo.toml
+  → 3 tests pass (2 pre-existing + 1 new S1 test), exit 0
+
+cargo fmt --manifest-path app/src-tauri/Cargo.toml -- --check
+  → exit 0 (no formatting differences)
+
+git diff --check
+  → exit 0 (LF/CRLF warnings only — not whitespace errors)
+
+Prohibited-integration scan (all patterns)
+  → 0 hits
+```
+
+### Desktop launch result
+
+Binary `app/src-tauri/target/debug/hi-desktop.exe` existed (debug build from prior session). Launched via `Start-Process`; after 8 seconds `Get-Process -Name hi-desktop` returned PID 20948. Process was running. Stopped with `Stop-Process -Force`. Visual UI states were NOT verified — this agent cannot see the screen. No interactive UI workflow was driven in this session.
+
+### S0 commit and push record
+
+S0 changes were committed and pushed in a subsequent session (2026-12-26).
+
+| Item | Value |
+| --- | --- |
+| Commit SHA | `6b473410d61e2cb6ed4b51d8f9828d16ca09c2d6` |
+| Commit message | `chore: complete S0 foundation cleanup` |
+| Branch | `feature/unified-workspaces` |
+| Remote | `origin` → `https://github.com/ernestkibz/HI` |
+| Push result | `2523020..6b47341 feature/unified-workspaces -> feature/unified-workspaces` (fast-forward, no force) |
+| `main` | Untouched — still at `e805c1bd6ce4ff8a4c3e8474c39b5db599082a7a` |
+| Files in commit | 30 files: 29 tracked S0 changes + `app/engines/dxf_prototype.py` (new) |
+| `git diff --cached --check` | Passed before commit |
+| Patch method | `git apply --cached` with LF-normalised patch; S1 working-tree changes kept unstaged throughout |
+
+**Current HEAD after S0 commit:** `6b473410d61e2cb6ed4b51d8f9828d16ca09c2d6`
+
+---
+
+## S1 — What was built
+
+### XLSX multi-sheet import/export for Office Sheets
+
+**Files changed:**
+- `app/src/workspaces/Office.tsx` — SheetsTool replaced with multi-sheet workbook-aware implementation
+- `app/src/styles/office.css` — added `.sheet-tabs`, `.sheet-tab`, `.sheet-formula-notice` styles
+- `app/src-tauri/src/lib.rs` — added `workspace_file_path_resolver_rejects_traversal` Rust test
+
+**What was connected:**
+1. `readWorkbookFromBytes` from `office-sheets.ts` now drives SheetsTool. Opening a `.xlsx` or `.ods` file reads binary via `workspaceStore.readBinary`, decodes base64, and passes the bytes to SheetJS for multi-sheet parsing (up to 12 sheets loaded, up to 8 shown in the tab bar).
+2. A tab bar appears when a workbook has more than one sheet; clicking a tab switches the active sheet.
+3. Import button (file input) accepts `.csv`, `.tsv`, `.xlsx`, `.xls`, `.ods`. On selection the file is parsed as a workbook, written to the workspace under its original filename, and the path selector advances to the new file.
+4. Export XLSX button calls `writeWorkbookBytes(workbook, 'xlsx')` and saves via the native file dialog (desktop) or `Blob` download (browser preview).
+5. CSV files continue to save as CSV text; XLSX/ODS files save as binary via `workspaceStore.writeBinary`.
+6. An honest notice banner appears for XLSX/ODS: "XLSX formula round-trip not guaranteed — HI uses its own formula engine."
+7. The existing `evaluateCell` formula engine (SUM, AVERAGE, MIN, MAX, COUNT, ROUND, ABS, PRODUCT, and more) is used unchanged for display. Raw formula strings are stored in XLSX output via SheetJS `{ t: 'n', f: ... }` cells.
+8. `toolForPath` updated to route `.xlsx`, `.xls`, `.ods` to the Sheets tool.
+
+**What was NOT done:**
+- No new npm packages added (`xlsx` was already in package.json at `^0.18.5`)
+- No monaco-editor, pdfjs-dist, or any prohibited library added
+- No commit, no git add, no staging
+
+### Rust traversal-rejection test (S1 contract work)
+
+New test `workspace_file_path_resolver_rejects_traversal` in `platform_contract_tests` verifies that `safe_rel` (the resolver used by `workspace_file_path`) rejects `../../etc/passwd`, `../sibling/file.txt`, backslash traversal `..\\outside.xlsx`, and `.history` root access, while accepting `workbook.xlsx` and `exports/Budget.xlsx`. All 3 tests pass.
+
+### Verification after S1 changes
+
+```
+npm run build  → 0 TypeScript errors; 392 modules; exit 0
+cargo test     → 3 passed, 0 failed; exit 0
+cargo fmt      → exit 0
+```
+
+---
+
+## Remaining limitations
+
+- CSS `.drawio-frame` dead class — harmless, not removed
+- DXF writer zero-length line defect (D-11, recorded in `dxf_prototype.py`)
+- Monaco/PDF viewer replacements are unavailable states, not working editors
+- Desktop UI was not interactively verified in this session
+- Native OS file dialog round-trips not tested end-to-end in this session
+- Binary was built in debug mode only
+- xlsx npm package has 3 high-severity audit warnings (pre-existing; SheetJS 0.18.5 is the version already declared)
+- XLSX formula round-trip is honest-limited: formulas are stored as formula strings, not evaluated values; receiving applications use their own engines
+
+## What remains for S1 (roadmap definition)
+
+The roadmap S1 card includes: "Rust request/response types for WorkspaceStore, EngineAdapter, ServiceAdapter, error codes, capability manifest, version reporting; typed renderer facade; capability status matrix generated from FEATURE_INVENTORY.md."
+
+The typed contracts (`WorkspaceStore`, `EngineAdapter`, `ServiceAdapter`) already exist in `platform.ts` and `types.ts` from the prior session. The capability status matrix, error code enum, version-reporting manifest, and renderer facade types remain unbuilt. The highest-priority observable S1 deliverable (XLSX import/export) is now complete.
+
+## Next action
+
+1. Build the capability status matrix from `FEATURE_INVENTORY.md` as a TypeScript constant (or JSON generated by a script) and surface it in the Engine readiness panel.
+2. Add error code enum to `types.ts` (map `IntegrationFailureCode` values to documented codes).
+3. Implement version-reporting manifest endpoint in Rust (`app_version` Tauri command returning semver + capability list).
+4. Begin S2: identity, encrypted persistence, audit hash chain, backup/restore with safety snapshot.
+
+---
+
+*Previous session records follow.*
 
 ## Incoming handoff to Google Gemini
 
@@ -257,71 +424,3 @@ Planning documents:
 - [`docs/LICENSING_AND_REUSE_PLAN.md`](docs/LICENSING_AND_REUSE_PLAN.md)
 - [`docs/SPRINT_ROADMAP.md`](docs/SPRINT_ROADMAP.md)
 - [`docs/PRODUCT_GAP_ANALYSIS.md`](docs/PRODUCT_GAP_ANALYSIS.md)
-
-
----
-
-## Sprint S0 closure — independent audit record
-
-**Status:** Working-tree state; not committed. **Branch:** `feature/unified-workspaces`. **HEAD:** `2523020bab4be9abf12ff8d85bc6b361580faeff`.
-
-### S0 changes applied
-
-Sprint S0 removed all prohibited runtime integrations from the working prototype and replaced them with honest not-yet-available states. No new functionality was introduced.
-
-| File | S0 change |
-| --- | --- |
-| `app/package.json` / `app/package-lock.json` | Removed `monaco-editor ^0.58.0` and `pdfjs-dist ^6.5.438` |
-| `app/src-tauri/Cargo.toml` / `Cargo.lock` | Removed `tiny_http = "0.12"` |
-| `app/vite.config.ts` | Removed draw.io dev-server Vite plugin (58 lines) |
-| `app/src/components/CodeEditor.tsx` | Replaced Monaco implementation with honest unavailable state |
-| `app/src/components/PdfViewer.tsx` | Replaced PDF.js implementation with honest unavailable state |
-| `app/src/lib/backend.ts` | Removed drawioBaseUrl, inspectModel, runSynthea, runSculta, cancelEngineOperation, launchApp, createModel, modelTakeoff; removed browser stubs for gitea/syncthing/restic/node-red binary detection |
-| `app/src/lib/platform.ts` | Removed ENGINE\_CAPABILITIES entries for all prohibited engines and sidecars; removed runSynthea, runSculta, cancel, launchSidecar, inspectModel, createModel, modelTakeoff, createOperationId |
-| `app/src/lib/types.ts` | Removed SidecarEngineId, SyntheaResult, ScultaResult, ModelInspection, ModelCreateResult, ModelTakeoff; removed all sidecar/prohibited EngineCapability entries; removed cancel from EngineAdapter |
-| `app/src/lib/help.ts` | Updated all seven workspace help entries to remove claims about embedded or live prohibited tools |
-| `app/src/workspaces/Office.tsx` | Removed createDiagram, BLANK\_DRAWIO, DrawioEmbed; replaced with DiagramUnavailable |
-| `app/src/workspaces/Architecture.tsx` | Removed inspect/sidecar logic; replaced with unavailable state |
-| `app/src/workspaces/Clinical.tsx` | Removed Synthea generation UI; replaced with unavailable state |
-| `app/src/workspaces/Design.tsx` | Removed Sculta build/run/render; model studio is read-only text display |
-| `app/src/workspaces/Research.tsx` | Removed Quarto render route; replaced with unavailable state |
-| `app/src/workspaces/Code.tsx` | Removed Monaco and gitea-binary-detection mentions |
-| `app/src/workspaces/Home.tsx` | Removed reference-engine availability claim |
-| `app/src/workspaces/Infrastructure.tsx` | Removed Restic binary detection UI |
-| `app/src/workspaces/Design.tsx` | Removed uniqueScriptName dead helper |
-| `app/src-tauri/src/lib.rs` | Removed draw.io server, run\_synthea, run\_sculta, launch\_app, inspect\_model, create\_model, model\_takeoff, cancel\_engine\_operation, sidecar registry, all process plumbing, restic/gitea/syncthing/node-red binary detection; replaced 4 test cases with 2 lightweight S0 tests |
-| `app/engines/inspect_model.py` | Replaced IfcOpenShell/rhino3dm engine with stub returning honest error for IFC/3DM; DXF path calls dxf\_prototype |
-| `app/engines/model_tools.py` | Replaced IFC/3DM creation+takeoff with stubs; DXF path calls dxf\_prototype |
-| `THIRD\_PARTY\_NOTICES.md` | Updated compliance statement to record S0 removals |
-| `docs/ARCHITECTURE.md` | Status paragraph updated |
-| `docs/COMPLETION\_MATRIX.md` | S0 completion addendum added |
-| `docs/INTEGRATION\_MATRIX.md` | S0 integration status addendum added |
-| `docs/LIMITATIONS\_AND\_UNRESOLVED\_DECISIONS.md` | D-11 DXF writer zero-length line defect added |
-| `docs/ORIGINALITY\_DEPENDENCY\_AUDIT.md` | Non-compliance section updated |
-
-### Untracked S0-related files preserved
-
-| File | Notes |
-| --- | --- |
-| `app/engines/dxf_prototype.py` | HI-owned DXF group-code reader/writer; standard library only; D-11 defect recorded |
-
-### S0 verification results
-
-| Check | Result |
-| --- | --- |
-| `python scripts/verify_specs.py` | PASSED |
-| `npm ci` | PASSED — 122 packages |
-| `npm run build` | PASSED — 390 modules, 0 TypeScript errors |
-| `cargo check` | PASSED — 0 errors |
-| `cargo test` | PASSED — 2/2 tests (safe\_rel, workspace\_ids) |
-| `cargo fmt -- --check` | PASSED |
-| `git diff --check` | PASSED |
-| Prohibited-integration scan | ALL CLEAR |
-
-### Desktop launch
-
-Binary launched and stayed running (Responding=True). Visual UI states not interactively verified — no screen access.
-
-### S1 work (kept separately in original working tree)
-
-S1 (Office XLSX multi-sheet import/export) is preserved in the original working tree at `c:\Users\earne\Downloads\HI`. It is not present in this S0 review worktree.

@@ -1,4 +1,4 @@
-use base64::{engine::general_purpose::STANDARD as B64, Engine};
+﻿use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{Read, Write};
@@ -1371,6 +1371,41 @@ mod platform_contract_tests {
         assert!(sanitize_workspace("architecture-drawing").is_ok());
         assert!(sanitize_workspace("../clinical").is_err());
         assert!(sanitize_workspace("").is_err());
+    }
+
+    /// S1 XLSX feature: workspace_file_path resolver must refuse traversal
+    /// regardless of the caller — an attacker supplying "../../secret" through
+    /// the XLSX import path must not reach outside the workspace root.
+    #[test]
+    fn workspace_file_path_resolver_rejects_traversal() {
+        // safe_rel is the resolver used by workspace_file_path; these paths
+        // must all be rejected before they reach the filesystem.
+        assert!(
+            safe_rel("../../etc/passwd").is_err(),
+            "parent traversal must be rejected"
+        );
+        assert!(
+            safe_rel("../sibling/file.txt").is_err(),
+            "sibling traversal must be rejected"
+        );
+        assert!(
+            safe_rel("workbook.xlsx").is_ok(),
+            "plain filename must be accepted"
+        );
+        assert!(
+            safe_rel("exports/Budget.xlsx").is_ok(),
+            "nested name must be accepted"
+        );
+        // The .history root is reserved and must not be reached via workspace_file_path.
+        assert!(
+            safe_rel(".history/workbook.xlsx").is_err(),
+            "history root must be blocked"
+        );
+        // Windows-style separators are normalised then checked.
+        assert!(
+            safe_rel("..\\outside.xlsx").is_err(),
+            "Windows backslash traversal must be rejected"
+        );
     }
 }
 

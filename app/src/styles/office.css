@@ -1,4 +1,4 @@
-.document-create-actions {
+﻿.document-create-actions {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
@@ -108,4 +108,42 @@
     min-height: 560px;
     padding: 26px 24px;
   }
+}
+
+/* ---- Sheet multi-sheet tabs (S1 XLSX feature) ---- */
+.sheet-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+.sheet-tab {
+  padding: 4px 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-size: 12px;
+  color: var(--ink-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.1s;
+}
+.sheet-tab:hover { color: var(--ink); }
+.sheet-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 500;
+}
+.sheet-tab-more {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.sheet-formula-notice {
+  margin: 6px 12px 0;
+  font-size: 11px;
 }

@@ -10,6 +10,8 @@ import { useApp } from '../lib/context';
 import { renderMarkdown } from '../lib/markdown';
 import { columnName, evaluateCell, parseCSV, toCSV } from '../lib/csv';
 import { exportDocx, exportOdt, htmlToPlainText, importDocx, importOdt } from '../lib/office-docs';
+import { extOf, readWorkbookFromBytes, writeWorkbookBytes } from '../lib/office-sheets';
+import type { WorkbookData, SheetData } from '../lib/office-sheets';
 import type { FileEntry } from '../lib/types';
 import '../styles/office.css';
 
@@ -17,7 +19,7 @@ type OfficeTool = 'documents' | 'sheets' | 'pdf' | 'diagrams';
 
 const TOOL_LIST: { id: OfficeTool; label: string; icon: 'file' | 'table' | 'pdf' | 'diagram'; hint: string }[] = [
   { id: 'documents', label: 'Documents', icon: 'file', hint: 'Markdown, text, DOCX and ODT documents' },
-  { id: 'sheets', label: 'Sheets', icon: 'table', hint: 'CSV tables with formulas' },
+  { id: 'sheets', label: 'Sheets', icon: 'table', hint: 'CSV, XLSX and ODS spreadsheets with multi-sheet tabs and formulas' },
   { id: 'pdf', label: 'PDF', icon: 'pdf', hint: 'Read PDF files with PDF.js' },
   { id: 'diagrams', label: 'Diagrams', icon: 'diagram', hint: 'draw.io diagrams saved in this workspace' },
 ];
@@ -25,7 +27,7 @@ const TOOL_LIST: { id: OfficeTool; label: string; icon: 'file' | 'table' | 'pdf'
 function toolForPath(path: string): OfficeTool {
   const ext = fileExt(path);
   if (ext === 'pdf') return 'pdf';
-  if (ext === 'csv' || ext === 'tsv') return 'sheets';
+  if (['csv', 'tsv', 'xlsx', 'xls', 'ods'].includes(ext)) return 'sheets';
   if (ext === 'drawio' || ext === 'xml') return 'diagrams';
   return 'documents';
 }
@@ -410,6 +412,22 @@ function DocumentsTool({
 
 /* ------------------------------- Sheets ------------------------------ */
 
+const MAX_VISIBLE_SHEETS = 8;
+
+/**
+ * SheetsTool — multi-sheet spreadsheet editor for HI Office.
+ *
+ * Formats supported for open/import: .csv, .tsv, .xlsx, .ods
+ * Formats supported for save/export: .csv (native), .xlsx (via SheetJS)
+ *
+ * Formula engine notice: HI evaluates formulas with its own engine
+ * (SUM, AVERAGE, MIN, MAX, COUNT, ROUND, ABS, PRODUCT, and more).
+ * XLSX formula round-trip is NOT guaranteed — cells containing
+ * formulas are stored as formula strings in the XLSX output;
+ * whether the receiving application evaluates them depends on that
+ * application's own engine. HI does not embed Excel or any
+ * reference-project spreadsheet engine.
+ */
 function SheetsTool({
   workspace,
   files,
@@ -422,13 +440,20 @@ function SheetsTool({
   onPick: (path: string | null) => void;
 }) {
   const { notify, refreshWorkspaceFiles, addRecent } = useApp();
-  const [rows, setRows] = useState<string[][]>([['']]);
-  const [savedRows, setSavedRows] = useState<string[][]>([['']]);
+  // Workbook holds multiple sheets; activeSheetIdx selects the current sheet.
+  const [workbook, setWorkbook] = useState<WorkbookData>({ sheets: [{ name: 'Sheet1', rows: [['']] }], format: 'csv' });
+  const [savedWorkbook, setSavedWorkbook] = useState<WorkbookData>({ sheets: [{ name: 'Sheet1', rows: [['']] }], format: 'csv' });
+  const [activeSheetIdx, setActiveSheetIdx] = useState(0);
   const [active, setActive] = useState({ r: 0, c: 0 });
   const [formula, setFormula] = useState('');
   const [loading, setLoading] = useState(false);
   const formulaRef = useRef<HTMLInputElement>(null);
-  const dirty = JSON.stringify(rows) !== JSON.stringify(savedRows);
+  const importRef = useRef<HTMLInputElement>(null);
+
+  const sheetCount = Math.min(workbook.sheets.length, MAX_VISIBLE_SHEETS);
+  const sheet: SheetData = workbook.sheets[activeSheetIdx] ?? workbook.sheets[0] ?? { name: 'Sheet1', rows: [['']] };
+  const rows = sheet.rows;
+  const dirty = JSON.stringify(workbook) !== JSON.stringify(savedWorkbook);
 
   const rowCount = Math.max(rows.length + 4, 14);
   const colCount = Math.max(2, ...rows.map((r) => r.length)) + 2;
@@ -437,11 +462,20 @@ function SheetsTool({
     if (!path) return;
     setLoading(true);
     try {
-      const text = await workspaceStore.readText(workspace, path);
-      const parsed = parseCSV(text);
-      const safe = parsed.length ? parsed : [['']];
-      setRows(safe);
-      setSavedRows(safe);
+      const ext = extOf(path);
+      let wb: WorkbookData;
+      if (ext === 'csv' || ext === 'tsv') {
+        const text = await workspaceStore.readText(workspace, path);
+        wb = await readWorkbookFromBytes(path, new Uint8Array(), text);
+      } else {
+        // xlsx / ods — read as binary
+        const b64 = await workspaceStore.readBinary(workspace, path);
+        const bytes = base64ToBytes(b64);
+        wb = await readWorkbookFromBytes(path, bytes);
+      }
+      setWorkbook(wb);
+      setSavedWorkbook(wb);
+      setActiveSheetIdx(0);
       setActive({ r: 0, c: 0 });
     } catch (err) {
       notify('error', 'Could not open sheet', String(err));
@@ -463,8 +497,17 @@ function SheetsTool({
     [rows, rowCount, colCount],
   );
 
+  const updateSheet = (updater: (current: string[][]) => string[][]) => {
+    setWorkbook((wb) => {
+      const sheets = wb.sheets.map((s, i) =>
+        i === activeSheetIdx ? { ...s, rows: updater(s.rows) } : s,
+      );
+      return { ...wb, sheets };
+    });
+  };
+
   const setCell = (r: number, c: number, value: string) => {
-    setRows((current) => {
+    updateSheet((current) => {
       const next = current.map((row) => [...row]);
       while (next.length <= r) next.push([]);
       while (next[r].length <= c) next[r].push('');
@@ -477,18 +520,82 @@ function SheetsTool({
     setCell(active.r, active.c, formula);
   };
 
+  /** Persist the workbook back to the workspace in its native format. */
   const save = async () => {
     if (!path) return;
     try {
-      const width = Math.max(1, ...rows.map((r) => r.length));
-      const padded = rows.map((row) => Array.from({ length: width }, (_, c) => row[c] ?? ''));
-      const csv = toCSV(padded);
-      await workspaceStore.writeText(workspace, path, csv, true);
-      setSavedRows(padded);
+      const ext = extOf(path);
+      if (ext === 'csv') {
+        // CSV is single-sheet; save the active sheet.
+        const width = Math.max(1, ...rows.map((r) => r.length));
+        const padded = rows.map((row) => Array.from({ length: width }, (_, c) => row[c] ?? ''));
+        await workspaceStore.writeText(workspace, path, toCSV(padded), true);
+      } else {
+        // XLSX / ODS — write full workbook via SheetJS.
+        const saveFormat = ext === 'ods' ? 'ods' : 'xlsx';
+        const bytes = await writeWorkbookBytes(workbook, saveFormat);
+        await workspaceStore.writeBinary(workspace, path, bytesToBase64(bytes), true);
+      }
+      setSavedWorkbook(workbook);
       addRecent(workspace as never, path);
       notify('success', 'Sheet saved', path);
     } catch (err) {
       notify('error', 'Save failed', String(err));
+    }
+  };
+
+  /** Export the workbook as an XLSX file chosen via the save dialog. */
+  const exportXlsx = async () => {
+    if (!path) return;
+    try {
+      const stem = path.split('/').pop()?.replace(/\.[^.]+$/, '') ?? 'Sheet';
+      const bytes = await writeWorkbookBytes(workbook, 'xlsx');
+      if (backend.isDesktop) {
+        const dest = await backend.saveDialog(`${stem}.xlsx`);
+        if (!dest) return;
+        // Write to a temp workspace path then export to the chosen location.
+        const tmpRel = `exports/${stem}.xlsx`;
+        await workspaceStore.writeBinary(workspace, tmpRel, bytesToBase64(bytes), false);
+        await workspaceStore.exportFile(workspace, tmpRel, dest);
+        await refreshWorkspaceFiles(workspace);
+        notify('success', 'XLSX exported', dest);
+      } else {
+        const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${stem}.xlsx`;
+        a.click();
+        URL.revokeObjectURL(url);
+        notify('success', 'XLSX exported', `${stem}.xlsx`);
+      }
+    } catch (err) {
+      notify('error', 'Export failed', String(err));
+    }
+  };
+
+  /** Import a workbook file from the user's device (outside of the workspace). */
+  const importWorkbookFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const arrayBuf = await file.arrayBuffer();
+      const bytes = new Uint8Array(arrayBuf);
+      const wb = await readWorkbookFromBytes(file.name, bytes);
+      // Save to workspace under the original filename.
+      const name = uniqueName(files, file.name.replace(/\.[^.]+$/, ''), extOf(file.name) || 'xlsx');
+      if (wb.format === 'csv') {
+        await workspaceStore.writeText(workspace, name, toCSV(wb.sheets[0]?.rows ?? [[]]), false);
+      } else {
+        const outBytes = await writeWorkbookBytes(wb, wb.format);
+        await workspaceStore.writeBinary(workspace, name, bytesToBase64(outBytes), false);
+      }
+      await refreshWorkspaceFiles(workspace);
+      onPick(name);
+      notify('success', 'Workbook imported', `${wb.sheets.length} sheet(s) — ${name}`);
+    } catch (err) {
+      notify('error', 'Import failed', String(err));
     }
   };
 
@@ -510,12 +617,20 @@ function SheetsTool({
     }));
   };
 
+  const isXlsxLike = workbook.format === 'xlsx' || workbook.format === 'ods';
+
   if (!path) {
     return (
-      <EmptyState icon="table" title="Start a sheet" text="Create a CSV sheet or select a CSV file. Cells can hold values, text or formulas like =SUM(A1:A5).">
-        <button className="btn primary" onClick={create}>
-          <Icon name="plus" size={14} /> New sheet
-        </button>
+      <EmptyState icon="table" title="Start a sheet" text="Create a CSV sheet, or import a .xlsx or .ods workbook. Cells can hold values, text or formulas like =SUM(A1:A5).">
+        <div className="document-create-actions">
+          <button className="btn primary" onClick={create}>
+            <Icon name="plus" size={14} /> New CSV sheet
+          </button>
+          <button className="btn ghost" onClick={() => importRef.current?.click()}>
+            <Icon name="upload" size={14} /> Import .xlsx / .ods / .csv
+          </button>
+        </div>
+        <input ref={importRef} type="file" accept=".csv,.tsv,.xlsx,.xls,.ods" hidden onChange={importWorkbookFile} />
       </EmptyState>
     );
   }
@@ -531,17 +646,24 @@ function SheetsTool({
         <div className="toolbar-group">
           <button
             className="btn ghost small"
-            onClick={() => setRows((current) => [...current, []])}
+            onClick={() => updateSheet((current) => [...current, []])}
             title="Add a row"
           >
             + Row
           </button>
           <button
             className="btn ghost small"
-            onClick={() => setRows((current) => (current.length ? current.map((r) => [...r, '']) : [['']]))}
+            onClick={() => updateSheet((current) => (current.length ? current.map((r) => [...r, '']) : [['']]))}
             title="Add a column"
           >
             + Column
+          </button>
+          <button className="btn ghost small" onClick={() => importRef.current?.click()} title="Import a workbook file">
+            <Icon name="upload" size={14} /> Import
+          </button>
+          <input ref={importRef} type="file" accept=".csv,.tsv,.xlsx,.xls,.ods" hidden onChange={importWorkbookFile} />
+          <button className="btn ghost small" onClick={exportXlsx} title="Export workbook as XLSX">
+            <Icon name="download" size={14} /> Export XLSX
           </button>
           <HistoryMenu workspace={workspace} path={path} onRestored={load} />
           <button className="btn primary small" onClick={save} disabled={!dirty}>
@@ -549,6 +671,33 @@ function SheetsTool({
           </button>
         </div>
       </div>
+
+      {isXlsxLike && (
+        <div className="banner info sheet-formula-notice">
+          <div>
+            XLSX formula round-trip not guaranteed — HI uses its own formula engine. Formulas are stored as formula strings in the XLSX output; the receiving application evaluates them with its own engine.
+          </div>
+        </div>
+      )}
+
+      {sheetCount > 1 && (
+        <div className="sheet-tabs">
+          {workbook.sheets.slice(0, MAX_VISIBLE_SHEETS).map((s, i) => (
+            <button
+              key={`${s.name}-${i}`}
+              className={`sheet-tab ${i === activeSheetIdx ? 'active' : ''}`}
+              onClick={() => { setActiveSheetIdx(i); setActive({ r: 0, c: 0 }); }}
+              title={s.name}
+            >
+              {s.name}
+            </button>
+          ))}
+          {workbook.sheets.length > MAX_VISIBLE_SHEETS && (
+            <span className="sheet-tab-more muted small-text">+{workbook.sheets.length - MAX_VISIBLE_SHEETS} more</span>
+          )}
+        </div>
+      )}
+
       <div className="formula-bar">
         <span className="cell-ref">{columnName(active.c)}{active.r + 1}</span>
         <span className="fx">fx</span>
@@ -572,7 +721,7 @@ function SheetsTool({
           placeholder="Value, text or formula (for example =SUM(B2:B5))"
           spellCheck={false}
         />
-        <span className="cell-result">= {evaluateCell(rows, active.r, active.c) || 'ΓÇö'}</span>
+        <span className="cell-result">= {evaluateCell(rows, active.r, active.c) || '—'}</span>
       </div>
       <div className="sheet-scroll">
         <table className="sheet-grid">
@@ -590,7 +739,7 @@ function SheetsTool({
             {loading ? (
               <tr>
                 <td colSpan={colCount + 1} className="pane-message">
-                  Opening sheetΓÇª
+                  Opening sheet…
                 </td>
               </tr>
             ) : (
@@ -623,12 +772,14 @@ function SheetsTool({
       </div>
       <div className="editor-status">
         <span>Active cell {columnName(active.c)}{active.r + 1}</span>
-        <span>Formulas: SUM, AVERAGE, MIN, MAX, COUNT, ROUND, ABS, PRODUCT</span>
+        {sheetCount > 1 && <span>Sheet {activeSheetIdx + 1} of {sheetCount}</span>}
+        <span>Formulas: SUM, AVERAGE, MIN, MAX, COUNT, ROUND, ABS, PRODUCT and more</span>
         <span>Click a cell, then edit in the formula bar. Press Enter to move down.</span>
       </div>
     </div>
   );
 }
+
 /* -------------------------------- PDF -------------------------------- */
 
 function PdfTool({

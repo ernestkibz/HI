@@ -1,5 +1,45 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-26 — Correction pass: session invalidation, crash-safe restore, keyed audit chain, backup resource limits
+
+**Working branch:** `kiro/review-s1-s4` (continuing from prior session, HEAD was `e453dae`). `main` and `feature/unified-workspaces` were not modified.
+
+### Defects addressed this pass
+
+| Area | Defect | Fix |
+| --- | --- | --- |
+| Session invalidation before restore | `profile_restore_backup` identified the target profile ID only *after* `restore_backup` returned. Active sessions were therefore alive during the entire filesystem replacement, allowing a concurrent vault operation to run against a half-replaced profile. | `peek_backup_profile_id` reads the archive manifest without touching any profile data; the Tauri command now invalidates the session and holds the session-store `MutexGuard` for the full duration of the restore so no concurrent vault command can reach the profile while it is being replaced. |
+| Restore crash safety | Restore deleted the old profile directory before the rename of staged content, so a crash between those two operations left the profile absent with no recovery path. | Full journal-backed transaction: a `RestoreJournal` is synced to disk before each destructive phase (staging validated, safety snapshot copied, old profile removed, staged content renamed into place). `recover_interrupted_restores` runs at startup (via `profile_list` and `profile_unlock`) and completes the commit or restores the previous profile from the safety snapshot. Rollback failures are propagated, never swallowed. Orphan staging directories left by pre-journal crashes are cleaned. |
+| Backup resource limits | `read_to_end` was called before checking per-entry size, allowing a crafted archive to exhaust memory before rejection. No aggregate or manifest-size limit existed; declared vs. actual decompressed size was not checked. | `RestoreLimits` struct with five configurable caps (archive size, entry count, manifest size, per-entry decompressed size, aggregate decompressed size). `restore_backup_with_limits` checks the archive size on disk, then the entry count, then reads the manifest through a bounded reader, then checks declared sizes for all entries before extraction, then checks actual sizes during extraction. Tests inject tiny limits to exercise every rejection path. |
+| Audit chain unkeyed | The SHA-256 hash chain was unkeyed: an attacker who could overwrite the file could recalculate a valid chain. | HMAC-SHA256 audit MAC key derived from the DEK with HKDF domain separation (`hi.audit.mac.v1|profile_id`). Every entry appended via an unlocked `Vault` now carries a `mac` field. A keystore anchor (`HMAC-SHA256(key, "hi.audit.anchor.v1|" + profile_id)`) is stored in the password-protected keystore; `verify_audit` checks both the HMAC tags and the anchor on keyed chains. Legacy profiles (pre-keyed) are migrated transparently on first unlock: existing entries are preserved byte-for-byte (never rewritten), the keystore gains the anchor, and subsequent appends are keyed. Backup and restore staging validation use `verify_audit_chain_structure` (hash-chain only, no DEK needed). |
+
+### New tests added this pass
+
+| Test | What it verifies |
+| --- | --- |
+| `audit_keyed_authentication_blocks_forgery_strip_and_anchor_swap` | Strip MAC → rejects. Forge content with recalculated hash + stale MAC → rejects. Foreign anchor → rejects. Cross-profile chain swap → rejects. |
+| `audit_legacy_history_migrates_without_rewriting_entries` | Unkeyed chain is accepted, migrated on unlock, legacy lines preserved byte-for-byte, legacy prefix still hash-protected after migration. |
+| `backup_resource_limits_reject_before_extraction` | Archive-size, entry-count, manifest-size, per-entry and aggregate caps all fire before memory is allocated. Zip-bomb-shaped entry rejected by declared size cap. |
+| `backup_malformed_and_unsafe_archives_are_rejected` | Truncated zip, entries outside the `profile/` prefix. |
+| `encrypted_profile_backup_restore_and_safety_snapshot_round_trip` | Full restore cycle with keyed audit chain; audit result confirms `keyed` detail; no journal leftover after clean commit. |
+| `restore_failure_injection_rolls_back_without_losing_the_profile` | 5 fail-point stages (after-staging, before-safety, after-safety, before-replacement, after-removal); old profile survives every rollback; staging and journal cleaned; safety snapshots removed after rollback; post-commit `after-rename` injection does not undo the committed restore. |
+| `restore_crash_recovery_completes_commit_and_restores_safety` | Scenario A: crash after removal, staging intact → recovery commits. Scenario B: crash after removal, staging lost → recovery reinstates from safety snapshot. Scenario C: orphan staging without journal → removed. Scenario D: no journal → clean no-op. |
+
+### Pagination and S4 (unchanged from prior session, documented gap)
+
+The pagination improvement and multi-page preview from the prior session are preserved. The layout engine limitation (no font-metric text measurement, no row-level table splitting) is documented in the limitations register under OF-2 and remains an open gap.
+
+### Verification executed this pass
+
+| Check | Result |
+| --- | --- |
+| `cargo test` (app/src-tauri) | 22 passed, 0 failed |
+| `node --test tests/*.test.ts` (app) | 46 passed, 0 failed |
+| `npm run build` (app) | tsc clean, Vite production build clean |
+| `python scripts/verify_specs.py` | ALL STRUCTURAL CHECKS PASSED |
+
+**Remaining blockers (unchanged):** native Windows desktop create/edit/save/reopen end-to-end unverified; third-party Word/LibreOffice DOCX/ODT fixture testing pending; Argon2 parameter migration path not implemented; audit chain remains unkeyed for backup contexts (by design — backup does not have the DEK).
+
 ## Session 2026-12-26 — Independent Kiro review: S1–S3 hardening and S4 completion pass
 
 **Working branch:** `kiro/review-s1-s4` (created from `agent/freebuff-foundation-burst` @ `1b98778e66c54cfa05ce30908ee8ccfdcc557ae7`; that branch, `main` and `feature/unified-workspaces` were not modified). Working-tree findings on branch creation: submodule content modifications under `projects/code/dotnet-sdk`, `projects/code/intellij-community`, `projects/design/krita` and untracked root files (`.vscode/`, `corrective-pass.patch`, `merge-workspace-sources.ps1`, `__pycache__` dirs, `.kiro/specs/hi-unified-ecosystem/.config.kiro`) were inspected and deliberately **left untouched and unstaged**; every commit below stages only explicitly named project files.

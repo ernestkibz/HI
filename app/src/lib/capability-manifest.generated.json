@@ -33,7 +33,7 @@
       "title": "Document Editor — Page Layout",
       "environment": "office",
       "status": "partial",
-      "evidence": "HI layout model, DOCX/ODT codecs and Layout panel support page size, orientation, margins, columns, headers/footers, first-page/odd-even and page borders; per-section/mirrored/paper-source settings and native desktop verification are missing.",
+      "evidence": "HI layout model, DOCX/ODT codecs and Layout panel support page size, orientation, margins, columns, headers/footers, first-page/odd-even and page borders; Preview renders genuine separate page boxes with per-page headers/footers and page numbering from a layout-aware paginator (explicit page breaks, pageBreakBefore and inline page-break runs counted); per-section/mirrored/paper-source settings, row-level table pagination across pages and native desktop verification are missing.",
       "kind": "capability"
     },
     {
@@ -57,7 +57,7 @@
       "title": "Document Editor — Comments and Tracked Changes",
       "environment": "office",
       "status": "partial",
-      "evidence": "HI comments, reply/resolve/delete, tracked insert/delete/format, accept/reject, compare-with-saved and DOCX roundtrip are implemented; ODT saves tracked changes as accepted text; change navigation/display options and Word verification are missing.",
+      "evidence": "HI comments, reply/resolve/delete, tracked insert/delete/format, accept/reject, compare-with-saved and DOCX roundtrip are implemented; ODT tracked changes round-trip through ODF 1.2 text:tracked-changes regions and change markers preserving insert/delete runs, authors and dates (regression-tested); change navigation/display options, formatting-change/move revision kinds in ODT and third-party Word verification are missing.",
       "kind": "capability"
     },
     {
@@ -81,7 +81,7 @@
       "title": "Document Editor — Footnotes, Endnotes, Bookmarks, Hyperlinks, Fields",
       "environment": "office",
       "status": "partial",
-      "evidence": "HI model and editor support footnotes/endnotes, bookmarks, hyperlinks, fields and index marks with DOCX/ODT roundtrip tests; ODT cross-references export as text and native desktop verification is incomplete.",
+      "evidence": "HI model and editor support footnotes/endnotes, bookmarks, hyperlinks, fields and index marks with DOCX/ODT roundtrip tests; ODT cross-references serialise as ODF text:bookmark-ref/text:sequence-ref rather than literal text; reference-format variants beyond text/value and native desktop verification are incomplete.",
       "kind": "capability"
     },
     {
@@ -913,7 +913,7 @@
       "title": "Local User Account Management",
       "environment": "shared-infrastructure",
       "status": "partial",
-      "evidence": "Rust profile vault implements Argon2id password auth, DEK wrapping, recovery key, AES-256-GCM file store, audit hash chain, and encrypted profile backup/restore with safety snapshot (tests pass); profile UI, roles enforcement and SQLite repositories are not built yet.",
+      "evidence": "Rust profile vault implements Argon2id password auth, DEK wrapping, recovery key, AES-256-GCM file store, audit hash chain, and encrypted profile backup/restore with safety snapshot; audit tamper/genesis/deleted-file detection, backup format marker with entry-count and decompression limits, staged restore with rollback and session invalidation are regression-tested; profile UI, roles enforcement and SQLite repositories are not built yet.",
       "kind": "capability"
     },
     {

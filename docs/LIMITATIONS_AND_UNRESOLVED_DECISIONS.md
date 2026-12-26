@@ -12,6 +12,8 @@ These are the only accepted exceptions to REQ 2.2 and REQ 22.1 (REQ 36.4).
 
 | Area | Limitation | Inventory ref |
 | --- | --- | --- |
+| Office documents | Preview pagination is layout-aware (explicit breaks and block-height estimation) but tables and images are not split across pages; per-section/mirrored/paper-source layout is not modelled | OF-2 |
+| Office documents | ODT tracked-change serialisation covers insert/delete revisions with authors and dates; formatting-change and move revisions are not written to ODT, and change navigation/margin display options are not built | OF-5 |
 | Office documents | Page numbers need a layout pass and may differ from third-party readers for complex layouts | OF-7 |
 | Office documents | Complex field expressions (IF/nested fields) are stored as literal text; no field evaluator in this phase | OF-8 |
 | Office documents | Spelling/grammar is rule-based; grammar checking is basic | OF-10 |
@@ -64,14 +66,14 @@ These are the only accepted exceptions to REQ 2.2 and REQ 22.1 (REQ 36.4).
 | Cross-environment | Undo stacks are not persisted across restarts | IC-2 |
 | Platform | PHI is blocked until the Uganda release gate passes | REQ 23, CL-12 |
 
-Reference-count note: the register cites 62 distinct capability IDs while the inventory carries 57 `[LIMITATION]`-tagged capabilities. The difference is intentional and consists of five scope references that are not `[LIMITATION]` exceptions: AR-5 (its geometry-authoring boundary is folded into the AR-5/AR-6 row alongside the AR-6 tag), RS-11 (anchoring engine cited for context beside the RS-5 tag), CL-12 (PHI-gate row anchored to REQ 23), CL-13 (interaction-rules dataset scope), and CL-14 (DICOM transfer-syntax scope, decision D-6). No untagged capability other than these five is cited as a limitation.
+Reference-count note: the register cites 64 distinct capability IDs while the inventory carries 59 `[LIMITATION]`-tagged capabilities. The difference is intentional and consists of five scope references that are not `[LIMITATION]` exceptions: AR-5 (its geometry-authoring boundary is folded into the AR-5/AR-6 row alongside the AR-6 tag), RS-11 (anchoring engine cited for context beside the RS-5 tag), CL-12 (PHI-gate row anchored to REQ 23), CL-13 (interaction-rules dataset scope), and CL-14 (DICOM transfer-syntax scope, decision D-6). No untagged capability other than these five is cited as a limitation.
 
 ## Unresolved decisions
 
 | ID | Decision | Options | Owner | Blocks |
 | --- | --- | --- | --- | --- |
 | D-1 | Domain database encryption at rest | (a) SQLCipher-compatible page encryption with profile key; (b) encrypted container with restricted working copy; (c) encrypted blob store | Product owner + security review | S2, PHI gate |
-| D-2 | Argon2id crate version and parameter confirmation | Mechanism resolved: Argon2id only for password hashing and DEK wrapping; bcrypt is not used. Working parameters: Argon2id v19, 64 MiB memory, 3 iterations, 4 lanes, 32-byte output, unique 16-byte salt per use, separate domain labels for authentication hashing and DEK wrapping. Exact crate version and final reviewed parameter set must be confirmed in security review | Lead engineering agent + security review | S2 (blocking) |
+| D-2 | Argon2id crate version and parameter confirmation | Mechanism resolved: Argon2id only for password hashing and DEK wrapping; bcrypt is not used. Implemented reviewed baseline (vault.rs, stored per keystore): Argon2id v0x13, 19 456 KiB memory, 2 iterations, 1 lane, 32-byte output, unique 16-byte random salts under domain-separated labels for authentication hashing vs DEK wrapping. The earlier 64 MiB/3-iteration/4-lane target was a server-side profile and is not the desktop baseline; raising memory cost toward the OWASP 64 MiB recommendation requires a keystore migration path (parameters are read per profile, so only new profiles or an explicit password-change migration can adopt higher cost). Exact crate version and final reviewed parameter set must be confirmed in security review | Lead engineering agent + security review | S2 (blocking) |
 | D-3 | Key recovery UX and admin reset policy | Recovery key at profile creation; admin reset destroys data unless recovery key supplied | Product owner | S2 |
 | D-4 | Whether technical administrators can recover another user's data | No by default (recommended) vs optional escrow | Product owner + legal | S2, PHI gate |
 | D-5 | Exact `xlsx` version and license confirmation | Pin reviewed Apache-2.0 version with CVE check | Lead engineering agent | S5 |

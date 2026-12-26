@@ -58,7 +58,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **Home Environment** | Office |
 | **Also Accessible From** | — |
 | **HI Interface** | Page Setup dialog (Layout, Margins, Paper tabs); Format → Sections panel |
-| **Backend / Processing** | `[ORIGINAL]` HI page layout model; DOCX section serialisation via `[LIB: docx]` |
+| **Backend / Processing** | `[ORIGINAL]` HI page layout model; DOCX section serialisation via `[LIB: docx]`; `[LIMITATION]` Preview paginates with a layout-aware pass (explicit page breaks, page-break-before paragraphs, inline page-break runs, block heights against page/margin/column metrics) and renders separate page boxes with per-page numbering; tables and images are not split across pages and per-section/mirrored/paper-source layout is not yet modelled |
 | **Acceptance Test** | Set A4 landscape, 2-column section, first-page header different from subsequent pages, export DOCX — open in a separate DOCX reader and confirm all three layout properties are correct |
 
 ### OF-3: Document Editor — Tables
@@ -91,7 +91,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **Home Environment** | Office |
 | **Also Accessible From** | Code (shared annotation model for code review comments on text files) |
 | **HI Interface** | Review toolbar; Comments panel (sidebar); Track Changes menu |
-| **Backend / Processing** | `[ORIGINAL]` HI comment and revision model; DOCX comment/revision serialisation via `[LIB: docx]` |
+| **Backend / Processing** | `[ORIGINAL]` HI comment and revision model; DOCX comment/revision serialisation via `[LIB: docx]`; ODF 1.2 tracked changes via `text:tracked-changes` regions with `text:change-start`/`text:change-end` markers; `[LIMITATION]` formatting-change and move revisions are not serialised to ODT and change navigation/margin display options are not built |
 | **Acceptance Test** | Enable tracking, type new text, delete existing text, add comment on a word; save DOCX; open DOCX in a third-party reader — insertions shown in revision colour, deletions struck through, comment bubble present |
 
 ### OF-6: Document Editor — Mail Merge
@@ -113,7 +113,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **Home Environment** | Office |
 | **Also Accessible From** | Research (academic document navigation) |
 | **HI Interface** | Insert → Table of Contents / Index / Cross-Reference; Document → Update Fields |
-| **Backend / Processing** | `[ORIGINAL]` HI document structure analyser and TOC/index generator; `[LIMITATION]` page number computation requires a layout pass — HI implements a basic text-layout pass to assign page numbers; exact pagination may differ from third-party readers for complex layouts |
+| **Backend / Processing** | `[ORIGINAL]` HI document structure analyser and TOC/index generator; `[LIMITATION]` page numbers come from the layout-aware pagination pass (explicit breaks and block-height estimation); exact pagination may differ from third-party readers for complex layouts |
 | **Acceptance Test** | Document with H1 "Chapter 1" on page 1, H2 "Section 1.1" on page 2; insert TOC with 2 levels; export DOCX; open in DOCX reader — TOC shows "Chapter 1 ... 1" and "Section 1.1 ... 2" |
 
 ### OF-8: Document Editor — Footnotes, Endnotes, Bookmarks, Hyperlinks, Fields
@@ -124,7 +124,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **Home Environment** | Office |
 | **Also Accessible From** | Research (academic footnotes) |
 | **HI Interface** | Insert menu → Footnote/Endnote/Bookmark/Hyperlink/Field |
-| **Backend / Processing** | `[ORIGINAL]` HI field and reference model; DOCX serialisation via `[LIB: docx]`; `[LIMITATION]` complex field expressions (IF fields, nested fields) are stored as literal text on export — no field expression evaluator in this phase |
+| **Backend / Processing** | `[ORIGINAL]` HI field and reference model; DOCX serialisation via `[LIB: docx]`; ODT cross-references via ODF `text:bookmark-ref`/`text:sequence-ref`; `[LIMITATION]` complex field expressions (IF fields, nested fields) are stored as literal text on export — no field expression evaluator in this phase |
 | **Acceptance Test** | Insert footnote, cross-reference to H1 by page number, bookmark "intro", hyperlink to bookmark — save DOCX, reopen — footnote text, cross-reference page, and hyperlink all present |
 
 ### OF-9: Document Editor — Templates and Styles Management

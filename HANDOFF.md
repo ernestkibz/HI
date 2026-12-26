@@ -1,5 +1,74 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-26 — Independent Kiro review: S1–S3 hardening and S4 completion pass
+
+**Working branch:** `kiro/review-s1-s4` (created from `agent/freebuff-foundation-burst` @ `1b98778e66c54cfa05ce30908ee8ccfdcc557ae7`; that branch, `main` and `feature/unified-workspaces` were not modified). Working-tree findings on branch creation: submodule content modifications under `projects/code/dotnet-sdk`, `projects/code/intellij-community`, `projects/design/krita` and untracked root files (`.vscode/`, `corrective-pass.patch`, `merge-workspace-sources.ps1`, `__pycache__` dirs, `.kiro/specs/hi-unified-ecosystem/.config.kiro`) were inspected and deliberately **left untouched and unstaged**; every commit below stages only explicitly named project files.
+
+### S1–S3 independent findings and fixes (Rust)
+
+| Area | Finding | Action taken |
+| --- | --- | --- |
+| Path validation (`contracts.rs::safe_rel`) | Null bytes and Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1..9`, `LPT1..9`, any case, with or without extension) were accepted as path components. | Rejected both classes; regression test `safe_rel_rejects_null_bytes_and_reserved_names` added. |
+| Command runner (`run_command`) | Cancel-token map never evicted stale entries for completed operations. | `retain` sweep of dead tokens before each insert; existing timeout/cancel test still passes. |
+| History snapshots | `MAX_HISTORY_SNAPSHOTS = 30` pruning was untested. | Regression test `history_snapshot_limit_is_enforced` writes 35 versions and asserts exactly 30 snapshots remain. |
+| Capability manifest test | Count-math and per-ID checks existed but no dedicated `version_info` test. | Added `version_info_product_name_and_platform` asserting product, contracts version, non-empty app version and platform in {windows, macos, linux}. |
+| Vault audit chain (`vault.rs`) | `verify_audit_file` already anchors on `GENESIS_HASH`, but no regression test tampered entry 1's `prev_hash`. | Test `audit_genesis_hash_tamper_detected_at_entry_one` added (fails at seq 1). |
+| Vault audit chain | Deleting `audit/chain.jsonl` from an existing profile let `append_audit` silently restart the chain at seq 1. | `append_audit_inner` now returns `PersistenceFailure` when `profile.json` exists and the audit file does not (the `profile.created` bootstrap entry remains allowed); test `deleted_audit_file_blocks_subsequent_appends` added. |
+| Backup archives | Restore accepted any zip with a plausible manifest; no format marker, entry-count limit or per-entry decompression limit. | `create_backup` now writes the `HI-PROFILE-BACKUP-V1` archive comment (format identifier only — not an authenticity mechanism; authenticity rests on the AES-256-GCM blobs, keystore and manifest inside the archive); `restore_backup` enforces the comment, a 50 000-entry cap and a 256 MiB per-entry decompressed-size cap. Tests: `backup_magic_marker_checked_on_restore` and `backup_entry_count_limit_is_enforced`. |
+| Backup restore crash safety | Restore already staged into a temp dir, validated metadata/keystore/audit before replacing the profile, snapshotted the previous profile and rolled back on rename failure. | Behaviour retained and now covered by explicit limits above; no rework needed. |
+| Profile sessions (`lib.rs`) | `VaultSessions` never expires sessions (undocumented) and restore invalidated the session only after completion. | Documented the intentional desktop no-idle-timeout policy; restore session invalidation documented alongside the atomic staged-rename design. |
+| Profile id validation | Unicode/emoji/null-byte ids were not covered by tests (the validator already rejects non-ASCII). | Test `unicode_and_null_profile_ids_rejected` added. |
+| Argon2 parameters | Implemented baseline is 19 456 KiB / 2 iterations / 1 lane; `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md` D-2 wrongly recorded a 64 MiB / 3-iteration / 4-lane server profile as the working set. | D-2 corrected to the implemented baseline with the migration constraint for raising memory cost (parameters are read per keystore; raising cost only reaches new profiles or an explicit password-change migration). Parameter values intentionally unchanged this session to avoid invalidating existing keystores. |
+| Closed as non-issues | `derive_argon2` writes directly into the caller's stack buffer (no heap copy of key material); `constant_time_eq` length check only guards same-length hex recovery keys; `sanitize_workspace` never listed valid workspaces in errors. | Documented here; no code change. |
+
+Rust result: **23 tests pass, 0 fail** (was 15).
+
+### S4 completion findings and fixes (TypeScript)
+
+| Area | Finding | Action taken |
+| --- | --- | --- |
+| Pagination (OF-2/OF-7) | The paginator ignored `pageBreakBefore` paragraphs and inline page-break runs inside paragraphs. | `estimatePages` now counts both; regression test added (blank = 1 page, page-break block ≥ 2, inline break run ≥ 3). |
+| Preview pagination (OF-2) | Preview rendered a single continuous page box with `{page}` hardcoded to 1. | Preview now renders **one page box per page** from the paginator's `pageByBlock` map, with per-page header/footer resolution (first-page variants honoured, `{page}`/`{pages}` substituted per page), multi-column body via CSS columns and a visible "Page N of M" label per page. Remaining honest gap: tables/images are placed on the page where they start and are not split across pages (recorded in the limitations register under OF-2). |
+| XML parser hardening (`xml-lite.ts`) | No input-size cap, null-byte rejection, DOCTYPE/XXE block, nesting-depth cap or numeric-entity validation. | Added 50 MB size cap, null-byte rejection, DOCTYPE rejection (case-insensitive), 100-element depth cap, and surrogate/over-long numeric entity rejection. New test file `app/tests/xml-lite.test.ts` with 19 cases (guards, entity decoding, escaping, parser correctness, malformed input). |
+| Package hardening (DOCX/ODT) | Importers parsed zips without package or decompressed-size limits. | Both `importDocxBytes` and `importOdtBytes` now enforce a 100 MB compressed-package cap, a 50 MB per-XML-entry cap and a 200 MB total decompressed cap before parsing; rejection tests added for both formats. |
+| ODT tracked changes (OF-5) | ODT export flattened tracked changes to accepted text and import reported tracked changes as unsupported. | Export now emits an ODF 1.2 `<text:tracked-changes>` section (`<text:changed-region>` with `<text:insertion>`/`<text:deletion>` and `office:change-info` author/date) and wraps inserted **and deleted** runs in `<text:change-start>`/`<text:change-end>` markers so deleted text is retained; import parses regions into `ChangeInfo` metadata and attaches change info to runs between markers. Round-trip regression test asserts insert/delete runs, authors and dates survive export plus re-import. |
+| ODT cross-references (OF-8) | Cross-references exported as literal text. | Export now emits `<text:sequence-ref>` for figure/table targets and `<text:bookmark-ref>` for other targets (ODF 1.2). Reference-format variants beyond text/value remain open. |
+| DOCX importer coverage | All DOCX tests exercised HI's own exporter output only. | Added an external standards fixture test that builds a minimal OOXML package by hand (Content_Types, rels, document.xml with `w:ins`/`w:del`) and imports it through the **document-model importer** (`importDocxToModel`), asserting tracked insert/delete runs with authors survive. This is a standards-fixture check, not proof of Microsoft Word or LibreOffice compatibility; genuine third-party verification remains an open acceptance gap for OF-5. |
+| Test runner ergonomics | `package.json` had no test script. | `npm test` and `npm run test:watch` added (Node built-in runner). |
+
+TypeScript result: **46 tests pass, 0 fail** (was 24); `npm run build` clean (tsc + Vite, 404 modules).
+
+### Documentation updates
+
+- `.kiro/specs/hi-unified-ecosystem/FEATURE_INVENTORY.md`: OF-2/OF-5/OF-7/OF-8 Backend/Processing rows updated with the new serialisation/pagination reality and `[LIMITATION]` refinements; statuses unchanged (all OF-1..OF-10 remain `partial`).
+- `scripts/generate_capability_manifest.py` + regenerated `app/src/lib/capability-manifest.generated.json`: evidence notes refreshed for OF-2, OF-5, OF-8 and SI-1; counts unchanged (0 implemented, 54 partial, 78 planned, 15 unavailable, 6 withdrawn) so the Rust manifest-consistency test still holds.
+- `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`: new register rows for OF-2 and OF-5; reference-count note updated (64 register refs vs 59 inventory tags); decision D-2 corrected to the implemented Argon2id baseline.
+
+### Verification executed this session
+
+| Check | Result |
+| --- | --- |
+| `cargo test` (app/src-tauri) | 23 passed, 0 failed |
+| `cargo build` (debug desktop binary) | Finished successfully |
+| `node --test tests/*.test.ts` (app) | 46 passed, 0 failed |
+| `npm run build` (app) | tsc clean, Vite production build clean |
+| `python scripts/verify_specs.py` | ALL STRUCTURAL CHECKS PASSED (153 IDs covered; register/inventory limitation refs reconciled) |
+| Desktop smoke launch | `target/debug/hi-desktop.exe` launched and stayed alive for 8 s under observation, then was stopped. Interactive WebView2 editing (create → edit → save → close → reopen) was **not** driven end-to-end this session; persistence round-trip is covered at the contract layer (write/read/history/restore/rename tests) and codec layer, not yet by a scripted native UI workflow. |
+
+### Remaining gaps and blockers (unchanged acceptance posture)
+
+- OF-1..OF-10 remain `partial`; no capability is marked `implemented`. Native Windows desktop create/edit/save/reopen verification and third-party Word/LibreOffice interop are the outstanding acceptance gates.
+- OF-2: per-section layout, mirrored margins, paper source, row-level table pagination across pages.
+- OF-3: drag resize, context menu, formula wizard.
+- OF-4: image adjustments, free positioning, group/ungroup UI, ODT shape fidelity.
+- OF-5: change navigation/display options, formatting-change and move revision serialisation to ODT, third-party Word verification.
+- OF-6: merged-result preview, concatenated/PDF batch output, email merge, envelope/label layouts.
+- OF-9: custom template library UI/import-export.
+- OF-10: context-menu spelling, advanced grammar.
+- SI-1: audit chain is unkeyed SHA-256 (tamper-evident, not tamper-resistant against an attacker who can rewrite the whole chain); keyed/MAC-protected chain design remains open.
+
+**Next task:** S5 — Professional Spreadsheets (OF-11..OF-17) has NOT been started; it must not begin until this review pass is independently approved.
+
 ## Session 2026-12-26 — S4 Office Documents sprint (OF-1..OF-10)
 
 **Working branch:** `agent/freebuff-foundation-burst`; checkpoint `c666de354f7d2b8535a1ad29c2bbdefa63918858`; new commit `49be8424adb96f8bd97a85001d7acffdb778082a` (`feat: S4 document model, DOCX/ODT codecs and Documents editor`). `main` and `feature/unified-workspaces` were not modified.

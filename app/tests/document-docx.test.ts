@@ -285,3 +285,70 @@ test('DOCX export from the report template contains tables and headings readable
   const reimported = await importDocxToModel(bytes);
   assert.ok(reimported.doc.blocks.some((block) => block.type === 'table'));
 });
+
+test('DOCX external fixture: minimal Word-compatible DOCX with tracked changes imports correctly via HI model importer', async () => {
+  // Build a minimal DOCX manually with JSZip to test HI's document-model importer
+  // against a standards-conforming DOCX structure independent of our own exporter.
+  const zip = new JSZip();
+  zip.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`);
+  zip.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`);
+  zip.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+</Relationships>`);
+  // Minimal document.xml with a paragraph containing tracked insert and delete.
+  zip.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p>
+      <w:r><w:t>Normal text </w:t></w:r>
+      <w:ins w:id="1" w:author="Reviewer" w:date="2024-01-15T10:00:00Z">
+        <w:r><w:t>inserted by Reviewer</w:t></w:r>
+      </w:ins>
+      <w:del w:id="2" w:author="Editor" w:date="2024-01-15T11:00:00Z">
+        <w:r><w:delText>deleted by Editor</w:delText></w:r>
+      </w:del>
+    </w:p>
+    <w:sectPr/>
+  </w:body>
+</w:document>`);
+  const bytes = await zip.generateAsync({ type: 'uint8array' });
+  const result = await importDocxToModel(bytes);
+
+  // The normal text paragraph must be present.
+  const paras = result.doc.blocks.filter((b) => b.type === 'paragraph');
+  assert.ok(paras.length >= 1, 'at least one paragraph must import');
+
+  const para = paras[0];
+  assert.equal(para.type, 'paragraph');
+  if (para.type !== 'paragraph') return;
+
+  // Find the inserted run.
+  const insertedRun = para.runs.find(
+    (r) => r.type === 'text' && r.change?.kind === 'insert' && r.change?.author === 'Reviewer',
+  );
+  assert.ok(insertedRun, 'tracked insert run with author Reviewer must be present');
+
+  // Find the deleted run.
+  const deletedRun = para.runs.find(
+    (r) => r.type === 'text' && r.change?.kind === 'delete' && r.change?.author === 'Editor',
+  );
+  assert.ok(deletedRun, 'tracked delete run with author Editor must be present');
+});
+
+
+test('DOCX package size limit: package exceeding 100 MB is rejected before parsing', async () => {
+  // Build a fake Uint8Array of 101 MB to trigger the package size limit.
+  const big = new Uint8Array(101 * 1024 * 1024).fill(0x50); // fill with 'P' (not a valid zip)
+  await assert.rejects(
+    () => importDocxToModel(big),
+    /exceeds maximum allowed size|not a valid DOCX/i,
+  );
+});

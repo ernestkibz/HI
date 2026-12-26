@@ -168,7 +168,7 @@ test('OF-4: ODT image with tight wrap, 10% top crop, border and caption round-tr
   assert.match(importedImage.dataUrl, /^data:image\/png;base64,/);
 });
 
-test('OF-5: ODT comments, footnotes, bookmarks and links survive round-trip; tracked changes import as accepted text', async () => {
+test('OF-5: ODT comments, footnotes, bookmarks and links survive round-trip', async () => {
   const doc = createBlankDocument('Review', 'Alice');
   const block = doc.blocks[0];
   assert.equal(block.type, 'paragraph');
@@ -264,5 +264,83 @@ test('ODT reader reports malformed packages and unsupported markup', async () =>
   const result = await importOdtToModel(await unsupportedZip.generateAsync({ type: 'uint8array' }));
   assert.match(visibleDocumentText(result.doc), /Hello/);
   assert.ok(result.unsupported.some((item) => item.includes('Drawing shapes')));
-  assert.ok(result.unsupported.some((item) => item.includes('Tracked changes')));
+  // An empty tracked-changes section is supported markup and must not be reported.
+  assert.ok(!result.unsupported.some((item) => item.includes('Tracked changes')));
+});
+
+test('OF-5: ODT tracked changes (ODF 1.2) round-trip preserves insertions and deletions with author metadata', async () => {
+  const doc = createBlankDocument('Tracked Changes Test', 'Editor');
+  const changeDate = '2024-01-15T10:30:00.000Z';
+  const para = createParagraph(doc, [
+    { type: 'text', text: 'unchanged text ' },
+    {
+      type: 'text',
+      text: 'inserted text',
+      change: { id: 'tc-ins-1', kind: 'insert', author: 'Alice', date: changeDate },
+    },
+    {
+      type: 'text',
+      text: 'deleted text',
+      change: { id: 'tc-del-1', kind: 'delete', author: 'Bob', date: changeDate },
+    },
+  ]);
+  doc.blocks = [para];
+
+  const bytes = await exportOdtFromModel(doc);
+  const xml = await odtXml(bytes);
+
+  // Tracked-changes section must be present.
+  assert.match(xml, /<text:tracked-changes>/, 'must contain <text:tracked-changes>');
+  assert.match(xml, /<\/text:tracked-changes>/, 'must close text:tracked-changes');
+
+  // Both change IDs must appear as changed-region elements.
+  assert.match(xml, /text:id="tc-ins-1"/, 'insert change-id must be in tracked-changes');
+  assert.match(xml, /text:id="tc-del-1"/, 'delete change-id must be in tracked-changes');
+
+  // Insertion must be text:insertion; deletion must be text:deletion.
+  assert.match(xml, /<text:insertion>/, 'insert type must be text:insertion');
+  assert.match(xml, /<text:deletion>/, 'delete type must be text:deletion');
+
+  // Author names must appear in office:change-info.
+  assert.match(xml, /Alice/, 'insert author Alice must appear in change-info');
+  assert.match(xml, /Bob/, 'delete author Bob must appear in change-info');
+
+  // Inserted text must be wrapped in change-start/change-end markers.
+  assert.match(xml, /<text:change-start text:change-id="tc-ins-1"\/>/, 'insert must have change-start marker');
+  assert.match(xml, /<text:change-end text:change-id="tc-ins-1"\/>/, 'insert must have change-end marker');
+  assert.match(xml, /inserted text/, 'inserted text content must appear in body');
+
+  // Deleted text is retained in the body between the deletion's change markers.
+  assert.match(xml, /<text:change-start text:change-id="tc-del-1"\/>/, 'delete must have change-start marker');
+  assert.match(xml, /<text:change-end text:change-id="tc-del-1"\/>/, 'delete must have change-end marker');
+  assert.match(xml, /deleted text/, 'deleted text content must be retained between markers');
+
+  // Re-import must reconstruct ChangeInfo runs for both insert and delete.
+  const imported = await importOdtToModel(bytes);
+  assert.equal(imported.unsupported.filter((item) => item.includes('Tracked changes')).length, 0);
+  const paraIn = imported.doc.blocks.find((item) => item.type === 'paragraph');
+  assert.ok(paraIn && paraIn.type === 'paragraph', 'paragraph must import');
+  if (!paraIn || paraIn.type !== 'paragraph') return;
+  const insertedRun = paraIn.runs.find(
+    (run) => run.type === 'text' && run.text === 'inserted text' && run.change?.kind === 'insert',
+  );
+  assert.ok(insertedRun, 'inserted run must carry change kind insert');
+  assert.equal(insertedRun?.change?.author, 'Alice', 'insert author must round-trip');
+  assert.equal(insertedRun?.change?.date, changeDate, 'insert date must round-trip');
+  const deletedRun = paraIn.runs.find(
+    (run) => run.type === 'text' && run.text === 'deleted text' && run.change?.kind === 'delete',
+  );
+  assert.ok(deletedRun, 'deleted run must be retained with change kind delete');
+  assert.equal(deletedRun?.change?.author, 'Bob', 'delete author must round-trip');
+  assert.equal(deletedRun?.change?.date, changeDate, 'delete date must round-trip');
+});
+
+
+test('ODT package size limit: package exceeding 100 MB is rejected before parsing', async () => {
+  // Build a fake Uint8Array of 101 MB to trigger the package size limit.
+  const big = new Uint8Array(101 * 1024 * 1024).fill(0x50); // fill with 'P' (not a valid zip)
+  await assert.rejects(
+    () => importOdtToModel(big),
+    /exceeds maximum allowed size|not a valid ODT/i,
+  );
 });

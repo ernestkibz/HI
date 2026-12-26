@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   acceptAllRevisions,
@@ -49,6 +49,7 @@ import {
   updateTableFormulas,
   visibleDocumentText,
   wordCount,
+  estimatePages,
 } from '../src/lib/document-model.ts';
 import { autocorrectText, grammarCheck, spellCheck } from '../src/lib/spelling.ts';
 
@@ -294,4 +295,26 @@ test('OF-4: image insert validates data url and assigns caption number', () => {
   assert.equal(image.wrap, 'inline');
   assert.throws(() => applyParagraphStyle(doc, 'missing', 'Heading1'));
   assert.throws(() => deleteStyle(doc, 'Normal'));
+});
+
+test('OF-2: estimatePages counts explicit page-break blocks and inline page-break runs', () => {
+  const doc = createBlankDocument('Pagination test', 'Tester');
+  // Blank document is 1 page.
+  const p0 = estimatePages(doc);
+  assert.equal(p0.totalPages, 1, 'blank document is 1 page');
+
+  // Add a page-break block: total must be at least 2.
+  insertPageBreak(doc);
+  const p1 = estimatePages(doc);
+  assert.ok(p1.totalPages >= 2, 'page-break block should produce at least 2 pages');
+
+  // Add a paragraph with an inline page-break run.
+  const para = createParagraph(doc, [
+    { type: 'text', text: 'before' },
+    { type: 'break', breakKind: 'page' },
+    { type: 'text', text: 'after' },
+  ]);
+  doc.blocks.push(para);
+  const p2 = estimatePages(doc);
+  assert.ok(p2.totalPages >= 3, 'inline page-break run should produce at least 3 pages');
 });

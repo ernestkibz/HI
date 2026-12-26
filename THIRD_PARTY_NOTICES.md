@@ -45,7 +45,20 @@ Legacy npm development dependencies declared in `app/package.json`: `@tauri-apps
 
 ### 2.2 Legacy Rust crates (declared in `app/src-tauri/Cargo.toml`; lockfile `app/src-tauri/Cargo.lock`)
 
-Direct crates: `tauri` 2, `tauri-plugin-dialog` 2, `serde` 1, `serde_json` 1, `base64` 0.22, `ureq` 2, `zip` 2. `tiny_http` 0.12 was a direct crate before Sprint S0 and served only the embedded draw.io static server; it has been removed from `Cargo.toml` and the lockfile regenerated. Build dependency: `tauri-build` 2. `Cargo.lock` records the full transitive crate tree. None of these is claimed as an approved target dependency; the target uses Argon2id, which is not yet present in the prototype manifest.
+Direct crates: `tauri` 2, `tauri-plugin-dialog` 2, `serde` 1, `serde_json` 1, `base64` 0.22, `ureq` 2, `zip` 2. `tiny_http` 0.12 was a direct crate before Sprint S0 and served only the embedded draw.io static server; it has been removed from `Cargo.toml` and the lockfile regenerated. Build dependency: `tauri-build` 2. `Cargo.lock` records the full transitive crate tree. None of these is claimed as an approved target dependency.
+
+S2 vault cryptography crates added to `app/src-tauri/Cargo.toml` (RustCrypto general-purpose crates; not derived from any of the 35 reference repositories). They are recorded here as prototype dependencies pending exact license/notice and transitive review before distribution:
+
+| Crate | Locked version | License (declared) | Usage context |
+| --- | --- | --- | --- |
+| `argon2` | 0.5.3 | MIT OR Apache-2.0 | Argon2id password hashing and password-based DEK wrapping (`app/src-tauri/src/vault.rs`) |
+| `aes-gcm` | 0.10.3 | MIT OR Apache-2.0 | AES-256-GCM authenticated encryption for DEK wrapping and chunked file blobs |
+| `hkdf` | 0.12.4 | MIT OR Apache-2.0 | HKDF-SHA256 recovery-key DEK wrapping |
+| `sha2` | 0.10.9 | MIT OR Apache-2.0 | Audit hash chain and HKDF PRF |
+| `getrandom` | 0.2.17 | MIT OR Apache-2.0 | OS secure randomness for salts, nonces, DEK and recovery keys |
+| `zeroize` | 1.9.2 | MIT OR Apache-2.0 | Clears in-memory key material on drop |
+
+Transitive crypto crates (`aead` 0.5.2, `subtle` 2.6.1 and the remaining RustCrypto dependencies recorded in `Cargo.lock`) require the same notice review before any release build.
 
 ### 2.3 Legacy Python engine imports (no manifest or lockfile present)
 

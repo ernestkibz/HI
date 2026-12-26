@@ -1,13 +1,25 @@
 mod contracts;
+mod vault;
 
+use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use contracts::*;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use tauri::Manager;
+use tauri::{Manager, State};
+use vault::{
+    AuditEntry, AuditVerification, ProfileCreateRequest, ProfileCreateResponse, ProfileIdRequest,
+    ProfileListResponse, ProfileManager, ProfileRecoveryUnlockRequest, ProfileResetPasswordRequest,
+    ProfileUnlockRequest, ProfileUnlockedResponse, Vault, VaultAuditRequest,
+    VaultListFilesResponse, VaultReadFileRequest, VaultReadFileResponse, VaultWriteFileRequest,
+    VaultWriteFileResponse,
+};
+use zeroize::Zeroize;
 
 /* -------------------------------------------------------------------------- */
 /* App paths and workspace roots                                              */
@@ -985,9 +997,253 @@ fn restore_backup(
     })
 }
 
+/* -------------------------------------------------------------------------- */
+/* S2 profile vault commands (keys stay in the Rust process)                  */
+/* -------------------------------------------------------------------------- */
+
+#[derive(Default)]
+struct VaultSessions(Mutex<HashMap<String, Vault>>);
+
+fn profile_manager(app: &tauri::AppHandle) -> Result<ProfileManager, HiError> {
+    Ok(ProfileManager::new(&data_root(app)?))
+}
+
+fn locked_profile(operation: &str, profile_id: &str) -> HiError {
+    HiError::new(
+        ErrorCode::PermissionDenied,
+        operation,
+        format!("Profile '{profile_id}' is locked. Unlock it first."),
+    )
+}
+
+fn unlocked_summary(
+    manager: &ProfileManager,
+    vault: Vault,
+) -> Result<(Vault, ProfileUnlockedResponse), HiError> {
+    let profile_id = vault.profile_id().to_string();
+    let profile = manager
+        .list_profiles()?
+        .into_iter()
+        .find(|item| item.profile_id == profile_id)
+        .ok_or_else(|| HiError::not_found("profile.unlock", "Profile metadata not found."))?;
+    let file_count = vault.list_files()?.len();
+    let audit = vault.verify_audit();
+    Ok((
+        vault,
+        ProfileUnlockedResponse {
+            profile,
+            file_count,
+            audit,
+        },
+    ))
+}
+
+#[tauri::command]
+fn profile_create(
+    app: tauri::AppHandle,
+    request: ProfileCreateRequest,
+) -> Result<ProfileCreateResponse, HiError> {
+    let manager = profile_manager(&app)?;
+    let mut password = request.password;
+    let result = manager.create_profile(&request.profile_id, &request.display_name, &password);
+    password.zeroize();
+    let created = result?;
+    Ok(ProfileCreateResponse {
+        profile: created.profile,
+        recovery_key: created.recovery_key,
+    })
+}
+
+#[tauri::command]
+fn profile_list(app: tauri::AppHandle) -> Result<ProfileListResponse, HiError> {
+    let manager = profile_manager(&app)?;
+    Ok(ProfileListResponse {
+        profiles: manager.list_profiles()?,
+    })
+}
+
+#[tauri::command]
+fn profile_unlock(
+    app: tauri::AppHandle,
+    state: State<'_, VaultSessions>,
+    request: ProfileUnlockRequest,
+) -> Result<ProfileUnlockedResponse, HiError> {
+    let manager = profile_manager(&app)?;
+    let mut password = request.password;
+    let result = manager.unlock(&request.profile_id, &password);
+    password.zeroize();
+    let (vault, summary) = unlocked_summary(&manager, result?)?;
+    let mut sessions = state
+        .0
+        .lock()
+        .map_err(|_| HiError::backend_failure("profile.unlock", "Session store is locked."))?;
+    sessions.insert(request.profile_id, vault);
+    Ok(summary)
+}
+
+#[tauri::command]
+fn profile_unlock_recovery(
+    app: tauri::AppHandle,
+    state: State<'_, VaultSessions>,
+    request: ProfileRecoveryUnlockRequest,
+) -> Result<ProfileUnlockedResponse, HiError> {
+    let manager = profile_manager(&app)?;
+    let mut recovery_key = request.recovery_key;
+    let result = manager.unlock_with_recovery_key(&request.profile_id, &recovery_key);
+    recovery_key.zeroize();
+    let (vault, summary) = unlocked_summary(&manager, result?)?;
+    let mut sessions = state
+        .0
+        .lock()
+        .map_err(|_| HiError::backend_failure("profile.unlock", "Session store is locked."))?;
+    sessions.insert(request.profile_id, vault);
+    Ok(summary)
+}
+
+#[tauri::command]
+fn profile_reset_password(
+    app: tauri::AppHandle,
+    state: State<'_, VaultSessions>,
+    request: ProfileResetPasswordRequest,
+) -> Result<WorkspaceAckResponse, HiError> {
+    let manager = profile_manager(&app)?;
+    let mut recovery_key = request.recovery_key;
+    let mut new_password = request.new_password;
+    {
+        let mut sessions = state.0.lock().map_err(|_| {
+            HiError::backend_failure("profile.reset-password", "Session store is locked.")
+        })?;
+        sessions.remove(&request.profile_id);
+    }
+    let result = manager.reset_password(&request.profile_id, &recovery_key, &new_password);
+    recovery_key.zeroize();
+    new_password.zeroize();
+    result?;
+    Ok(WorkspaceAckResponse { ok: true })
+}
+
+#[tauri::command]
+fn profile_lock(
+    state: State<'_, VaultSessions>,
+    request: ProfileIdRequest,
+) -> Result<WorkspaceAckResponse, HiError> {
+    let mut sessions = state
+        .0
+        .lock()
+        .map_err(|_| HiError::backend_failure("profile.lock", "Session store is locked."))?;
+    if sessions.remove(&request.profile_id).is_none() {
+        return Err(HiError::not_found(
+            "profile.lock",
+            format!("Profile '{}' is not unlocked.", request.profile_id),
+        ));
+    }
+    Ok(WorkspaceAckResponse { ok: true })
+}
+
+#[tauri::command]
+fn vault_write_file(
+    state: State<'_, VaultSessions>,
+    request: VaultWriteFileRequest,
+) -> Result<VaultWriteFileResponse, HiError> {
+    let bytes = B64
+        .decode(&request.data_b64)
+        .map_err(|e| HiError::malformed_input("vault.write", format!("Invalid base64: {e}")))?;
+    let sessions = state
+        .0
+        .lock()
+        .map_err(|_| HiError::backend_failure("vault.write", "Session store is locked."))?;
+    let vault = sessions
+        .get(&request.profile_id)
+        .ok_or_else(|| locked_profile("vault.write", &request.profile_id))?;
+    let bytes = vault.write_file(&request.path, &bytes)?;
+    Ok(VaultWriteFileResponse { bytes })
+}
+
+#[tauri::command]
+fn vault_read_file(
+    state: State<'_, VaultSessions>,
+    request: VaultReadFileRequest,
+) -> Result<VaultReadFileResponse, HiError> {
+    let sessions = state
+        .0
+        .lock()
+        .map_err(|_| HiError::backend_failure("vault.read", "Session store is locked."))?;
+    let vault = sessions
+        .get(&request.profile_id)
+        .ok_or_else(|| locked_profile("vault.read", &request.profile_id))?;
+    let data = vault.read_file(&request.path)?;
+    Ok(VaultReadFileResponse {
+        data_b64: B64.encode(data),
+    })
+}
+
+#[tauri::command]
+fn vault_list_files(
+    state: State<'_, VaultSessions>,
+    request: ProfileIdRequest,
+) -> Result<VaultListFilesResponse, HiError> {
+    let sessions = state
+        .0
+        .lock()
+        .map_err(|_| HiError::backend_failure("vault.list", "Session store is locked."))?;
+    let vault = sessions
+        .get(&request.profile_id)
+        .ok_or_else(|| locked_profile("vault.list", &request.profile_id))?;
+    Ok(VaultListFilesResponse {
+        files: vault.list_files()?,
+    })
+}
+
+#[tauri::command]
+fn vault_delete_file(
+    state: State<'_, VaultSessions>,
+    request: VaultReadFileRequest,
+) -> Result<WorkspaceAckResponse, HiError> {
+    let sessions = state
+        .0
+        .lock()
+        .map_err(|_| HiError::backend_failure("vault.delete", "Session store is locked."))?;
+    let vault = sessions
+        .get(&request.profile_id)
+        .ok_or_else(|| locked_profile("vault.delete", &request.profile_id))?;
+    vault.delete_file(&request.path)?;
+    Ok(WorkspaceAckResponse { ok: true })
+}
+
+#[tauri::command]
+fn vault_append_audit(
+    state: State<'_, VaultSessions>,
+    request: VaultAuditRequest,
+) -> Result<AuditEntry, HiError> {
+    let sessions = state
+        .0
+        .lock()
+        .map_err(|_| HiError::backend_failure("audit.append", "Session store is locked."))?;
+    let vault = sessions
+        .get(&request.profile_id)
+        .ok_or_else(|| locked_profile("audit.append", &request.profile_id))?;
+    vault.append_audit(&request.event, "local", &request.detail)
+}
+
+#[tauri::command]
+fn vault_verify_audit(
+    state: State<'_, VaultSessions>,
+    request: ProfileIdRequest,
+) -> Result<AuditVerification, HiError> {
+    let sessions = state
+        .0
+        .lock()
+        .map_err(|_| HiError::backend_failure("audit.verify", "Session store is locked."))?;
+    let vault = sessions
+        .get(&request.profile_id)
+        .ok_or_else(|| locked_profile("audit.verify", &request.profile_id))?;
+    Ok(vault.verify_audit())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(VaultSessions::default())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             app_paths,
@@ -1023,7 +1279,19 @@ pub fn run() {
             probe_url,
             http_request,
             create_backup,
-            restore_backup
+            restore_backup,
+            profile_create,
+            profile_list,
+            profile_unlock,
+            profile_unlock_recovery,
+            profile_reset_password,
+            profile_lock,
+            vault_write_file,
+            vault_read_file,
+            vault_list_files,
+            vault_delete_file,
+            vault_append_audit,
+            vault_verify_audit
         ])
         .run(tauri::generate_context!())
         .expect("error while running HI");

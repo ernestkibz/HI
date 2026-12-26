@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 0,
-    "partial": 45,
-    "planned": 87,
+    "partial": 46,
+    "planned": 86,
     "unavailable": 15,
     "withdrawn": 6,
     "total": 153
@@ -912,8 +912,8 @@
       "id": "SI-1",
       "title": "Local User Account Management",
       "environment": "shared-infrastructure",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "Rust profile vault implements Argon2id password auth, DEK wrapping, recovery key, AES-256-GCM file store and audit hash chain with tests; profile UI, roles enforcement and SQLite repositories are not built yet.",
       "kind": "capability"
     },
     {

@@ -272,6 +272,57 @@ export interface CommandRunOptions {
   operationId?: string;
 }
 
+export interface ProfileSummary {
+  profileId: string;
+  displayName: string;
+  roles: string[];
+  createdAtMs: number;
+}
+
+export interface ProfileCreated {
+  profile: ProfileSummary;
+  recoveryKey: string;
+}
+
+export interface ProfileUnlocked {
+  profile: ProfileSummary;
+  fileCount: number;
+  audit: AuditVerification;
+}
+
+export interface AuditEntry {
+  seq: number;
+  timestampMs: number;
+  event: string;
+  actor: string;
+  detail: string;
+  prevHash: string;
+  hash: string;
+}
+
+export interface AuditVerification {
+  valid: boolean;
+  entries: number;
+  firstBadSeq: number | null;
+  detail: string;
+}
+
+/** S2 profile vault boundary. Keys stay in the Rust process; only data crosses. */
+export interface ProfileVaultAdapter {
+  listProfiles(): Promise<ProfileSummary[]>;
+  createProfile(profileId: string, displayName: string, password: string): Promise<ProfileCreated>;
+  unlockProfile(profileId: string, password: string): Promise<ProfileUnlocked>;
+  unlockProfileWithRecoveryKey(profileId: string, recoveryKey: string): Promise<ProfileUnlocked>;
+  resetPassword(profileId: string, recoveryKey: string, newPassword: string): Promise<void>;
+  lockProfile(profileId: string): Promise<void>;
+  writeFile(profileId: string, path: string, dataB64: string): Promise<number>;
+  readFile(profileId: string, path: string): Promise<string>;
+  listFiles(profileId: string): Promise<string[]>;
+  deleteFile(profileId: string, path: string): Promise<void>;
+  appendAudit(profileId: string, event: string, detail: string): Promise<AuditEntry>;
+  verifyAudit(profileId: string): Promise<AuditVerification>;
+}
+
 export interface WorkspaceDefinition {
   id: Exclude<WorkspaceId, 'home'>;
   name: string;

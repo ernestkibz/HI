@@ -107,6 +107,7 @@ OVERRIDES: dict[str, tuple[str, str]] = {
     "CL-9": ("partial", "Clinical audit trail appends JSONL entries; hash chain and tamper verification are not implemented yet."),
     "CL-12": ("partial", "Synthetic-only notice gate and persistent labels exist; reset workflow and verified PHI enforcement are incomplete."),
     # Shared Infrastructure
+    "SI-1": ("partial", "Rust profile vault implements Argon2id password auth, DEK wrapping, recovery key, AES-256-GCM file store and audit hash chain with tests; profile UI, roles enforcement and SQLite repositories are not built yet."),
     "SI-2": ("partial", "Command palette searches text in the current or all workspaces; FTS5 index and classification filters are missing."),
     "SI-3": ("partial", "Rust zip backup/restore commands and Infrastructure UI exist; end-to-end zip restore not verified."),
     "SI-4": ("partial", "Editable local service registry with real HTTP probes; lifecycle, logs and health history missing."),

@@ -5,6 +5,8 @@ import type {
   AbsReadResponse,
   AbsWriteResponse,
   AppPaths,
+  AuditEntry,
+  AuditVerification,
   BackupResult,
   CommandResult,
   CommandRunOptions,
@@ -17,6 +19,9 @@ import type {
   HistorySnapshot,
   HttpResult,
   ProbeResult,
+  ProfileCreated,
+  ProfileSummary,
+  ProfileUnlocked,
   RestoreResult,
   VersionInfo,
   WorkspaceAckResponse,
@@ -633,6 +638,76 @@ export const backend = {
       return { ok: false, status: 0, latencyMs: 0, error: 'Service checks run in the desktop app.' };
     }
     return invoke<ProbeResult>('probe_url', { request: { url } });
+  },
+
+  /* ------------------------- S2 profile vault ------------------------- */
+
+  async profileList(): Promise<ProfileSummary[]> {
+    if (!isTauri) return [];
+    const response = await invoke<{ profiles: ProfileSummary[] }>('profile_list');
+    return response.profiles;
+  },
+
+  async profileCreate(profileId: string, displayName: string, password: string): Promise<ProfileCreated> {
+    if (!isTauri) throw new Error('Profiles are unavailable in the browser preview.');
+    return invoke<ProfileCreated>('profile_create', { request: { profileId, displayName, password } });
+  },
+
+  async profileUnlock(profileId: string, password: string): Promise<ProfileUnlocked> {
+    if (!isTauri) throw new Error('Profiles are unavailable in the browser preview.');
+    return invoke<ProfileUnlocked>('profile_unlock', { request: { profileId, password } });
+  },
+
+  async profileUnlockRecovery(profileId: string, recoveryKey: string): Promise<ProfileUnlocked> {
+    if (!isTauri) throw new Error('Profiles are unavailable in the browser preview.');
+    return invoke<ProfileUnlocked>('profile_unlock_recovery', { request: { profileId, recoveryKey } });
+  },
+
+  async profileResetPassword(profileId: string, recoveryKey: string, newPassword: string): Promise<void> {
+    if (!isTauri) throw new Error('Profiles are unavailable in the browser preview.');
+    await invoke<WorkspaceAckResponse>('profile_reset_password', {
+      request: { profileId, recoveryKey, newPassword },
+    });
+  },
+
+  async profileLock(profileId: string): Promise<void> {
+    if (!isTauri) throw new Error('Profiles are unavailable in the browser preview.');
+    await invoke<WorkspaceAckResponse>('profile_lock', { request: { profileId } });
+  },
+
+  async vaultWriteFile(profileId: string, path: string, dataB64: string): Promise<number> {
+    if (!isTauri) throw new Error('Profiles are unavailable in the browser preview.');
+    const response = await invoke<{ bytes: number }>('vault_write_file', {
+      request: { profileId, path, dataB64 },
+    });
+    return response.bytes;
+  },
+
+  async vaultReadFile(profileId: string, path: string): Promise<string> {
+    if (!isTauri) throw new Error('Profiles are unavailable in the browser preview.');
+    const response = await invoke<{ dataB64: string }>('vault_read_file', { request: { profileId, path } });
+    return response.dataB64;
+  },
+
+  async vaultListFiles(profileId: string): Promise<string[]> {
+    if (!isTauri) throw new Error('Profiles are unavailable in the browser preview.');
+    const response = await invoke<{ files: string[] }>('vault_list_files', { request: { profileId } });
+    return response.files;
+  },
+
+  async vaultDeleteFile(profileId: string, path: string): Promise<void> {
+    if (!isTauri) throw new Error('Profiles are unavailable in the browser preview.');
+    await invoke<WorkspaceAckResponse>('vault_delete_file', { request: { profileId, path } });
+  },
+
+  async vaultAppendAudit(profileId: string, event: string, detail: string): Promise<AuditEntry> {
+    if (!isTauri) throw new Error('Profiles are unavailable in the browser preview.');
+    return invoke<AuditEntry>('vault_append_audit', { request: { profileId, event, detail } });
+  },
+
+  async vaultVerifyAudit(profileId: string): Promise<AuditVerification> {
+    if (!isTauri) throw new Error('Profiles are unavailable in the browser preview.');
+    return invoke<AuditVerification>('vault_verify_audit', { request: { profileId } });
   },
 };
 

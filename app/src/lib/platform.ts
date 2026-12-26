@@ -8,6 +8,7 @@ import type {
   EngineReadiness,
   EngineVersionState,
   ErrorCode,
+  ProfileVaultAdapter,
   ServiceAdapter,
   StructuredFailure,
   WorkspaceStore,
@@ -178,4 +179,25 @@ export const engineAdapter: EngineAdapter = {
 export const serviceAdapter: ServiceAdapter = {
   probe: (url) => boundary('service.probe', () => backend.probeUrl(url)),
   request: (method, url, headers, body) => boundary('service.request', () => backend.httpRequest(method, url, headers, body)),
+};
+
+export const profileVault: ProfileVaultAdapter = {
+  listProfiles: () => boundary('profile.list', () => backend.profileList()),
+  createProfile: (profileId, displayName, password) =>
+    boundary('profile.create', () => backend.profileCreate(profileId, displayName, password)),
+  unlockProfile: (profileId, password) =>
+    boundary('profile.unlock', () => backend.profileUnlock(profileId, password)),
+  unlockProfileWithRecoveryKey: (profileId, recoveryKey) =>
+    boundary('profile.recovery', () => backend.profileUnlockRecovery(profileId, recoveryKey)),
+  resetPassword: (profileId, recoveryKey, newPassword) =>
+    boundary('profile.reset-password', () => backend.profileResetPassword(profileId, recoveryKey, newPassword)),
+  lockProfile: (profileId) => boundary('profile.lock', () => backend.profileLock(profileId)),
+  writeFile: (profileId, path, dataB64) =>
+    boundary('vault.write', () => backend.vaultWriteFile(profileId, path, dataB64)),
+  readFile: (profileId, path) => boundary('vault.read', () => backend.vaultReadFile(profileId, path)),
+  listFiles: (profileId) => boundary('vault.list', () => backend.vaultListFiles(profileId)),
+  deleteFile: (profileId, path) => boundary('vault.delete', () => backend.vaultDeleteFile(profileId, path)),
+  appendAudit: (profileId, event, detail) =>
+    boundary('audit.append', () => backend.vaultAppendAudit(profileId, event, detail)),
+  verifyAudit: (profileId) => boundary('audit.verify', () => backend.vaultVerifyAudit(profileId)),
 };

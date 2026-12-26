@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 0,
-    "partial": 54,
-    "planned": 78,
+    "partial": 62,
+    "planned": 70,
     "unavailable": 15,
     "withdrawn": 6,
     "total": 153
@@ -105,7 +105,7 @@
       "title": "Spreadsheet Editor — Workbook and Navigation",
       "environment": "office",
       "status": "partial",
-      "evidence": "CSV grid plus XLSX/ODS multi-sheet import/export wired in Sheets; native desktop round-trip not yet verified.",
+      "evidence": "HI-owned workbook model and SpreadsheetEditor support multi-sheet add/rename/delete/reorder/colour/hide, cell/row/column editing, freeze rows/cols, merged cells, name box navigation, defined names and formula bar; XLSX/ODS/CSV import/export round-trip tests pass. Split-pane view, row/column resize UI, Go To special and native Windows desktop verification are missing.",
       "kind": "capability"
     },
     {
@@ -113,47 +113,47 @@
       "title": "Spreadsheet Editor — Formula Engine",
       "environment": "office",
       "status": "partial",
-      "evidence": "HI formula evaluator covers a small subset (SUM, AVERAGE, MIN, MAX, COUNT, ROUND and similar).",
+      "evidence": "HI-owned formula engine exposes 240 functions with dependency-aware recalculation, dynamic arrays/spill, structured references, named ranges, circular-reference reporting and an iterative-calculation cap; formula, I/O and 3000-row performance tests pass, and the editor provides autocomplete and a searchable function browser. Complex statistical/financial edge cases and native desktop verification remain.",
       "kind": "capability"
     },
     {
       "id": "OF-13",
       "title": "Spreadsheet Editor — Formatting and Conditional Formatting",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI formatting model and editor cover built-in number formats, font/fill/colour/alignment/wrap/borders, merge, conditional formatting (highlight, duplicate/unique, top/bottom, averages, data bars, colour scales, icon sets, formula), rule priority/reorder/stop-if-true and XLSX/ODS round-trip; diagonal borders, shrink-to-fit, text direction, preset cell styles, format painter and full rule editing UI are missing.",
       "kind": "capability"
     },
     {
       "id": "OF-14",
       "title": "Spreadsheet Editor — Sorting, Filtering, Validation, Named Tables",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI data-ops engine and editor support multi-level sort with header detection, autoFilter criteria with hidden rows, advanced criteria parsing, named tables with structured references, data validation (whole, decimal, list, date, time, textLength, custom) with error styles and circle-invalid-data; sparklines are implemented; dropdown filter UI, top-10 autoFilter options and full validation input-message editing are partial.",
       "kind": "capability"
     },
     {
       "id": "OF-15",
       "title": "Spreadsheet Editor — Charts",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI chart engine renders SVG for column, bar, line, area, pie, doughnut, scatter, radar and combo charts with labels, legends, stacking, trendlines and combo axes; charts round-trip in XLSX/ODS with tests, and the editor adds charts and exports SVG/PNG. 3D charts and native desktop verification are missing.",
       "kind": "capability"
     },
     {
       "id": "OF-16",
       "title": "Spreadsheet Editor — Pivot Tables",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI pivot engine covers multiple row/column/value fields, filters, grouping, aggregates, showAs modes, refresh and write-to-sheet, with tests and an editor panel for building, refreshing, deleting and previewing pivots; XLSX/ODS pivot metadata round-trips. Calculated fields, slicers and native desktop verification are missing.",
       "kind": "capability"
     },
     {
       "id": "OF-17",
       "title": "Spreadsheet Editor — Sparklines and Print",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI print engine resolves print areas, paper size, orientation, scale, fit-to-width, headers/footers, page breaks, gridlines, headings and sparklines; preview HTML and PDF export work and print settings round-trip in XLSX/ODS. Native print dialog/paper-size fidelity and desktop verification are unverified.",
       "kind": "capability"
     },
     {
@@ -232,24 +232,24 @@
       "id": "OF-27",
       "title": "Relational Data Tool — Tables and Typed Columns",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI relational database model covers typed tables, required/default values, choice lists, references, formula columns, duplicate/delete rows, undo/redo, CSV export with resolved references and atomic validated CSV import; the Data tool supports table/column creation, inline row editing, add/duplicate/delete rows and CSV import/export. Single-user JSON persistence only; native desktop verification pending.",
       "kind": "capability"
     },
     {
       "id": "OF-28",
       "title": "Relational Data Tool — Formula Columns and Views",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI relational expression evaluator supports $column references, arithmetic/comparison/text/conditional expressions, FIND/LIST lookups, aggregates, and saved grid/card/gallery/link views with filters and visible columns; editor manages views and previews each type. Expression language is intentionally simpler than Python; advanced gallery thumbnails and link-management UI are partial.",
       "kind": "capability"
     },
     {
       "id": "OF-29",
       "title": "Relational Data Tool — Forms, Reports, and Access Control",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI relational forms support field selection, required/help metadata, conditional visibility, public descriptors and submissions; reports resolve text/metric/summary/chart widgets and export PDF; access rules enforce read-write/read-only/no-access across rows, CSV, views, forms and reports with permission-denial tests; editor provides forms, report builder/preview/PDF and access-rule controls. Public local-server form URLs and identity-provider integration are not implemented.",
       "kind": "capability"
     },
     {

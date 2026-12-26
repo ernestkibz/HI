@@ -1,5 +1,50 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-27 — S5 Professional Spreadsheets sprint (OF-11..OF-17, OF-27..OF-29)
+
+**Working branch:** `deepseek/s5-spreadsheets` (created from `1b98778e66c54cfa05ce30908ee8ccfdcc557ae7`; `main` and Kiro's branches were not modified).
+
+### S5 implemented work (OF-11..OF-17 and OF-27..OF-29, all `partial` in the capability manifest)
+
+| ID | Status | What was built |
+| --- | --- | --- |
+| OF-11 | partial | HI-owned workbook/sheet model (`app/src/lib/spreadsheet/model.ts`): multi-sheet add/rename/delete/reorder/colour/hide, cell/row/column edits, merged cells, freeze rows/cols, defined names, tables. `SpreadsheetEditor.tsx` adds workbook UI, name box, sheet tabs and XLSX/ODS/CSV import/export. Split panes, resize UI and Go To special are missing. |
+| OF-12 | partial | `formula-functions.ts` + `formula.ts`: 240 HI-owned functions, dependency-aware recalculation, dynamic arrays/spill and `#SPILL!`, structured/table/sheet references, named ranges, circular-reference reporting and iterative calculation cap. Tests cover arithmetic/text/date/math/stats/lookup/dynamic arrays/cycles/dependencies/perf. |
+| OF-13 | partial | `number-format.ts`, `conditional.ts`, formatting model: built-in number formats, font/fill/colour/align/wrap/borders, merge, CF highlight/duplicate/unique/top-bottom/averages/data bars/colour scales/icon sets/formula, priorities/reorder/stop-if-true, XLSX/ODS round-trip. |
+| OF-14 | partial | `data-ops.ts`: multi-level sort, autoFilter criteria/hidden rows, advanced filter, named tables, data validation (all listed types, error styles), circle invalid data, sparklines compute/render; XLSX/ODS round-trip. Dropdown filter UI and top-10 filter UI are partial. |
+| OF-15 | partial | `charts.ts`: SVG rendering for column/bar/line/area/pie/doughnut/scatter/radar/combo, labels, legends, stacking, trendlines, combo axes, SVG/PNG export; XLSX/ODS chart round-trip. |
+| OF-16 | partial | `pivot.ts`: row/column/value fields, filters, grouping, aggregates, showAs, refresh, write-to-sheet, XLSX/ODS round-trip; editor pivot builder/preview/refresh. |
+| OF-17 | partial | `print.ts`: print areas, page size, orientation, scale, fit width, headers/footers, page breaks, gridlines/headings, sparklines, preview HTML and PDF export; XLSX/ODS print settings round-trip. |
+| OF-27 | partial | `relational.ts`: typed relational DB (text/integer/decimal/boolean/date/datetime/choice/choiceList/reference/attachment/formula), required/default validation, formula columns, duplicate/delete rows, undo/redo, CSV export with resolved references, atomic validated CSV import. `RelationalDataTool.tsx` provides table/column/row editing and CSV exchange. |
+| OF-28 | partial | Relational expression evaluator ($column refs, arithmetic/comparison/text/conditional, FIND/LIST lookups, aggregates) and saved grid/card/gallery/link views with filters/visible columns; editor view builder and previews. |
+| OF-29 | partial | Forms (field selection, required/help, conditional visibility, public descriptor, submissions), reports (text/metric/summary/chart widgets, PDF export) and role-based access rules (read-write/read-only/no-access enforced across rows, CSV, views, forms and reports, with PermissionDeniedError tests). Public local-server form URLs and identity integration are not implemented. |
+
+### Files added or changed
+
+- `app/src/lib/spreadsheet/{model,formula-types,number-format,formula-functions,formula,xlsx-io,ods-io,conditional,charts,pivot,data-ops,print,relational}.ts` — pure TypeScript, HI-owned, no new dependencies.
+- `app/src/lib/office-sheets.ts` — facade delegates to the new model/IO; legacy CSV helpers preserved.
+- `app/src/components/SpreadsheetEditor.tsx`, `RelationalDataTool.tsx`, `app/src/styles/spreadsheet.css`; `app/src/workspaces/Office.tsx` adds the Sheets editor and a Data tool (`.hidb` files).
+- `app/tests/spreadsheet-formula.test.ts` (10), `spreadsheet-io.test.ts` (5), `spreadsheet-features.test.ts` (9), `relational.test.ts` (7).
+- `scripts/generate_capability_manifest.py`: OF-11..17 and OF-27..29 evidence updated; manifest regenerated.
+
+### Verification performed
+
+- `cd app && node --test tests/*.test.ts`: **55 passed, 0 failed** (24 existing S4 tests + 31 S5 tests).
+- `cd app && npm run build`: passed (`tsc --noEmit` clean; Vite production build succeeded).
+- `python scripts/generate_capability_manifest.py --check` and `python scripts/verify_specs.py`: run after manifest update.
+- UI screens were not verified in a browser or Windows desktop in this session; the new editor and Data tool compile and build only.
+
+### S5 gaps and honest limits
+
+- All S5 IDs remain `partial`: Windows desktop (Tauri/WebView2) workflow and third-party Excel/LibreOffice verification are not run.
+- `.xls` (legacy binary) import is unsupported and rejected with a clear error. XLSX codec uses the pre-existing `xlsx` 0.18.5 dependency; decision D-5 (version/license confirmation) remains open.
+- Go To special, split-pane view, row/column resize UI, format painter, diagonal borders, shrink-to-fit, 3D charts, calculated pivot fields/slicers and public form URLs are not implemented.
+- No reference-project code, engines, interfaces or assets were used. No new packages were added.
+
+### Next task
+
+Start S6 (OF-18..OF-26, OF-30..OF-34) on a new dedicated branch from this S5 commit: HI presentation engine, PDF parser/renderer/annotation/AcroForm/XFDF/flatten, diagram engine, calendar, tasks and external service links.
+
 ## Session 2026-12-26 — S4 Office Documents sprint (OF-1..OF-10)
 
 **Working branch:** `agent/freebuff-foundation-burst`; checkpoint `c666de354f7d2b8535a1ad29c2bbdefa63918858`; new commit `49be8424adb96f8bd97a85001d7acffdb778082a` (`feat: S4 document model, DOCX/ODT codecs and Documents editor`). `main` and `feature/unified-workspaces` were not modified.

@@ -208,7 +208,7 @@ workflows pass. No dependency or reused upstream source changed in Sprint 01;
 | Gitea | **Service only — binary detection removed** | `gitea --version` binary detection was removed in S0 along with the other sidecar-binary entries; Gitea remains a URL-based service entry in `SERVICE_CAPABILITIES` (`repository` capability); address field and HTTP probe in Shared Infrastructure are unchanged |
 | Syncthing | **Service only — binary detection removed** | `syncthing --version` binary detection removed in S0; remains a URL-based service entry in `SERVICE_CAPABILITIES` (`device-sync` capability); address field and HTTP probe unchanged |
 | Node-RED | **Service only — binary detection removed** | `node-red --version` binary detection removed in S0; remains a URL-based service entry in `SERVICE_CAPABILITIES` (`workflow` capability); address field and HTTP probe unchanged |
-| Restic | **Fully removed** | Both `restic version` binary detection and the Infrastructure UI panel entry were removed in S0; no service check remains; planned re-introduction as an HI-owned backup engine |
+| Restic | **Permanently excluded** | Both `restic version` binary detection and the Infrastructure UI panel entry were removed in S0 and will not return. Restic is excluded as an integration. Backup capability will be implemented using an HI-owned engine; no dependency on Restic or its source is planned. |
 | All other service checks (ONLYOFFICE, Grist, Nextcloud, Keycloak, Orthanc, etc.) | **Active** | `probe_url`/`http_request` commands unchanged; Infrastructure service registry unchanged |
 | Git commands (info, stage, commit, diff, branches, switch) | **Active** | Unchanged |
 | Terminal `run_command` | **Active** | Unchanged |

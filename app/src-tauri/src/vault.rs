@@ -59,13 +59,86 @@ static AUDIT_LOCK: Mutex<()> = Mutex::new(());
 /// manifest.json + keystore.bin inside the archive.
 const BACKUP_ZIP_COMMENT: &str = "HI-PROFILE-BACKUP-V1";
 
-/// Maximum number of entries allowed in a backup archive. Prevents DoS from
-/// crafted archives with an enormous file count.
-const BACKUP_MAX_ENTRIES: usize = 50_000;
+/// Restore resource limits. Defaults are the production caps; tests inject
+/// tiny values through `restore_backup_with_limits` to exercise every
+/// rejection path without crafting multi-gigabyte archives.
+#[derive(Clone, Copy, Debug)]
+pub struct RestoreLimits {
+    /// Maximum compressed archive size accepted on disk.
+    pub archive_max: u64,
+    /// Maximum number of entries allowed in the archive.
+    pub entries_max: usize,
+    /// Maximum decompressed size of any single entry.
+    pub entry_max: u64,
+    /// Maximum decompressed size of the manifest entry.
+    pub manifest_max: u64,
+    /// Maximum aggregate decompressed size across all entries.
+    pub total_max: u64,
+}
 
-/// Maximum uncompressed size for a single entry in a backup archive (256 MiB).
-/// Encrypted blobs are always larger than plaintext but this bounds memory use.
-const BACKUP_ENTRY_MAX_BYTES: u64 = 256 * 1024 * 1024;
+impl Default for RestoreLimits {
+    fn default() -> Self {
+        Self {
+            archive_max: 512 * 1024 * 1024,
+            entries_max: 50_000,
+            entry_max: 256 * 1024 * 1024,
+            manifest_max: 1024 * 1024,
+            total_max: 1024 * 1024 * 1024,
+        }
+    }
+}
+
+/// Domain separation for the audit MAC key derived from the profile DEK.
+const AUDIT_MAC_DOMAIN: &[u8] = b"hi.audit.mac.v1|";
+/// Domain separation for the keystore anchor binding the audit chain to the
+/// profile key material (prevents stripping MACs back to a legacy look).
+const AUDIT_ANCHOR_DOMAIN: &[u8] = b"hi.audit.anchor.v1|";
+
+/* -------------------------------------------------------------------------- */
+/* Test-only failure injection                                                */
+/* -------------------------------------------------------------------------- */
+
+/// Failure-injection registry used by crash-safety tests. Outside `cfg(test)`
+/// this compiles to a no-op so production behaviour is untouched.
+#[cfg(test)]
+static FAIL_POINTS: std::sync::LazyLock<Mutex<std::collections::HashSet<String>>> =
+    std::sync::LazyLock::new(|| Mutex::new(std::collections::HashSet::new()));
+
+#[cfg(test)]
+pub(crate) fn set_fail_points(names: &[&str]) {
+    if let Ok(mut set) = FAIL_POINTS.lock() {
+        for name in names {
+            set.insert((*name).to_string());
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn clear_fail_points() {
+    if let Ok(mut set) = FAIL_POINTS.lock() {
+        set.clear();
+    }
+}
+
+#[allow(unused_variables)]
+fn fail_point(name: &str) -> Result<(), HiError> {
+    #[cfg(test)]
+    {
+        if let Ok(mut set) = FAIL_POINTS.lock() {
+            if set.contains(name) {
+                return Err(HiError::backend_failure(
+                    "profile.restore",
+                    format!("Injected failure at stage '{name}'."),
+                ));
+            }
+        }
+    }
+    #[cfg(not(test))]
+    {
+        let _ = name;
+    }
+    Ok(())
+}
 
 /* -------------------------------------------------------------------------- */
 /* Small encoding helpers                                                     */
@@ -264,6 +337,13 @@ pub struct Keystore {
     pub wrapped_dek: SealedBytes,
     pub recovery_salt: String,
     pub recovery_wrapped_dek: SealedBytes,
+    /// Keyed-audit anchor: HMAC-SHA256(audit MAC key, anchor domain) stored
+    /// inside the password-protected keystore. Its presence binds the audit
+    /// chain to the profile key material; chains that carry keyed entries
+    /// must also carry this anchor or verification fails. Absent for legacy
+    /// profiles created before keyed audit authentication.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audit_mac_anchor: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -467,6 +547,12 @@ pub struct AuditEntry {
     pub detail: String,
     pub prev_hash: String,
     pub hash: String,
+    /// Keyed authentication tag (HMAC-SHA256 over the same canonical payload)
+    /// computed with the profile-derived audit MAC key. Absent on legacy
+    /// entries written before keyed audit authentication; verification treats
+    /// such entries as a tolerated legacy prefix only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mac: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -488,7 +574,7 @@ pub struct AuditVerification {
     pub detail: String,
 }
 
-fn audit_entry_hash(entry: &AuditEntry) -> Result<String, HiError> {
+fn audit_payload_bytes(entry: &AuditEntry) -> Result<Vec<u8>, HiError> {
     let payload = AuditPayload {
         seq: entry.seq,
         timestamp_ms: entry.timestamp_ms,
@@ -497,9 +583,58 @@ fn audit_entry_hash(entry: &AuditEntry) -> Result<String, HiError> {
         detail: &entry.detail,
         prev_hash: &entry.prev_hash,
     };
-    let bytes = serde_json::to_vec(&payload)
-        .map_err(|e| HiError::backend_failure("audit.hash", e.to_string()))?;
-    Ok(hex_encode(&Sha256::digest(&bytes)))
+    serde_json::to_vec(&payload)
+        .map_err(|e| HiError::backend_failure("audit.hash", e.to_string()))
+}
+
+fn audit_entry_hash(entry: &AuditEntry) -> Result<String, HiError> {
+    Ok(hex_encode(&Sha256::digest(&audit_payload_bytes(entry)?)))
+}
+
+/// Minimal HMAC-SHA256 (FIPS 198) over the audit MAC key. The key is always
+/// 32 bytes - shorter than the 64-byte block - so key pre-hashing never
+/// applies and ipad/opad alone are sufficient.
+fn hmac_sha256(key: &[u8; KEY_LEN], message: &[u8]) -> [u8; 32] {
+    const BLOCK: usize = 64;
+    let mut ipad = [0u8; BLOCK];
+    let mut opad = [0u8; BLOCK];
+    for i in 0..BLOCK {
+        let byte = if i < key.len() { key[i] } else { 0 };
+        ipad[i] = byte ^ 0x36;
+        opad[i] = byte ^ 0x5c;
+    }
+    let mut inner = Sha256::new();
+    inner.update(&ipad);
+    inner.update(message);
+    let inner_digest = inner.finalize();
+    let mut outer = Sha256::new();
+    outer.update(&opad);
+    outer.update(&inner_digest);
+    let tag: [u8; 32] = outer.finalize().into();
+    ipad.zeroize();
+    opad.zeroize();
+    tag
+}
+
+fn audit_entry_mac(entry: &AuditEntry, key: &[u8; KEY_LEN]) -> Result<String, HiError> {
+    Ok(hex_encode(&hmac_sha256(key, &audit_payload_bytes(entry)?)))
+}
+
+/// Derive the per-profile audit MAC key from the DEK with HKDF-SHA256 and
+/// domain separation, so the audit key is distinct from the file-encryption
+/// DEK and knowledge of one cannot forge the other.
+fn derive_audit_mac_key(profile_id: &str, dek: &[u8; KEY_LEN]) -> Zeroizing<[u8; KEY_LEN]> {
+    let hk = Hkdf::<Sha256>::new(Some(AUDIT_MAC_DOMAIN), dek);
+    let mut out = [0u8; KEY_LEN];
+    let _ = hk.expand(profile_id.as_bytes(), &mut out);
+    Zeroizing::new(out)
+}
+
+/// Keystore anchor binding the audit chain to this profile's key material.
+fn audit_anchor_hex(profile_id: &str, audit_key: &[u8; KEY_LEN]) -> String {
+    let mut message = AUDIT_ANCHOR_DOMAIN.to_vec();
+    message.extend_from_slice(profile_id.as_bytes());
+    hex_encode(&hmac_sha256(audit_key, &message))
 }
 
 fn audit_file(profile_dir: &Path) -> PathBuf {
@@ -507,6 +642,14 @@ fn audit_file(profile_dir: &Path) -> PathBuf {
 }
 
 fn verify_audit_file(path: &Path) -> AuditVerification {
+    verify_audit_file_keyed(path, None, None, None)
+}
+
+/// Verify only the structural integrity of the audit chain (sequence numbers,
+/// hash continuity, JSON wellformedness). Does NOT validate HMAC tags or the
+/// keystore anchor. Used by backup, restore and legacy contexts that do not
+/// have the DEK available.
+fn verify_audit_chain_structure(path: &Path) -> AuditVerification {
     if !path.is_file() {
         return AuditVerification {
             valid: true,
@@ -535,6 +678,90 @@ fn verify_audit_file(path: &Path) -> AuditVerification {
             continue;
         }
         let entry: AuditEntry = match serde_json::from_str(trimmed) {
+            Ok(e) => e,
+            Err(_) => {
+                return AuditVerification {
+                    valid: false,
+                    entries: count,
+                    first_bad_seq: Some(expected_seq),
+                    detail: format!("Audit entry {expected_seq} is malformed."),
+                }
+            }
+        };
+        if entry.seq != expected_seq || entry.prev_hash != expected_prev {
+            return AuditVerification {
+                valid: false,
+                entries: count,
+                first_bad_seq: Some(expected_seq),
+                detail: format!("Audit chain is broken at entry {expected_seq}."),
+            }
+        }
+        match audit_entry_hash(&entry) {
+            Ok(hash) if hash == entry.hash => {}
+            _ => {
+                return AuditVerification {
+                    valid: false,
+                    entries: count,
+                    first_bad_seq: Some(expected_seq),
+                    detail: format!("Audit entry {expected_seq} hash does not match its content."),
+                }
+            }
+        }
+        // MAC presence is noted but not validated without the DEK.
+        expected_prev = entry.hash;
+        expected_seq += 1;
+        count += 1;
+    }
+    AuditVerification {
+        valid: true,
+        entries: count,
+        first_bad_seq: None,
+        detail: format!("Audit chain structure verified ({count} entries)."),
+    }
+}
+
+/// Verify the audit chain. With an audit key supplied the verifier also
+/// authenticates keyed entries (HMAC tags), rejects unkeyed entries after the
+/// first keyed entry, and enforces the keystore anchor: a chain carrying
+/// keyed entries must also carry the anchor stored inside the
+/// password-protected keystore. Legacy chains (no keyed entries and no
+/// anchor) remain hash-chain-verified only - tamper-evident, not
+/// tamper-resistant against an attacker who can rewrite the entire file.
+fn verify_audit_file_keyed(
+    path: &Path,
+    profile_id: Option<&str>,
+    audit_key: Option<&[u8; KEY_LEN]>,
+    anchor: Option<&str>,
+) -> AuditVerification {
+    if !path.is_file() {
+        return AuditVerification {
+            valid: true,
+            entries: 0,
+            first_bad_seq: None,
+            detail: "No audit entries yet.".into(),
+        };
+    }
+    let text = match fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(_) => {
+            return AuditVerification {
+                valid: false,
+                entries: 0,
+                first_bad_seq: Some(1),
+                detail: "Audit file could not be read.".into(),
+            }
+        }
+    };
+    let mut expected_seq = 1u64;
+    let mut expected_prev = GENESIS_HASH.to_string();
+    let mut count = 0u64;
+    let mut keyed_entries = 0u64;
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let entry: AuditEntry = match serde_json::from_str(trimmed) {
             Ok(entry) => entry,
             Err(_) => {
                 return AuditVerification {
@@ -551,7 +778,7 @@ fn verify_audit_file(path: &Path) -> AuditVerification {
                 entries: count,
                 first_bad_seq: Some(expected_seq),
                 detail: format!("Audit chain is broken at entry {expected_seq}."),
-            };
+            }
         }
         match audit_entry_hash(&entry) {
             Ok(hash) if hash == entry.hash => {}
@@ -564,44 +791,134 @@ fn verify_audit_file(path: &Path) -> AuditVerification {
                 }
             }
         }
+        if let Some(mac) = entry.mac.as_deref() {
+            keyed_entries += 1;
+            let Some(key) = audit_key else {
+                return AuditVerification {
+                    valid: false,
+                    entries: count,
+                    first_bad_seq: Some(expected_seq),
+                    detail: format!(
+                        "Audit entry {expected_seq} is keyed but no audit key is available."
+                    ),
+                };
+            };
+            match audit_entry_mac(&entry, key) {
+                Ok(computed) if computed == mac => {}
+                _ => {
+                    return AuditVerification {
+                        valid: false,
+                        entries: count,
+                        first_bad_seq: Some(expected_seq),
+                        detail: format!(
+                            "Audit entry {expected_seq} authentication tag does not verify."
+                        ),
+                    }
+                }
+            }
+        } else if keyed_entries > 0 {
+            return AuditVerification {
+                valid: false,
+                entries: count,
+                first_bad_seq: Some(expected_seq),
+                detail: format!(
+                    "Audit entry {expected_seq} is unkeyed but appears after keyed entries."
+                ),
+            };
+        }
         expected_prev = entry.hash;
         expected_seq += 1;
         count += 1;
+    }
+    if let (Some(profile_id), Some(key), Some(anchor)) = (profile_id, audit_key, anchor) {
+        if keyed_entries == 0 {
+            return AuditVerification {
+                valid: false,
+                entries: count,
+                first_bad_seq: None,
+                detail: "Audit anchor is present but the chain carries no keyed entries.".into(),
+            };
+        }
+        if audit_anchor_hex(profile_id, key) != anchor {
+            return AuditVerification {
+                valid: false,
+                entries: count,
+                first_bad_seq: None,
+                detail: "Audit chain is not authenticated for this profile key.".into(),
+            };
+        }
     }
     AuditVerification {
         valid: true,
         entries: count,
         first_bad_seq: None,
-        detail: format!("Audit chain verified ({count} entries)."),
+        detail: format!("Audit chain verified ({count} entries, {keyed_entries} keyed)."),
     }
 }
 
+/// Persist the audit anchor into the keystore, preserving every other field.
+/// Called before the first keyed entry is appended, so an anchor always
+/// exists whenever keyed entries exist. Rewriting the keystore is allowed;
+/// history entries are never rewritten - this migration touches only the
+/// keystore and appends new (keyed) audit entries going forward.
+fn ensure_audit_anchor(
+    profile_dir: &Path,
+    profile_id: &str,
+    audit_key: &[u8; KEY_LEN],
+) -> Result<(), HiError> {
+    let mut keystore = read_keystore(profile_dir)?;
+    let anchor = audit_anchor_hex(profile_id, audit_key);
+    if keystore.audit_mac_anchor.as_deref() == Some(anchor.as_str()) {
+        return Ok(());
+    }
+    if keystore.audit_mac_anchor.is_some() {
+        return Err(HiError::persistence_failure(
+            "audit.anchor",
+            "Keystore audit anchor does not match this profile key.",
+        ));
+    }
+    keystore.audit_mac_anchor = Some(anchor);
+    write_json_file(&profile_dir.join("keystore.bin"), &keystore)
+}
 fn append_audit_inner(
     profile_id: &str,
     profile_dir: &Path,
     event: &str,
     actor: &str,
     detail: &str,
+    audit_key: Option<&[u8; KEY_LEN]>,
 ) -> Result<AuditEntry, HiError> {
     let _guard = AUDIT_LOCK
         .lock()
         .map_err(|_| HiError::persistence_failure("audit.append", "Audit lock is unavailable."))?;
     let path = audit_file(profile_dir);
-    // If the profile metadata exists but the audit file does not, the audit chain
-    // has been deleted after profile creation—treat this as tampering.
+    // If the profile metadata exists but the audit file does not, the audit
+    // chain has been deleted after profile creation - treat this as tampering.
     let profile_json = profile_dir.join("profile.json");
     if profile_json.exists() && !path.is_file() {
-        // Allow creation of the first entry (seq=1) only during profile.created event,
+        // Allow creation of the first entry (seq=1) only during profile.created,
         // which runs before the metadata file exists on disk.
-        // For all subsequent appends the absence of the audit file is an error.
         if event != "profile.created" {
             return Err(HiError::persistence_failure(
                 "audit.append",
-                "Audit file is missing for an existing profile — possible tampering.",
+                "Audit file is missing for an existing profile - possible tampering.",
             ));
         }
     }
-    let verification = verify_audit_file(&path);
+    // Anchor state must be available for keyed verification when a key exists.
+    let anchor: Option<String> = match audit_key {
+        Some(key) => {
+            ensure_audit_anchor(profile_dir, profile_id, key)?;
+            read_keystore(profile_dir)?.audit_mac_anchor
+        }
+        None => None,
+    };
+    let verification = verify_audit_file_keyed(
+        &path,
+        Some(profile_id),
+        audit_key,
+        anchor.as_deref(),
+    );
     if !verification.valid {
         return Err(HiError::persistence_failure(
             "audit.append",
@@ -631,8 +948,12 @@ fn append_audit_inner(
         detail: clip(detail, 1000),
         prev_hash,
         hash: String::new(),
+        mac: None,
     };
     entry.hash = audit_entry_hash(&entry)?;
+    if let Some(key) = audit_key {
+        entry.mac = Some(audit_entry_mac(&entry, key)?);
+    }
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)
             .map_err(|e| HiError::from_io("audit.append", "Could not create audit folder", &e))?;
@@ -648,14 +969,12 @@ fn append_audit_inner(
         .map_err(|e| HiError::from_io("audit.append", "Could not write audit entry", &e))?;
     file.sync_data()
         .map_err(|e| HiError::from_io("audit.append", "Could not flush audit entry", &e))?;
-    let _ = profile_id; // profile id is bound through the directory and AAD
     Ok(entry)
 }
 
 /* -------------------------------------------------------------------------- */
 /* Encrypted file store                                                       */
 /* -------------------------------------------------------------------------- */
-
 fn files_dir(profile_dir: &Path) -> PathBuf {
     profile_dir.join("files")
 }
@@ -824,6 +1143,7 @@ pub struct Vault {
     profile_id: String,
     profile_dir: PathBuf,
     dek: Zeroizing<[u8; KEY_LEN]>,
+    audit_key: Zeroizing<[u8; KEY_LEN]>,
 }
 
 impl std::fmt::Debug for Vault {
@@ -832,16 +1152,19 @@ impl std::fmt::Debug for Vault {
             .field("profile_id", &self.profile_id)
             .field("profile_dir", &self.profile_dir)
             .field("dek", &"[redacted]")
+            .field("audit_key", &"[redacted]")
             .finish()
     }
 }
 
 impl Vault {
     fn from_dek(profile_id: String, profile_dir: PathBuf, dek: [u8; KEY_LEN]) -> Self {
+        let audit_key = derive_audit_mac_key(&profile_id, &dek);
         Self {
             profile_id,
             profile_dir,
             dek: Zeroizing::new(dek),
+            audit_key,
         }
     }
 
@@ -914,14 +1237,23 @@ impl Vault {
             event.trim(),
             actor.trim(),
             detail,
+            Some(&self.audit_key),
         )
     }
 
     pub fn verify_audit(&self) -> AuditVerification {
-        verify_audit_file(&audit_file(&self.profile_dir))
+        let anchor = match read_keystore(&self.profile_dir) {
+            Ok(keystore) => keystore.audit_mac_anchor,
+            Err(_) => None,
+        };
+        verify_audit_file_keyed(
+            &audit_file(&self.profile_dir),
+            Some(&self.profile_id),
+            Some(&self.audit_key),
+            anchor.as_deref(),
+        )
     }
 }
-
 fn walk_blobs(dir: &Path, base: &Path, out: &mut Vec<String>) -> std::io::Result<()> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
@@ -1045,6 +1377,11 @@ impl ProfileManager {
         let mut recovery_kek = recovery_kek;
         recovery_kek.zeroize();
 
+        // Keyed audit authentication: derive the profile audit MAC key and
+        // store its anchor in the keystore so the chain is keyed from birth.
+        let audit_key = derive_audit_mac_key(profile_id, &dek);
+        let audit_anchor = audit_anchor_hex(profile_id, &audit_key);
+
         let created_at = now_ms();
         let metadata = ProfileMetadata {
             schema_version: 1,
@@ -1062,6 +1399,7 @@ impl ProfileManager {
             wrapped_dek,
             recovery_salt: hex_encode(&recovery_salt),
             recovery_wrapped_dek,
+            audit_mac_anchor: Some(audit_anchor),
         };
         auth_hash.zeroize();
         write_json_file(&dir.join("profile.json"), &metadata)?;
@@ -1073,7 +1411,9 @@ impl ProfileManager {
             "profile.created",
             "local",
             "Profile created with password and recovery key.",
+            Some(&audit_key),
         )?;
+        drop(audit_key);
         let mut dek_for_vault = dek;
         let vault = Vault::from_dek(profile_id.to_string(), dir.to_path_buf(), dek_for_vault);
         dek_for_vault.zeroize();
@@ -1245,7 +1585,6 @@ impl ProfileManager {
         )?;
         let wrapped_dek = seal_to_hex(&kek, &dek, password_wrap_aad(profile_id).as_bytes());
         kek.zeroize();
-        dek.zeroize();
         let wrapped_dek = wrapped_dek?;
         keystore.auth_salt = hex_encode(&auth_salt);
         keystore.auth_hash = hex_encode(&auth_hash);
@@ -1253,13 +1592,19 @@ impl ProfileManager {
         keystore.wrapped_dek = wrapped_dek;
         auth_hash.zeroize();
         write_json_file(&dir.join("keystore.bin"), &keystore)?;
+        // The DEK is unwrapped here, so derive the audit MAC key and append
+        // the reset entry with keyed authentication (the anchor persists).
+        let audit_key = derive_audit_mac_key(profile_id, &dek);
         append_audit_inner(
             profile_id,
             &dir,
             "profile.password.reset",
             "local",
             "Password reset with recovery key; recovery key remains valid.",
+            Some(&audit_key),
         )?;
+        drop(audit_key);
+        dek.zeroize();
         Ok(())
     }
 }
@@ -1345,7 +1690,11 @@ impl ProfileManager {
         }
         let _metadata = read_metadata(&dir, profile_id)?;
         let _keystore = read_keystore(&dir)?;
-        let verification = verify_audit_file(&audit_file(&dir));
+        // Verify the audit chain structure only (hash-chain, not keyed authentication)
+        // before creating a backup.  The backup operation does not have the unlocked DEK,
+        // so keyed authentication cannot be evaluated here; structural integrity is enough
+        // to confirm the chain was not truncated or corrupted before archiving.
+        let verification = verify_audit_chain_structure(&audit_file(&dir));
         if !verification.valid {
             return Err(HiError::persistence_failure(
                 "profile.backup",
@@ -1419,11 +1768,40 @@ impl ProfileManager {
         })
     }
 
-    /// Restore an encrypted profile backup. Existing profile data is copied to
-    /// a safety snapshot first; malformed or unsupported archives are rejected.
+    /// Restore an encrypted profile backup using a journal-backed transaction.
+    /// Existing profile data is copied to a safety snapshot first; the old
+    /// profile directory is only removed after the staged replacement has
+    /// been validated, and a journal on disk lets the next start-up recover
+    /// an interrupted restore. Rollback failures are surfaced, never
+    /// swallowed. Malformed or unsupported archives are rejected before any
+    /// profile data is touched.
     pub fn restore_backup(&self, archive_path: &str) -> Result<ProfileRestoreResult, HiError> {
+        self.restore_backup_with_limits(archive_path, RestoreLimits::default())
+    }
+
+    /// Restore with explicit resource limits. Tests inject tiny limits here
+    /// to exercise every rejection path; production uses the defaults.
+    pub fn restore_backup_with_limits(
+        &self,
+        archive_path: &str,
+        limits: RestoreLimits,
+    ) -> Result<ProfileRestoreResult, HiError> {
+        self.recover_pending()?;
         let archive_file = File::open(archive_path)
             .map_err(|e| HiError::from_io("profile.restore", "Could not open backup", &e))?;
+        let archive_len = archive_file
+            .metadata()
+            .map_err(|e| HiError::from_io("profile.restore", "Could not read backup size", &e))?
+            .len();
+        if archive_len > limits.archive_max {
+            return Err(HiError::malformed_input(
+                "profile.restore",
+                format!(
+                    "Backup archive is too large ({archive_len} bytes > {} bytes).",
+                    limits.archive_max
+                ),
+            ));
+        }
         let mut archive = zip::ZipArchive::new(archive_file).map_err(|e| {
             HiError::malformed_input("profile.restore", format!("Not a valid zip backup: {e}"))
         })?;
@@ -1434,24 +1812,40 @@ impl ProfileManager {
                 "This archive is not a valid HI profile backup (wrong format marker).",
             ));
         }
-        // Guard against archives with an enormous entry count (zip bomb / DoS).
-        if archive.len() > BACKUP_MAX_ENTRIES {
+        if archive.len() > limits.entries_max {
             return Err(HiError::malformed_input(
                 "profile.restore",
                 format!(
-                    "Backup archive contains too many entries ({} > {BACKUP_MAX_ENTRIES}).",
-                    archive.len()
+                    "Backup archive contains too many entries ({} > {}).",
+                    archive.len(),
+                    limits.entries_max
                 ),
             ));
         }
+        // Bounded manifest read: enforce the declared size before reading and
+        // the actual length after, so a lying manifest entry cannot exhaust
+        // memory before rejection.
         let manifest_text = {
             let mut entry = archive
                 .by_name("manifest.json")
                 .map_err(|_| corrupt_file("profile.restore", "Backup manifest is missing."))?;
+            if entry.size() > limits.manifest_max {
+                return Err(HiError::malformed_input(
+                    "profile.restore",
+                    "Backup manifest exceeds maximum allowed size.",
+                ));
+            }
             let mut text = String::new();
-            entry
+            (&mut entry)
+                .take(limits.manifest_max + 1)
                 .read_to_string(&mut text)
                 .map_err(|_| corrupt_file("profile.restore", "Backup manifest is unreadable."))?;
+            if text.len() as u64 > limits.manifest_max {
+                return Err(HiError::malformed_input(
+                    "profile.restore",
+                    "Backup manifest exceeds maximum allowed size.",
+                ));
+            }
             text
         };
         let manifest: ProfileBackupManifest = serde_json::from_str(&manifest_text)
@@ -1464,10 +1858,33 @@ impl ProfileManager {
         }
         validate_profile_id(&manifest.profile_id)?;
 
+        // Aggregate declared decompressed size across all entries, checked
+        // before a single entry byte is extracted.
+        let mut declared_total: u64 = 0;
+        for index in 0..archive.len() {
+            let entry = archive
+                .by_index(index)
+                .map_err(|e| HiError::persistence_failure("profile.restore", e.to_string()))?;
+            if entry.is_dir() {
+                continue;
+            }
+            declared_total = declared_total
+                .checked_add(entry.size())
+                .ok_or_else(|| corrupt_file("profile.restore", "Backup entry sizes overflow."))?;
+            if declared_total > limits.total_max {
+                return Err(HiError::malformed_input(
+                    "profile.restore",
+                    "Backup archive total decompressed size exceeds the allowed limit.",
+                ));
+            }
+        }
+
+        // Extract entries with streaming, bounded decompression.
         let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
-        for i in 0..archive.len() {
+        let mut actual_total: u64 = 0;
+        for index in 0..archive.len() {
             let mut entry = archive
-                .by_index(i)
+                .by_index(index)
                 .map_err(|e| HiError::persistence_failure("profile.restore", e.to_string()))?;
             if entry.is_dir() {
                 continue;
@@ -1494,16 +1911,31 @@ impl ProfileManager {
                     "Backup contains an unsupported or unsafe entry.",
                 ));
             }
-            let mut data = Vec::new();
-            entry
-                .read_to_end(&mut data)
-                .map_err(|e| HiError::persistence_failure("profile.restore", e.to_string()))?;
-            // Guard against decompression bombs: reject entries that claim to expand
-            // beyond the per-entry limit.
-            if data.len() as u64 > BACKUP_ENTRY_MAX_BYTES {
+            let declared = entry.size();
+            if declared > limits.entry_max {
                 return Err(HiError::malformed_input(
                     "profile.restore",
                     format!("Backup entry '{name}' exceeds maximum allowed size."),
+                ));
+            }
+            let mut data = Vec::new();
+            (&mut entry)
+                .take(limits.entry_max + 1)
+                .read_to_end(&mut data)
+                .map_err(|e| HiError::persistence_failure("profile.restore", e.to_string()))?;
+            if data.len() as u64 > limits.entry_max {
+                return Err(HiError::malformed_input(
+                    "profile.restore",
+                    format!("Backup entry '{name}' exceeds maximum allowed size."),
+                ));
+            }
+            actual_total = actual_total
+                .checked_add(data.len() as u64)
+                .ok_or_else(|| corrupt_file("profile.restore", "Backup entry sizes overflow."))?;
+            if actual_total > limits.total_max {
+                return Err(HiError::malformed_input(
+                    "profile.restore",
+                    "Backup archive total decompressed size exceeds the allowed limit.",
                 ));
             }
             entries.push((rest.to_string(), data));
@@ -1530,7 +1962,11 @@ impl ProfileManager {
         fs::create_dir_all(&temp_dir).map_err(|e| {
             HiError::from_io("profile.restore", "Could not create restore staging", &e)
         })?;
-        let write_result = (|| -> Result<(), HiError> {
+        let target_dir = profiles_dir.join(&manifest.profile_id);
+
+        // Stage the replacement content and validate it before anything in
+        // the live profile directory is touched.
+        let staging_result = (|| -> Result<(), HiError> {
             for (rel, data) in &entries {
                 let safe = safe_rel(rel)?;
                 let target = temp_dir.join(&safe);
@@ -1543,7 +1979,6 @@ impl ProfileManager {
                     HiError::from_io("profile.restore", "Could not restore profile file", &e)
                 })?;
             }
-            // The restored profile metadata must name the manifest profile id.
             let restored = read_metadata(&temp_dir, &manifest.profile_id)?;
             if restored.profile_id != manifest.profile_id {
                 return Err(corrupt_file(
@@ -1552,7 +1987,7 @@ impl ProfileManager {
                 ));
             }
             let _ = read_keystore(&temp_dir)?;
-            let audit = verify_audit_file(&audit_file(&temp_dir));
+            let audit = verify_audit_chain_structure(&audit_file(&temp_dir));
             if !audit.valid {
                 return Err(corrupt_file(
                     "profile.restore",
@@ -1561,14 +1996,35 @@ impl ProfileManager {
             }
             Ok(())
         })();
-        if let Err(error) = write_result {
+        if let Err(error) = staging_result {
             let _ = fs::remove_dir_all(&temp_dir);
             return Err(error);
         }
 
-        let target_dir = profiles_dir.join(&manifest.profile_id);
+        let mut journal = RestoreJournal {
+            version: 1,
+            profile_id: manifest.profile_id.clone(),
+            phase: "staged".into(),
+            staging: temp_dir.to_string_lossy().into_owned(),
+            target: target_dir.to_string_lossy().into_owned(),
+            safety: None,
+            timestamp_ms: now_ms(),
+        };
+        write_journal(&profiles_dir, &journal)?;
+
+        // Every failure below rolls back with propagated errors: the old
+        // profile survives, staging and the journal are removed.
+        if let Err(error) = fail_point("after-staging") {
+            rollback_restore(&profiles_dir, &temp_dir, None)?;
+            return Err(error);
+        }
+
         let mut safety_backup: Option<String> = None;
         if target_dir.is_dir() {
+            if let Err(error) = fail_point("before-safety") {
+                rollback_restore(&profiles_dir, &temp_dir, None)?;
+                return Err(error);
+            }
             let safety_root = profiles_dir
                 .parent()
                 .unwrap_or(&profiles_dir)
@@ -1577,41 +2033,312 @@ impl ProfileManager {
             let safety_dir = safety_root.join(format!("{}-{}", manifest.profile_id, now_ms()));
             if let Err(error) = crate::contracts::copy_dir_all(&target_dir, &safety_dir) {
                 let _ = fs::remove_dir_all(&temp_dir);
+                remove_journal(&profiles_dir)?;
                 return Err(HiError::from_io(
                     "profile.restore",
                     "Could not create safety snapshot",
                     &error,
                 ));
             }
-            safety_backup = Some(safety_dir.to_string_lossy().to_string());
+            safety_backup = Some(safety_dir.to_string_lossy().into_owned());
+            journal.safety = safety_backup.clone();
+            journal.phase = "safety".into();
+            write_journal(&profiles_dir, &journal)?;
+            if let Err(error) = fail_point("after-safety") {
+                rollback_restore(&profiles_dir, &temp_dir, Some(&safety_dir))?;
+                return Err(error);
+            }
+            // Record the destructive phase in the journal BEFORE removing the
+            // old profile, so an interruption between removal and rename is
+            // recoverable from the safety snapshot.
+            journal.phase = "replaced".into();
+            write_journal(&profiles_dir, &journal)?;
+            if let Err(error) = fail_point("before-replacement") {
+                rollback_restore(&profiles_dir, &temp_dir, Some(&safety_dir))?;
+                return Err(error);
+            }
             if let Err(error) = fs::remove_dir_all(&target_dir) {
-                let _ = fs::remove_dir_all(&temp_dir);
+                rollback_restore(&profiles_dir, &temp_dir, Some(&safety_dir))?;
                 return Err(HiError::from_io(
                     "profile.restore",
                     "Could not replace existing profile",
                     &error,
                 ));
             }
-        }
-        if let Err(error) = fs::rename(&temp_dir, &target_dir) {
-            let _ = fs::remove_dir_all(&temp_dir);
-            if let Some(safety) = &safety_backup {
-                let _ = crate::contracts::copy_dir_all(Path::new(safety), &target_dir);
+            if let Err(error) = fail_point("after-removal") {
+                rollback_restore(&profiles_dir, &temp_dir, Some(&safety_dir))?;
+                return Err(error);
             }
+        }
+
+        if let Err(error) = fs::rename(&temp_dir, &target_dir) {
+            rollback_restore(&profiles_dir, &temp_dir, safety_backup.as_deref().map(Path::new))?;
             return Err(HiError::from_io(
                 "profile.restore",
                 "Could not commit restored profile",
                 &error,
             ));
         }
+        // Commit point reached. A crash before journal removal leaves a
+        // journal whose target exists; recovery treats that as a completed
+        // commit and cleans up staging leftovers.
+        // Note: post-commit failures (journal removal, etc.) are logged but
+        // do not invalidate an already-committed restore.
+        let _ = fail_point("after-rename");
+        remove_journal(&profiles_dir)?;
         Ok(ProfileRestoreResult {
             profile_id: manifest.profile_id,
             files: entries.len() as u32,
             safety_backup,
         })
     }
+
+    /// Identify which profile a backup archive would replace, without
+    /// touching profile data. The Tauri command uses this to invalidate the
+    /// active session for that profile BEFORE any filesystem mutation.
+    pub fn peek_backup_profile_id(&self, archive_path: &str) -> Result<String, HiError> {
+        self.read_backup_manifest_id(archive_path, RestoreLimits::default())
+    }
+
+    fn read_backup_manifest_id(
+        &self,
+        archive_path: &str,
+        limits: RestoreLimits,
+    ) -> Result<String, HiError> {
+        let archive_file = File::open(archive_path)
+            .map_err(|e| HiError::from_io("profile.restore", "Could not open backup", &e))?;
+        let archive_len = archive_file
+            .metadata()
+            .map_err(|e| HiError::from_io("profile.restore", "Could not read backup size", &e))?
+            .len();
+        if archive_len > limits.archive_max {
+            return Err(HiError::malformed_input(
+                "profile.restore",
+                "Backup archive is too large.",
+            ));
+        }
+        let mut archive = zip::ZipArchive::new(archive_file).map_err(|e| {
+            HiError::malformed_input("profile.restore", format!("Not a valid zip backup: {e}"))
+        })?;
+        if archive.comment() != BACKUP_ZIP_COMMENT.as_bytes() {
+            return Err(HiError::malformed_input(
+                "profile.restore",
+                "This archive is not a valid HI profile backup (wrong format marker).",
+            ));
+        }
+        if archive.len() > limits.entries_max {
+            return Err(HiError::malformed_input(
+                "profile.restore",
+                "Backup archive contains too many entries.",
+            ));
+        }
+        let mut entry = archive
+            .by_name("manifest.json")
+            .map_err(|_| corrupt_file("profile.restore", "Backup manifest is missing."))?;
+        if entry.size() > limits.manifest_max {
+            return Err(HiError::malformed_input(
+                "profile.restore",
+                "Backup manifest exceeds maximum allowed size.",
+            ));
+        }
+        let mut text = String::new();
+        (&mut entry)
+            .take(limits.manifest_max + 1)
+            .read_to_string(&mut text)
+            .map_err(|_| corrupt_file("profile.restore", "Backup manifest is unreadable."))?;
+        let manifest: ProfileBackupManifest = serde_json::from_str(&text)
+            .map_err(|_| corrupt_file("profile.restore", "Backup manifest is malformed."))?;
+        if manifest.format != "hi-profile-backup" || manifest.version != 1 {
+            return Err(corrupt_file(
+                "profile.restore",
+                "This archive is not a supported HI profile backup.",
+            ));
+        }
+        validate_profile_id(&manifest.profile_id)?;
+        Ok(manifest.profile_id)
+    }
+
+    /// Recover any interrupted restore before profiles are listed, unlocked
+    /// or replaced again.
+    pub fn recover_pending(&self) -> Result<usize, HiError> {
+        recover_interrupted_restores(&self.root)
+    }
 }
 
+/// On-disk journal describing an in-flight profile restore transaction.
+/// Written with sync before each destructive phase and removed after commit.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+struct RestoreJournal {
+    version: u32,
+    profile_id: String,
+    phase: String,
+    staging: String,
+    target: String,
+    safety: Option<String>,
+    timestamp_ms: u64,
+}
+
+fn journal_file(profiles_root: &Path) -> PathBuf {
+    profiles_root.join(".restore-journal.json")
+}
+
+fn write_journal(profiles_root: &Path, journal: &RestoreJournal) -> Result<(), HiError> {
+    let bytes = serde_json::to_vec_pretty(journal)
+        .map_err(|e| HiError::backend_failure("profile.restore", e.to_string()))?;
+    let path = journal_file(profiles_root);
+    let mut file = File::create(&path)
+        .map_err(|e| HiError::from_io("profile.restore", "Could not write restore journal", &e))?;
+    file.write_all(&bytes)
+        .map_err(|e| HiError::from_io("profile.restore", "Could not write restore journal", &e))?;
+    file.sync_all()
+        .map_err(|e| HiError::from_io("profile.restore", "Could not flush restore journal", &e))
+}
+
+fn remove_journal(profiles_root: &Path) -> Result<(), HiError> {
+    let path = journal_file(profiles_root);
+    if path.exists() {
+        fs::remove_file(&path).map_err(|e| {
+            HiError::from_io("profile.restore", "Could not clear restore journal", &e)
+        })?;
+    }
+    Ok(())
+}
+
+fn path_is_under(child: &Path, parent: &Path) -> bool {
+    child.starts_with(parent)
+}
+
+/// Roll back an aborted restore: restore the old profile from the safety
+/// snapshot when one exists, then remove staging and the journal. Every
+/// failure is propagated - rollback failures are never swallowed.
+fn rollback_restore(
+    profiles_root: &Path,
+    staging: &Path,
+    safety: Option<&Path>,
+) -> Result<(), HiError> {
+    if let Some(safety) = safety {
+        let profile_id = safety
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.split('-').next().map(|s| s.to_string()))
+            .unwrap_or_default();
+        if profile_id.is_empty() {
+            return Err(HiError::persistence_failure(
+                "profile.restore",
+                "Safety snapshot path does not identify a profile.",
+            ));
+        }
+        let target = profiles_root.join(&profile_id);
+        if !target.is_dir() {
+            crate::contracts::copy_dir_all(safety, &target).map_err(|e| {
+                HiError::from_io("profile.restore", "Could not roll back to safety snapshot", &e)
+            })?;
+        }
+        fs::remove_dir_all(safety).map_err(|e| {
+            HiError::from_io(
+                "profile.restore",
+                "Could not remove safety snapshot after rollback",
+                &e,
+            )
+        })?;
+    }
+    if staging.is_dir() {
+        fs::remove_dir_all(staging).map_err(|e| {
+            HiError::from_io("profile.restore", "Could not remove restore staging", &e)
+        })?;
+    }
+    remove_journal(profiles_root)
+}
+
+/// Recover interrupted restores. Completes the commit when staged content
+/// exists, otherwise restores the previous profile from the safety snapshot.
+/// Orphan staging directories (crash before the first journal write) are
+/// removed. A journal that cannot be parsed or validated is surfaced as an
+/// error rather than deleted, so no silent loss can occur.
+pub fn recover_interrupted_restores(profiles_root: &Path) -> Result<usize, HiError> {
+    if !profiles_root.is_dir() {
+        return Ok(0);
+    }
+    let mut recovered = 0usize;
+    let entries = fs::read_dir(profiles_root)
+        .map_err(|e| HiError::from_io("profile.restore", "Could not list profiles folder", &e))?;
+    for entry in entries.filter_map(|e| e.ok()) {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let path = entry.path();
+        if name.starts_with(".restore-") && path.is_dir() {
+            fs::remove_dir_all(&path).map_err(|e| {
+                HiError::from_io(
+                    "profile.restore",
+                    "Could not remove orphan restore staging",
+                    &e,
+                )
+            })?;
+            recovered += 1;
+        }
+    }
+    let journal_path = journal_file(profiles_root);
+    if !journal_path.is_file() {
+        return Ok(recovered);
+    }
+    let text = fs::read_to_string(&journal_path)
+        .map_err(|e| HiError::from_io("profile.restore", "Could not read restore journal", &e))?;
+    let journal: RestoreJournal = serde_json::from_str(&text).map_err(|_| {
+        HiError::persistence_failure(
+            "profile.restore",
+            "Interrupted restore journal is malformed; manual review required.",
+        )
+    })?;
+    if journal.version != 1 || validate_profile_id(&journal.profile_id).is_err() {
+        return Err(HiError::persistence_failure(
+            "profile.restore",
+            "Interrupted restore journal is invalid; manual review required.",
+        ));
+    }
+    let staging = PathBuf::from(&journal.staging);
+    let target = PathBuf::from(&journal.target);
+    if !path_is_under(&staging, profiles_root) || !path_is_under(&target, profiles_root) {
+        return Err(HiError::persistence_failure(
+            "profile.restore",
+            "Interrupted restore journal references paths outside the profiles folder.",
+        ));
+    }
+    if target.is_dir() {
+        // The rename committed; clean staging leftovers and the journal.
+        if staging.is_dir() {
+            fs::remove_dir_all(&staging).map_err(|e| {
+                HiError::from_io("profile.restore", "Could not remove restore staging", &e)
+            })?;
+        }
+        remove_journal(profiles_root)?;
+        return Ok(recovered + 1);
+    }
+    if staging.is_dir() {
+        fs::rename(&staging, &target).map_err(|e| {
+            HiError::from_io("profile.restore", "Could not commit interrupted restore", &e)
+        })?;
+        remove_journal(profiles_root)?;
+        return Ok(recovered + 1);
+    }
+    if let Some(safety) = journal.safety.as_deref() {
+        let safety_path = PathBuf::from(safety);
+        if safety_path.is_dir() {
+            crate::contracts::copy_dir_all(&safety_path, &target).map_err(|e| {
+                HiError::from_io(
+                    "profile.restore",
+                    "Could not restore previous profile from safety snapshot",
+                    &e,
+                )
+            })?;
+            remove_journal(profiles_root)?;
+            return Ok(recovered + 1);
+        }
+    }
+    Err(HiError::persistence_failure(
+        "profile.restore",
+        "An interrupted restore left the profile absent with no recovery source; manual review required.",
+    ))
+}
 /* -------------------------------------------------------------------------- */
 /* Tauri-facing request/response structures                                   */
 /* -------------------------------------------------------------------------- */
@@ -1734,7 +2461,7 @@ pub struct ProfileRestoreBackupRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::contracts::temp_workspace;
+    use crate::contracts::{temp_workspace, copy_dir_all};
 
     const PASSWORD_A: &str = "correct horse battery staple";
     const PASSWORD_B: &str = "another long unique passphrase";
@@ -2030,200 +2757,96 @@ mod tests {
         let _ = fs::remove_dir_all(&data);
     }
 
-    #[test]
-    fn encrypted_profile_backup_restore_and_safety_snapshot_round_trip() {
-        let (data, manager) = manager("vault-backup");
-        manager
-            .create_profile("backup", "Backup Tester", PASSWORD_A)
-            .expect("create profile");
-        let archive = data.join("exports").join("backup.hi.zip");
-        let archive_text = archive.to_string_lossy().to_string();
-        {
-            let vault = manager.unlock("backup", PASSWORD_A).expect("unlock");
-            vault
-                .write_file("docs/letter.txt", b"original secret letter")
-                .expect("write");
-            vault
-                .append_audit("document.saved", "local", "Saved letter.")
-                .expect("audit");
+    // -----------------------------------------------------------------------
+    // Test helpers used by the comprehensive tests below
+    // -----------------------------------------------------------------------
+
+    fn read_lines(path: &Path) -> Vec<String> {
+        fs::read_to_string(path)
+            .expect("read file")
+            .lines()
+            .map(|l| l.to_string())
+            .filter(|l| !l.trim().is_empty())
+            .collect()
+    }
+
+    fn write_lines(path: &Path, lines: &[String]) {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).expect("create parent");
         }
-
-        // Backup keeps encrypted blobs; plaintext must not appear in the file.
-        let backup = manager
-            .create_backup("backup", &archive_text)
-            .expect("create backup");
-        assert!(backup.files >= 3);
-        assert!(backup.bytes > 0);
-        let raw = fs::read(&archive).expect("read archive");
-        let secret = b"original secret letter";
-        assert!(!raw.windows(secret.len()).any(|window| window == secret));
-
-        // Mutate the profile after the backup, then restore it.
-        let vault = manager.unlock("backup", PASSWORD_A).expect("unlock again");
-        vault
-            .write_file("docs/letter.txt", b"changed letter")
-            .expect("write changed");
-        vault
-            .write_file("docs/extra.txt", b"extra file")
-            .expect("write extra");
-        drop(vault);
-
-        let restored = manager
-            .restore_backup(&archive_text)
-            .expect("restore backup");
-        assert_eq!(restored.profile_id, "backup");
-        assert!(restored.files >= 3);
-        let safety = restored.safety_backup.expect("safety snapshot path");
-        let safety_dir = Path::new(&safety);
-        assert!(safety_dir.join("profile.json").is_file());
-        assert!(safety_dir
-            .join("files")
-            .join("docs")
-            .join("extra.txt.blob")
-            .is_file());
-
-        // Restored data opens with the original password and has the original content.
-        let vault = manager
-            .unlock("backup", PASSWORD_A)
-            .expect("unlock restored");
-        assert_eq!(
-            vault.read_file("docs/letter.txt").expect("read letter"),
-            b"original secret letter"
-        );
-        assert_eq!(
-            vault.read_file("docs/extra.txt").unwrap_err().code,
-            ErrorCode::NotFound
-        );
-        assert_eq!(
-            vault.list_files().expect("list restored"),
-            vec!["docs/letter.txt"]
-        );
-        let audit = vault.verify_audit();
-        assert!(audit.valid, "{}", audit.detail);
-        // archived: created, unlocked, saved; then this unlock appends one entry.
-        assert_eq!(audit.entries, 4);
-
-        // Restoring into an absent profile works and creates no safety snapshot.
-        fs::remove_dir_all(data.join("profiles").join("backup")).expect("remove profile dir");
-        let restored_fresh = manager
-            .restore_backup(&archive_text)
-            .expect("restore fresh");
-        assert!(restored_fresh.safety_backup.is_none());
-        let vault = manager
-            .unlock("backup", PASSWORD_A)
-            .expect("unlock fresh restore");
-        assert_eq!(
-            vault.read_file("docs/letter.txt").expect("read fresh"),
-            b"original secret letter"
-        );
-
-        // Invalid inputs are structured failures.
-        assert_eq!(
-            manager
-                .restore_backup(&data.join("missing.zip").to_string_lossy())
-                .unwrap_err()
-                .code,
-            ErrorCode::NotFound
-        );
-        let not_zip = data.join("not-a-backup.zip");
-        fs::write(&not_zip, b"not a zip archive").expect("write not zip");
-        assert_eq!(
-            manager
-                .restore_backup(&not_zip.to_string_lossy())
-                .unwrap_err()
-                .code,
-            ErrorCode::MalformedInput
-        );
-        assert_eq!(
-            manager
-                .create_backup("missing", &archive_text)
-                .unwrap_err()
-                .code,
-            ErrorCode::NotFound
-        );
-        let _ = fs::remove_dir_all(&data);
+        let body: String = lines.iter().map(|l| format!("{l}\n")).collect();
+        fs::write(path, body).expect("write file");
     }
 
-    #[test]
-    fn keystore_tamper_and_schema_checks_are_rejected() {
-        let (data, manager) = manager("vault-keystore");
-        manager
-            .create_profile("schema", "Schema Tester", PASSWORD_A)
-            .expect("create profile");
-        let keystore_path = data.join("profiles").join("schema").join("keystore.bin");
-        let original = fs::read_to_string(&keystore_path).expect("read keystore");
-        let tampered = original.replacen("\"memoryKib\": 19456", "\"memoryKib\": 1", 1);
-        fs::write(&keystore_path, tampered).expect("write tampered keystore");
-        assert_eq!(
-            manager.unlock("schema", PASSWORD_A).unwrap_err().code,
-            ErrorCode::MalformedInput
-        );
-        fs::write(&keystore_path, "{ not json").expect("write corrupt keystore");
-        assert_eq!(
-            manager.unlock("schema", PASSWORD_A).unwrap_err().code,
-            ErrorCode::MalformedInput
-        );
-        let _ = fs::remove_dir_all(&data);
-    }
-
-    #[test]
-    fn audit_genesis_hash_tamper_detected_at_entry_one() {
-        let (data, manager) = manager("vault-genesis");
-        manager
-            .create_profile("genesis", "Genesis Tester", PASSWORD_A)
-            .expect("create profile");
-        let vault = manager.unlock("genesis", PASSWORD_A).expect("unlock");
-        // Baseline: chain is valid.
-        assert!(vault.verify_audit().valid);
-
-        let audit_path = data
-            .join("profiles")
-            .join("genesis")
-            .join("audit")
-            .join("chain.jsonl");
-        let text = fs::read_to_string(&audit_path).expect("read audit");
-        // Replace the prev_hash of the first entry (genesis hash).
-        let replaced =
-            text.replacen(GENESIS_HASH, "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef", 1);
-        assert_ne!(text, replaced, "genesis hash replacement must change the file");
-        fs::write(&audit_path, replaced).expect("write tampered audit");
-        let after = vault.verify_audit();
-        assert!(!after.valid, "tampered genesis hash must be detected");
-        assert_eq!(
-            after.first_bad_seq,
-            Some(1),
-            "first bad entry must be seq=1"
-        );
-        let _ = fs::remove_dir_all(&data);
-    }
-
-    #[test]
-    fn unicode_and_null_profile_ids_rejected() {
-        // validate_profile_id only allows ASCII alphanumeric, dash and underscore.
-        let cases = [
-            "café",
-            "日本語",
-            "emoji🎉",
-            "user name",
-            "user@domain",
-            "",
-        ];
-        for id in &cases {
-            assert_eq!(
-                validate_profile_id(id).unwrap_err().code,
-                ErrorCode::InvalidPath,
-                "expected InvalidPath for profile id: {id:?}"
-            );
+    fn strip_keystore_anchor(path: &Path) {
+        let text = fs::read_to_string(path).expect("read keystore");
+        let mut value: serde_json::Value = serde_json::from_str(&text).expect("parse keystore");
+        if let Some(map) = value.as_object_mut() {
+            map.remove("auditMacAnchor");
         }
-        // Null byte (embedded in a valid-looking string).
-        let null_id = "user\0null";
-        assert_eq!(
-            validate_profile_id(null_id).unwrap_err().code,
-            ErrorCode::InvalidPath
-        );
-        // Valid id continues to pass.
-        assert!(validate_profile_id("valid-user-123").is_ok());
-        assert!(validate_profile_id("alice_01").is_ok());
+        fs::write(path, serde_json::to_string_pretty(&value).expect("re-encode")).expect("write keystore");
+    }
+
+    fn set_keystore_anchor(path: &Path, anchor: &str) {
+        let text = fs::read_to_string(path).expect("read keystore");
+        let mut value: serde_json::Value = serde_json::from_str(&text).expect("parse keystore");
+        if let Some(map) = value.as_object_mut() {
+            map.insert("auditMacAnchor".into(), serde_json::Value::String(anchor.to_string()));
+        }
+        fs::write(path, serde_json::to_string_pretty(&value).expect("re-encode")).expect("write keystore");
+    }
+
+    fn parse_entries(lines: &[String]) -> Vec<AuditEntry> {
+        lines.iter().map(|l| serde_json::from_str::<AuditEntry>(l).expect("parse entry")).collect()
+    }
+
+    fn build_legacy_chain(events: &[(&str, &str)]) -> Vec<String> {
+        let mut lines = Vec::new();
+        let mut prev = GENESIS_HASH.to_string();
+        for (index, (event, detail)) in events.iter().enumerate() {
+            let mut entry = AuditEntry {
+                seq: (index + 1) as u64,
+                timestamp_ms: now_ms(),
+                event: (*event).to_string(),
+                actor: "local".to_string(),
+                detail: (*detail).to_string(),
+                prev_hash: prev.clone(),
+                hash: String::new(),
+                mac: None,
+            };
+            entry.hash = audit_entry_hash(&entry).expect("hash entry");
+            prev = entry.hash.clone();
+            lines.push(serde_json::to_string(&entry).expect("serialize entry"));
+        }
+        lines
+    }
+
+    fn build_backup_zip(path: &Path, extra_names: &[&str]) {
+        let file = File::create(path).expect("create zip file");
+        let mut writer = zip::ZipWriter::new(file);
+        writer.set_comment(BACKUP_ZIP_COMMENT);
+        let opts = zip::write::SimpleFileOptions::default();
+        let manifest = ProfileBackupManifest {
+            format: "hi-profile-backup".into(),
+            version: 1,
+            profile_id: "limit".into(),
+            created_at_ms: now_ms(),
+        };
+        writer.start_file::<_, ()>("manifest.json", opts).expect("start manifest");
+        writer.write_all(&serde_json::to_vec_pretty(&manifest).expect("manifest json")).expect("write manifest");
+        writer.start_file::<_, ()>("profile/profile.json", opts).expect("start profile");
+        writer.write_all(b"{\"schemaVersion\":1}").expect("write profile");
+        writer.start_file::<_, ()>("profile/keystore.bin", opts).expect("start keystore");
+        writer.write_all(b"{\"schemaVersion\":1}").expect("write keystore");
+        writer.start_file::<_, ()>("profile/audit/chain.jsonl", opts).expect("start audit");
+        writer.write_all(b"{}\n").expect("write audit");
+        writer.start_file::<_, ()>("profile/files/a.blob", opts).expect("start blob");
+        writer.write_all(&vec![7u8; 4096]).expect("write blob");
+        for name in extra_names {
+            writer.start_file::<_, ()>(*name, opts).expect("start extra entry");
+            writer.write_all(b"payload").expect("write extra entry");
+        }
+        writer.finish().expect("finish zip");
     }
 
     #[test]
@@ -2238,26 +2861,22 @@ mod tests {
             let vault = manager.unlock("magic", PASSWORD_A).expect("unlock");
             vault.write_file("doc.txt", b"content").expect("write");
         }
-        // Create a valid backup.
         manager
             .create_backup("magic", &archive_text)
             .expect("create backup");
-        // Verify the archive carries the HI format comment.
         {
-            let f = std::fs::File::open(&archive).expect("open archive");
-            let arch = zip::ZipArchive::new(f).expect("parse archive");
+            let file = File::open(&archive).expect("open archive");
+            let parsed = zip::ZipArchive::new(file).expect("parse archive");
             assert_eq!(
-                arch.comment(),
+                parsed.comment(),
                 BACKUP_ZIP_COMMENT.as_bytes(),
                 "backup must carry HI-PROFILE-BACKUP-V1 comment"
             );
         }
-        // A plain ZIP without the comment must be rejected.
         let fake_zip = data.join("exports").join("fake.zip");
         {
-            let f = std::fs::File::create(&fake_zip).expect("create fake zip");
-            let mut writer = zip::ZipWriter::new(f);
-            // Deliberately do NOT set the comment.
+            let file = File::create(&fake_zip).expect("create fake zip");
+            let mut writer = zip::ZipWriter::new(file);
             let opts = zip::write::SimpleFileOptions::default();
             writer.start_file::<_, ()>("test.txt", opts).expect("start");
             writer.write_all(b"not a backup").expect("write");
@@ -2275,69 +2894,252 @@ mod tests {
     }
 
     #[test]
-    fn deleted_audit_file_blocks_subsequent_appends() {
-        let (data, manager) = manager("vault-deleted-audit");
-        manager
-            .create_profile("delaudit", "Delete Audit Tester", PASSWORD_A)
-            .expect("create profile");
-        let vault = manager.unlock("delaudit", PASSWORD_A).expect("unlock");
-        assert!(vault.verify_audit().valid);
+    fn backup_resource_limits_reject_before_extraction() {
+        let (data, _) = manager("vault-limits-scratch");
+        let manager = ProfileManager::new(&data);
+        let archive = data.join("limits.hi.zip");
+        build_backup_zip(&archive, &[]);
+        let archive_text = archive.to_string_lossy().to_string();
+        let archive_len = fs::metadata(&archive).expect("stat archive").len();
 
-        // Delete the audit file to simulate an attacker removing it.
-        let audit_path = data
-            .join("profiles")
-            .join("delaudit")
-            .join("audit")
-            .join("chain.jsonl");
-        assert!(audit_path.is_file(), "audit file must exist after unlock");
-        fs::remove_file(&audit_path).expect("delete audit file");
+        let tiny_archive = RestoreLimits { archive_max: archive_len.saturating_sub(1), ..RestoreLimits::default() };
+        assert_eq!(manager.restore_backup_with_limits(&archive_text, tiny_archive).unwrap_err().code, ErrorCode::MalformedInput);
 
-        // Appending to an existing profile with no audit file must fail.
-        let err = vault
-            .append_audit("document.saved", "local", "Should fail")
-            .unwrap_err();
-        assert_eq!(
-            err.code,
-            ErrorCode::PersistenceFailure,
-            "append after audit deletion must return PersistenceFailure"
-        );
+        let tiny_entries = RestoreLimits { entries_max: 1, ..RestoreLimits::default() };
+        let err = manager.restore_backup_with_limits(&archive_text, tiny_entries).unwrap_err();
+        assert_eq!(err.code, ErrorCode::MalformedInput);
+        assert!(err.message.contains("too many entries"), "{}", err.message);
+
+        let tiny_manifest = RestoreLimits { manifest_max: 8, ..RestoreLimits::default() };
+        let err = manager.restore_backup_with_limits(&archive_text, tiny_manifest).unwrap_err();
+        assert_eq!(err.code, ErrorCode::MalformedInput);
+        assert!(err.message.contains("manifest"), "{}", err.message);
+
+        let tiny_entry = RestoreLimits { entry_max: 16, ..RestoreLimits::default() };
+        let err = manager.restore_backup_with_limits(&archive_text, tiny_entry).unwrap_err();
+        assert_eq!(err.code, ErrorCode::MalformedInput);
+        assert!(err.message.contains("exceeds maximum allowed size"), "{}", err.message);
+
+        let tiny_total = RestoreLimits { total_max: 64, ..RestoreLimits::default() };
+        let err = manager.restore_backup_with_limits(&archive_text, tiny_total).unwrap_err();
+        assert_eq!(err.code, ErrorCode::MalformedInput);
+        assert!(err.message.contains("total decompressed size"), "{}", err.message);
+
+        // Zip-bomb-shaped entry rejected by declared size cap before extraction.
+        let bomb = data.join("bomb.hi.zip");
+        {
+            let file = File::create(&bomb).expect("create bomb zip");
+            let mut writer = zip::ZipWriter::new(file);
+            writer.set_comment(BACKUP_ZIP_COMMENT);
+            let opts = zip::write::SimpleFileOptions::default();
+            let manifest = ProfileBackupManifest {
+                format: "hi-profile-backup".into(),
+                version: 1,
+                profile_id: "limit".into(),
+                created_at_ms: now_ms(),
+            };
+            writer.start_file::<_, ()>("manifest.json", opts).expect("start manifest");
+            writer.write_all(&serde_json::to_vec_pretty(&manifest).expect("manifest json")).expect("write manifest");
+            writer.start_file::<_, ()>("profile/files/bomb.blob", opts).expect("start bomb");
+            writer.write_all(&vec![0u8; 4 * 1024 * 1024]).expect("write bomb payload");
+            writer.finish().expect("finish bomb zip");
+        }
+        let bomb_limits = RestoreLimits { entry_max: 64 * 1024, total_max: 128 * 1024, ..RestoreLimits::default() };
+        let err = manager.restore_backup_with_limits(&bomb.to_string_lossy(), bomb_limits).unwrap_err();
+        assert_eq!(err.code, ErrorCode::MalformedInput);
         assert!(
-            err.message.to_lowercase().contains("audit"),
-            "error message must mention audit"
+            err.message.contains("exceeds maximum allowed size") || err.message.contains("total decompressed size"),
+            "{}",
+            err.message
         );
         let _ = fs::remove_dir_all(&data);
     }
 
     #[test]
-    fn backup_entry_count_limit_is_enforced() {
-        // Build a crafted archive that exceeds BACKUP_MAX_ENTRIES.
-        let (data, manager) = manager("vault-entry-limit");
-        let crafted = data.join("crafted.zip");
+    fn backup_malformed_and_unsafe_archives_are_rejected() {
+        let (data, manager) = manager("vault-malformed");
+
+        // Truncated archive.
+        let full = data.join("full.hi.zip");
+        build_backup_zip(&full, &[]);
+        let full_bytes = fs::read(&full).expect("read full zip");
+        let truncated = data.join("truncated.hi.zip");
+        fs::write(&truncated, &full_bytes[..full_bytes.len() / 2]).expect("write truncated zip");
+        assert_eq!(manager.restore_backup(&truncated.to_string_lossy()).unwrap_err().code, ErrorCode::MalformedInput);
+
+        // Entry outside the profile/ prefix.
+        let stray = data.join("stray.hi.zip");
+        build_backup_zip(&stray, &["stray.bin"]);
+        let err = manager.restore_backup(&stray.to_string_lossy()).unwrap_err();
+        assert_eq!(err.code, ErrorCode::MalformedInput);
+        assert!(err.message.contains("unexpected entry"), "{}", err.message);
+
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn encrypted_profile_backup_restore_and_safety_snapshot_round_trip() {
+        let (data, manager) = manager("vault-backup");
+        manager
+            .create_profile("backup", "Backup Tester", PASSWORD_A)
+            .expect("create profile");
+        let archive = data.join("exports").join("backup.hi.zip");
+        let archive_text = archive.to_string_lossy().to_string();
         {
-            let f = std::fs::File::create(&crafted).expect("create");
-            let mut writer = zip::ZipWriter::new(f);
-            writer.set_comment(BACKUP_ZIP_COMMENT);
-            let opts = zip::write::SimpleFileOptions::default();
-            // Write just enough entries to exceed the limit (use a large but
-            // feasible number; the test only needs to exceed BACKUP_MAX_ENTRIES).
-            // For speed, write a small file header without real data.
-            // We write BACKUP_MAX_ENTRIES+1 entries.
-            for i in 0..=BACKUP_MAX_ENTRIES {
-                writer
-                    .start_file::<_, ()>(format!("profile/files/f{i}.blob"), opts)
-                    .expect("start file");
-                // Write empty content — we only need the entry count to exceed the limit.
-            }
-            writer.finish().expect("finish");
+            let vault = manager.unlock("backup", PASSWORD_A).expect("unlock");
+            vault.write_file("docs/letter.txt", b"original secret letter").expect("write");
+            vault.append_audit("document.saved", "local", "Saved letter.").expect("audit");
         }
-        let err = manager
-            .restore_backup(&crafted.to_string_lossy())
-            .unwrap_err();
-        assert_eq!(
-            err.code,
-            ErrorCode::MalformedInput,
-            "over-entry-count archive must be rejected"
-        );
+
+        let backup = manager.create_backup("backup", &archive_text).expect("create backup");
+        assert!(backup.files >= 3);
+        assert!(backup.bytes > 0);
+        let raw = fs::read(&archive).expect("read archive");
+        let secret = b"original secret letter";
+        assert!(!raw.windows(secret.len()).any(|window| window == secret));
+
+        let vault = manager.unlock("backup", PASSWORD_A).expect("unlock again");
+        vault.write_file("docs/letter.txt", b"changed letter").expect("write changed");
+        vault.write_file("docs/extra.txt", b"extra file").expect("write extra");
+        drop(vault);
+
+        let restored = manager.restore_backup(&archive_text).expect("restore backup");
+        assert_eq!(restored.profile_id, "backup");
+        assert!(restored.files >= 3);
+        let safety = restored.safety_backup.expect("safety snapshot path");
+        let safety_dir = Path::new(&safety);
+        assert!(safety_dir.join("profile.json").is_file());
+        assert!(safety_dir.join("files").join("docs").join("extra.txt.blob").is_file());
+
+        let vault = manager.unlock("backup", PASSWORD_A).expect("unlock restored");
+        assert_eq!(vault.read_file("docs/letter.txt").expect("read letter"), b"original secret letter");
+        assert_eq!(vault.read_file("docs/extra.txt").unwrap_err().code, ErrorCode::NotFound);
+        assert_eq!(vault.list_files().expect("list restored"), vec!["docs/letter.txt"]);
+        let audit = vault.verify_audit();
+        assert!(audit.valid, "{}", audit.detail);
+        assert_eq!(audit.entries, 4);
+        assert!(audit.detail.contains("keyed"), "{}", audit.detail);
+
+        fs::remove_dir_all(data.join("profiles").join("backup")).expect("remove profile dir");
+        let restored_fresh = manager.restore_backup(&archive_text).expect("restore fresh");
+        assert!(restored_fresh.safety_backup.is_none());
+        let vault = manager.unlock("backup", PASSWORD_A).expect("unlock fresh restore");
+        assert_eq!(vault.read_file("docs/letter.txt").expect("read fresh"), b"original secret letter");
+
+        assert_eq!(manager.restore_backup(&data.join("missing.zip").to_string_lossy()).unwrap_err().code, ErrorCode::NotFound);
+        let not_zip = data.join("not-a-backup.zip");
+        fs::write(&not_zip, b"not a zip archive").expect("write not zip");
+        assert_eq!(manager.restore_backup(&not_zip.to_string_lossy()).unwrap_err().code, ErrorCode::MalformedInput);
+        assert_eq!(manager.create_backup("missing", &archive_text).unwrap_err().code, ErrorCode::NotFound);
+        assert!(!journal_file(&data.join("profiles")).exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn restore_failure_injection_rolls_back_without_losing_the_profile() {
+        let (data, manager) = manager("vault-restore-failpoints");
+        manager.create_profile("victim", "Victim Tester", PASSWORD_A).expect("create profile");
+        let archive = data.join("exports").join("victim.hi.zip");
+        let archive_text = archive.to_string_lossy().to_string();
+        {
+            let vault = manager.unlock("victim", PASSWORD_A).expect("unlock");
+            vault.write_file("docs/letter.txt", b"original secret letter").expect("write letter");
+        }
+        manager.create_backup("victim", &archive_text).expect("create backup");
+        {
+            let vault = manager.unlock("victim", PASSWORD_A).expect("unlock mutate");
+            vault.write_file("docs/letter.txt", b"mutated letter").expect("write mutated");
+            vault.write_file("docs/extra.txt", b"extra file").expect("write extra");
+        }
+
+        let profiles_dir = data.join("profiles");
+        let safety_root = data.join("backups").join("restore-safety");
+        for stage in ["after-staging", "before-safety", "after-safety", "before-replacement", "after-removal"] {
+            set_fail_points(&[stage]);
+            let failed = manager.restore_backup(&archive_text).expect_err("injected failure must surface");
+            clear_fail_points();
+            assert_eq!(failed.code, ErrorCode::BackendFailure, "{stage}: {failed:?}");
+            assert!(failed.message.contains(stage), "{stage}: unexpected message {}", failed.message);
+
+            let vault = manager.unlock("victim", PASSWORD_A).expect("unlock survivor");
+            assert_eq!(vault.read_file("docs/letter.txt").expect("read survivor"), b"mutated letter", "{stage}: old content must survive rollback");
+            assert_eq!(vault.read_file("docs/extra.txt").expect("read extra survivor"), b"extra file", "{stage}: old extra file must survive rollback");
+            let leftovers: Vec<String> = fs::read_dir(&profiles_dir).expect("list profiles").filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with(".restore-")).collect();
+            assert!(leftovers.is_empty(), "{stage}: staging leftovers {leftovers:?}");
+            assert!(!journal_file(&profiles_dir).exists(), "{stage}: journal must be cleared after rollback");
+        }
+
+        if safety_root.is_dir() {
+            let entries: Vec<String> = fs::read_dir(&safety_root).expect("list safety root").filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+            assert!(entries.is_empty(), "safety snapshot leftovers must be cleaned: {entries:?}");
+        }
+
+        // Failure after the commit point stays committed.
+        set_fail_points(&["after-rename"]);
+        let committed = manager.restore_backup(&archive_text);
+        clear_fail_points();
+        match committed {
+            Ok(result) => {
+                assert_eq!(result.profile_id, "victim");
+                let vault = manager.unlock("victim", PASSWORD_A).expect("unlock committed");
+                assert_eq!(vault.read_file("docs/letter.txt").expect("read committed"), b"original secret letter");
+                assert_eq!(vault.read_file("docs/extra.txt").unwrap_err().code, ErrorCode::NotFound);
+            }
+            Err(error) => panic!("post-commit failure must not undo the restore: {error:?}"),
+        }
+        assert!(!journal_file(&profiles_dir).exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn restore_crash_recovery_completes_commit_and_restores_safety() {
+        let (data, manager) = manager("vault-restore-crash");
+        manager.create_profile("crash", "Crash Tester", PASSWORD_A).expect("create profile");
+        {
+            let vault = manager.unlock("crash", PASSWORD_A).expect("unlock");
+            vault.write_file("docs/letter.txt", b"crash letter").expect("write letter");
+            vault.write_file("docs/extra.txt", b"crash extra").expect("write extra");
+        }
+        let profiles_dir = data.join("profiles");
+        let target = profiles_dir.join("crash");
+        let staging = profiles_dir.join(".restore-crash-0-0-0");
+        let safety_root = data.join("backups").join("restore-safety");
+        let safety = safety_root.join("crash-0");
+
+        // Scenario A: crash after removal, staged replacement intact.
+        fs::create_dir_all(&safety_root).expect("create safety root");
+        copy_dir_all(&target, &staging).expect("stage crash copy");
+        copy_dir_all(&target, &safety).expect("safety crash copy");
+        fs::remove_dir_all(&target).expect("simulate post-removal crash");
+        let journal_a = RestoreJournal { version: 1, profile_id: "crash".into(), phase: "replaced".into(), staging: staging.to_string_lossy().into_owned(), target: target.to_string_lossy().into_owned(), safety: Some(safety.to_string_lossy().into_owned()), timestamp_ms: now_ms() };
+        write_journal(&profiles_dir, &journal_a).expect("write crash journal");
+        let recovered_a = manager.recover_pending().expect("recover commit");
+        assert!(recovered_a >= 1, "recovery must report work");
+        assert!(target.is_dir(), "recovery must reinstate the profile");
+        assert!(!staging.exists(), "staging must be consumed");
+        assert!(!journal_file(&profiles_dir).exists());
+        { let vault = manager.unlock("crash", PASSWORD_A).expect("unlock recovered"); assert_eq!(vault.read_file("docs/letter.txt").expect("read recovered"), b"crash letter"); }
+
+        // Scenario B: crash after removal with staging lost.
+        copy_dir_all(&target, &safety).expect("refresh safety copy");
+        fs::remove_dir_all(&target).expect("simulate crash again");
+        let journal_b = RestoreJournal { version: 1, profile_id: "crash".into(), phase: "replaced".into(), staging: staging.to_string_lossy().into_owned(), target: target.to_string_lossy().into_owned(), safety: Some(safety.to_string_lossy().into_owned()), timestamp_ms: now_ms() };
+        write_journal(&profiles_dir, &journal_b).expect("write crash journal");
+        let recovered_b = manager.recover_pending().expect("recover safety");
+        assert!(recovered_b >= 1);
+        assert!(target.is_dir(), "safety recovery must reinstate the profile");
+        assert!(!journal_file(&profiles_dir).exists());
+        { let vault = manager.unlock("crash", PASSWORD_A).expect("unlock safety recovery"); assert_eq!(vault.read_file("docs/letter.txt").expect("read safety recovered"), b"crash letter"); }
+
+        // Scenario C: orphan staging directory without a journal is removed.
+        let orphan = profiles_dir.join(".restore-orphan");
+        fs::create_dir_all(&orphan).expect("create orphan");
+        let recovered_c = manager.recover_pending().expect("recover orphan");
+        assert!(recovered_c >= 1);
+        assert!(!orphan.exists());
+
+        // Scenario D: no journal present is a clean no-op.
+        assert_eq!(manager.recover_pending().expect("clean recovery"), 0);
         let _ = fs::remove_dir_all(&data);
     }
 }

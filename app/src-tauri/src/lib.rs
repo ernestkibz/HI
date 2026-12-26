@@ -1065,6 +1065,7 @@ fn profile_create(
 #[tauri::command]
 fn profile_list(app: tauri::AppHandle) -> Result<ProfileListResponse, HiError> {
     let manager = profile_manager(&app)?;
+    manager.recover_pending()?;
     Ok(ProfileListResponse {
         profiles: manager.list_profiles()?,
     })
@@ -1077,6 +1078,7 @@ fn profile_unlock(
     request: ProfileUnlockRequest,
 ) -> Result<ProfileUnlockedResponse, HiError> {
     let manager = profile_manager(&app)?;
+    manager.recover_pending()?;
     let mut password = request.password;
     let result = manager.unlock(&request.profile_id, &password);
     password.zeroize();
@@ -1096,6 +1098,7 @@ fn profile_unlock_recovery(
     request: ProfileRecoveryUnlockRequest,
 ) -> Result<ProfileUnlockedResponse, HiError> {
     let manager = profile_manager(&app)?;
+    manager.recover_pending()?;
     let mut recovery_key = request.recovery_key;
     let result = manager.unlock_with_recovery_key(&request.profile_id, &recovery_key);
     recovery_key.zeroize();
@@ -1164,25 +1167,22 @@ fn profile_restore_backup(
     request: ProfileRestoreBackupRequest,
 ) -> Result<ProfileRestoreResult, HiError> {
     let manager = profile_manager(&app)?;
-    // Determine which profile will be replaced before starting the restore,
-    // so we can invalidate its session before filesystem changes are made.
-    // We read the manifest profile_id from the archive to find the right session.
-    // vault.rs::restore_backup validates the archive thoroughly; we also eagerly
-    // evict any session for the profile to prevent stale-key access during restore.
-    // Note: we cannot know the profile_id without opening the archive, so we
-    // evict after validation but the restore is atomic (rename) so there is no
-    // window where the profile is partially replaced and the old session could
-    // decrypt it.  Session invalidation before the rename is handled inside
-    // restore_backup on the same thread; this post-restore remove is a belt-and-
-    // suspenders guarantee.
+    // Identify the profile this archive replaces WITHOUT touching profile
+    // data, then invalidate its active session and hold the session-store
+    // lock for the whole restore: no vault command can start or run against
+    // the profile while its directory is being replaced, so no stale session
+    // (old DEK / old paths) can operate on the swapped-in profile.
+    let profile_id = manager.peek_backup_profile_id(&request.archive_path)?;
+    let mut sessions = state
+        .0
+        .lock()
+        .map_err(|_| HiError::backend_failure("profile.restore", "Session store is locked."))?;
+    sessions.remove(&profile_id);
+    // The guard is intentionally held across the entire restore: every vault
+    // command needs this lock, so nothing can unlock or operate the profile
+    // while its directory is being replaced.
     let result = manager.restore_backup(&request.archive_path)?;
-    {
-        let mut sessions = state
-            .0
-            .lock()
-            .map_err(|_| HiError::backend_failure("profile.restore", "Session store is locked."))?;
-        sessions.remove(&result.profile_id);
-    }
+    sessions.remove(&result.profile_id);
     Ok(result)
 }
 
@@ -1291,6 +1291,25 @@ pub fn run() {
     tauri::Builder::default()
         .manage(VaultSessions::default())
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            // Recover any interrupted profile restore (journal + safety
+            // snapshot) before the UI can list, unlock or replace profiles.
+            // Recovery failures are surfaced on stderr rather than swallowed;
+            // the journal is retained for manual review so no silent data
+            // loss can occur.
+            let handle = app.handle().clone();
+            match data_root(&handle) {
+                Ok(root) => {
+                    if let Err(error) =
+                        crate::vault::recover_interrupted_restores(&root.join("profiles"))
+                    {
+                        eprintln!("HI restore recovery failed: {error:?}");
+                    }
+                }
+                Err(error) => eprintln!("HI could not resolve app data folder: {error:?}"),
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             app_paths,
             list_workspace_files,

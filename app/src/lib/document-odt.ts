@@ -2,8 +2,10 @@
  * HI-owned ODT adapter for the HI document model (OF-1..OF-10).
  * Write and read use JSZip (general-purpose MIT library) plus HI XML helpers.
  * ODT supports the document structure, styles, lists, tables, images,
- * layout, comments, footnotes, bookmarks, links, fields and TOC.
- * Tracked changes in ODT are saved as accepted text (recorded limitation).
+ * layout, comments, footnotes, bookmarks, links, fields, TOC and tracked changes.
+ * Tracked changes use ODF 1.2 text:tracked-changes regions with
+ * text:change-start/text:change-end markers around inserted and deleted text,
+ * so insertions, deletions, authors and change dates round-trip.
  */
 import JSZip from 'jszip';
 import {
@@ -21,6 +23,7 @@ import {
   nowIso,
   createBlankDocument,
   type Alignment,
+  type ChangeInfo,
   type DocComment,
   type DocStyle,
   type HiDocument,
@@ -241,15 +244,35 @@ function renderRunsInline(
   let out = '';
   for (const run of runs) {
     if (run.type === 'text') {
-      if (run.change?.kind === 'delete') continue;
+      const isDelete = run.change?.kind === 'delete';
+      const isInsert = run.change?.kind === 'insert';
       const styleName = textStyleNameForRun(run, doc, paragraphStyle, ctx);
       const escaped = escapeXmlText(run.text).replace(/\t/g, '<text:tab/>').replace(/\n/g, '<text:line-break/>');
-      out += styleName ? `<text:span text:style-name="${styleName}">${escaped}</text:span>` : escaped;
+      const content = styleName ? `<text:span text:style-name="${styleName}">${escaped}</text:span>` : escaped;
+      if (isInsert) {
+        // ODF 1.2: inserted text is wrapped in change-start/change-end markers.
+        out += `<text:change-start text:change-id="${escapeXmlAttr(run.change!.id)}"/>${content}<text:change-end text:change-id="${escapeXmlAttr(run.change!.id)}"/>`;
+      } else if (isDelete) {
+        // ODF 1.2: deleted text is retained in the body between change markers
+        // so the deletion round-trips (readers reconstruct ChangeInfo runs).
+        out += `<text:change-start text:change-id="${escapeXmlAttr(run.change!.id)}"/>${content}<text:change-end text:change-id="${escapeXmlAttr(run.change!.id)}"/>`;
+      } else {
+        out += content;
+      }
     } else if (run.type === 'field') {
       out += fieldOdtXml(run);
     } else if (run.type === 'xref') {
-      const styleName = textStyleNameForRun(run, doc, paragraphStyle, ctx);
-      out += styleName ? `<text:span text:style-name="${styleName}">${escapeXmlText(run.text)}</text:span>` : escapeXmlText(run.text);
+      const displayText = escapeXmlText(run.text ?? run.targetKey ?? '');
+      // ODF 1.2 cross-reference elements:
+      // sequence fields (Figure/Table captions) → text:sequence-ref
+      // bookmark/heading/other refs → text:bookmark-ref
+      if (run.targetKind === 'figure' || run.targetKind === 'table') {
+        const seqName = run.targetKind === 'figure' ? 'Figure' : 'Table';
+        const refName = `${seqName}_${run.targetKey ?? ''}`;
+        out += `<text:sequence-ref text:ref-name="${escapeXmlAttr(refName)}" text:reference-format="value">${displayText}</text:sequence-ref>`;
+      } else {
+        out += `<text:bookmark-ref text:ref-name="${escapeXmlAttr(run.targetKey ?? '')}" text:reference-format="text">${displayText}</text:bookmark-ref>`;
+      }
     } else if (run.type === 'hyperlink') {
       const href = run.url ? run.url : run.bookmark ? `#${run.bookmark}` : '';
       const styleName = textStyleNameForRun(run, doc, paragraphStyle, ctx);
@@ -635,6 +658,47 @@ ${firstHeader || firstFooter ? `<style:master-page style:name="First_20_Page" st
 </office:document-styles>`;
 }
 
+/** Collect all tracked-change IDs and their metadata from the document body. */
+function collectTrackedChanges(doc: HiDocument): Map<string, ChangeInfo> {
+  const changes = new Map<string, ChangeInfo>();
+  for (const block of doc.blocks) {
+    if (block.type !== 'paragraph') continue;
+    for (const run of block.runs) {
+      if ('change' in run && run.change && run.change.id) {
+        changes.set(run.change.id, run.change);
+      }
+    }
+  }
+  return changes;
+}
+
+/**
+ * Build an ODF 1.2 `<text:tracked-changes>` section from the collected
+ * change map.  Each change ID gets one `<text:changed-region>` element
+ * containing either `<text:insertion>` or `<text:deletion>` with
+ * `<office:change-info>` metadata.
+ */
+function buildTrackedChangesXml(changes: Map<string, ChangeInfo>): string {
+  if (changes.size === 0) return '';
+  let xml = '<text:tracked-changes>';
+  for (const [id, c] of changes) {
+    const changeType = c.kind === 'insert' ? 'text:insertion' : 'text:deletion';
+    const author = escapeXmlText(c.author ?? 'Unknown');
+    const date = escapeXmlText(c.date ?? nowIso());
+    xml +=
+      `<text:changed-region text:id="${escapeXmlAttr(id)}">` +
+      `<${changeType}>` +
+      `<office:change-info>` +
+      `<dc:creator>${author}</dc:creator>` +
+      `<dc:date>${date}</dc:date>` +
+      `</office:change-info>` +
+      `</${changeType}>` +
+      `</text:changed-region>`;
+  }
+  xml += '</text:tracked-changes>';
+  return xml;
+}
+
 export async function exportOdtFromModel(doc: HiDocument): Promise<Uint8Array> {
   const ctx: OdtExportContext = {
     doc,
@@ -648,12 +712,14 @@ export async function exportOdtFromModel(doc: HiDocument): Promise<Uint8Array> {
     commentNames: new Map(),
   };
   const bodyXml = renderBlocks(doc, ctx);
+  const trackedChanges = collectTrackedChanges(doc);
+  const trackedChangesXml = buildTrackedChangesXml(trackedChanges);
   const contentXml = `<?xml version="1.0" encoding="UTF-8"?>
 <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2">
 <office:automatic-styles>
 ${ctx.autoStyles.join('\n')}
 </office:automatic-styles>
-<office:body><office:text>${bodyXml}</office:text></office:body>
+<office:body><office:text>${trackedChangesXml}${bodyXml}</office:text></office:body>
 </office:document-content>`;
   const meta = `<?xml version="1.0" encoding="UTF-8"?>
 <office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2">

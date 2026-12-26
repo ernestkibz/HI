@@ -1521,3 +1521,22 @@ The following cross-cutting services ensure all seven environments operate as on
 | **Capability** | One cross-environment task manager showing all running and recent background operations (indexing, backup, indexing, compilation, file transfer, model processing), with progress, cancel where cancellable, error state, and completion notification; task history retained for the session; task manager reachable from the status bar and command palette |
 | **Backend / Processing** | `[ORIGINAL]` HI task registry in the Rust backend with progress events to the renderer; uses the notification bus IC-1 |
 | **Acceptance Test** | Start a backup and a build — both appear in the task manager with progress; cancel the backup — status becomes cancelled and the build continues; completion notification appears in the inbox |
+
+---
+
+## Sprint S5 implementation evidence (2026-12-27, branch `deepseek/s5-spreadsheets`)
+
+All S5 capabilities are **partial** in `app/src/lib/capability-manifest.generated.json`. HI-owned pure-TS engines live under `app/src/lib/spreadsheet/`; UI is in `app/src/components/SpreadsheetEditor.tsx` and `RelationalDataTool.tsx`; Office routes `.xlsx`/`.ods`/`.csv`/`.tsv` to Sheets and `.hidb` to Data.
+
+| ID | Evidence | Main gaps |
+| --- | --- | --- |
+| OF-11 | Workbook model + SpreadsheetEditor; XLSX/ODS/CSV round-trip tests in `spreadsheet-io.test.ts` | Split panes, resize UI, Go To special, desktop verification |
+| OF-12 | 240 functions, recalculation, arrays/spill, cycles, tables/names; `spreadsheet-formula.test.ts` 10 tests; 3000-row perf test | Complex function edge cases, desktop verification |
+| OF-13 | Number formats, cell format, 14 CF rule families, priorities/reorder/stop-if-true, XLSX/ODS round-trip | Format painter, diagonal borders, shrink-to-fit, preset styles UI |
+| OF-14 | Sort, autoFilter, validation, tables, sparklines; `spreadsheet-features.test.ts` | Dropdown filter UI, top-10 filter UI, input-message editing |
+| OF-15 | SVG charts (9 types), trendlines/labels/combo, SVG/PNG export, round-trip | 3D charts, desktop verification |
+| OF-16 | Pivot build/refresh/showAs/write-to-sheet, round-trip | Calculated fields, slicers |
+| OF-17 | Print layout, headers/footers, breaks, preview HTML, PDF export, round-trip | Native print dialog/paper fidelity, desktop verification |
+| OF-27 | Typed tables, validation, references, formula columns, undo/redo, CSV export/atomic import; `relational.test.ts` | Single-user JSON only, desktop verification |
+| OF-28 | Expression language, FIND/LIST, grid/card/gallery/link views, filters | Thumbnails/link UI, Python-style formulas (out of scope) |
+| OF-29 | Forms with visibility/validation, reports + PDF, access rules with permission-denial tests | Public form URL/local server, identity-provider integration |

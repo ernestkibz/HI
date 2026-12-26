@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileExplorer } from '../components/FileExplorer';
 import { PdfViewer } from '../components/PdfViewer';
 import { DocumentEditor } from '../components/DocumentEditor';
+import { SpreadsheetEditor } from '../components/SpreadsheetEditor';
+import { RelationalDataTool } from '../components/RelationalDataTool';
 import { HistoryMenu } from '../components/HistoryMenu';
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
@@ -19,12 +21,13 @@ import type { WorkbookData, SheetData } from '../lib/office-sheets';
 import type { FileEntry } from '../lib/types';
 import '../styles/office.css';
 
-type OfficeTool = 'documents' | 'sheets' | 'pdf' | 'diagrams';
+type OfficeTool = 'documents' | 'sheets' | 'pdf' | 'data' | 'diagrams';
 
-const TOOL_LIST: { id: OfficeTool; label: string; icon: 'file' | 'table' | 'pdf' | 'diagram'; hint: string }[] = [
+const TOOL_LIST: { id: OfficeTool; label: string; icon: 'file' | 'table' | 'pdf' | 'database' | 'diagram'; hint: string }[] = [
   { id: 'documents', label: 'Documents', icon: 'file', hint: 'Markdown, text, DOCX and ODT documents' },
-  { id: 'sheets', label: 'Sheets', icon: 'table', hint: 'CSV, XLSX and ODS spreadsheets with multi-sheet tabs and formulas' },
+  { id: 'sheets', label: 'Sheets', icon: 'table', hint: 'XLSX, ODS and CSV workbooks with formulas, charts, pivots and print' },
   { id: 'pdf', label: 'PDF', icon: 'pdf', hint: 'Read PDF files with PDF.js' },
+  { id: 'data', label: 'Data', icon: 'database', hint: 'Relational tables, forms, views, reports and access rules' },
   { id: 'diagrams', label: 'Diagrams', icon: 'diagram', hint: 'draw.io diagrams saved in this workspace' },
 ];
 
@@ -32,6 +35,7 @@ function toolForPath(path: string): OfficeTool {
   const ext = fileExt(path);
   if (ext === 'pdf') return 'pdf';
   if (['csv', 'tsv', 'xlsx', 'xls', 'ods'].includes(ext)) return 'sheets';
+  if (ext === 'hidb') return 'data';
   if (ext === 'drawio' || ext === 'xml') return 'diagrams';
   return 'documents';
 }
@@ -51,6 +55,7 @@ export default function Office() {
   const [docPath, setDocPath] = useState<string | null>(null);
   const [sheetPath, setSheetPath] = useState<string | null>(null);
   const [pdfPath, setPdfPath] = useState<string | null>(null);
+  const [dataPath, setDataPath] = useState<string | null>(null);
   const [diagramPath, setDiagramPath] = useState<string | null>(null);
 
   const files = filesByWorkspace.office || [];
@@ -68,6 +73,7 @@ export default function Office() {
       if (resolved === 'documents') setDocPath(path);
       if (resolved === 'sheets') setSheetPath(path);
       if (resolved === 'pdf') setPdfPath(path);
+      if (resolved === 'data') setDataPath(path);
       if (resolved === 'diagrams') setDiagramPath(path);
     },
     [],
@@ -96,7 +102,7 @@ export default function Office() {
   return (
     <div className="workspace">
       <div className="ws-sidebar">
-        <FileExplorer workspace="office" onOpen={(path) => openPath(path)} activePath={activePath(tool, { docPath, sheetPath, pdfPath, diagramPath })} />
+        <FileExplorer workspace="office" onOpen={(path) => openPath(path)} activePath={activePath(tool, { docPath, sheetPath, pdfPath, dataPath, diagramPath })} />
         <div className="ws-sidebar-note">
           <div className="eyebrow">Connected services</div>
           <p>Collaboration, data, mail and calendar services can be connected from Shared Infrastructure.</p>
@@ -138,10 +144,13 @@ export default function Office() {
             )
           )}
           {tool === 'sheets' && (
-            <SheetsTool workspace="office" files={files} path={sheetPath} onPick={setSheetPath} />
+            <SpreadsheetEditor workspace="office" files={files} path={sheetPath} onPick={setSheetPath} />
           )}
           {tool === 'pdf' && (
             <PdfTool workspace="office" pdfs={pdfs} path={pdfPath} onPick={setPdfPath} />
+          )}
+          {tool === 'data' && (
+            <RelationalDataTool workspace="office" files={files} path={dataPath} onPick={setDataPath} />
           )}
           {tool === 'diagrams' && (
             <DiagramsTool
@@ -159,11 +168,12 @@ export default function Office() {
 
 function activePath(
   tool: OfficeTool,
-  paths: { docPath: string | null; sheetPath: string | null; pdfPath: string | null; diagramPath: string | null },
+  paths: { docPath: string | null; sheetPath: string | null; pdfPath: string | null; dataPath: string | null; diagramPath: string | null },
 ): string | null {
   if (tool === 'documents') return paths.docPath;
   if (tool === 'sheets') return paths.sheetPath;
   if (tool === 'pdf') return paths.pdfPath;
+  if (tool === 'data') return paths.dataPath;
   return paths.diagramPath;
 }
 

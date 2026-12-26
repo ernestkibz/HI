@@ -113,6 +113,25 @@
 .doc-margins-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .doc-margins-grid input { width: 100%; box-sizing: border-box; }
 .doc-preview-page { gap: 8px; }
+/* Multi-page preview: each page renders as its own page box. */
+.doc-preview-pages { display: flex; flex-direction: column; gap: 24px; align-items: center; }
+.doc-preview-pages .doc-preview-page {
+  width: min(794px, 100%);
+  box-sizing: border-box;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 8%);
+  display: flex;
+  flex-direction: column;
+}
+.doc-preview-body { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.doc-preview-page-number {
+  margin-top: 8px;
+  align-self: flex-end;
+  font-size: 10px;
+  color: var(--muted);
+}
 .doc-preview-block { white-space: pre-wrap; min-height: 1.2em; }
 .doc-preview-block.page-break-before { border-top: 1px dashed var(--line-strong); padding-top: 8px; margin-top: 8px; }
 .doc-preview-field { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); border-radius: 2px; }

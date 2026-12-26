@@ -29,6 +29,7 @@ import {
   deleteStyle,
   deleteTableColumn,
   deleteTableRow,
+  estimatePages,
   generateMergedDocuments,
   getBlock,
   getStyle,
@@ -603,6 +604,18 @@ export function DocumentEditor({ workspace, path, format }: DocumentEditorProps)
   }, [save, dialog]);
 
   const stats = useMemo(() => (doc ? wordCount(doc) : null), [doc]);
+
+  /**
+   * Genuine pagination for the Preview view: blocks are assigned to pages by
+   * the layout-aware paginator (estimatePages) and each page is rendered as
+   * its own page box with per-page header/footer text and page numbering.
+   * Tables and images that do not fit on the remainder of a page are placed
+   * on the page where they start (recorded limitation).
+   */
+  const pagination = useMemo(
+    () => (doc ? estimatePages(doc) : { totalPages: 1, pageByBlock: {} as Record<string, number> }),
+    [doc],
+  );
 
   const listMarkers = useMemo(() => {
     const markers = new Map<string, string>();
@@ -1191,11 +1204,14 @@ export function DocumentEditor({ workspace, path, format }: DocumentEditorProps)
     );
   };
 
-  const renderPreview = () => (
-    <div className="doc-page doc-preview-page" style={pageStyle}>
-      {layout.header && <div className="doc-page-header">{layout.header}</div>}
-      {doc.blocks.map((block) => {
-        if (block.type === 'paragraph') {
+  const resolveChromeText = (text: string | undefined, page: number): string | undefined =>
+    text
+      ? text.replace(/\{page\}/g, String(page)).replace(/\{pages\}/g, String(pagination.totalPages))
+      : undefined;
+
+  const renderPreviewBlock = (block: HiDocument['blocks'][number]) => {
+    if (block.type === 'pageBreak') return null;
+    if (block.type === 'paragraph') {
           const style = resolveStyle(doc, block.style);
           const marks = style.marks || {};
           const indentPx = ((block.indentLeft ?? style.indentLeft ?? 0) / 15) + (block.list ? (block.list.level + 1) * 20 : 0);
@@ -1283,11 +1299,49 @@ export function DocumentEditor({ workspace, path, format }: DocumentEditorProps)
             </div>
           );
         }
-        return <div key={block.id} className="doc-page-break-preview"><span>Page break</span></div>;
-      })}
-      {layout.footer && <div className="doc-page-footer">{layout.footer.replace('{page}', '1').replace('{pages}', String(stats?.pages || 1))}</div>}
-    </div>
-  );
+        return null;
+  };
+
+  const renderPreview = () => {
+    const bodyStyle: CSSProperties = {
+      columnCount: layout.columns > 1 ? layout.columns : undefined,
+      columnGap: layout.columnGutterMm ? `${Math.max(8, layout.columnGutterMm * 2.6)}px` : undefined,
+    };
+    const pageMinHeight = Math.max(
+      400,
+      (layout.orientation === 'landscape' ? layout.pageWidthMm : layout.pageHeightMm) * 3.2,
+    );
+    const pages: ReactNode[] = [];
+    for (let page = 1; page <= pagination.totalPages; page += 1) {
+      const pageBlocks = doc.blocks.filter(
+        (block) => (pagination.pageByBlock[block.id] ?? pagination.totalPages) === page,
+      );
+      const headerText =
+        page === 1 && layout.firstPageHeader
+          ? resolveChromeText(layout.firstPageHeader, page)
+          : resolveChromeText(layout.header, page);
+      const footerText =
+        page === 1 && layout.firstPageFooter
+          ? resolveChromeText(layout.firstPageFooter, page)
+          : resolveChromeText(layout.footer, page);
+      pages.push(
+        <section
+          key={page}
+          className="doc-page doc-preview-page"
+          aria-label={`Page ${page} of ${pagination.totalPages}`}
+          style={{ ...pageStyle, minHeight: `${pageMinHeight}px` }}
+        >
+          {headerText && <div className="doc-page-header">{headerText}</div>}
+          <div className="doc-preview-body" style={bodyStyle}>
+            {pageBlocks.map((block) => renderPreviewBlock(block))}
+          </div>
+          {footerText && <div className="doc-page-footer">{footerText}</div>}
+          <div className="doc-preview-page-number">Page {page} of {pagination.totalPages}</div>
+        </section>,
+      );
+    }
+    return <div className="doc-preview-pages">{pages}</div>;
+  };
 
   return (
     <div className="document-tool doc-editor">

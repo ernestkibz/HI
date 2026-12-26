@@ -1,6 +1,57 @@
 # HI Handoff — Unified Professional Workspace Integration
 
-**Status:** S0 committed and pushed; S1 XLSX work in progress (unstaged). **Branch:** `feature/unified-workspaces`. **S0 commit:** `6b473410d61e2cb6ed4b51d8f9828d16ca09c2d6` — pushed to `origin/feature/unified-workspaces`.
+## Session 2026-12-26 — Agent foundation burst (S1 completion, S2 vault slice, S3 version UI)
+
+**Working branch:** `agent/freebuff-foundation-burst` (created from `feature/unified-workspaces` at `0a87df1e986be6ba4b396b0e0ab5bb373295794e`; `feature/unified-workspaces` and `main` were not modified).
+
+| Commit | Summary |
+| --- | --- |
+| `4ffca22` | Preserve earlier uncommitted S1 XLSX workbook work unchanged (4 files) |
+| `12da78a` | S1 typed contracts, structured error model, command timeout/cancel, version reporting, generated capability manifest and registry UI |
+| `a2a693f` | S2 profile vault vertical slice: Argon2id auth/DEK wrap, recovery key, AES-256-GCM chunked files, audit hash chain, Tauri commands and typed renderer adapter |
+| `e220ce0` | S3 shell/settings display real version and capability information from Rust |
+| `24ab0b0` | S2 encrypted profile backup/restore with pre-restore safety snapshot |
+
+### S1 completed work
+
+- `app/src-tauri/src/contracts.rs`: typed request/response structs for `WorkspaceStore`, `EngineAdapter`, `ServiceAdapter`; structured `HiError` with distinct codes (`invalid-path`, `missing-capability`, `permission-denied`, `timeout`, `cancelled`, `persistence-failure`, `malformed-input`, `not-found`, `conflict`, `unavailable`, `backend-failure`); path validation; core workspace file operations; controlled command runner with timeout and real cancellation; version/capability reporting.
+- Tauri commands now accept typed request objects and return structured errors. Renderer `platform.ts` preserves structured native errors and maps legacy strings.
+- `scripts/generate_capability_manifest.py` parses `FEATURE_INVENTORY.md` and generates `app/src/lib/capability-manifest.generated.json` (153 IDs: 128 capability sections including 6 withdrawn tombstones + 25 GTR rows). `--check` detects staleness. Rust embeds the same JSON.
+- Capability status counts: 0 implemented, 46 partial, 86 planned, 15 unavailable, 6 withdrawn. No capability is marked implemented without a verified Windows desktop workflow.
+- Engine panel shows app version, contracts version, platform, status counts, and filterable capability registry. Settings and status bar show real version data.
+- `WorkspaceStore.transfer` bug fixed: transfer checked `desired.exists()` against the process cwd instead of the destination workspace, causing overwrite instead of unique naming.
+
+### S2 vertical slice
+
+`app/src-tauri/src/vault.rs` implements per-profile directories under `<data-root>/profiles/<id>`, Argon2id (19 MiB, 2 iterations, 1 lane) password verification and DEK wrapping with domain-separated salts, HKDF-SHA256 recovery key, password reset with recovery key, AES-256-GCM 64 KiB chunked encrypted files with profile/path/chunk-bound AAD, per-profile SHA-256 audit hash chain, and encrypted profile backup/restore with pre-restore safety snapshot and archive-entry validation. DEKs stay in the Rust process; Tauri session state holds unlocked vaults and zeroizes keys on lock/drop.
+
+### Verification performed this session
+
+- `cargo test --manifest-path app/src-tauri/Cargo.toml`: **15 passed, 0 failed** (9 contract tests + 6 vault tests).
+- `cargo build --manifest-path app/src-tauri/Cargo.toml`: passed (debug binary).
+- `cargo fmt --manifest-path app/src-tauri/Cargo.toml -- --check`: passed.
+- `cd app && npm run build`: passed (tsc + Vite, 394 modules).
+- `python scripts/generate_capability_manifest.py --check`: current, 153 IDs.
+- `python scripts/verify_specs.py`: ALL STRUCTURAL CHECKS PASSED.
+- Browser preview with agent-browser: Engine readiness panel showed capability registry counts, Unavailable filter (15 rows) and version string; Settings showed HI version and capability summary. Screenshot: `app/.shots/engine-registry.png` (gitignored local artifact).
+
+### Not verified this session
+
+- Native Windows desktop UI workflow through Tauri commands (file create/edit/save/reopen/export and profile vault UI) was not driven interactively; contract/vault tests exercise the same Rust core functions on real files.
+- No profile vault UI exists yet; identities are backend-only.
+- No SQLite repositories/migrations, durable write-ahead journal/reconciler, DPAPI key copy, deduplicated backup scheduler, roles enforcement or crash-injection tests yet.
+
+### Dependencies introduced
+
+`aes-gcm` 0.10.3, `argon2` 0.5.3, `hkdf` 0.12.4, `sha2` 0.10.9, `getrandom` 0.2.17, `zeroize` 1.9.2 (RustCrypto general-purpose crates, MIT OR Apache-2.0 declared). Recorded in `THIRD_PARTY_NOTICES.md` as prototype dependencies pending exact license/notice/transitive review before distribution. No reference-project dependency was added; Restic remains excluded; no AI functionality was added; Clinical remains synthetic-only.
+
+### Recommended next engineering task
+
+Verify the native Windows desktop workflow for the new typed commands (file round-trip + profile vault commands) and build the S2 durable persistence layer (SQLite repositories with migrations and a write-ahead intent journal/reconciler) before starting S4. Do not start S4 until S2 acceptance tests pass.
+
+---
+
+**Status (prior session):** S0 committed and pushed; S1 XLSX work in progress (unstaged). **Branch:** `feature/unified-workspaces`. **S0 commit:** `6b473410d61e2cb6ed4b51d8f9828d16ca09c2d6` — pushed to `origin/feature/unified-workspaces`.
 
 ---
 

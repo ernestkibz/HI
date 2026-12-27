@@ -782,23 +782,48 @@ fn verify_audit_file_keyed(
         // here would let an existing legacy-anchored profile have its whole
         // chain deleted and still verify. Legitimate migration only applies
         // when the legacy chain itself is present.
-        if let (Some(profile_id), Some(key), Some(stored)) = (profile_id, audit_key, anchor) {
-            let genesis_anchor = audit_anchor_hex(profile_id, key, 0, "genesis");
-            let stored_bytes = stored.as_bytes();
-            if !constant_time_eq(stored_bytes, genesis_anchor.as_bytes()) {
-                return AuditVerification {
-                    valid: false,
-                    entries: 0,
-                    first_bad_seq: Some(1),
-                    detail: "Audit chain file is missing but the keystore holds a non-genesis anchor (possible deletion).".into(),
-                };
-            }
+        let keyed_context = profile_id.is_some() || audit_key.is_some();
+        if !keyed_context {
+            // Legacy structural verification (no profile/key supplied) keeps
+            // its historical meaning and does not make a keyed-profile claim.
+            return AuditVerification {
+                valid: true,
+                entries: 0,
+                first_bad_seq: None,
+                detail: "No audit entries yet.".into(),
+            };
         }
+        let authenticated_genesis = match (profile_id, audit_key, anchor) {
+            (Some(profile_id), Some(key), Some(stored)) => {
+                let genesis_anchor = audit_anchor_hex(profile_id, key, 0, "genesis");
+                constant_time_eq(stored.as_bytes(), genesis_anchor.as_bytes())
+            }
+            _ => false,
+        };
+        if authenticated_genesis {
+            return AuditVerification {
+                valid: true,
+                entries: 0,
+                first_bad_seq: None,
+                detail: "No audit entries yet (genesis anchor).".into(),
+            };
+        }
+        let detail = match (audit_key, anchor) {
+            (Some(_), None) => {
+                "Audit chain file is missing and the keystore has no anchor (possible chain or anchor removal)."
+            }
+            (Some(_), Some(_)) => {
+                "Audit chain file is missing but the keystore holds a non-genesis anchor (possible deletion)."
+            }
+            _ => {
+                "Audit chain file is missing and the keyed verification context is incomplete."
+            }
+        };
         return AuditVerification {
-            valid: true,
+            valid: false,
             entries: 0,
-            first_bad_seq: None,
-            detail: "No audit entries yet.".into(),
+            first_bad_seq: Some(1),
+            detail: detail.into(),
         };
     }
     let text = match fs::read_to_string(path) {
@@ -4496,6 +4521,58 @@ mod tests {
             "legacy anchor must be replaced by a tail-anchor"
         );
         assert!(v.verify_audit().valid, "chain must verify after migration");
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn audit_missing_chain_requires_or_authenticates_genesis_state() {
+        let (data, manager) = manager("vault-audit-missing-genesis");
+        manager
+            .create_profile("missinggenesis", "Missing Genesis", PASSWORD_A)
+            .expect("create");
+        let v = manager
+            .unlock("missinggenesis", PASSWORD_A)
+            .expect("unlock");
+        assert!(v.verify_audit().valid, "fresh profile chain must verify");
+        let apath = audit_path(&data, "missinggenesis");
+        let kpath = keystore_path(&data, "missinggenesis");
+
+        // Deleting the chain while the tail anchor remains is detectable.
+        fs::remove_file(&apath).expect("delete chain");
+        assert!(!v.verify_audit().valid, "deleted chain must be rejected");
+
+        // Removing the anchor as well must not turn the deletion into a valid
+        // untracked profile; an existing keyed profile needs the genesis state.
+        strip_keystore_anchor(&kpath);
+        assert!(
+            !v.verify_audit().valid,
+            "missing chain with missing anchor must be rejected"
+        );
+        assert!(
+            v.append_audit("profile.created", "forged", "bootstrap bypass")
+                .is_err(),
+            "public append must not recreate the deleted chain"
+        );
+        assert!(
+            !apath.exists(),
+            "rejected append must not recreate the chain"
+        );
+
+        // The explicit pre-first-entry bootstrap state is the one legitimate
+        // missing-chain state for a newly created keyed profile.
+        let genesis = audit_anchor_hex("missinggenesis", &v.audit_key, 0, "genesis");
+        set_keystore_anchor(&kpath, &genesis);
+        let verification = v.verify_audit();
+        assert!(
+            verification.valid,
+            "genesis anchor must authenticate missing chain: {}",
+            verification.detail
+        );
+        assert!(
+            v.append_audit("test.after.genesis", "local", "still requires chain")
+                .is_err(),
+            "genesis verification does not authorize bootstrapping the chain"
+        );
         let _ = fs::remove_dir_all(&data);
     }
 

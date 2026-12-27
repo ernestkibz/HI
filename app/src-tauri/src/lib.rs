@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -63,6 +63,9 @@ fn data_root(app: &tauri::AppHandle) -> Result<PathBuf, HiError> {
 
 fn workspaces_root(app: &tauri::AppHandle) -> Result<PathBuf, HiError> {
     let dir = data_root(app)?.join("workspaces");
+    // Every workspace command takes WORKSPACE_IO_LOCK before calling this
+    // helper, so recovery can safely run before the root is recreated/read.
+    recover_interrupted_workspace_restore_locked(&dir)?;
     fs::create_dir_all(&dir).map_err(|e| {
         HiError::from_io("workspace.root", "Could not prepare workspace folder", &e)
     })?;
@@ -107,6 +110,7 @@ fn list_workspace_files(
     app: tauri::AppHandle,
     request: WorkspaceListRequest,
 ) -> Result<WorkspaceListResponse, HiError> {
+    let _guard = workspace_io_guard("workspace.list")?;
     let base = workspace_dir(&app, &request.workspace)?;
     let entries = list_files(&base)?;
     Ok(WorkspaceListResponse {
@@ -120,6 +124,7 @@ fn read_workspace_text(
     app: tauri::AppHandle,
     request: WorkspacePathRequest,
 ) -> Result<WorkspaceReadTextResponse, HiError> {
+    let _guard = workspace_io_guard("workspace.read-text")?;
     let base = workspace_dir(&app, &request.workspace)?;
     Ok(WorkspaceReadTextResponse {
         content: read_text(&base, &request.path)?,
@@ -131,6 +136,7 @@ fn read_workspace_binary(
     app: tauri::AppHandle,
     request: WorkspacePathRequest,
 ) -> Result<WorkspaceReadBinaryResponse, HiError> {
+    let _guard = workspace_io_guard("workspace.read-binary")?;
     let base = workspace_dir(&app, &request.workspace)?;
     Ok(WorkspaceReadBinaryResponse {
         data_b64: read_binary(&base, &request.path)?,
@@ -142,6 +148,7 @@ fn write_workspace_text(
     app: tauri::AppHandle,
     request: WorkspaceWriteTextRequest,
 ) -> Result<WorkspaceWriteResponse, HiError> {
+    let _guard = workspace_io_guard("workspace.write-text")?;
     let base = workspace_dir(&app, &request.workspace)?;
     let modified = write_text(&base, &request.path, &request.content, request.snapshot)?;
     Ok(WorkspaceWriteResponse { modified })
@@ -152,6 +159,7 @@ fn write_workspace_binary(
     app: tauri::AppHandle,
     request: WorkspaceWriteBinaryRequest,
 ) -> Result<WorkspaceWriteResponse, HiError> {
+    let _guard = workspace_io_guard("workspace.write-binary")?;
     let base = workspace_dir(&app, &request.workspace)?;
     let modified = write_binary(&base, &request.path, &request.data_b64, request.snapshot)?;
     Ok(WorkspaceWriteResponse { modified })
@@ -162,6 +170,7 @@ fn create_workspace_folder(
     app: tauri::AppHandle,
     request: WorkspacePathRequest,
 ) -> Result<WorkspaceAckResponse, HiError> {
+    let _guard = workspace_io_guard("workspace.create-folder")?;
     let base = workspace_dir(&app, &request.workspace)?;
     create_folder(&base, &request.path)?;
     Ok(WorkspaceAckResponse { ok: true })
@@ -172,6 +181,7 @@ fn delete_workspace_entry(
     app: tauri::AppHandle,
     request: WorkspacePathRequest,
 ) -> Result<WorkspaceAckResponse, HiError> {
+    let _guard = workspace_io_guard("workspace.delete")?;
     let base = workspace_dir(&app, &request.workspace)?;
     delete_entry(&base, &request.path)?;
     Ok(WorkspaceAckResponse { ok: true })
@@ -182,6 +192,7 @@ fn rename_workspace_entry(
     app: tauri::AppHandle,
     request: WorkspaceRenameRequest,
 ) -> Result<WorkspaceAckResponse, HiError> {
+    let _guard = workspace_io_guard("workspace.rename")?;
     let base = workspace_dir(&app, &request.workspace)?;
     rename_entry(&base, &request.from, &request.to)?;
     Ok(WorkspaceAckResponse { ok: true })
@@ -192,6 +203,7 @@ fn list_workspace_history(
     app: tauri::AppHandle,
     request: WorkspacePathRequest,
 ) -> Result<WorkspaceHistoryResponse, HiError> {
+    let _guard = workspace_io_guard("workspace.history")?;
     let base = workspace_dir(&app, &request.workspace)?;
     Ok(WorkspaceHistoryResponse {
         snapshots: history(&base, &request.path)?,
@@ -203,6 +215,7 @@ fn restore_workspace_snapshot(
     app: tauri::AppHandle,
     request: WorkspaceRestoreRequest,
 ) -> Result<WorkspaceAckResponse, HiError> {
+    let _guard = workspace_io_guard("workspace.restore-snapshot")?;
     let base = workspace_dir(&app, &request.workspace)?;
     restore_snapshot(&base, &request.path, &request.id)?;
     Ok(WorkspaceAckResponse { ok: true })
@@ -213,6 +226,7 @@ fn import_into_workspace(
     app: tauri::AppHandle,
     request: WorkspaceImportRequest,
 ) -> Result<WorkspaceImportResponse, HiError> {
+    let _guard = workspace_io_guard("workspace.import")?;
     let base = workspace_dir(&app, &request.workspace)?;
     let imported = import_files(&base, &request.dest_dir, &request.source_paths)?;
     Ok(WorkspaceImportResponse { imported })
@@ -223,6 +237,7 @@ fn export_from_workspace(
     app: tauri::AppHandle,
     request: WorkspaceExportRequest,
 ) -> Result<WorkspaceAckResponse, HiError> {
+    let _guard = workspace_io_guard("workspace.export")?;
     let base = workspace_dir(&app, &request.workspace)?;
     export_file(&base, &request.path, &request.dest_path)?;
     Ok(WorkspaceAckResponse { ok: true })
@@ -233,6 +248,7 @@ fn transfer_workspace_file(
     app: tauri::AppHandle,
     request: WorkspaceTransferRequest,
 ) -> Result<WorkspaceTransferResponse, HiError> {
+    let _guard = workspace_io_guard("workspace.transfer")?;
     let from_base = workspace_dir(&app, &request.from_workspace)?;
     let to_base = workspace_dir(&app, &request.to_workspace)?;
     let path = transfer_file(
@@ -249,6 +265,7 @@ fn workspace_file_path(
     app: tauri::AppHandle,
     request: WorkspacePathRequest,
 ) -> Result<WorkspaceFilePathResponse, HiError> {
+    let _guard = workspace_io_guard("workspace.file-path")?;
     let base = workspace_dir(&app, &request.workspace)?;
     Ok(WorkspaceFilePathResponse {
         path: file_path(&base, &request.path)?,
@@ -946,11 +963,486 @@ fn unique_absent_child(parent: &Path, prefix: &str) -> Result<PathBuf, HiError> 
     ))
 }
 
+const WORKSPACE_RESTORE_JOURNAL_FILE: &str = ".workspace-restore-journal.json";
+const WORKSPACE_RESTORE_JOURNAL_VERSION: u32 = 1;
+const WORKSPACE_RESTORE_JOURNAL_MAX_BYTES: u64 = 64 * 1024;
+
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum WorkspaceRestoreCrashPoint {
+    AfterJournal,
+    AfterRootRenamed,
+    AfterStagingRenamed,
+    AfterOldRemoved,
+}
+
+#[cfg(test)]
+thread_local! {
+    static WORKSPACE_RESTORE_CRASH_POINT: std::cell::Cell<Option<WorkspaceRestoreCrashPoint>> =
+        const { std::cell::Cell::new(None) };
+}
+
+#[cfg(test)]
+fn maybe_workspace_restore_crash(point: WorkspaceRestoreCrashPoint) {
+    let should_crash = WORKSPACE_RESTORE_CRASH_POINT.with(|slot| slot.get() == Some(point));
+    if should_crash {
+        panic!("simulated workspace restore crash at {point:?}");
+    }
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+struct WorkspaceRestoreJournal {
+    version: u32,
+    root: String,
+    staging: String,
+    old: Option<String>,
+    safety: String,
+}
+
+struct WorkspaceRestorePaths {
+    staging: PathBuf,
+    old: Option<PathBuf>,
+}
+
+fn workspace_restore_journal_path(parent: &Path) -> PathBuf {
+    parent.join(WORKSPACE_RESTORE_JOURNAL_FILE)
+}
+
+fn journal_relative_path(parent: &Path, path: &Path) -> Result<String, HiError> {
+    let rel = path.strip_prefix(parent).map_err(|_| {
+        HiError::persistence_failure(
+            "backup.restore",
+            "Workspace restore path is not under the workspace parent.",
+        )
+    })?;
+    let mut names = Vec::new();
+    for component in rel.components() {
+        match component {
+            Component::Normal(name) => names.push(name.to_string_lossy().to_string()),
+            _ => {
+                return Err(HiError::persistence_failure(
+                    "backup.restore",
+                    "Workspace restore path contains an unsafe component.",
+                ))
+            }
+        }
+    }
+    if names.is_empty() {
+        return Err(HiError::persistence_failure(
+            "backup.restore",
+            "Workspace restore path is empty.",
+        ));
+    }
+    Ok(names.join("/"))
+}
+
+fn journal_single_component<'a>(value: &'a str, label: &str) -> Result<&'a str, HiError> {
+    let mut components = Path::new(value).components();
+    let name = match components.next() {
+        Some(Component::Normal(name)) => name,
+        _ => {
+            return Err(HiError::persistence_failure(
+                "backup.restore",
+                format!("Workspace restore journal {label} path is unsafe."),
+            ))
+        }
+    };
+    if components.next().is_some() {
+        return Err(HiError::persistence_failure(
+            "backup.restore",
+            format!("Workspace restore journal {label} path is unsafe."),
+        ));
+    }
+    name.to_str().ok_or_else(|| {
+        HiError::persistence_failure(
+            "backup.restore",
+            format!("Workspace restore journal {label} path is not valid UTF-8."),
+        )
+    })
+}
+
+fn journal_prefixed_component<'a>(
+    value: &'a str,
+    label: &str,
+    prefix: &str,
+) -> Result<&'a str, HiError> {
+    let name = journal_single_component(value, label)?;
+    if !name.starts_with(prefix) {
+        return Err(HiError::persistence_failure(
+            "backup.restore",
+            format!("Workspace restore journal {label} path has an unexpected name."),
+        ));
+    }
+    Ok(name)
+}
+
+fn journal_safety_parts(value: &str) -> Result<(), HiError> {
+    let mut components = Path::new(value).components();
+    match components.next() {
+        Some(Component::Normal(name)) if name == "restore-safety" => {}
+        _ => {
+            return Err(HiError::persistence_failure(
+                "backup.restore",
+                "Workspace restore journal safety path is unsafe.",
+            ))
+        }
+    }
+    let Some(Component::Normal(name)) = components.next() else {
+        return Err(HiError::persistence_failure(
+            "backup.restore",
+            "Workspace restore journal safety path is unsafe.",
+        ));
+    };
+    if components.next().is_some()
+        || !name
+            .to_str()
+            .map(|name| name.starts_with("workspace-"))
+            .unwrap_or(false)
+    {
+        return Err(HiError::persistence_failure(
+            "backup.restore",
+            "Workspace restore journal safety path is unsafe.",
+        ));
+    }
+    Ok(())
+}
+
+fn sync_directory_for_restore(parent: &Path) -> Result<(), HiError> {
+    #[cfg(unix)]
+    {
+        fs::File::open(parent)
+            .and_then(|dir| dir.sync_all())
+            .map_err(|error| {
+                HiError::from_io(
+                    "backup.restore",
+                    "Could not synchronize the workspace parent directory",
+                    &error,
+                )
+            })
+    }
+    #[cfg(not(unix))]
+    {
+        // Windows does not expose a portable way to fsync a directory handle.
+        // The journal file itself is fsync'd before every rename.
+        let _ = parent;
+        Ok(())
+    }
+}
+
+fn read_workspace_restore_journal(
+    parent: &Path,
+) -> Result<Option<WorkspaceRestoreJournal>, HiError> {
+    let path = workspace_restore_journal_path(parent);
+    let metadata = match fs::symlink_metadata(&path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            return Err(HiError::from_io(
+                "backup.restore",
+                "Could not inspect the workspace restore journal",
+                &error,
+            ))
+        }
+    };
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(HiError::persistence_failure(
+            "backup.restore",
+            "Workspace restore journal is not a regular file.",
+        ));
+    }
+    if metadata.len() > WORKSPACE_RESTORE_JOURNAL_MAX_BYTES {
+        return Err(HiError::persistence_failure(
+            "backup.restore",
+            "Workspace restore journal is unexpectedly large.",
+        ));
+    }
+    let text = fs::read_to_string(&path).map_err(|error| {
+        HiError::from_io(
+            "backup.restore",
+            "Could not read the workspace restore journal",
+            &error,
+        )
+    })?;
+    let journal: WorkspaceRestoreJournal = serde_json::from_str(&text).map_err(|error| {
+        HiError::persistence_failure(
+            "backup.restore",
+            format!("Workspace restore journal is malformed: {error}"),
+        )
+    })?;
+    if journal.version != WORKSPACE_RESTORE_JOURNAL_VERSION {
+        return Err(HiError::persistence_failure(
+            "backup.restore",
+            "Workspace restore journal has an unsupported version.",
+        ));
+    }
+    Ok(Some(journal))
+}
+
+fn write_workspace_restore_journal(
+    parent: &Path,
+    journal: &WorkspaceRestoreJournal,
+) -> Result<(), HiError> {
+    let path = workspace_restore_journal_path(parent);
+    if let Ok(metadata) = fs::symlink_metadata(&path) {
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err(HiError::persistence_failure(
+                "backup.restore",
+                "Workspace restore journal is not a regular file.",
+            ));
+        }
+    }
+    let temp = unique_absent_child(parent, ".workspace-restore-journal-tmp")?;
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temp)
+        .map_err(|error| {
+            HiError::from_io(
+                "backup.restore",
+                "Could not create the workspace restore journal",
+                &error,
+            )
+        })?;
+    let write_result = (|| -> Result<(), HiError> {
+        serde_json::to_writer_pretty(&mut file, journal).map_err(|error| {
+            HiError::persistence_failure(
+                "backup.restore",
+                format!("Could not serialize the workspace restore journal: {error}"),
+            )
+        })?;
+        file.write_all(b"\n").map_err(|error| {
+            HiError::from_io(
+                "backup.restore",
+                "Could not write the workspace restore journal",
+                &error,
+            )
+        })?;
+        file.sync_all().map_err(|error| {
+            HiError::from_io(
+                "backup.restore",
+                "Could not synchronize the workspace restore journal",
+                &error,
+            )
+        })?;
+        Ok(())
+    })();
+    drop(file);
+    if let Err(error) = write_result {
+        let _ = fs::remove_file(&temp);
+        return Err(error);
+    }
+    if let Err(error) = fs::rename(&temp, &path) {
+        let _ = fs::remove_file(&temp);
+        return Err(HiError::from_io(
+            "backup.restore",
+            "Could not install the workspace restore journal",
+            &error,
+        ));
+    }
+    sync_directory_for_restore(parent)
+}
+
+fn remove_workspace_restore_journal(parent: &Path) -> Result<(), HiError> {
+    let path = workspace_restore_journal_path(parent);
+    match fs::remove_file(&path) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(HiError::from_io(
+                "backup.restore",
+                "Could not remove the workspace restore journal",
+                &error,
+            ))
+        }
+    }
+    sync_directory_for_restore(parent)
+}
+
+fn ensure_restore_path_is_dir(path: &Path, label: &str) -> Result<bool, HiError> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) => {
+            if metadata.file_type().is_symlink() || !metadata.is_dir() {
+                return Err(HiError::persistence_failure(
+                    "backup.restore",
+                    format!("Workspace restore {label} path is not a real directory."),
+                ));
+            }
+            Ok(true)
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(HiError::from_io(
+            "backup.restore",
+            "Could not inspect a workspace restore path",
+            &error,
+        )),
+    }
+}
+
+fn validate_workspace_restore_journal(
+    parent: &Path,
+    root: &Path,
+    journal: &WorkspaceRestoreJournal,
+) -> Result<WorkspaceRestorePaths, HiError> {
+    if journal.version != WORKSPACE_RESTORE_JOURNAL_VERSION {
+        return Err(HiError::persistence_failure(
+            "backup.restore",
+            "Workspace restore journal has an unsupported version.",
+        ));
+    }
+    let root_name = journal_single_component(&journal.root, "root")?;
+    let root_file_name = root
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| {
+            HiError::persistence_failure(
+                "backup.restore",
+                "Workspace root has no valid directory name.",
+            )
+        })?;
+    if root_name != root_file_name || parent.join(root_name) != root {
+        return Err(HiError::persistence_failure(
+            "backup.restore",
+            "Workspace restore journal root path does not match the workspace root.",
+        ));
+    }
+    let staging_name =
+        journal_prefixed_component(&journal.staging, "staging", ".workspaces-restore-")?;
+    let old = match journal.old.as_deref() {
+        Some(value) => Some(parent.join(journal_prefixed_component(
+            value,
+            "old",
+            ".workspaces-old-",
+        )?)),
+        None => None,
+    };
+    journal_safety_parts(&journal.safety)?;
+    let staging = parent.join(staging_name);
+    let safety = parent.join(&journal.safety);
+
+    // Existence is validated with symlink_metadata so a symlinked staging,
+    // old, or safety path can never redirect recovery outside the workspace
+    // parent. The safety snapshot must still be present for a live journal.
+    let _root_exists = ensure_restore_path_is_dir(root, "root")?;
+    let _staging_exists = ensure_restore_path_is_dir(&staging, "staging")?;
+    if let Some(old) = &old {
+        let _old_exists = ensure_restore_path_is_dir(old, "old")?;
+    }
+    if !ensure_restore_path_is_dir(&safety, "safety")? {
+        return Err(HiError::persistence_failure(
+            "backup.restore",
+            "Workspace restore safety snapshot is missing from an active journal.",
+        ));
+    }
+    Ok(WorkspaceRestorePaths { staging, old })
+}
+
+fn remove_restore_directory(path: &Path, _label: &str) -> Result<(), HiError> {
+    match fs::remove_dir_all(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(HiError::from_io(
+            "backup.restore",
+            "Could not remove a workspace restore directory",
+            &error,
+        )),
+    }
+}
+
+/// Recover a crash-interrupted workspace restore while the caller holds the
+/// global workspace lock. Journal paths are resolved only as direct children
+/// of the workspace parent and are rejected if any of them is a symlink.
+fn recover_interrupted_workspace_restore_locked(root: &Path) -> Result<(), HiError> {
+    let parent = root.parent().ok_or_else(|| {
+        HiError::persistence_failure("backup.restore", "Workspace root has no parent directory.")
+    })?;
+    let Some(journal) = read_workspace_restore_journal(parent)? else {
+        return Ok(());
+    };
+    let paths = validate_workspace_restore_journal(parent, root, &journal)?;
+    let root_exists = ensure_restore_path_is_dir(root, "root")?;
+    let staging_exists = ensure_restore_path_is_dir(&paths.staging, "staging")?;
+    let old_exists = match paths.old.as_deref() {
+        Some(old) => ensure_restore_path_is_dir(old, "old")?,
+        None => false,
+    };
+
+    if root_exists {
+        if staging_exists {
+            if old_exists {
+                return Err(HiError::persistence_failure(
+                    "backup.restore",
+                    "Workspace restore journal is in an ambiguous state: both the live root, staging, and old root exist.",
+                ));
+            }
+            // The swap had not started. The previous root is still live.
+            remove_restore_directory(&paths.staging, "staging")?;
+            remove_workspace_restore_journal(parent)?;
+            return Ok(());
+        }
+        // The new root is live. Finish the cleanup that the crash interrupted.
+        if let Some(old) = &paths.old {
+            if old_exists {
+                remove_restore_directory(old, "old")?;
+            }
+        }
+        remove_workspace_restore_journal(parent)?;
+        return Ok(());
+    }
+
+    // The live root is missing. If an old root exists, roll back to it. This
+    // is the only safe choice when the restored root has not been installed.
+    if let Some(old) = &paths.old {
+        if !old_exists {
+            return Err(HiError::persistence_failure(
+                "backup.restore",
+                "Workspace restore journal is corrupt: the live root and the previous root are both missing.",
+            ));
+        }
+        fs::rename(old, root).map_err(|error| {
+            HiError::from_io(
+                "backup.restore",
+                "Could not roll back an interrupted workspace restore",
+                &error,
+            )
+        })?;
+        if staging_exists {
+            remove_restore_directory(&paths.staging, "staging")?;
+        }
+        remove_workspace_restore_journal(parent)?;
+        return Ok(());
+    }
+
+    // There was no previous root, so the staged restore can be completed.
+    if staging_exists {
+        fs::rename(&paths.staging, root).map_err(|error| {
+            HiError::from_io(
+                "backup.restore",
+                "Could not complete an interrupted workspace restore",
+                &error,
+            )
+        })?;
+        remove_workspace_restore_journal(parent)?;
+        return Ok(());
+    }
+
+    Err(HiError::persistence_failure(
+        "backup.restore",
+        "Workspace restore journal is corrupt: no live root, old root, or staging directory remains.",
+    ))
+}
+
+fn recover_interrupted_workspace_restore(root: &Path) -> Result<(), HiError> {
+    let _guard = workspace_io_guard("workspace.restore.recover")?;
+    recover_interrupted_workspace_restore_locked(root)
+}
+
 /// Extract a workspace backup into a sibling staging directory, validate every
-/// file, then commit by swapping the complete workspace root. A late malformed
-/// or oversized entry therefore cannot leave the live workspace partially
-/// overwritten. The pre-restore snapshot is only exposed after a successful
-/// commit.
+/// file, then commit by swapping the complete workspace root. A durable journal
+/// is written before the first destructive rename so startup can roll the
+/// transaction back or finish its cleanup. A late malformed or oversized entry
+/// therefore cannot leave the live workspace partially overwritten. The
+/// pre-restore snapshot is only exposed after a successful commit.
 fn restore_workspace_archive(
     archive: &mut zip::ZipArchive<fs::File>,
     root: &Path,
@@ -1087,27 +1579,55 @@ fn restore_workspace_archive(
                 HiError::from_io("backup.restore", "Could not make safety backup", &e)
             })?;
         }
-        let old = unique_absent_child(parent, ".workspaces-old")?;
-        if had_root {
-            fs::rename(root, &old).map_err(|e| {
+        let old = if had_root {
+            Some(unique_absent_child(parent, ".workspaces-old")?)
+        } else {
+            None
+        };
+        let journal = WorkspaceRestoreJournal {
+            version: WORKSPACE_RESTORE_JOURNAL_VERSION,
+            root: journal_relative_path(parent, root)?,
+            staging: journal_relative_path(parent, &staging)?,
+            old: old
+                .as_deref()
+                .map(|path| journal_relative_path(parent, path))
+                .transpose()?,
+            safety: journal_relative_path(parent, &safety)?,
+        };
+        write_workspace_restore_journal(parent, &journal)?;
+        #[cfg(test)]
+        maybe_workspace_restore_crash(WorkspaceRestoreCrashPoint::AfterJournal);
+
+        if let Some(old) = &old {
+            fs::rename(root, old).map_err(|e| {
                 HiError::from_io(
                     "backup.restore",
                     "Could not stage the current workspace root",
                     &e,
                 )
             })?;
+            #[cfg(test)]
+            maybe_workspace_restore_crash(WorkspaceRestoreCrashPoint::AfterRootRenamed);
         }
         if let Err(error) = fs::rename(&staging, root) {
-            if had_root {
-                if let Err(rollback_error) = fs::rename(&old, root) {
+            if let Some(old) = &old {
+                if let Err(rollback_error) = fs::rename(old, root) {
                     return Err(HiError::persistence_failure(
                         "backup.restore",
                         format!(
-                            "Could not commit the restored workspace and the rollback failed. The previous workspace remains at '{}'. Commit error: {error}. Rollback error: {rollback_error}.",
+                            "Could not commit the restored workspace and the rollback failed. The previous workspace remains at '{}'. Commit error: {error}. Rollback error: {rollback_error}. The restore journal was kept for recovery.",
                             old.display()
                         ),
                     ));
                 }
+            }
+            if let Err(journal_error) = remove_workspace_restore_journal(parent) {
+                return Err(HiError::persistence_failure(
+                    "backup.restore",
+                    format!(
+                        "Could not commit the restored workspace: {error}; the rollback completed but the restore journal could not be cleared: {journal_error}."
+                    ),
+                ));
             }
             return Err(HiError::from_io(
                 "backup.restore",
@@ -1115,18 +1635,33 @@ fn restore_workspace_archive(
                 &error,
             ));
         }
-        if had_root {
-            // The new root is committed and the safety snapshot is durable;
-            // failure to clear the old directory must not turn a successful
-            // restore into a reported failure.
-            let _ = fs::remove_dir_all(&old);
+        #[cfg(test)]
+        maybe_workspace_restore_crash(WorkspaceRestoreCrashPoint::AfterStagingRenamed);
+        if let Some(old) = &old {
+            remove_restore_directory(old, "old")?;
+            #[cfg(test)]
+            maybe_workspace_restore_crash(WorkspaceRestoreCrashPoint::AfterOldRemoved);
         }
+        remove_workspace_restore_journal(parent)?;
         Ok((restored, safety))
     })();
-    if result.is_err() {
-        let _ = fs::remove_dir_all(&staging);
+    match result {
+        Ok(value) => Ok(value),
+        Err(error) => {
+            if let Err(cleanup_error) = fs::remove_dir_all(&staging) {
+                if cleanup_error.kind() != std::io::ErrorKind::NotFound {
+                    return Err(HiError::persistence_failure(
+                        "backup.restore",
+                        format!(
+                            "Workspace restore failed: {}. The staging directory could not be removed: {cleanup_error}. Recovery state was retained for inspection.",
+                            error.message
+                        ),
+                    ));
+                }
+            }
+            Err(error)
+        }
     }
-    result
 }
 
 #[tauri::command]
@@ -1480,22 +2015,17 @@ pub fn run() {
         .manage(VaultSessions::default())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            // Recover any interrupted profile restore (journal + safety
-            // snapshot) before the UI can list, unlock or replace profiles.
-            // Recovery failures are surfaced on stderr rather than swallowed;
-            // the journal is retained for manual review so no silent data
-            // loss can occur.
+            // Recover interrupted workspace and profile restores before the UI
+            // can list, unlock, or replace any data. A recovery failure aborts
+            // startup and leaves the journal in place for an operator to
+            // inspect; it is never swallowed.
             let handle = app.handle().clone();
-            match data_root(&handle) {
-                Ok(root) => {
-                    if let Err(error) =
-                        crate::vault::recover_interrupted_restores(&root.join("profiles"))
-                    {
-                        eprintln!("HI restore recovery failed: {error:?}");
-                    }
-                }
-                Err(error) => eprintln!("HI could not resolve app data folder: {error:?}"),
-            }
+            let root = data_root(&handle)
+                .map_err(|error| Box::new(error) as Box<dyn std::error::Error>)?;
+            recover_interrupted_workspace_restore(&root.join("workspaces"))
+                .map_err(|error| Box::new(error) as Box<dyn std::error::Error>)?;
+            crate::vault::recover_interrupted_restores(&root.join("profiles"))
+                .map_err(|error| Box::new(error) as Box<dyn std::error::Error>)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -1587,6 +2117,282 @@ mod tests {
             entries_max: 32,
             ..vault::RestoreLimits::default()
         }
+    }
+
+    fn crash_workspace_restore(
+        archive_path: &Path,
+        root: &Path,
+        limits: &vault::RestoreLimits,
+        point: WorkspaceRestoreCrashPoint,
+    ) {
+        WORKSPACE_RESTORE_CRASH_POINT.with(|slot| slot.set(Some(point)));
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut archive = open_archive(archive_path);
+            restore_workspace_archive(&mut archive, root, limits)
+        }));
+        WORKSPACE_RESTORE_CRASH_POINT.with(|slot| slot.set(None));
+        assert!(
+            result.is_err(),
+            "expected the simulated crash at {point:?} to interrupt the restore"
+        );
+    }
+
+    #[test]
+    fn workspace_restore_recovers_after_journal_before_swap() {
+        let data = temp_workspace("workspace-journal-before-swap");
+        let root = data.join("workspaces");
+        fs::create_dir_all(root.join("office")).expect("create office");
+        fs::write(root.join("office").join("old.txt"), b"old").expect("seed old");
+        let archive_path = data.join("restore.zip");
+        write_workspace_archive(&archive_path, &[("workspaces/office/new.txt", b"new")]);
+        crash_workspace_restore(
+            &archive_path,
+            &root,
+            &tiny_limits(),
+            WorkspaceRestoreCrashPoint::AfterJournal,
+        );
+        assert!(workspace_restore_journal_path(&data).is_file());
+        assert_eq!(
+            fs::read(root.join("office").join("old.txt")).expect("read old"),
+            b"old"
+        );
+
+        recover_interrupted_workspace_restore(&root).expect("recover journal");
+        assert_eq!(
+            fs::read(root.join("office").join("old.txt")).expect("read old after recovery"),
+            b"old"
+        );
+        assert!(!root.join("office").join("new.txt").exists());
+        assert!(!workspace_restore_journal_path(&data).exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn workspace_restore_recovers_after_root_rename_before_commit() {
+        let data = temp_workspace("workspace-journal-after-root-rename");
+        let root = data.join("workspaces");
+        fs::create_dir_all(root.join("office")).expect("create office");
+        fs::write(root.join("office").join("old.txt"), b"old").expect("seed old");
+        let archive_path = data.join("restore.zip");
+        write_workspace_archive(&archive_path, &[("workspaces/office/new.txt", b"new")]);
+        crash_workspace_restore(
+            &archive_path,
+            &root,
+            &tiny_limits(),
+            WorkspaceRestoreCrashPoint::AfterRootRenamed,
+        );
+        assert!(!root.exists(), "the crash left the live root moved aside");
+        assert!(workspace_restore_journal_path(&data).is_file());
+
+        recover_interrupted_workspace_restore(&root).expect("roll back root rename");
+        assert_eq!(
+            fs::read(root.join("office").join("old.txt")).expect("read old after rollback"),
+            b"old"
+        );
+        assert!(!root.join("office").join("new.txt").exists());
+        assert!(!workspace_restore_journal_path(&data).exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn workspace_restore_recovers_after_staging_rename_before_cleanup() {
+        let data = temp_workspace("workspace-journal-after-staging-rename");
+        let root = data.join("workspaces");
+        fs::create_dir_all(root.join("office")).expect("create office");
+        fs::write(root.join("office").join("old.txt"), b"old").expect("seed old");
+        let archive_path = data.join("restore.zip");
+        write_workspace_archive(&archive_path, &[("workspaces/office/new.txt", b"new")]);
+        crash_workspace_restore(
+            &archive_path,
+            &root,
+            &tiny_limits(),
+            WorkspaceRestoreCrashPoint::AfterStagingRenamed,
+        );
+        assert_eq!(
+            fs::read(root.join("office").join("new.txt")).expect("read new"),
+            b"new"
+        );
+        assert!(workspace_restore_journal_path(&data).is_file());
+
+        recover_interrupted_workspace_restore(&root).expect("finish commit cleanup");
+        assert_eq!(
+            fs::read(root.join("office").join("new.txt")).expect("read new after recovery"),
+            b"new"
+        );
+        assert!(!root.join("office").join("old.txt").exists());
+        assert!(!workspace_restore_journal_path(&data).exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn workspace_restore_recovers_after_old_root_cleanup_before_journal_removal() {
+        let data = temp_workspace("workspace-journal-after-old-removed");
+        let root = data.join("workspaces");
+        fs::create_dir_all(root.join("office")).expect("create office");
+        fs::write(root.join("office").join("old.txt"), b"old").expect("seed old");
+        let archive_path = data.join("restore.zip");
+        write_workspace_archive(&archive_path, &[("workspaces/office/new.txt", b"new")]);
+        crash_workspace_restore(
+            &archive_path,
+            &root,
+            &tiny_limits(),
+            WorkspaceRestoreCrashPoint::AfterOldRemoved,
+        );
+        assert_eq!(
+            fs::read(root.join("office").join("new.txt")).expect("read new"),
+            b"new"
+        );
+        assert!(workspace_restore_journal_path(&data).is_file());
+
+        recover_interrupted_workspace_restore(&root).expect("remove completed journal");
+        assert_eq!(
+            fs::read(root.join("office").join("new.txt")).expect("read new after recovery"),
+            b"new"
+        );
+        assert!(!workspace_restore_journal_path(&data).exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn workspace_restore_fresh_root_completes_after_journal_crash() {
+        let data = temp_workspace("workspace-journal-fresh-root");
+        let root = data.join("workspaces");
+        let archive_path = data.join("restore.zip");
+        write_workspace_archive(&archive_path, &[("workspaces/office/new.txt", b"new")]);
+        crash_workspace_restore(
+            &archive_path,
+            &root,
+            &tiny_limits(),
+            WorkspaceRestoreCrashPoint::AfterJournal,
+        );
+        assert!(!root.exists());
+        assert!(workspace_restore_journal_path(&data).is_file());
+
+        recover_interrupted_workspace_restore(&root).expect("finish fresh restore");
+        assert_eq!(
+            fs::read(root.join("office").join("new.txt")).expect("read new"),
+            b"new"
+        );
+        assert!(!workspace_restore_journal_path(&data).exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn workspace_restore_journal_rejects_path_traversal() {
+        let data = temp_workspace("workspace-journal-traversal");
+        let root = data.join("workspaces");
+        fs::create_dir_all(&root).expect("create root");
+        fs::create_dir_all(data.join("restore-safety").join("workspace-safe"))
+            .expect("create safety");
+        let journal = WorkspaceRestoreJournal {
+            version: WORKSPACE_RESTORE_JOURNAL_VERSION,
+            root: "workspaces".into(),
+            staging: "../escape".into(),
+            old: None,
+            safety: "restore-safety/workspace-safe".into(),
+        };
+        write_workspace_restore_journal(&data, &journal).expect("write crafted journal");
+        let error = recover_interrupted_workspace_restore(&root)
+            .expect_err("traversal journal path must be rejected");
+        assert!(
+            error.message.contains("unsafe"),
+            "expected unsafe-path rejection, got: {}",
+            error.message
+        );
+        assert!(workspace_restore_journal_path(&data).is_file());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    fn try_create_dir_symlink(target: &Path, link: &Path) -> bool {
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(target, link).is_ok()
+        }
+        #[cfg(windows)]
+        {
+            std::os::windows::fs::symlink_dir(target, link).is_ok()
+        }
+        #[cfg(not(any(unix, windows)))]
+        {
+            let _ = (target, link);
+            false
+        }
+    }
+
+    #[test]
+    fn workspace_restore_journal_rejects_symlinked_staging() {
+        let data = temp_workspace("workspace-journal-symlink");
+        let root = data.join("workspaces");
+        fs::create_dir_all(&root).expect("create root");
+        fs::create_dir_all(data.join("restore-safety").join("workspace-safe"))
+            .expect("create safety");
+        let target = data.join("outside");
+        fs::create_dir_all(&target).expect("create outside target");
+        let link = data.join(".workspaces-restore-symlink");
+        if !try_create_dir_symlink(&target, &link) {
+            // Symlink creation can require Windows developer mode; the
+            // symlink_metadata check is still exercised by the implementation.
+            let _ = fs::remove_dir_all(&data);
+            return;
+        }
+        let staging = link
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("staging name")
+            .to_string();
+        let journal = WorkspaceRestoreJournal {
+            version: WORKSPACE_RESTORE_JOURNAL_VERSION,
+            root: "workspaces".into(),
+            staging,
+            old: None,
+            safety: "restore-safety/workspace-safe".into(),
+        };
+        write_workspace_restore_journal(&data, &journal).expect("write crafted journal");
+        let error = recover_interrupted_workspace_restore(&root)
+            .expect_err("symlinked staging path must be rejected");
+        assert!(
+            error.message.contains("real directory"),
+            "expected symlink rejection, got: {}",
+            error.message
+        );
+        let _ = fs::remove_file(&link);
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn workspace_io_lock_serializes_until_the_restore_scope_releases() {
+        let data = temp_workspace("workspace-lock-serialization");
+        let target = data.join("live.txt");
+        fs::create_dir_all(&data).expect("create data");
+        fs::write(&target, b"old").expect("seed");
+        let held = workspace_io_guard("test.hold").expect("hold workspace lock");
+        let (attempt_tx, attempt_rx) = std::sync::mpsc::channel();
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        let target_for_thread = target.clone();
+        let worker = std::thread::spawn(move || {
+            attempt_tx.send(()).expect("signal attempt");
+            let _guard = workspace_io_guard("test.operation").expect("acquire workspace lock");
+            fs::write(&target_for_thread, b"new").expect("write after lock");
+            done_tx.send(()).expect("signal completion");
+        });
+        attempt_rx.recv().expect("worker attempted lock");
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(
+            fs::read(&target).expect("read while blocked"),
+            b"old",
+            "a workspace writer must wait while another operation holds the lock"
+        );
+        assert!(
+            done_rx.try_recv().is_err(),
+            "the blocked workspace operation must not complete early"
+        );
+        drop(held);
+        done_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("operation must complete after the lock is released");
+        worker.join().expect("worker");
+        assert_eq!(fs::read(&target).expect("read after release"), b"new");
+        let _ = fs::remove_dir_all(&data);
     }
 
     #[test]

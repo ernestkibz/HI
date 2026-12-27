@@ -2303,14 +2303,29 @@ mod tests {
         let _ = fs::remove_dir_all(&data);
     }
 
-    fn try_create_dir_symlink(target: &Path, link: &Path) -> bool {
+    fn try_create_dir_link(target: &Path, link: &Path) -> bool {
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(target, link).is_ok()
         }
         #[cfg(windows)]
         {
-            std::os::windows::fs::symlink_dir(target, link).is_ok()
+            if std::os::windows::fs::symlink_dir(target, link).is_ok() {
+                return true;
+            }
+            // Symlink creation can require Windows developer mode or
+            // elevation. An NTFS directory junction is an unprivileged
+            // reparse point that `symlink_metadata` reports as a symlink, so
+            // it still exercises the restore path rejection.
+            std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(link)
+                .arg(target)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .map(|status| status.success())
+                .unwrap_or(false)
         }
         #[cfg(not(any(unix, windows)))]
         {
@@ -2329,12 +2344,19 @@ mod tests {
         let target = data.join("outside");
         fs::create_dir_all(&target).expect("create outside target");
         let link = data.join(".workspaces-restore-symlink");
-        if !try_create_dir_symlink(&target, &link) {
-            // Symlink creation can require Windows developer mode; the
-            // symlink_metadata check is still exercised by the implementation.
+        if !try_create_dir_link(&target, &link) {
+            // The host could not create either a symlink or a junction; the
+            // implementation check remains, but this test cannot exercise it.
             let _ = fs::remove_dir_all(&data);
             return;
         }
+        assert!(
+            fs::symlink_metadata(&link)
+                .expect("inspect test link")
+                .file_type()
+                .is_symlink(),
+            "the test link must be reported as a symlink"
+        );
         let staging = link
             .file_name()
             .and_then(|name| name.to_str())
@@ -2355,6 +2377,7 @@ mod tests {
             "expected symlink rejection, got: {}",
             error.message
         );
+        let _ = fs::remove_dir(&link);
         let _ = fs::remove_file(&link);
         let _ = fs::remove_dir_all(&data);
     }

@@ -1,5 +1,85 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-27 — S5 security review follow-up (IMPLEMENTED; S4/S5 remain PARTIAL)
+
+**Branch:** `freepi/s5-security-followup`, based on `kiro/s5-security-hardening`
+at `4bbe7efeee7a7e3e673ed0b6dbad5e8964bd524c`.
+
+**Implementation commit (code and regression tests):**
+`724585691e35072804aa0388957fc1c15432a860`.
+
+`main` was not modified and no force-push was used. S6 was not started. S4 and S5
+remain **PARTIAL**; native Windows acceptance and the full Tauri release build are
+still outstanding.
+
+### Follow-up fixes
+
+1. **Audit verification now requires a legitimate missing-chain state.** In
+   `verify_audit_file_keyed`, a keyed context (profile/key supplied) no longer
+   verifies a missing chain merely because the anchor is absent. A missing file is
+   accepted only when the profile, audit key, and keystore anchor authenticate the
+   explicit genesis state (`audit_anchor_hex(..., 0, "genesis")`). Missing anchors,
+   non-genesis anchors, and incomplete keyed contexts fail verification. The public
+   append path still cannot bootstrap a missing chain. Legacy structural verification
+   without profile/key context and legitimate legacy-chain migration are preserved.
+2. **Workspace operations now share one process-wide lock.** Every workspace Tauri
+   command (list, read text/binary, write text/binary, create folder, delete, rename,
+   history, restore snapshot, import, export, transfer, and file-path lookup) takes
+   `WORKSPACE_IO_LOCK` before touching workspace state. Workspace backup and restore
+   continue to take the same lock. Startup workspace recovery uses the locked path,
+   and workspace access re-runs recovery before using the root. No command acquires
+   the lock twice.
+3. **Workspace restore is journal-backed and recoverable.** A durable
+   `.workspace-restore-journal.json` records the relative root, staging, original, and
+   safety paths and is fsynced before any destructive rename. Recovery runs before
+   workspace access (including at app startup), rolls back an interrupted pre-commit
+   swap, completes an interrupted post-commit swap, and cleans up only after the new
+   root is valid. Journal reads reject symlinks, non-files, oversized files, malformed
+   JSON, unsupported versions, path traversal, wrong prefixes, and unsafe paths.
+   Journal write failures and cleanup/rollback failures are surfaced rather than
+   swallowed; the journal remains for inspection/recovery. Workspace root and startup
+   profile-restore recovery failures now fail startup instead of being logged and
+   ignored.
+
+### Regression tests and verification (Windows)
+
+- Rust (`cargo test --all-targets`): **57 passed, 0 failed**.
+  - Missing chain + missing anchor, deleted chain, genesis-only acceptance, and
+    legacy migration coverage: `audit_missing_chain_requires_or_authenticates_genesis_state`
+    plus the existing legacy/bootstrap audit tests.
+  - Workspace concurrency: `workspace_io_lock_serializes_until_the_restore_scope_releases`.
+  - Restore recovery after journal-before-swap, root rename, staging rename, old-root
+    cleanup, and fresh-root journal crash:
+    `workspace_restore_recovers_after_journal_before_swap`,
+    `workspace_restore_recovers_after_root_rename_before_commit`,
+    `workspace_restore_recovers_after_staging_rename_before_cleanup`,
+    `workspace_restore_recovers_after_old_root_cleanup_before_journal_removal`,
+    and `workspace_restore_fresh_root_completes_after_journal_crash`.
+  - Journal path-safety tests: `workspace_restore_journal_rejects_path_traversal` and
+    `workspace_restore_journal_rejects_symlinked_staging`.
+- TypeScript tests (`npm test`): **87 passed, 0 failed**.
+- Frontend production build (`npm run build`): **succeeded** (601 modules).
+- `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED** (153 capability/GTR IDs).
+- `cargo fmt --all -- --check`: **clean**.
+- `cargo clippy --lib --tests`: **not available** —
+  `cargo-clippy.exe` is missing from the installed toolchain.
+
+### Remaining limitations
+
+- **S4: PARTIAL** and **S5: PARTIAL** remain accurate. Native Windows acceptance and
+  the full Tauri release build are still not completed.
+- Restore crash coverage uses deterministic injected panics before/after each
+  destructive stage; it does not simulate OS power loss or disk-cache loss. The
+  journal file is fsynced, while parent-directory fsync is Unix-only (not portable to
+  Windows).
+- **D-12** remains: a legacy static-anchored, non-empty chain still cannot detect tail
+  truncation until its first keyed append.
+- Workspace restore still cannot guarantee behavior under an external process that
+  ignores the in-process lock; the lock protects HI's own commands and backup/restore
+  paths.
+
+---
+
 ## Session 2026-12-27 — S5 security hardening resumed (IMPLEMENTED; S4/S5 remain PARTIAL)
 
 **Working branch:** `kiro/s5-security-hardening`, created from the verified checkpoint

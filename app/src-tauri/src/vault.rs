@@ -776,23 +776,21 @@ fn verify_audit_file_keyed(
     anchor: Option<&str>,
 ) -> AuditVerification {
     if !path.is_file() {
-        // A missing chain file is only legitimate when no keyed entries are
-        // expected. If the keystore holds a tail anchor that is neither the
-        // genesis anchor nor a legacy static anchor, keyed entries existed and
-        // the chain file has been deleted - treat that as tampering rather
-        // than silently accepting an empty chain.
+        // A missing chain file is only legitimate before the first keyed
+        // entry, when the keystore still holds the genesis anchor. A legacy
+        // static anchor does not authenticate the chain tail: accepting it
+        // here would let an existing legacy-anchored profile have its whole
+        // chain deleted and still verify. Legitimate migration only applies
+        // when the legacy chain itself is present.
         if let (Some(profile_id), Some(key), Some(stored)) = (profile_id, audit_key, anchor) {
             let genesis_anchor = audit_anchor_hex(profile_id, key, 0, "genesis");
-            let legacy_anchor = audit_anchor_hex_legacy(profile_id, key);
             let stored_bytes = stored.as_bytes();
-            if !constant_time_eq(stored_bytes, genesis_anchor.as_bytes())
-                && !constant_time_eq(stored_bytes, legacy_anchor.as_bytes())
-            {
+            if !constant_time_eq(stored_bytes, genesis_anchor.as_bytes()) {
                 return AuditVerification {
                     valid: false,
                     entries: 0,
                     first_bad_seq: Some(1),
-                    detail: "Audit chain file is missing but the keystore holds a tail anchor for keyed entries (possible deletion).".into(),
+                    detail: "Audit chain file is missing but the keystore holds a non-genesis anchor (possible deletion).".into(),
                 };
             }
         }
@@ -925,12 +923,13 @@ fn verify_audit_file_keyed(
                     && constant_time_eq(stored_bytes, genesis_anchor.as_bytes())
                 {
                     // Genesis anchor with no keyed entries yet: pre-first-append.
-                } else if constant_time_eq(stored_bytes, legacy_anchor.as_bytes()) {
-                    // Legacy static anchor: accepted so the profile can migrate
-                    // to the tail-anchor format on its next keyed append. This
-                    // format cannot detect tail truncation - a documented
-                    // limitation (D-12), never a silent bypass of MAC checks
-                    // (keyed entries above were still authenticated).
+                } else if count > 0 && constant_time_eq(stored_bytes, legacy_anchor.as_bytes()) {
+                    // Legacy static anchor: accepted while the legacy chain is
+                    // present so the profile can migrate to the tail-anchor
+                    // format on its next keyed append. This format cannot
+                    // detect tail truncation of a non-empty legacy chain (D-12),
+                    // but an empty chain with a legacy anchor is rejected above:
+                    // no legitimate migration begins with an empty file.
                 } else {
                     return AuditVerification {
                         valid: false,
@@ -1000,6 +999,16 @@ fn commit_audit_anchor(profile_dir: &Path, new_anchor: &str) -> Result<(), HiErr
     keystore.pending_audit_anchor = None;
     write_json_file(&profile_dir.join("keystore.bin"), &keystore)
 }
+/// Authority under which an audit entry may be appended. A missing chain is
+/// only bootstrappable by the internal profile-creation path; every
+/// caller-reachable append (including a forged `profile.created` event) must
+/// verify an existing chain.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum AuditWriteAuthority {
+    ExistingProfile,
+    ProfileCreation,
+}
+
 fn append_audit_inner(
     profile_id: &str,
     profile_dir: &Path,
@@ -1007,23 +1016,21 @@ fn append_audit_inner(
     actor: &str,
     detail: &str,
     audit_key: Option<&[u8; KEY_LEN]>,
+    authority: AuditWriteAuthority,
 ) -> Result<AuditEntry, HiError> {
     let _guard = AUDIT_LOCK
         .lock()
         .map_err(|_| HiError::persistence_failure("audit.append", "Audit lock is unavailable."))?;
     let path = audit_file(profile_dir);
-    // If the profile metadata exists but the audit file does not, the audit
-    // chain has been deleted after profile creation - treat this as tampering.
-    let profile_json = profile_dir.join("profile.json");
-    if profile_json.exists() && !path.is_file() {
-        // Allow creation of the first entry (seq=1) only during profile.created,
-        // which runs before the metadata file exists on disk.
-        if event != "profile.created" {
-            return Err(HiError::persistence_failure(
-                "audit.append",
-                "Audit file is missing for an existing profile - possible tampering.",
-            ));
-        }
+    // A missing audit file is tampering for an existing profile. The event
+    // name is caller-controlled and is therefore never used as authorization;
+    // only profile creation (which owns the initialization of the chain) may
+    // bootstrap a missing file.
+    if authority == AuditWriteAuthority::ExistingProfile && !path.is_file() {
+        return Err(HiError::persistence_failure(
+            "audit.append",
+            "Audit file is missing for an existing profile - possible tampering.",
+        ));
     }
     // Resolve the stored tail-anchor (reconciling any interrupted prior
     // append) BEFORE verifying. Keystore read/parse failures are hard errors:
@@ -1371,6 +1378,7 @@ impl Vault {
             actor.trim(),
             detail,
             Some(&self.audit_key),
+            AuditWriteAuthority::ExistingProfile,
         )
     }
 
@@ -1559,6 +1567,7 @@ impl ProfileManager {
             "local",
             "Profile created with password and recovery key.",
             Some(&audit_key),
+            AuditWriteAuthority::ProfileCreation,
         )?;
         drop(audit_key);
         let mut dek_for_vault = dek;
@@ -1749,6 +1758,7 @@ impl ProfileManager {
             "local",
             "Password reset with recovery key; recovery key remains valid.",
             Some(&audit_key),
+            AuditWriteAuthority::ExistingProfile,
         )?;
         drop(audit_key);
         dek.zeroize();
@@ -2100,16 +2110,18 @@ impl ProfileManager {
         fs::create_dir_all(&profiles_dir).map_err(|e| {
             HiError::from_io("profile.restore", "Could not prepare profiles folder", &e)
         })?;
-        let temp_dir = profiles_dir.join(format!(
-            ".restore-{}-{}-{}",
-            manifest.profile_id,
-            now_ms(),
-            TEMP_COUNTER.fetch_add(1, Ordering::SeqCst)
-        ));
-        fs::create_dir_all(&temp_dir).map_err(|e| {
-            HiError::from_io("profile.restore", "Could not create restore staging", &e)
-        })?;
         let target_dir = profiles_dir.join(&manifest.profile_id);
+        if path_is_symlink(&target_dir) {
+            return Err(HiError::persistence_failure(
+                "profile.restore",
+                "Refusing to replace a symlinked profile directory; manual review required.",
+            ));
+        }
+        let temp_dir = create_unique_child_dir(
+            &profiles_dir,
+            &format!(".restore-{}", manifest.profile_id),
+            "profile.restore",
+        )?;
 
         // Stage the replacement content and validate it before anything in
         // the live profile directory is touched.
@@ -2177,13 +2189,17 @@ impl ProfileManager {
                 .unwrap_or(&profiles_dir)
                 .join("backups")
                 .join("restore-safety");
-            let safety_dir = safety_root.join(format!(
-                "{}-{}-{}",
-                manifest.profile_id,
-                now_ms(),
-                TEMP_COUNTER.fetch_add(1, Ordering::SeqCst)
-            ));
+            fs::create_dir_all(&safety_root).map_err(|e| {
+                HiError::from_io(
+                    "profile.restore",
+                    "Could not prepare safety snapshot folder",
+                    &e,
+                )
+            })?;
+            let safety_dir =
+                create_unique_child_dir(&safety_root, &manifest.profile_id, "profile.restore")?;
             if let Err(error) = crate::contracts::copy_dir_all(&target_dir, &safety_dir) {
+                let _ = fs::remove_dir_all(&safety_dir);
                 let _ = fs::remove_dir_all(&temp_dir);
                 remove_journal(&profiles_dir)?;
                 return Err(HiError::from_io(
@@ -2360,26 +2376,98 @@ fn journal_file(profiles_root: &Path) -> PathBuf {
     profiles_root.join(".restore-journal.json")
 }
 
+const JOURNAL_MAX_BYTES: u64 = 64 * 1024;
+
+/// True only when `path` itself is a symbolic link. A missing path is not a
+/// symlink, and other metadata failures are intentionally not treated as a
+/// positive match here because callers perform explicit metadata checks where
+/// those errors must be surfaced.
+pub(crate) fn path_is_symlink(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .map(|meta| meta.file_type().is_symlink())
+        .unwrap_or(false)
+}
+
+/// Create a uniquely named directory directly below `parent`. `create_dir`
+/// (not `create_dir_all`) is used so a pre-existing path - including a
+/// symlink - is never followed; collisions are retried with a fresh name.
+pub(crate) fn create_unique_child_dir(
+    parent: &Path,
+    prefix: &str,
+    operation: &str,
+) -> Result<PathBuf, HiError> {
+    for _ in 0..128 {
+        let candidate = parent.join(format!(
+            "{prefix}-{}-{}",
+            now_ms(),
+            TEMP_COUNTER.fetch_add(1, Ordering::SeqCst)
+        ));
+        match fs::create_dir(&candidate) {
+            Ok(()) => return Ok(candidate),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => {
+                return Err(HiError::from_io(
+                    operation,
+                    "Could not create restore directory",
+                    &error,
+                ))
+            }
+        }
+    }
+    Err(HiError::persistence_failure(
+        operation,
+        "Could not allocate a unique restore directory.",
+    ))
+}
+
 fn write_journal(profiles_root: &Path, journal: &RestoreJournal) -> Result<(), HiError> {
     let bytes = serde_json::to_vec_pretty(journal)
         .map_err(|e| HiError::backend_failure("profile.restore", e.to_string()))?;
     let path = journal_file(profiles_root);
-    let mut file = File::create(&path)
-        .map_err(|e| HiError::from_io("profile.restore", "Could not write restore journal", &e))?;
-    file.write_all(&bytes)
-        .map_err(|e| HiError::from_io("profile.restore", "Could not write restore journal", &e))?;
-    file.sync_all()
-        .map_err(|e| HiError::from_io("profile.restore", "Could not flush restore journal", &e))
+    // Write a fresh, exclusively created file and rename it over the journal.
+    // This replacement does not follow a planted symlink at the journal path.
+    let tmp = profiles_root.join(format!(
+        ".restore-journal-tmp-{}-{}",
+        std::process::id(),
+        TEMP_COUNTER.fetch_add(1, Ordering::SeqCst)
+    ));
+    let write_result = (|| -> Result<(), HiError> {
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+            .map_err(|e| {
+                HiError::from_io("profile.restore", "Could not create restore journal", &e)
+            })?;
+        file.write_all(&bytes).map_err(|e| {
+            HiError::from_io("profile.restore", "Could not write restore journal", &e)
+        })?;
+        file.sync_all().map_err(|e| {
+            HiError::from_io("profile.restore", "Could not flush restore journal", &e)
+        })?;
+        fs::rename(&tmp, &path).map_err(|e| {
+            HiError::from_io("profile.restore", "Could not commit restore journal", &e)
+        })?;
+        Ok(())
+    })();
+    if write_result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    write_result
 }
 
 fn remove_journal(profiles_root: &Path) -> Result<(), HiError> {
     let path = journal_file(profiles_root);
-    if path.exists() {
-        fs::remove_file(&path).map_err(|e| {
-            HiError::from_io("profile.restore", "Could not clear restore journal", &e)
-        })?;
+    // Remove the path itself; never follow a symlink at the journal path.
+    match fs::remove_file(&path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(HiError::from_io(
+            "profile.restore",
+            "Could not clear restore journal",
+            &error,
+        )),
     }
-    Ok(())
 }
 
 /// True when `child` is lexically inside `parent` and contains no `..`
@@ -2433,6 +2521,12 @@ fn rollback_restore(
 ) -> Result<(), HiError> {
     if let Some(safety) = safety {
         let target = profiles_root.join(profile_id);
+        if path_is_symlink(&target) {
+            return Err(HiError::persistence_failure(
+                "profile.restore",
+                "Refusing to roll back through a symlinked profile directory; manual review required.",
+            ));
+        }
         if !target.is_dir() {
             crate::contracts::copy_dir_all(safety, &target).map_err(|e| {
                 HiError::from_io(
@@ -2451,6 +2545,12 @@ fn rollback_restore(
         })?;
     }
     if staging.is_dir() {
+        if path_is_symlink(staging) {
+            return Err(HiError::persistence_failure(
+                "profile.restore",
+                "Refusing to remove a symlinked restore staging directory; manual review required.",
+            ));
+        }
         fs::remove_dir_all(staging).map_err(|e| {
             HiError::from_io("profile.restore", "Could not remove restore staging", &e)
         })?;
@@ -2474,74 +2574,106 @@ pub fn recover_interrupted_restores(profiles_root: &Path) -> Result<usize, HiErr
     // We must know which staging directory the journal owns before sweeping
     // orphans, so that we never delete a staging dir referenced by the journal.
     let journal_path = journal_file(profiles_root);
-    let journal: Option<RestoreJournal> = if journal_path.is_file() {
-        let text = fs::read_to_string(&journal_path).map_err(|e| {
-            HiError::from_io("profile.restore", "Could not read restore journal", &e)
-        })?;
-        let j: RestoreJournal = serde_json::from_str(&text).map_err(|_| {
-            HiError::persistence_failure(
+    let journal: Option<RestoreJournal> = match fs::symlink_metadata(&journal_path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => {
+            return Err(HiError::from_io(
                 "profile.restore",
-                "Interrupted restore journal is malformed; manual review required.",
-            )
-        })?;
-        if j.version != 1 || validate_profile_id(&j.profile_id).is_err() {
-            return Err(HiError::persistence_failure(
-                "profile.restore",
-                "Interrupted restore journal is invalid; manual review required.",
-            ));
+                "Could not inspect restore journal",
+                &error,
+            ))
         }
-        // ── Issue 3: strict path validation ──────────────────────────────
-        // target must be exactly profiles_root/profile_id
-        let expected_target = profiles_root.join(&j.profile_id);
-        let journal_target = PathBuf::from(&j.target);
-        if journal_target != expected_target {
+        Ok(meta) if meta.file_type().is_symlink() => {
             return Err(HiError::persistence_failure(
+                "profile.restore",
+                "Restore journal is a symbolic link; manual review required.",
+            ))
+        }
+        Ok(meta) if !meta.file_type().is_file() => {
+            return Err(HiError::persistence_failure(
+                "profile.restore",
+                "Restore journal is not a regular file; manual review required.",
+            ))
+        }
+        Ok(meta) => {
+            if meta.len() > JOURNAL_MAX_BYTES {
+                return Err(HiError::malformed_input(
+                    "profile.restore",
+                    "Restore journal exceeds the maximum allowed size.",
+                ));
+            }
+            let text = fs::read_to_string(&journal_path).map_err(|e| {
+                HiError::from_io("profile.restore", "Could not read restore journal", &e)
+            })?;
+            let j: RestoreJournal = serde_json::from_str(&text).map_err(|_| {
+                HiError::persistence_failure(
+                    "profile.restore",
+                    "Interrupted restore journal is malformed; manual review required.",
+                )
+            })?;
+            if j.version != 1 || validate_profile_id(&j.profile_id).is_err() {
+                return Err(HiError::persistence_failure(
+                    "profile.restore",
+                    "Interrupted restore journal is invalid; manual review required.",
+                ));
+            }
+            // ── Issue 3: strict path validation ──────────────────────────────
+            // target must be exactly profiles_root/profile_id
+            let expected_target = profiles_root.join(&j.profile_id);
+            let journal_target = PathBuf::from(&j.target);
+            if journal_target != expected_target {
+                return Err(HiError::persistence_failure(
                 "profile.restore",
                 "Journal target path does not match the expected profile directory; manual review required.",
             ));
-        }
-        // staging must be a profile-specific direct child of profiles_root:
-        // `.restore-{profile_id}-...`, no `..`, not a symlink.
-        let journal_staging = PathBuf::from(&j.staging);
-        let staging_name = journal_staging
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("");
-        let staging_prefix = format!(".restore-{}-", j.profile_id);
-        if !path_is_safe_direct_child(&journal_staging, profiles_root)
-            || !staging_name.starts_with(&staging_prefix)
-        {
-            return Err(HiError::persistence_failure(
-                "profile.restore",
-                "Journal staging path is not a valid restore staging directory; manual review required.",
-            ));
-        }
-        // safety must be a profile-specific direct child of the approved
-        // restore-safety directory: `{profile_id}-...`, no `..`, not a symlink.
-        if let Some(safety_str) = j.safety.as_deref() {
-            let safety_path = PathBuf::from(safety_str);
-            let safety_root = profiles_root
-                .parent()
-                .unwrap_or(profiles_root)
-                .join("backups")
-                .join("restore-safety");
-            let safety_name = safety_path
+            }
+            if path_is_symlink(&journal_target) {
+                return Err(HiError::persistence_failure(
+                    "profile.restore",
+                    "Journal target is a symbolic link; manual review required.",
+                ));
+            }
+            // staging must be a profile-specific direct child of profiles_root:
+            // `.restore-{profile_id}-...`, no `..`, not a symlink.
+            let journal_staging = PathBuf::from(&j.staging);
+            let staging_name = journal_staging
                 .file_name()
                 .and_then(|n| n.to_str())
                 .unwrap_or("");
-            let safety_prefix = format!("{}-", j.profile_id);
-            if !path_is_safe_direct_child(&safety_path, &safety_root)
-                || !safety_name.starts_with(&safety_prefix)
+            let staging_prefix = format!(".restore-{}-", j.profile_id);
+            if !path_is_safe_direct_child(&journal_staging, profiles_root)
+                || !staging_name.starts_with(&staging_prefix)
             {
                 return Err(HiError::persistence_failure(
+                "profile.restore",
+                "Journal staging path is not a valid restore staging directory; manual review required.",
+            ));
+            }
+            // safety must be a profile-specific direct child of the approved
+            // restore-safety directory: `{profile_id}-...`, no `..`, not a symlink.
+            if let Some(safety_str) = j.safety.as_deref() {
+                let safety_path = PathBuf::from(safety_str);
+                let safety_root = profiles_root
+                    .parent()
+                    .unwrap_or(profiles_root)
+                    .join("backups")
+                    .join("restore-safety");
+                let safety_name = safety_path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("");
+                let safety_prefix = format!("{}-", j.profile_id);
+                if !path_is_safe_direct_child(&safety_path, &safety_root)
+                    || !safety_name.starts_with(&safety_prefix)
+                {
+                    return Err(HiError::persistence_failure(
                     "profile.restore",
                     "Journal safety path is not a valid restore-safety snapshot; manual review required.",
                 ));
+                }
             }
+            Some(j)
         }
-        Some(j)
-    } else {
-        None
     };
 
     // ── Step 2: collect the staging path owned by the journal (if any) ───
@@ -2551,24 +2683,38 @@ pub fn recover_interrupted_restores(profiles_root: &Path) -> Result<usize, HiErr
     let mut recovered = 0usize;
     let entries = fs::read_dir(profiles_root)
         .map_err(|e| HiError::from_io("profile.restore", "Could not list profiles folder", &e))?;
-    for entry in entries.filter_map(|e| e.ok()) {
+    for entry in entries {
+        let entry = entry.map_err(|e| {
+            HiError::from_io("profile.restore", "Could not list profiles folder", &e)
+        })?;
         let name = entry.file_name().to_string_lossy().to_string();
         let path = entry.path();
-        if name.starts_with(".restore-") && path.is_dir() {
-            // Never delete a staging directory that is referenced by a live journal.
-            if let Some(ref owned) = journal_staging {
-                if &path == owned {
-                    continue;
-                }
-            }
-            fs::remove_dir_all(&path).map_err(|e| {
-                HiError::from_io(
+        let ty = entry.file_type().map_err(|e| {
+            HiError::from_io("profile.restore", "Could not inspect profile folder", &e)
+        })?;
+        if name.starts_with(".restore-") {
+            if ty.is_symlink() {
+                return Err(HiError::persistence_failure(
                     "profile.restore",
-                    "Could not remove orphan restore staging",
-                    &e,
-                )
-            })?;
-            recovered += 1;
+                    "Restore staging path is a symbolic link; manual review required.",
+                ));
+            }
+            if ty.is_dir() {
+                // Never delete a staging directory that is referenced by a live journal.
+                if let Some(ref owned) = journal_staging {
+                    if &path == owned {
+                        continue;
+                    }
+                }
+                fs::remove_dir_all(&path).map_err(|e| {
+                    HiError::from_io(
+                        "profile.restore",
+                        "Could not remove orphan restore staging",
+                        &e,
+                    )
+                })?;
+                recovered += 1;
+            }
         }
     }
 
@@ -4350,6 +4496,80 @@ mod tests {
             "legacy anchor must be replaced by a tail-anchor"
         );
         assert!(v.verify_audit().valid, "chain must verify after migration");
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn audit_public_append_cannot_bootstrap_a_missing_chain() {
+        let (data, manager) = manager("vault-audit-bootstrap-bypass");
+        manager
+            .create_profile("bootstrap", "Bootstrap", PASSWORD_A)
+            .expect("create");
+        let v = manager.unlock("bootstrap", PASSWORD_A).expect("unlock");
+        let apath = audit_path(&data, "bootstrap");
+        fs::remove_file(&apath).expect("delete audit chain");
+        assert!(!apath.exists());
+
+        // A caller-controlled event name that happens to be profile.created
+        // must not be treated as authorization to recreate the deleted chain.
+        let error = v
+            .append_audit("profile.created", "forged", "bootstrap bypass")
+            .expect_err("public append must not bootstrap a deleted chain");
+        assert!(
+            error.message.contains("missing"),
+            "expected missing-chain rejection, got: {}",
+            error.message
+        );
+        assert!(
+            !apath.exists(),
+            "rejected append must not recreate the audit chain"
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn audit_legacy_static_anchor_does_not_authorize_missing_or_empty_chain() {
+        let (data, manager) = manager("vault-audit-legacy-missing");
+        manager
+            .create_profile("legacymissing", "Legacy Missing", PASSWORD_A)
+            .expect("create");
+        let v = manager.unlock("legacymissing", PASSWORD_A).expect("unlock");
+        v.append_audit("test.one", "local", "first")
+            .expect("append");
+        let legacy = audit_anchor_hex_legacy("legacymissing", &v.audit_key);
+        let kpath = keystore_path(&data, "legacymissing");
+        set_keystore_anchor(&kpath, &legacy);
+
+        // A deleted chain must not be authenticated by a legacy static anchor.
+        let apath = audit_path(&data, "legacymissing");
+        let original_chain = fs::read_to_string(&apath).expect("read original chain");
+        fs::remove_file(&apath).expect("delete chain");
+        let missing = v.verify_audit();
+        assert!(
+            !missing.valid,
+            "missing chain with a legacy anchor must be rejected"
+        );
+        assert!(
+            v.append_audit("test.two", "local", "second").is_err(),
+            "append must not accept a deleted legacy chain"
+        );
+        assert!(!apath.exists());
+
+        // An empty chain likewise has no legacy history to migrate.
+        fs::write(&apath, "").expect("write empty chain");
+        let empty = v.verify_audit();
+        assert!(
+            !empty.valid,
+            "empty chain with a legacy anchor must be rejected"
+        );
+
+        // Legitimate legacy history still migrates on the next keyed append.
+        fs::write(&apath, &original_chain).expect("restore legacy chain");
+        set_keystore_anchor(&kpath, &legacy);
+        assert!(v.verify_audit().valid, "non-empty legacy chain must verify");
+        v.append_audit("test.two", "local", "migrated")
+            .expect("legacy migration append");
+        assert!(v.verify_audit().valid, "migrated chain must verify");
         let _ = fs::remove_dir_all(&data);
     }
 

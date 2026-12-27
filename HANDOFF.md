@@ -1,5 +1,86 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## DEVELOPMENT PAUSED — 2026-12-27
+
+**Status: HI is PAUSED, not complete.** Development is paused until a sustainable AI coding-agent arrangement (without restrictive session limits or unaffordable usage costs) is established. No further implementation was performed after the pause was requested.
+
+- **Branch:** `ninja/full-roadmap-execution`
+- **Final commit SHA (before this pause-doc commit):** `36ae8dd41efaa5f2bed56f13562a2e3fdd765baa`
+- **Base checkpoint:** `918f7c687eb07b0daf233df5b03701d407ad20d9` (`kiro/s5-integration-review`)
+- **Remote:** `origin/ninja/full-roadmap-execution` matches the final local commit (see "Resuming development" below for the exact verification command).
+- `main` was **not** modified. Nothing was merged into `main`. No force-push was used. All pre-existing branches were preserved.
+
+### Work completed (on this branch)
+
+1. **S5 audit tail-anchor hardening** — `app/src-tauri/src/vault.rs`
+   - Missing chain file detected when the keystore holds a non-genesis/non-legacy anchor (complete-deletion detection).
+   - Per-entry MAC comparison uses `constant_time_eq`.
+   - Legacy static anchor (`hi.audit.anchor.v1|`) accepted only for migration; per-entry MACs still fully verified.
+   - `None` anchor with keyed entries present is rejected (no silent re-anchoring); `None` anchor with zero keyed entries preserves legacy unkeyed history.
+   - Keystore read/parse failure is a hard error, never a skipped check.
+   - Crash-safe write-ahead `pending_audit_anchor` on `Keystore` with roll-forward / roll-back recovery.
+2. **S5 restore-journal hardening** — `app/src-tauri/src/vault.rs`
+   - `path_is_under` rejects `..` components; new symlink-safe `path_is_safe_direct_child`.
+   - Profile-specific staging (`.restore-{profile_id}-…`) and safety (`{profile_id}-…`) name validation.
+   - Unique safety snapshot directory names.
+   - Rewrote `journal_staging_not_deleted_as_orphan` to prove recovery from journal-owned staging.
+3. **History snapshot collision fix** — `app/src-tauri/src/contracts.rs` (`next_snapshot_id`, `max(now_ms, max_existing+1)`).
+4. **Decision register** — `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`: kept DICOM as **D-6**; reassigned audit migration to **D-12** with documented legacy static-anchor limitation.
+5. **Part 5C security surface audit + fixes**
+   - SVG chart/sparkline XSS fix: new `app/src/lib/spreadsheet/svg-safety.ts` (`escSvg`, `safeSvgColor`, `safeSvgNumber`), applied in `charts.ts`, `data-ops.ts`, `relational.ts`; new `app/tests/svg-safety.test.ts` (6 tests).
+   - Workspace `restore_backup` in `app/src-tauri/src/lib.rs` now enforces `RestoreLimits` (archive/entry/total/manifest caps), matching the profile restore path.
+   - Verified markdown, rich-HTML import (mammoth/xmlEscape), print-preview, and zip extraction (`enclosed_name`) are safe.
+
+### Work still unfinished
+
+- **S4: PARTIAL** — document engine (OF-1..OF-10) implemented with broad DOCX/ODT round-trip tests, but native Windows document workflow acceptance is not demonstrated.
+- **S5: PARTIAL** — security fixes implemented and tested, but the full Tauri `cargo build --release` and native Windows verification are outstanding.
+- **S6–S20: not started.**
+- Outstanding decisions: D-2 (Argon2id parameter migration path), D-12 legacy static-anchor limitation (tail truncation undetectable until first keyed append), audit chain stored hash-only in backups.
+
+### Actual verification results (this session, in the Linux sandbox)
+
+- Rust tests (lightweight harness compiling `vault.rs` + `contracts.rs` without the Tauri/webkit dependency): **43 passed, 0 failed**.
+- TypeScript tests (`node --test tests/*.test.ts`): **87 passed, 0 failed**.
+- `npm run build` (`tsc --noEmit` + vite production build): **succeeded**.
+- `cargo fmt --check`: **clean**.
+- `cargo clippy` (harness lib): **warnings only, no errors**.
+- `python3 scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- Full Tauri `cargo build --release`: **not run** (sandbox has 3.8 GB RAM / disk limits). Must be run in a full build environment before S5 can be accepted.
+
+### Outstanding defects / blockers
+
+- Native Windows acceptance (S4/S5) cannot be executed in this Linux sandbox.
+- Full Tauri release build cannot be executed in this sandbox (disk/RAM).
+- D-12: legacy-anchored profiles are protected only by per-entry MACs + static anchor until their first keyed append.
+- D-2: Argon2id baseline is below the OWASP 64 MiB target; raising cost needs a keystore migration path.
+
+### Resuming development — precise instructions
+
+1. Clone/fetch from GitHub and check out the branch:
+   ```
+   git clone https://github.com/ernestkibz/HI.git
+   cd HI
+   git fetch origin
+   git checkout ninja/full-roadmap-execution
+   git log -1 --format='%H %s'
+   ```
+   Confirm the HEAD equals the final commit SHA recorded above (or the commit of this pause-doc entry, whichever is latest on the branch).
+2. Read in order: `docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md`, `.kiro/specs/hi-unified-ecosystem/requirements.md`, `.kiro/specs/hi-unified-ecosystem/FEATURE_INVENTORY.md`, `docs/SPRINT_ROADMAP.md`, `docs/MASTER_PRODUCT_PLAN.md`, `docs/PLATFORM_ARCHITECTURE_PLAN.md`, `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`, `docs/COMPLETION_MATRIX.md`, then the session entries below in this file.
+3. Install dependencies: `cd app && npm ci`; Rust toolchain via rustup; Tauri system deps for the target OS.
+4. Reproduce the baseline before changing anything:
+   ```
+   cd app && node --test tests/*.test.ts
+   npm run build
+   cd src-tauri && cargo fmt --check
+   python3 ../../scripts/verify_specs.py
+   ```
+   On a full Windows build machine also run `cargo test`, `cargo clippy`, `cargo build --release`.
+5. Highest-priority incomplete dependency: finish S4/S5 acceptance (native Windows document workflows + full release build), then continue S6 onward in dependency order. Do not start S6 while S4/S5 acceptance is unmet unless explicitly directed.
+6. Keep S4 and S5 PARTIAL until their acceptance is actually demonstrated. Never mark unfinished capabilities complete. Never merge to `main`; never force-push.
+
+---
+
 ## Session — S5 security re-review: audit tail-anchor, restore journal, D-12 (IMPLEMENTED)
 
 **Working branch:** `ninja/full-roadmap-execution`, based on checkpoint `918f7c687eb07b0daf233df5b03701d407ad20d9` (the S5 three-issue correction plan commit on `kiro/s5-integration-review`). `main` was not modified and nothing was merged to `main`.

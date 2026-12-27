@@ -1,5 +1,74 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-27 — Kiro S5 integration review: cherry-pick hardening, security fixes and regression tests
+
+**Working branch:** `kiro/s5-integration-review` (created from `kiro/review-s1-s4` @ `bd0507ff`; `main`, `feature/unified-workspaces`, `kiro/review-s1-s4` and `deepseek/s5-spreadsheets` were not modified).
+
+**Cherry-pick source:** `c28aab14434e12d857d66f0230ab9fe4550d1ab1` from `deepseek/s5-spreadsheets`.
+
+### Conflict resolution
+
+One conflict in `HANDOFF.md`: the kiro correction-pass session (HEAD) and the DeepSeek S5 session both modified the top of the file. Resolution: preserve both sessions in chronological order (S5 session first, then kiro S1-S4 correction pass). No code conflicts.
+
+### Defects found and fixed this pass
+
+| Area | Defect | Fix |
+| --- | --- | --- |
+| Rust: duplicate test helper | `alice_blob_path` was defined twice in `vault.rs` test block — once in the original tests section and again in the new keyed-audit helpers block added by the kiro pass that the S5 cherry-pick brought in unchanged. | Removed the second duplicate definition. |
+| Rust: `unicode_and_null_profile_ids_rejected` | Test listed `"cafe"` as an ID expected to be rejected. `validate_profile_id` correctly accepts plain ASCII `"cafe"` (letters, digits, dash, underscore only) so the test always failed. The test name says "unicode", meaning the intent was to test non-ASCII characters. | Replaced `"cafe"` with actual Unicode test ids (`"café"` with U+00E9 accent, `"user😀"` emoji, `"中文"` CJK) and added an explicit assertion that `"cafe"` is accepted. |
+| Rust: `audit_legacy_history_migrates_without_rewriting_entries` | `append_audit_inner` wrote the HMAC anchor to the keystore (`ensure_audit_anchor`) before running `verify_audit_file_keyed`. The verifier rejected the state "anchor present, 0 keyed entries" — which is exactly the migration state just before the first keyed entry is appended. | Reordered: verify the existing chain first (without passing the anchor, so legacy-only chains pass), then write the anchor, then append the first keyed entry. The verifier's "anchor present, 0 keyed" check still fires on the public `verify_audit` path (called outside of an append), protecting against an anchor being injected without matching keyed entries. |
+| TypeScript: print preview HTML injection | `renderPrintPreviewHtml` inserted cell display text with only partial escaping (`&` and `<` but not `>`), and inserted expanded header/footer strings with no escaping at all. If a sheet name, header template or cell contained `<script>…</script>`, it was injected verbatim into the returned HTML string which is rendered via `dangerouslySetInnerHTML`. | Added `escHtml` helper (escapes `&`, `<`, `>`, `"`, `'`); applied to cell display values, header strings and footer strings. |
+
+### New regression tests
+
+| Test | File | What it verifies |
+| --- | --- | --- |
+| `OF-17: print preview HTML-escapes cell content, headers and footers to prevent injection` | `spreadsheet-features.test.ts` | Workbook with `<script>alert(1)</script>` as sheet name (substituted via `&A` header) and in cell content — rendered HTML must not contain bare `<script>` and must contain `&lt;script&gt;`. |
+| `OF-15: chart SVG escapes user data to prevent SVG injection` | `spreadsheet-features.test.ts` | Chart with `<script>alert(1)</script>` as title, series name and category — rendered SVG must not contain bare `<script>`. |
+| `OF-11: XLSX package size limit rejects oversized files before decompression` | `spreadsheet-io.test.ts` | 101 MB zero-filled byte array rejected with `WorkbookFormatError` matching "100 MB". |
+| `OF-11: ODS package size limit rejects oversized files before decompression` | `spreadsheet-io.test.ts` | Same for ODS. |
+
+### S1-S4 security (preserved and verified)
+
+All 28 Rust tests from `kiro/review-s1-s4` pass on this branch:
+- Keyed HMAC audit chain (forgery, strip, anchor-swap, cross-profile)
+- Legacy audit migration (now fixed to pass: anchor written after verification)
+- Backup resource limits (5 caps, zip-bomb by declared size)
+- Malformed and unsafe archives rejected
+- Full restore cycle with keyed audit chain
+- Failure-injection rollback (5 fail-point stages)
+- Crash-recovery (4 scenarios: commit, safety snapshot, orphan, clean no-op)
+- Path validation: null bytes and Windows reserved device names
+- History snapshot pruning at 30 entries
+- Unicode and non-ASCII profile IDs rejected (now also tests actual Unicode chars)
+- Session invalidation before restore
+
+### Verification executed this pass
+
+| Check | Result |
+| --- | --- |
+| `cargo test` (app/src-tauri) | **28 passed, 0 failed** |
+| `cargo fmt --check` | Passed |
+| `node --test tests/*.test.ts` (app) | **81 passed, 0 failed** (77 inherited + 4 new) |
+| `npm run build` (app) | tsc clean, Vite production build clean (600 modules) |
+| `python scripts/generate_capability_manifest.py --check` | Current (153 IDs, 0 implemented, 62 partial) |
+| `python scripts/verify_specs.py` | ALL STRUCTURAL CHECKS PASSED |
+
+### S5 capabilities (all PARTIAL)
+
+OF-11..OF-17 and OF-27..OF-29 remain `partial`. The implementation is functionally substantial (workbook model, 240-function formula engine, XLSX/ODS/CSV IO, CF, sorting/filtering/validation, charts, pivot tables, sparklines, print/PDF, relational tables/views/forms/reports with RBAC). Acceptance gates not yet met:
+
+- Native Windows desktop (Tauri/WebView2) end-to-end workflow not driven interactively.
+- Third-party Excel and LibreOffice interoperability not tested.
+- `.xls` legacy binary format unsupported (clear error returned).
+- Go To special, split-pane, row/column resize UI, format painter, diagonal borders, shrink-to-fit, 3D charts, calculated pivot fields/slicers, public form server not implemented.
+
+### Outstanding S1-S4 concerns
+
+- Argon2id parameter migration path (raising memory cost for existing profiles) not implemented.
+- Audit chain remains hash-only for backup contexts (no DEK in backup flow, by design).
+- Native Windows desktop UI workflow not driven interactively (persistence covered at contract/codec layer).
+
 ## Session 2026-12-27 — S5 Professional Spreadsheets sprint (OF-11..OF-17, OF-27..OF-29)
 
 **Working branch:** `deepseek/s5-spreadsheets` (created from `1b98778e66c54cfa05ce30908ee8ccfdcc557ae7`; `main` and Kiro's branches were not modified).

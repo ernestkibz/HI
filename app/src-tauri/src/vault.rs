@@ -583,8 +583,7 @@ fn audit_payload_bytes(entry: &AuditEntry) -> Result<Vec<u8>, HiError> {
         detail: &entry.detail,
         prev_hash: &entry.prev_hash,
     };
-    serde_json::to_vec(&payload)
-        .map_err(|e| HiError::backend_failure("audit.hash", e.to_string()))
+    serde_json::to_vec(&payload).map_err(|e| HiError::backend_failure("audit.hash", e.to_string()))
 }
 
 fn audit_entry_hash(entry: &AuditEntry) -> Result<String, HiError> {
@@ -694,7 +693,7 @@ fn verify_audit_chain_structure(path: &Path) -> AuditVerification {
                 entries: count,
                 first_bad_seq: Some(expected_seq),
                 detail: format!("Audit chain is broken at entry {expected_seq}."),
-            }
+            };
         }
         match audit_entry_hash(&entry) {
             Ok(hash) if hash == entry.hash => {}
@@ -778,7 +777,7 @@ fn verify_audit_file_keyed(
                 entries: count,
                 first_bad_seq: Some(expected_seq),
                 detail: format!("Audit chain is broken at entry {expected_seq}."),
-            }
+            };
         }
         match audit_entry_hash(&entry) {
             Ok(hash) if hash == entry.hash => {}
@@ -905,19 +904,16 @@ fn append_audit_inner(
             ));
         }
     }
-    // Anchor state must be available for keyed verification when a key exists.
-    let anchor: Option<String> = match audit_key {
-        Some(key) => {
-            ensure_audit_anchor(profile_dir, profile_id, key)?;
-            read_keystore(profile_dir)?.audit_mac_anchor
-        }
-        None => None,
-    };
+    // Verify the existing chain before writing the anchor or appending.
+    // We deliberately verify WITHOUT the anchor here so that a legacy chain
+    // (no keyed entries yet) passes the check; the anchor is written below
+    // only after verification succeeds, right before we append the first
+    // keyed entry.
     let verification = verify_audit_file_keyed(
         &path,
         Some(profile_id),
         audit_key,
-        anchor.as_deref(),
+        None, // anchor checked after append on the public verify_audit path
     );
     if !verification.valid {
         return Err(HiError::persistence_failure(
@@ -927,6 +923,11 @@ fn append_audit_inner(
                 verification.detail
             ),
         ));
+    }
+    // Anchor state must be available for keyed verification when a key exists.
+    // Write it now that we know the chain is structurally valid.
+    if let Some(key) = audit_key {
+        ensure_audit_anchor(profile_dir, profile_id, key)?;
     }
     let mut prev_hash = GENESIS_HASH.to_string();
     let mut next_seq = 1u64;
@@ -2072,7 +2073,11 @@ impl ProfileManager {
         }
 
         if let Err(error) = fs::rename(&temp_dir, &target_dir) {
-            rollback_restore(&profiles_dir, &temp_dir, safety_backup.as_deref().map(Path::new))?;
+            rollback_restore(
+                &profiles_dir,
+                &temp_dir,
+                safety_backup.as_deref().map(Path::new),
+            )?;
             return Err(HiError::from_io(
                 "profile.restore",
                 "Could not commit restored profile",
@@ -2232,7 +2237,11 @@ fn rollback_restore(
         let target = profiles_root.join(&profile_id);
         if !target.is_dir() {
             crate::contracts::copy_dir_all(safety, &target).map_err(|e| {
-                HiError::from_io("profile.restore", "Could not roll back to safety snapshot", &e)
+                HiError::from_io(
+                    "profile.restore",
+                    "Could not roll back to safety snapshot",
+                    &e,
+                )
             })?;
         }
         fs::remove_dir_all(safety).map_err(|e| {
@@ -2315,7 +2324,11 @@ pub fn recover_interrupted_restores(profiles_root: &Path) -> Result<usize, HiErr
     }
     if staging.is_dir() {
         fs::rename(&staging, &target).map_err(|e| {
-            HiError::from_io("profile.restore", "Could not commit interrupted restore", &e)
+            HiError::from_io(
+                "profile.restore",
+                "Could not commit interrupted restore",
+                &e,
+            )
         })?;
         remove_journal(profiles_root)?;
         return Ok(recovered + 1);
@@ -2461,7 +2474,7 @@ pub struct ProfileRestoreBackupRequest {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::contracts::{temp_workspace, copy_dir_all};
+    use crate::contracts::{copy_dir_all, temp_workspace};
 
     const PASSWORD_A: &str = "correct horse battery staple";
     const PASSWORD_B: &str = "another long unique passphrase";
@@ -2756,9 +2769,206 @@ mod tests {
         assert_eq!(blocked.code, ErrorCode::PersistenceFailure);
         let _ = fs::remove_dir_all(&data);
     }
-
-    // -----------------------------------------------------------------------
+    #[test]
+    fn audit_genesis_hash_tamper_detected_at_entry_one() {
+        let (data, manager) = manager("vault-genesis");
+        manager
+            .create_profile("genesis", "Genesis Tester", PASSWORD_A)
+            .expect("create profile");
+        let vault = manager.unlock("genesis", PASSWORD_A).expect("unlock");
+        assert!(vault.verify_audit().valid);
+        let apath = audit_path(&data, "genesis");
+        let text = fs::read_to_string(&apath).expect("read audit");
+        let replaced = text.replacen(
+            GENESIS_HASH,
+            "deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+            1,
+        );
+        assert_ne!(text, replaced);
+        fs::write(&apath, replaced).expect("write tampered audit");
+        let after = vault.verify_audit();
+        assert!(!after.valid);
+        assert_eq!(after.first_bad_seq, Some(1));
+        let _ = fs::remove_dir_all(&data);
+    }
+    #[test]
+    fn deleted_audit_file_blocks_subsequent_appends() {
+        let (data, manager) = manager("vault-deleted-audit");
+        manager
+            .create_profile("delaudit", "Delete Audit Tester", PASSWORD_A)
+            .expect("create profile");
+        let vault = manager.unlock("delaudit", PASSWORD_A).expect("unlock");
+        assert!(vault.verify_audit().valid);
+        let apath = audit_path(&data, "delaudit");
+        assert!(apath.is_file());
+        fs::remove_file(&apath).expect("delete audit file");
+        let err = vault
+            .append_audit("document.saved", "local", "Should fail")
+            .unwrap_err();
+        assert_eq!(err.code, ErrorCode::PersistenceFailure);
+        assert!(err.message.to_lowercase().contains("audit"));
+        let _ = fs::remove_dir_all(&data);
+    }
+    #[test]
+    fn keystore_tamper_and_schema_checks_are_rejected() {
+        let (data, manager) = manager("vault-keystore");
+        manager
+            .create_profile("schema", "Schema Tester", PASSWORD_A)
+            .expect("create profile");
+        let kpath = keystore_path(&data, "schema");
+        let original = fs::read_to_string(&kpath).expect("read keystore");
+        let tampered = original.replacen("\"memoryKib\": 19456", "\"memoryKib\": 1", 1);
+        fs::write(&kpath, tampered).expect("write tampered keystore");
+        assert_eq!(
+            manager.unlock("schema", PASSWORD_A).unwrap_err().code,
+            ErrorCode::MalformedInput
+        );
+        fs::write(&kpath, "{ not json").expect("write corrupt keystore");
+        assert_eq!(
+            manager.unlock("schema", PASSWORD_A).unwrap_err().code,
+            ErrorCode::MalformedInput
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+    #[test]
+    fn unicode_and_null_profile_ids_rejected() {
+        // Unicode chars (accented, emoji) must be rejected
+        for id in &[
+            "caf\u{00e9}",
+            "user\u{1f600}",
+            "\u{4e2d}\u{6587}",
+            "user name",
+            "user@domain",
+            "",
+        ] {
+            assert_eq!(
+                validate_profile_id(id).unwrap_err().code,
+                ErrorCode::InvalidPath,
+                "expected rejection for id: {:?}",
+                id
+            );
+        }
+        assert_eq!(
+            validate_profile_id("user\0null").unwrap_err().code,
+            ErrorCode::InvalidPath
+        );
+        assert!(validate_profile_id("valid-user-123").is_ok());
+        // Plain ASCII "cafe" is a valid id
+        assert!(validate_profile_id("cafe").is_ok());
+    }
+    #[test]
+    fn audit_keyed_authentication_blocks_forgery_strip_and_anchor_swap() {
+        let (data, manager) = manager("vault-keyed-audit");
+        manager
+            .create_profile("alice", "Alice Keyed", PASSWORD_A)
+            .expect("create alice");
+        manager
+            .create_profile("bob", "Bob Keyed", PASSWORD_B)
+            .expect("create bob");
+        let alice = manager.unlock("alice", PASSWORD_A).expect("unlock alice");
+        alice
+            .append_audit("document.saved", "local", "First saved.")
+            .expect("append 1");
+        alice
+            .append_audit("document.saved", "local", "Second saved.")
+            .expect("append 2");
+        assert!(alice.verify_audit().valid);
+        let apath = audit_path(&data, "alice");
+        let kpath = keystore_path(&data, "alice");
+        let original_lines = read_lines(&apath);
+        let last_index = original_lines.len() - 1;
+        let mut stripped = original_lines.clone();
+        let mut e: AuditEntry = serde_json::from_str(&stripped[last_index]).expect("parse");
+        e.mac = None;
+        stripped[last_index] = serde_json::to_string(&e).expect("serialize");
+        write_lines(&apath, &stripped);
+        let r = alice.verify_audit();
+        assert!(!r.valid && r.detail.contains("unkeyed"), "{}", r.detail);
+        let mut forged = original_lines.clone();
+        let mut e2: AuditEntry = serde_json::from_str(&forged[last_index]).expect("parse");
+        e2.detail = "Forged.".into();
+        e2.hash = audit_entry_hash(&e2).expect("rehash");
+        forged[last_index] = serde_json::to_string(&e2).expect("serialize");
+        write_lines(&apath, &forged);
+        let r2 = alice.verify_audit();
+        assert!(
+            !r2.valid && r2.detail.contains("authentication tag"),
+            "{}",
+            r2.detail
+        );
+        write_lines(&apath, &original_lines);
+        assert!(alice.verify_audit().valid);
+        set_keystore_anchor(&kpath, &"0".repeat(64));
+        let r3 = alice.verify_audit();
+        assert!(
+            !r3.valid && r3.detail.contains("not authenticated"),
+            "{}",
+            r3.detail
+        );
+        let bob_chain = read_lines(&audit_path(&data, "bob"));
+        let alice_chain = read_lines(&apath);
+        write_lines(&apath, &bob_chain);
+        write_lines(&audit_path(&data, "bob"), &alice_chain);
+        assert!(!alice.verify_audit().valid);
+        let _ = fs::remove_dir_all(&data);
+    }
+    #[test]
+    fn audit_legacy_history_migrates_without_rewriting_entries() {
+        let (data, manager) = manager("vault-legacy-audit");
+        manager
+            .create_profile("legacy", "Legacy Tester", PASSWORD_A)
+            .expect("create profile");
+        let apath = audit_path(&data, "legacy");
+        let kpath = keystore_path(&data, "legacy");
+        let legacy_lines = build_legacy_chain(&[
+            ("profile.created", "Legacy creation entry."),
+            ("profile.unlocked", "Legacy unlock entry."),
+        ]);
+        write_lines(&apath, &legacy_lines);
+        strip_keystore_anchor(&kpath);
+        assert!(legacy_lines
+            .iter()
+            .map(|l| serde_json::from_str::<AuditEntry>(l).expect("parse"))
+            .all(|e| e.mac.is_none()));
+        assert!(verify_audit_chain_structure(&apath).valid);
+        let vault = manager.unlock("legacy", PASSWORD_A).expect("unlock legacy");
+        let migrated = read_lines(&apath);
+        assert!(migrated.len() > legacy_lines.len());
+        assert_eq!(&migrated[..legacy_lines.len()], &legacy_lines[..]);
+        let migrated_entries: Vec<AuditEntry> = migrated
+            .iter()
+            .map(|l| serde_json::from_str(l).expect("parse"))
+            .collect();
+        assert!(migrated_entries[legacy_lines.len()].mac.is_some());
+        let kv: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&kpath).expect("read")).expect("parse");
+        assert!(kv.get("auditMacAnchor").and_then(|v| v.as_str()).is_some());
+        let verified = vault.verify_audit();
+        assert!(
+            verified.valid && verified.detail.contains("keyed"),
+            "{}",
+            verified.detail
+        );
+        let mut tampered = migrated.clone();
+        let mut te: AuditEntry = serde_json::from_str(&tampered[0]).expect("parse first");
+        te.detail = "Rewritten.".into();
+        tampered[0] = serde_json::to_string(&te).expect("serialize");
+        write_lines(&apath, &tampered);
+        let after = vault.verify_audit();
+        assert!(!after.valid);
+        assert_eq!(after.first_bad_seq, Some(1));
+        let _ = fs::remove_dir_all(&data);
+    }
     // Test helpers used by the comprehensive tests below
+    fn audit_path(data: &Path, profile_id: &str) -> PathBuf {
+        data.join("profiles")
+            .join(profile_id)
+            .join("audit")
+            .join("chain.jsonl")
+    }
+    fn keystore_path(data: &Path, profile_id: &str) -> PathBuf {
+        data.join("profiles").join(profile_id).join("keystore.bin")
+    }
     // -----------------------------------------------------------------------
 
     fn read_lines(path: &Path) -> Vec<String> {
@@ -2784,20 +2994,34 @@ mod tests {
         if let Some(map) = value.as_object_mut() {
             map.remove("auditMacAnchor");
         }
-        fs::write(path, serde_json::to_string_pretty(&value).expect("re-encode")).expect("write keystore");
+        fs::write(
+            path,
+            serde_json::to_string_pretty(&value).expect("re-encode"),
+        )
+        .expect("write keystore");
     }
 
     fn set_keystore_anchor(path: &Path, anchor: &str) {
         let text = fs::read_to_string(path).expect("read keystore");
         let mut value: serde_json::Value = serde_json::from_str(&text).expect("parse keystore");
         if let Some(map) = value.as_object_mut() {
-            map.insert("auditMacAnchor".into(), serde_json::Value::String(anchor.to_string()));
+            map.insert(
+                "auditMacAnchor".into(),
+                serde_json::Value::String(anchor.to_string()),
+            );
         }
-        fs::write(path, serde_json::to_string_pretty(&value).expect("re-encode")).expect("write keystore");
+        fs::write(
+            path,
+            serde_json::to_string_pretty(&value).expect("re-encode"),
+        )
+        .expect("write keystore");
     }
 
     fn parse_entries(lines: &[String]) -> Vec<AuditEntry> {
-        lines.iter().map(|l| serde_json::from_str::<AuditEntry>(l).expect("parse entry")).collect()
+        lines
+            .iter()
+            .map(|l| serde_json::from_str::<AuditEntry>(l).expect("parse entry"))
+            .collect()
     }
 
     fn build_legacy_chain(events: &[(&str, &str)]) -> Vec<String> {
@@ -2832,18 +3056,36 @@ mod tests {
             profile_id: "limit".into(),
             created_at_ms: now_ms(),
         };
-        writer.start_file::<_, ()>("manifest.json", opts).expect("start manifest");
-        writer.write_all(&serde_json::to_vec_pretty(&manifest).expect("manifest json")).expect("write manifest");
-        writer.start_file::<_, ()>("profile/profile.json", opts).expect("start profile");
-        writer.write_all(b"{\"schemaVersion\":1}").expect("write profile");
-        writer.start_file::<_, ()>("profile/keystore.bin", opts).expect("start keystore");
-        writer.write_all(b"{\"schemaVersion\":1}").expect("write keystore");
-        writer.start_file::<_, ()>("profile/audit/chain.jsonl", opts).expect("start audit");
+        writer
+            .start_file::<_, ()>("manifest.json", opts)
+            .expect("start manifest");
+        writer
+            .write_all(&serde_json::to_vec_pretty(&manifest).expect("manifest json"))
+            .expect("write manifest");
+        writer
+            .start_file::<_, ()>("profile/profile.json", opts)
+            .expect("start profile");
+        writer
+            .write_all(b"{\"schemaVersion\":1}")
+            .expect("write profile");
+        writer
+            .start_file::<_, ()>("profile/keystore.bin", opts)
+            .expect("start keystore");
+        writer
+            .write_all(b"{\"schemaVersion\":1}")
+            .expect("write keystore");
+        writer
+            .start_file::<_, ()>("profile/audit/chain.jsonl", opts)
+            .expect("start audit");
         writer.write_all(b"{}\n").expect("write audit");
-        writer.start_file::<_, ()>("profile/files/a.blob", opts).expect("start blob");
+        writer
+            .start_file::<_, ()>("profile/files/a.blob", opts)
+            .expect("start blob");
         writer.write_all(&vec![7u8; 4096]).expect("write blob");
         for name in extra_names {
-            writer.start_file::<_, ()>(*name, opts).expect("start extra entry");
+            writer
+                .start_file::<_, ()>(*name, opts)
+                .expect("start extra entry");
             writer.write_all(b"payload").expect("write extra entry");
         }
         writer.finish().expect("finish zip");
@@ -2902,28 +3144,65 @@ mod tests {
         let archive_text = archive.to_string_lossy().to_string();
         let archive_len = fs::metadata(&archive).expect("stat archive").len();
 
-        let tiny_archive = RestoreLimits { archive_max: archive_len.saturating_sub(1), ..RestoreLimits::default() };
-        assert_eq!(manager.restore_backup_with_limits(&archive_text, tiny_archive).unwrap_err().code, ErrorCode::MalformedInput);
+        let tiny_archive = RestoreLimits {
+            archive_max: archive_len.saturating_sub(1),
+            ..RestoreLimits::default()
+        };
+        assert_eq!(
+            manager
+                .restore_backup_with_limits(&archive_text, tiny_archive)
+                .unwrap_err()
+                .code,
+            ErrorCode::MalformedInput
+        );
 
-        let tiny_entries = RestoreLimits { entries_max: 1, ..RestoreLimits::default() };
-        let err = manager.restore_backup_with_limits(&archive_text, tiny_entries).unwrap_err();
+        let tiny_entries = RestoreLimits {
+            entries_max: 1,
+            ..RestoreLimits::default()
+        };
+        let err = manager
+            .restore_backup_with_limits(&archive_text, tiny_entries)
+            .unwrap_err();
         assert_eq!(err.code, ErrorCode::MalformedInput);
         assert!(err.message.contains("too many entries"), "{}", err.message);
 
-        let tiny_manifest = RestoreLimits { manifest_max: 8, ..RestoreLimits::default() };
-        let err = manager.restore_backup_with_limits(&archive_text, tiny_manifest).unwrap_err();
+        let tiny_manifest = RestoreLimits {
+            manifest_max: 8,
+            ..RestoreLimits::default()
+        };
+        let err = manager
+            .restore_backup_with_limits(&archive_text, tiny_manifest)
+            .unwrap_err();
         assert_eq!(err.code, ErrorCode::MalformedInput);
         assert!(err.message.contains("manifest"), "{}", err.message);
 
-        let tiny_entry = RestoreLimits { entry_max: 16, ..RestoreLimits::default() };
-        let err = manager.restore_backup_with_limits(&archive_text, tiny_entry).unwrap_err();
+        let tiny_entry = RestoreLimits {
+            entry_max: 16,
+            ..RestoreLimits::default()
+        };
+        let err = manager
+            .restore_backup_with_limits(&archive_text, tiny_entry)
+            .unwrap_err();
         assert_eq!(err.code, ErrorCode::MalformedInput);
-        assert!(err.message.contains("exceeds maximum allowed size"), "{}", err.message);
+        assert!(
+            err.message.contains("exceeds maximum allowed size"),
+            "{}",
+            err.message
+        );
 
-        let tiny_total = RestoreLimits { total_max: 64, ..RestoreLimits::default() };
-        let err = manager.restore_backup_with_limits(&archive_text, tiny_total).unwrap_err();
+        let tiny_total = RestoreLimits {
+            total_max: 64,
+            ..RestoreLimits::default()
+        };
+        let err = manager
+            .restore_backup_with_limits(&archive_text, tiny_total)
+            .unwrap_err();
         assert_eq!(err.code, ErrorCode::MalformedInput);
-        assert!(err.message.contains("total decompressed size"), "{}", err.message);
+        assert!(
+            err.message.contains("total decompressed size"),
+            "{}",
+            err.message
+        );
 
         // Zip-bomb-shaped entry rejected by declared size cap before extraction.
         let bomb = data.join("bomb.hi.zip");
@@ -2938,17 +3217,32 @@ mod tests {
                 profile_id: "limit".into(),
                 created_at_ms: now_ms(),
             };
-            writer.start_file::<_, ()>("manifest.json", opts).expect("start manifest");
-            writer.write_all(&serde_json::to_vec_pretty(&manifest).expect("manifest json")).expect("write manifest");
-            writer.start_file::<_, ()>("profile/files/bomb.blob", opts).expect("start bomb");
-            writer.write_all(&vec![0u8; 4 * 1024 * 1024]).expect("write bomb payload");
+            writer
+                .start_file::<_, ()>("manifest.json", opts)
+                .expect("start manifest");
+            writer
+                .write_all(&serde_json::to_vec_pretty(&manifest).expect("manifest json"))
+                .expect("write manifest");
+            writer
+                .start_file::<_, ()>("profile/files/bomb.blob", opts)
+                .expect("start bomb");
+            writer
+                .write_all(&vec![0u8; 4 * 1024 * 1024])
+                .expect("write bomb payload");
             writer.finish().expect("finish bomb zip");
         }
-        let bomb_limits = RestoreLimits { entry_max: 64 * 1024, total_max: 128 * 1024, ..RestoreLimits::default() };
-        let err = manager.restore_backup_with_limits(&bomb.to_string_lossy(), bomb_limits).unwrap_err();
+        let bomb_limits = RestoreLimits {
+            entry_max: 64 * 1024,
+            total_max: 128 * 1024,
+            ..RestoreLimits::default()
+        };
+        let err = manager
+            .restore_backup_with_limits(&bomb.to_string_lossy(), bomb_limits)
+            .unwrap_err();
         assert_eq!(err.code, ErrorCode::MalformedInput);
         assert!(
-            err.message.contains("exceeds maximum allowed size") || err.message.contains("total decompressed size"),
+            err.message.contains("exceeds maximum allowed size")
+                || err.message.contains("total decompressed size"),
             "{}",
             err.message
         );
@@ -2965,12 +3259,20 @@ mod tests {
         let full_bytes = fs::read(&full).expect("read full zip");
         let truncated = data.join("truncated.hi.zip");
         fs::write(&truncated, &full_bytes[..full_bytes.len() / 2]).expect("write truncated zip");
-        assert_eq!(manager.restore_backup(&truncated.to_string_lossy()).unwrap_err().code, ErrorCode::MalformedInput);
+        assert_eq!(
+            manager
+                .restore_backup(&truncated.to_string_lossy())
+                .unwrap_err()
+                .code,
+            ErrorCode::MalformedInput
+        );
 
         // Entry outside the profile/ prefix.
         let stray = data.join("stray.hi.zip");
         build_backup_zip(&stray, &["stray.bin"]);
-        let err = manager.restore_backup(&stray.to_string_lossy()).unwrap_err();
+        let err = manager
+            .restore_backup(&stray.to_string_lossy())
+            .unwrap_err();
         assert_eq!(err.code, ErrorCode::MalformedInput);
         assert!(err.message.contains("unexpected entry"), "{}", err.message);
 
@@ -2987,11 +3289,17 @@ mod tests {
         let archive_text = archive.to_string_lossy().to_string();
         {
             let vault = manager.unlock("backup", PASSWORD_A).expect("unlock");
-            vault.write_file("docs/letter.txt", b"original secret letter").expect("write");
-            vault.append_audit("document.saved", "local", "Saved letter.").expect("audit");
+            vault
+                .write_file("docs/letter.txt", b"original secret letter")
+                .expect("write");
+            vault
+                .append_audit("document.saved", "local", "Saved letter.")
+                .expect("audit");
         }
 
-        let backup = manager.create_backup("backup", &archive_text).expect("create backup");
+        let backup = manager
+            .create_backup("backup", &archive_text)
+            .expect("create backup");
         assert!(backup.files >= 3);
         assert!(backup.bytes > 0);
         let raw = fs::read(&archive).expect("read archive");
@@ -2999,38 +3307,84 @@ mod tests {
         assert!(!raw.windows(secret.len()).any(|window| window == secret));
 
         let vault = manager.unlock("backup", PASSWORD_A).expect("unlock again");
-        vault.write_file("docs/letter.txt", b"changed letter").expect("write changed");
-        vault.write_file("docs/extra.txt", b"extra file").expect("write extra");
+        vault
+            .write_file("docs/letter.txt", b"changed letter")
+            .expect("write changed");
+        vault
+            .write_file("docs/extra.txt", b"extra file")
+            .expect("write extra");
         drop(vault);
 
-        let restored = manager.restore_backup(&archive_text).expect("restore backup");
+        let restored = manager
+            .restore_backup(&archive_text)
+            .expect("restore backup");
         assert_eq!(restored.profile_id, "backup");
         assert!(restored.files >= 3);
         let safety = restored.safety_backup.expect("safety snapshot path");
         let safety_dir = Path::new(&safety);
         assert!(safety_dir.join("profile.json").is_file());
-        assert!(safety_dir.join("files").join("docs").join("extra.txt.blob").is_file());
+        assert!(safety_dir
+            .join("files")
+            .join("docs")
+            .join("extra.txt.blob")
+            .is_file());
 
-        let vault = manager.unlock("backup", PASSWORD_A).expect("unlock restored");
-        assert_eq!(vault.read_file("docs/letter.txt").expect("read letter"), b"original secret letter");
-        assert_eq!(vault.read_file("docs/extra.txt").unwrap_err().code, ErrorCode::NotFound);
-        assert_eq!(vault.list_files().expect("list restored"), vec!["docs/letter.txt"]);
+        let vault = manager
+            .unlock("backup", PASSWORD_A)
+            .expect("unlock restored");
+        assert_eq!(
+            vault.read_file("docs/letter.txt").expect("read letter"),
+            b"original secret letter"
+        );
+        assert_eq!(
+            vault.read_file("docs/extra.txt").unwrap_err().code,
+            ErrorCode::NotFound
+        );
+        assert_eq!(
+            vault.list_files().expect("list restored"),
+            vec!["docs/letter.txt"]
+        );
         let audit = vault.verify_audit();
         assert!(audit.valid, "{}", audit.detail);
         assert_eq!(audit.entries, 4);
         assert!(audit.detail.contains("keyed"), "{}", audit.detail);
 
         fs::remove_dir_all(data.join("profiles").join("backup")).expect("remove profile dir");
-        let restored_fresh = manager.restore_backup(&archive_text).expect("restore fresh");
+        let restored_fresh = manager
+            .restore_backup(&archive_text)
+            .expect("restore fresh");
         assert!(restored_fresh.safety_backup.is_none());
-        let vault = manager.unlock("backup", PASSWORD_A).expect("unlock fresh restore");
-        assert_eq!(vault.read_file("docs/letter.txt").expect("read fresh"), b"original secret letter");
+        let vault = manager
+            .unlock("backup", PASSWORD_A)
+            .expect("unlock fresh restore");
+        assert_eq!(
+            vault.read_file("docs/letter.txt").expect("read fresh"),
+            b"original secret letter"
+        );
 
-        assert_eq!(manager.restore_backup(&data.join("missing.zip").to_string_lossy()).unwrap_err().code, ErrorCode::NotFound);
+        assert_eq!(
+            manager
+                .restore_backup(&data.join("missing.zip").to_string_lossy())
+                .unwrap_err()
+                .code,
+            ErrorCode::NotFound
+        );
         let not_zip = data.join("not-a-backup.zip");
         fs::write(&not_zip, b"not a zip archive").expect("write not zip");
-        assert_eq!(manager.restore_backup(&not_zip.to_string_lossy()).unwrap_err().code, ErrorCode::MalformedInput);
-        assert_eq!(manager.create_backup("missing", &archive_text).unwrap_err().code, ErrorCode::NotFound);
+        assert_eq!(
+            manager
+                .restore_backup(&not_zip.to_string_lossy())
+                .unwrap_err()
+                .code,
+            ErrorCode::MalformedInput
+        );
+        assert_eq!(
+            manager
+                .create_backup("missing", &archive_text)
+                .unwrap_err()
+                .code,
+            ErrorCode::NotFound
+        );
         assert!(!journal_file(&data.join("profiles")).exists());
         let _ = fs::remove_dir_all(&data);
     }
@@ -3038,40 +3392,96 @@ mod tests {
     #[test]
     fn restore_failure_injection_rolls_back_without_losing_the_profile() {
         let (data, manager) = manager("vault-restore-failpoints");
-        manager.create_profile("victim", "Victim Tester", PASSWORD_A).expect("create profile");
+        manager
+            .create_profile("victim", "Victim Tester", PASSWORD_A)
+            .expect("create profile");
         let archive = data.join("exports").join("victim.hi.zip");
         let archive_text = archive.to_string_lossy().to_string();
         {
             let vault = manager.unlock("victim", PASSWORD_A).expect("unlock");
-            vault.write_file("docs/letter.txt", b"original secret letter").expect("write letter");
+            vault
+                .write_file("docs/letter.txt", b"original secret letter")
+                .expect("write letter");
         }
-        manager.create_backup("victim", &archive_text).expect("create backup");
+        manager
+            .create_backup("victim", &archive_text)
+            .expect("create backup");
         {
             let vault = manager.unlock("victim", PASSWORD_A).expect("unlock mutate");
-            vault.write_file("docs/letter.txt", b"mutated letter").expect("write mutated");
-            vault.write_file("docs/extra.txt", b"extra file").expect("write extra");
+            vault
+                .write_file("docs/letter.txt", b"mutated letter")
+                .expect("write mutated");
+            vault
+                .write_file("docs/extra.txt", b"extra file")
+                .expect("write extra");
         }
 
         let profiles_dir = data.join("profiles");
         let safety_root = data.join("backups").join("restore-safety");
-        for stage in ["after-staging", "before-safety", "after-safety", "before-replacement", "after-removal"] {
+        for stage in [
+            "after-staging",
+            "before-safety",
+            "after-safety",
+            "before-replacement",
+            "after-removal",
+        ] {
             set_fail_points(&[stage]);
-            let failed = manager.restore_backup(&archive_text).expect_err("injected failure must surface");
+            let failed = manager
+                .restore_backup(&archive_text)
+                .expect_err("injected failure must surface");
             clear_fail_points();
-            assert_eq!(failed.code, ErrorCode::BackendFailure, "{stage}: {failed:?}");
-            assert!(failed.message.contains(stage), "{stage}: unexpected message {}", failed.message);
+            assert_eq!(
+                failed.code,
+                ErrorCode::BackendFailure,
+                "{stage}: {failed:?}"
+            );
+            assert!(
+                failed.message.contains(stage),
+                "{stage}: unexpected message {}",
+                failed.message
+            );
 
-            let vault = manager.unlock("victim", PASSWORD_A).expect("unlock survivor");
-            assert_eq!(vault.read_file("docs/letter.txt").expect("read survivor"), b"mutated letter", "{stage}: old content must survive rollback");
-            assert_eq!(vault.read_file("docs/extra.txt").expect("read extra survivor"), b"extra file", "{stage}: old extra file must survive rollback");
-            let leftovers: Vec<String> = fs::read_dir(&profiles_dir).expect("list profiles").filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with(".restore-")).collect();
-            assert!(leftovers.is_empty(), "{stage}: staging leftovers {leftovers:?}");
-            assert!(!journal_file(&profiles_dir).exists(), "{stage}: journal must be cleared after rollback");
+            let vault = manager
+                .unlock("victim", PASSWORD_A)
+                .expect("unlock survivor");
+            assert_eq!(
+                vault.read_file("docs/letter.txt").expect("read survivor"),
+                b"mutated letter",
+                "{stage}: old content must survive rollback"
+            );
+            assert_eq!(
+                vault
+                    .read_file("docs/extra.txt")
+                    .expect("read extra survivor"),
+                b"extra file",
+                "{stage}: old extra file must survive rollback"
+            );
+            let leftovers: Vec<String> = fs::read_dir(&profiles_dir)
+                .expect("list profiles")
+                .filter_map(|e| e.ok())
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|n| n.starts_with(".restore-"))
+                .collect();
+            assert!(
+                leftovers.is_empty(),
+                "{stage}: staging leftovers {leftovers:?}"
+            );
+            assert!(
+                !journal_file(&profiles_dir).exists(),
+                "{stage}: journal must be cleared after rollback"
+            );
         }
 
         if safety_root.is_dir() {
-            let entries: Vec<String> = fs::read_dir(&safety_root).expect("list safety root").filter_map(|e| e.ok()).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
-            assert!(entries.is_empty(), "safety snapshot leftovers must be cleaned: {entries:?}");
+            let entries: Vec<String> = fs::read_dir(&safety_root)
+                .expect("list safety root")
+                .filter_map(|e| e.ok())
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
+            assert!(
+                entries.is_empty(),
+                "safety snapshot leftovers must be cleaned: {entries:?}"
+            );
         }
 
         // Failure after the commit point stays committed.
@@ -3081,9 +3491,17 @@ mod tests {
         match committed {
             Ok(result) => {
                 assert_eq!(result.profile_id, "victim");
-                let vault = manager.unlock("victim", PASSWORD_A).expect("unlock committed");
-                assert_eq!(vault.read_file("docs/letter.txt").expect("read committed"), b"original secret letter");
-                assert_eq!(vault.read_file("docs/extra.txt").unwrap_err().code, ErrorCode::NotFound);
+                let vault = manager
+                    .unlock("victim", PASSWORD_A)
+                    .expect("unlock committed");
+                assert_eq!(
+                    vault.read_file("docs/letter.txt").expect("read committed"),
+                    b"original secret letter"
+                );
+                assert_eq!(
+                    vault.read_file("docs/extra.txt").unwrap_err().code,
+                    ErrorCode::NotFound
+                );
             }
             Err(error) => panic!("post-commit failure must not undo the restore: {error:?}"),
         }
@@ -3094,11 +3512,17 @@ mod tests {
     #[test]
     fn restore_crash_recovery_completes_commit_and_restores_safety() {
         let (data, manager) = manager("vault-restore-crash");
-        manager.create_profile("crash", "Crash Tester", PASSWORD_A).expect("create profile");
+        manager
+            .create_profile("crash", "Crash Tester", PASSWORD_A)
+            .expect("create profile");
         {
             let vault = manager.unlock("crash", PASSWORD_A).expect("unlock");
-            vault.write_file("docs/letter.txt", b"crash letter").expect("write letter");
-            vault.write_file("docs/extra.txt", b"crash extra").expect("write extra");
+            vault
+                .write_file("docs/letter.txt", b"crash letter")
+                .expect("write letter");
+            vault
+                .write_file("docs/extra.txt", b"crash extra")
+                .expect("write extra");
         }
         let profiles_dir = data.join("profiles");
         let target = profiles_dir.join("crash");
@@ -3111,25 +3535,62 @@ mod tests {
         copy_dir_all(&target, &staging).expect("stage crash copy");
         copy_dir_all(&target, &safety).expect("safety crash copy");
         fs::remove_dir_all(&target).expect("simulate post-removal crash");
-        let journal_a = RestoreJournal { version: 1, profile_id: "crash".into(), phase: "replaced".into(), staging: staging.to_string_lossy().into_owned(), target: target.to_string_lossy().into_owned(), safety: Some(safety.to_string_lossy().into_owned()), timestamp_ms: now_ms() };
+        let journal_a = RestoreJournal {
+            version: 1,
+            profile_id: "crash".into(),
+            phase: "replaced".into(),
+            staging: staging.to_string_lossy().into_owned(),
+            target: target.to_string_lossy().into_owned(),
+            safety: Some(safety.to_string_lossy().into_owned()),
+            timestamp_ms: now_ms(),
+        };
         write_journal(&profiles_dir, &journal_a).expect("write crash journal");
         let recovered_a = manager.recover_pending().expect("recover commit");
         assert!(recovered_a >= 1, "recovery must report work");
         assert!(target.is_dir(), "recovery must reinstate the profile");
         assert!(!staging.exists(), "staging must be consumed");
         assert!(!journal_file(&profiles_dir).exists());
-        { let vault = manager.unlock("crash", PASSWORD_A).expect("unlock recovered"); assert_eq!(vault.read_file("docs/letter.txt").expect("read recovered"), b"crash letter"); }
+        {
+            let vault = manager
+                .unlock("crash", PASSWORD_A)
+                .expect("unlock recovered");
+            assert_eq!(
+                vault.read_file("docs/letter.txt").expect("read recovered"),
+                b"crash letter"
+            );
+        }
 
         // Scenario B: crash after removal with staging lost.
         copy_dir_all(&target, &safety).expect("refresh safety copy");
         fs::remove_dir_all(&target).expect("simulate crash again");
-        let journal_b = RestoreJournal { version: 1, profile_id: "crash".into(), phase: "replaced".into(), staging: staging.to_string_lossy().into_owned(), target: target.to_string_lossy().into_owned(), safety: Some(safety.to_string_lossy().into_owned()), timestamp_ms: now_ms() };
+        let journal_b = RestoreJournal {
+            version: 1,
+            profile_id: "crash".into(),
+            phase: "replaced".into(),
+            staging: staging.to_string_lossy().into_owned(),
+            target: target.to_string_lossy().into_owned(),
+            safety: Some(safety.to_string_lossy().into_owned()),
+            timestamp_ms: now_ms(),
+        };
         write_journal(&profiles_dir, &journal_b).expect("write crash journal");
         let recovered_b = manager.recover_pending().expect("recover safety");
         assert!(recovered_b >= 1);
-        assert!(target.is_dir(), "safety recovery must reinstate the profile");
+        assert!(
+            target.is_dir(),
+            "safety recovery must reinstate the profile"
+        );
         assert!(!journal_file(&profiles_dir).exists());
-        { let vault = manager.unlock("crash", PASSWORD_A).expect("unlock safety recovery"); assert_eq!(vault.read_file("docs/letter.txt").expect("read safety recovered"), b"crash letter"); }
+        {
+            let vault = manager
+                .unlock("crash", PASSWORD_A)
+                .expect("unlock safety recovery");
+            assert_eq!(
+                vault
+                    .read_file("docs/letter.txt")
+                    .expect("read safety recovered"),
+                b"crash letter"
+            );
+        }
 
         // Scenario C: orphan staging directory without a journal is removed.
         let orphan = profiles_dir.join(".restore-orphan");

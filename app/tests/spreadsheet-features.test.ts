@@ -649,3 +649,45 @@ test('OF-11/OF-12: large workbook recalculation and export stay within budget', 
   // Await completion of async function without leaking timers.
   void engine;
 });
+
+test('OF-17: print preview HTML-escapes cell content, headers and footers to prevent injection', () => {
+  const inject = '<script>alert(1)</script>';
+  const wb: WorkbookData = {
+    format: 'xlsx',
+    sheets: [{
+      name: inject,  // sheet name used in header/footer expansion of &A
+      rows: [[inject]],
+      print: {
+        header: '&A',  // expands to sheet name which contains the injection payload
+        footer: `${inject} footer`,
+        printArea: 'A1:A1',
+      },
+    }],
+    definedNames: [],
+  };
+  const engine = new FormulaEngine(wb);
+  engine.recalc();
+  const html = renderPrintPreviewHtml(wb, 0, engine);
+  assert.ok(!html.includes('<script>'), 'raw <script> tag must not appear in preview HTML');
+  assert.ok(html.includes('&lt;script&gt;'), 'script tag must be HTML-escaped');
+});
+
+test('OF-15: chart SVG escapes user data to prevent SVG injection', () => {
+  const inject = '<script>alert(1)</script>';
+  const wb: WorkbookData = {
+    format: 'xlsx',
+    sheets: [
+      sheet('Data', [
+        ['Cat', 'Val'],
+        [inject, '10'],
+      ]),
+    ],
+    definedNames: [],
+  };
+  const engine = new FormulaEngine(wb);
+  engine.recalc();
+  const chart = createChart('Data', [{ name: inject, categories: 'Data!A2:A2', valuesRange: 'Data!B2:B2' }], 'column', { title: inject });
+  const svg = renderChartSvg(wb, chart, engine);
+  assert.ok(!svg.includes('<script>'), 'raw <script> must not appear in chart SVG');
+  assert.ok(svg.includes('&lt;script&gt;'), 'script tag must be SVG-escaped');
+});

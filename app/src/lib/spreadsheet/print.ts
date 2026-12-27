@@ -21,6 +21,16 @@ const PAGE_SIZES: Record<string, [number, number]> = {
   a3: [841.89, 1190.55],
 };
 
+/** Escape text for safe insertion into an HTML context. */
+function escHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export interface PrintRange {
   r1: number;
   c1: number;
@@ -456,11 +466,11 @@ export function renderPrintPreviewHtml(workbook: WorkbookData, sheetIndex: numbe
       const cells = colChunk.map((cOff) => {
         const globalCol = page.range.c1 + cOff;
         const display = engine.getDisplay(sheetIndex, globalRow, globalCol);
-        return `<td style="height:${page.rowHeights[rOff]}px;width:${page.colWidths[cOff]}px;font-size:${Math.max(6, 10 * page.scale)}px">${display.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</td>`;
+        return `<td style="height:${page.rowHeights[rOff]}px;width:${page.colWidths[cOff]}px;font-size:${Math.max(6, 10 * page.scale)}px">${escHtml(display)}</td>`;
       }).join('');
       return `<tr>${cells}</tr>`;
     }).join('');
-    return `<div class="print-preview-page"><div class="print-preview-header">${page.header || ''}</div><table class="print-preview-table"><tbody>${rowsHtml}</tbody></table><div class="print-preview-footer">${page.footer || ''}</div></div>`;
+    return `<div class="print-preview-page"><div class="print-preview-header">${escHtml(page.header || '')}</div><table class="print-preview-table"><tbody>${rowsHtml}</tbody></table><div class="print-preview-footer">${escHtml(page.footer || '')}</div></div>`;
   }).join('');
   return `<div class="print-preview-pages">${pages}</div>`;
 }

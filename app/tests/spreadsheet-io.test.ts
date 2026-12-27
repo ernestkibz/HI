@@ -301,3 +301,20 @@ test('OF-11: malformed and unsupported files are rejected with safe errors', asy
   // Empty XLSX bytes.
   await assert.rejects(() => readWorkbookFromBytes('empty.xlsx', new Uint8Array(0)), WorkbookFormatError);
 });
+
+test('OF-11: XLSX package size limit rejects oversized files before decompression', async () => {
+  // Craft a Uint8Array larger than 100 MB; readXlsx should reject before attempting to parse.
+  const big = new Uint8Array(101 * 1024 * 1024);
+  await assert.rejects(
+    () => readXlsx(big),
+    (err: unknown) => err instanceof WorkbookFormatError && /100 MB/.test((err as WorkbookFormatError).message),
+  );
+});
+
+test('OF-11: ODS package size limit rejects oversized files before decompression', async () => {
+  const big = new Uint8Array(101 * 1024 * 1024);
+  await assert.rejects(
+    () => readOds(big),
+    (err: unknown) => err instanceof WorkbookFormatError && /100 MB/.test((err as WorkbookFormatError).message),
+  );
+});

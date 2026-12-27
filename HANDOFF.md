@@ -1,5 +1,53 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-27 — Kiro S1-S2 security hardening: restore recovery, path validation, rollback, audit tail-anchor
+
+**Working branch:** `kiro/s5-integration-review` (continuing from prior commit `3bbe832`; `main`, `feature/unified-workspaces`, `kiro/review-s1-s4` and `deepseek/s5-spreadsheets` were not modified).
+
+### Four S1-S2 security defects fixed
+
+| # | Area | Defect | Fix |
+| --- | --- | --- | --- |
+| 1 | Restore recovery | `recover_interrupted_restores` swept orphan `.restore-*` staging directories **before** reading the journal. If a journal existed and its `staging` path was a `.restore-*` directory, that live staging was deleted before the journal could use it, leaving the profile unreachable. | Restructured to: (a) read and fully validate the journal first, (b) record the journal-owned staging path, (c) sweep orphans while **skipping** the journalled staging path, (d) execute journal recovery. |
+| 2 | Hyphenated profile IDs in rollback | `rollback_restore` derived the profile ID by calling `safety.file_name().split('-').next()`, which returns only the first segment. For a profile named `team-alpha`, the safety snapshot dir is `team-alpha-{timestamp}` and `split('-').next()` yields `team`, not `team-alpha`, so rollback would attempt to restore to the wrong directory. | Removed the filename-parsing approach entirely. `rollback_restore` now takes `profile_id: &str` as an explicit parameter — always sourced from the validated journal, never parsed from filesystem names. All six call sites updated. |
+| 3 | Journal path security | The journal path check only verified `path_is_under(profiles_root)`. An attacker who can write the journal file could set `target` to any subdirectory of profiles, `staging` to a path inside another profile, or `safety` to an arbitrary location. | Added strict per-field checks: `target` must equal `profiles_root/profile_id` exactly; `staging` must be a direct child of `profiles_root` with the `.restore-` prefix; `safety` (when present) must be under `{data_root}/backups/restore-safety`. Invalid journals are rejected without touching any profile data. |
+| 4 | Audit tail authentication | `audit_anchor_hex` encoded only `profile_id` and the HMAC key. An attacker who can delete trailing keyed entries and re-compute the hash chain (SHA-256 is public) could truncate the audit log and the anchor would still match. | Changed the anchor to a **tail-anchor**: `HMAC-SHA256(audit_key, domain \|\| profile_id \|\| NUL \|\| last_keyed_seq \|\| NUL \|\| last_keyed_hash)`. The anchor is now updated after **every** keyed append (not only at migration time), so it always reflects the last keyed entry on disk. A new profile with no keyed entries yet uses `seq=0, hash="genesis"` as the tail. Verification rejects any chain whose tail diverges from the stored anchor. |
+
+### Design notes for issue 4
+
+The old anchor domain was `hi.audit.anchor.v1|`; the new domain is `hi.audit.tail-anchor.v1|`. This is a breaking change for keystores created by earlier sessions — existing profiles will show an anchor mismatch on first verify after this upgrade because their anchor still uses the old domain and old tail encoding. The correct migration path is: on first successful `append_audit` (which writes the new tail-anchor), the keystore is updated and subsequent verifications use the new anchor. Profiles that are never written to will show the mismatch until the next write.
+
+The practical impact for this test environment is that all existing tests create fresh profiles with the new code, so there are no migration-compatibility failures in the test suite. The open item D-6 (anchor domain migration for existing deployments) is documented in `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`.
+
+### New regression tests (5 added, total 33 Rust tests)
+
+| Test | What it verifies |
+| --- | --- |
+| `journal_staging_not_deleted_as_orphan` | Recovery with both a live journal-owned staging dir and an unrelated orphan: orphan is removed, journalled staging is consumed by the commit, profile survives. |
+| `hyphenated_profile_id_survives_rollback` | Profile `team-alpha` (hyphenated ID) with distinct content; fail-point fires after removal; rollback uses validated `profile_id` from journal, not filename parsing; original content survives. |
+| `journal_path_validation_rejects_invalid_journals` | Three cases — wrong target path, staging outside profiles root, safety outside restore-safety dir — each is rejected without touching profile data; profile remains unlockable after all three rejections. |
+| `audit_tail_truncation_is_detected` | 3 keyed entries appended; last entry removed from chain file; `verify_audit` returns `valid: false` with an authentication/anchor failure message. |
+| `hyphenated_profile_distinct_content_survives_rollback_and_audit` | Profile `team-beta` modified after backup; restore aborted after safety snapshot; rollback reinstates the post-backup modification (old ≠ new content assertion); `verify_audit` valid after rollback. |
+
+### Verification executed this pass
+
+| Check | Result |
+| --- | --- |
+| `cargo test` (app/src-tauri) | **33 passed, 0 failed** (28 inherited + 5 new) |
+| `cargo fmt --check` | Passed |
+| `node --test tests/*.test.ts` (app) | **81 passed, 0 failed** (unchanged) |
+| `npm run build` (app) | tsc clean, Vite production build clean (600 modules) |
+| `python scripts/generate_capability_manifest.py --check` | Current (153 IDs) |
+| `python scripts/verify_specs.py` | ALL STRUCTURAL CHECKS PASSED |
+
+### Remaining outstanding items
+
+- **D-6 (new):** Tail-anchor domain changed from `hi.audit.anchor.v1|` to `hi.audit.tail-anchor.v1|`. Profiles created before this commit will have a stale anchor that mismatches on `verify_audit` until their next keyed append rewrites the anchor. A one-time migration helper (verify-and-rewrite on first unlock after upgrade) is not yet implemented.
+- **D-2:** Argon2id parameter migration (raising memory cost for existing profiles) not implemented.
+- Audit chain remains hash-only in backup contexts (by design — no DEK in backup flow).
+- Native Windows desktop UI workflow not driven interactively.
+- All S5 capabilities remain `partial`; S6 not started.
+
 ## Session 2026-12-27 — Kiro S5 integration review: cherry-pick hardening, security fixes and regression tests
 
 **Working branch:** `kiro/s5-integration-review` (created from `kiro/review-s1-s4` @ `bd0507ff`; `main`, `feature/unified-workspaces`, `kiro/review-s1-s4` and `deepseek/s5-spreadsheets` were not modified).

@@ -500,9 +500,8 @@ pub fn sanitize_workspace(workspace: &str) -> Result<String, HiError> {
 /// dot-extension stripped). These names refer to OS devices on Windows and are
 /// invalid as file names on any supported platform.
 const RESERVED_NAMES: &[&str] = &[
-    "con", "prn", "aux", "nul",
-    "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
-    "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+    "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8",
+    "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
 ];
 
 pub fn safe_rel(path: &str) -> Result<PathBuf, HiError> {
@@ -534,11 +533,7 @@ pub fn safe_rel(path: &str) -> Result<PathBuf, HiError> {
                 }
                 // Reject Windows reserved device names regardless of platform.
                 // Strip any extension before checking (e.g. "NUL.txt" is still NUL).
-                let stem = name
-                    .split('.')
-                    .next()
-                    .unwrap_or(&name)
-                    .to_ascii_lowercase();
+                let stem = name.split('.').next().unwrap_or(&name).to_ascii_lowercase();
                 if RESERVED_NAMES.contains(&stem.as_str()) {
                     return Err(HiError::invalid_path(
                         "workspace.resolve",
@@ -1898,14 +1893,23 @@ mod tests {
             ErrorCode::InvalidPath
         );
         // Windows reserved device names must be rejected on all platforms.
-        assert_eq!(safe_rel("nul.txt").unwrap_err().code, ErrorCode::InvalidPath);
+        assert_eq!(
+            safe_rel("nul.txt").unwrap_err().code,
+            ErrorCode::InvalidPath
+        );
         assert_eq!(safe_rel("NUL").unwrap_err().code, ErrorCode::InvalidPath);
         assert_eq!(safe_rel("CON").unwrap_err().code, ErrorCode::InvalidPath);
         assert_eq!(safe_rel("con").unwrap_err().code, ErrorCode::InvalidPath);
         assert_eq!(safe_rel("COM1").unwrap_err().code, ErrorCode::InvalidPath);
-        assert_eq!(safe_rel("lpt9.log").unwrap_err().code, ErrorCode::InvalidPath);
+        assert_eq!(
+            safe_rel("lpt9.log").unwrap_err().code,
+            ErrorCode::InvalidPath
+        );
         assert_eq!(safe_rel("PRN").unwrap_err().code, ErrorCode::InvalidPath);
-        assert_eq!(safe_rel("AUX.txt").unwrap_err().code, ErrorCode::InvalidPath);
+        assert_eq!(
+            safe_rel("AUX.txt").unwrap_err().code,
+            ErrorCode::InvalidPath
+        );
         // Normal filenames continue to pass.
         assert!(safe_rel("hello.txt").is_ok());
         assert!(safe_rel("notes/plan.md").is_ok());
@@ -1923,13 +1927,8 @@ mod tests {
         // Write the same file 35 times with snapshot=true.  After pruning, only
         // MAX_HISTORY_SNAPSHOTS (30) snapshots should remain.
         for i in 0..35usize {
-            write_text(
-                &base,
-                "notes/limit.md",
-                &format!("# Version {i}\n"),
-                true,
-            )
-            .expect("write version");
+            write_text(&base, "notes/limit.md", &format!("# Version {i}\n"), true)
+                .expect("write version");
         }
         let snapshots = history(&base, "notes/limit.md").expect("list history");
         assert_eq!(

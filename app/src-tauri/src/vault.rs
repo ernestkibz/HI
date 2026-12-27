@@ -90,9 +90,11 @@ impl Default for RestoreLimits {
 
 /// Domain separation for the audit MAC key derived from the profile DEK.
 const AUDIT_MAC_DOMAIN: &[u8] = b"hi.audit.mac.v1|";
-/// Domain separation for the keystore anchor binding the audit chain to the
-/// profile key material (prevents stripping MACs back to a legacy look).
-const AUDIT_ANCHOR_DOMAIN: &[u8] = b"hi.audit.anchor.v1|";
+/// Domain separation for the keystore tail-anchor binding the audit chain to
+/// the profile key material AND its current tail (last keyed seq + hash).
+/// Prevents both MAC-strip attacks (anchor checks the key binding) and
+/// tail-truncation attacks (anchor encodes the last keyed entry identity).
+const AUDIT_ANCHOR_DOMAIN: &[u8] = b"hi.audit.tail-anchor.v1|";
 
 /* -------------------------------------------------------------------------- */
 /* Test-only failure injection                                                */
@@ -629,10 +631,24 @@ fn derive_audit_mac_key(profile_id: &str, dek: &[u8; KEY_LEN]) -> Zeroizing<[u8;
     Zeroizing::new(out)
 }
 
-/// Keystore anchor binding the audit chain to this profile's key material.
-fn audit_anchor_hex(profile_id: &str, audit_key: &[u8; KEY_LEN]) -> String {
+/// Keystore tail-anchor binding the audit chain to this profile's key
+/// material AND the identity of the last keyed entry (seq + hash).
+/// Encoding: HMAC-SHA256(audit_key, domain || profile_id || NUL ||
+///           last_keyed_seq_decimal || NUL || last_keyed_hash_hex)
+/// Updated after every keyed append so tail truncation is detected.
+/// A new profile with no entries yet uses seq=0 and hash="genesis".
+fn audit_anchor_hex(
+    profile_id: &str,
+    audit_key: &[u8; KEY_LEN],
+    last_keyed_seq: u64,
+    last_keyed_hash: &str,
+) -> String {
     let mut message = AUDIT_ANCHOR_DOMAIN.to_vec();
     message.extend_from_slice(profile_id.as_bytes());
+    message.push(0u8);
+    message.extend_from_slice(last_keyed_seq.to_string().as_bytes());
+    message.push(0u8);
+    message.extend_from_slice(last_keyed_hash.as_bytes());
     hex_encode(&hmac_sha256(audit_key, &message))
 }
 
@@ -755,6 +771,8 @@ fn verify_audit_file_keyed(
     let mut expected_prev = GENESIS_HASH.to_string();
     let mut count = 0u64;
     let mut keyed_entries = 0u64;
+    let mut last_keyed_seq = 0u64;
+    let mut last_keyed_hash = String::new();
     for line in text.lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() {
@@ -792,6 +810,8 @@ fn verify_audit_file_keyed(
         }
         if let Some(mac) = entry.mac.as_deref() {
             keyed_entries += 1;
+            last_keyed_seq = entry.seq;
+            last_keyed_hash = entry.hash.clone();
             let Some(key) = audit_key else {
                 return AuditVerification {
                     valid: false,
@@ -838,7 +858,7 @@ fn verify_audit_file_keyed(
                 detail: "Audit anchor is present but the chain carries no keyed entries.".into(),
             };
         }
-        if audit_anchor_hex(profile_id, key) != anchor {
+        if audit_anchor_hex(profile_id, key, last_keyed_seq, &last_keyed_hash) != anchor {
             return AuditVerification {
                 valid: false,
                 entries: count,
@@ -855,27 +875,22 @@ fn verify_audit_file_keyed(
     }
 }
 
-/// Persist the audit anchor into the keystore, preserving every other field.
-/// Called before the first keyed entry is appended, so an anchor always
-/// exists whenever keyed entries exist. Rewriting the keystore is allowed;
-/// history entries are never rewritten - this migration touches only the
-/// keystore and appends new (keyed) audit entries going forward.
-fn ensure_audit_anchor(
+/// Persist the tail-anchor into the keystore, preserving every other field.
+/// Called after every keyed entry is appended so the anchor always reflects
+/// the most recently written keyed entry. The first call also establishes the
+/// anchor; subsequent calls update it in-place.
+/// Legacy profiles (no prior anchor) get the anchor set here on first keyed
+/// append without any existing-anchor mismatch check — the anchor did not
+/// exist before this call, so there is nothing to mismatch.
+fn write_audit_tail_anchor(
     profile_dir: &Path,
     profile_id: &str,
     audit_key: &[u8; KEY_LEN],
+    last_keyed_seq: u64,
+    last_keyed_hash: &str,
 ) -> Result<(), HiError> {
     let mut keystore = read_keystore(profile_dir)?;
-    let anchor = audit_anchor_hex(profile_id, audit_key);
-    if keystore.audit_mac_anchor.as_deref() == Some(anchor.as_str()) {
-        return Ok(());
-    }
-    if keystore.audit_mac_anchor.is_some() {
-        return Err(HiError::persistence_failure(
-            "audit.anchor",
-            "Keystore audit anchor does not match this profile key.",
-        ));
-    }
+    let anchor = audit_anchor_hex(profile_id, audit_key, last_keyed_seq, last_keyed_hash);
     keystore.audit_mac_anchor = Some(anchor);
     write_json_file(&profile_dir.join("keystore.bin"), &keystore)
 }
@@ -907,13 +922,16 @@ fn append_audit_inner(
     // Verify the existing chain before writing the anchor or appending.
     // We deliberately verify WITHOUT the anchor here so that a legacy chain
     // (no keyed entries yet) passes the check; the anchor is written below
-    // only after verification succeeds, right before we append the first
-    // keyed entry.
+    // Verify the existing chain before appending.
+    // We deliberately verify WITHOUT the anchor here so that a legacy chain
+    // (no keyed entries yet) passes the check. The tail-anchor is written
+    // AFTER the new entry is synced to disk, so it always reflects the
+    // actual last keyed entry on disk.
     let verification = verify_audit_file_keyed(
         &path,
         Some(profile_id),
         audit_key,
-        None, // anchor checked after append on the public verify_audit path
+        None, // tail-anchor checked on the public verify_audit path only
     );
     if !verification.valid {
         return Err(HiError::persistence_failure(
@@ -923,11 +941,6 @@ fn append_audit_inner(
                 verification.detail
             ),
         ));
-    }
-    // Anchor state must be available for keyed verification when a key exists.
-    // Write it now that we know the chain is structurally valid.
-    if let Some(key) = audit_key {
-        ensure_audit_anchor(profile_dir, profile_id, key)?;
     }
     let mut prev_hash = GENESIS_HASH.to_string();
     let mut next_seq = 1u64;
@@ -970,6 +983,11 @@ fn append_audit_inner(
         .map_err(|e| HiError::from_io("audit.append", "Could not write audit entry", &e))?;
     file.sync_data()
         .map_err(|e| HiError::from_io("audit.append", "Could not flush audit entry", &e))?;
+    // After the entry is on disk, update the tail-anchor so it reflects the
+    // new last keyed entry. For unkeyed (bootstrap) appends this is skipped.
+    if let Some(key) = audit_key {
+        write_audit_tail_anchor(profile_dir, profile_id, key, entry.seq, &entry.hash)?;
+    }
     Ok(entry)
 }
 
@@ -1380,8 +1398,9 @@ impl ProfileManager {
 
         // Keyed audit authentication: derive the profile audit MAC key and
         // store its anchor in the keystore so the chain is keyed from birth.
+        // A new profile has no keyed entries yet, so the tail is (seq=0, hash="genesis").
         let audit_key = derive_audit_mac_key(profile_id, &dek);
-        let audit_anchor = audit_anchor_hex(profile_id, &audit_key);
+        let audit_anchor = audit_anchor_hex(profile_id, &audit_key, 0, "genesis");
 
         let created_at = now_ms();
         let metadata = ProfileMetadata {
@@ -2016,14 +2035,14 @@ impl ProfileManager {
         // Every failure below rolls back with propagated errors: the old
         // profile survives, staging and the journal are removed.
         if let Err(error) = fail_point("after-staging") {
-            rollback_restore(&profiles_dir, &temp_dir, None)?;
+            rollback_restore(&profiles_dir, &manifest.profile_id, &temp_dir, None)?;
             return Err(error);
         }
 
         let mut safety_backup: Option<String> = None;
         if target_dir.is_dir() {
             if let Err(error) = fail_point("before-safety") {
-                rollback_restore(&profiles_dir, &temp_dir, None)?;
+                rollback_restore(&profiles_dir, &manifest.profile_id, &temp_dir, None)?;
                 return Err(error);
             }
             let safety_root = profiles_dir
@@ -2046,7 +2065,12 @@ impl ProfileManager {
             journal.phase = "safety".into();
             write_journal(&profiles_dir, &journal)?;
             if let Err(error) = fail_point("after-safety") {
-                rollback_restore(&profiles_dir, &temp_dir, Some(&safety_dir))?;
+                rollback_restore(
+                    &profiles_dir,
+                    &manifest.profile_id,
+                    &temp_dir,
+                    Some(&safety_dir),
+                )?;
                 return Err(error);
             }
             // Record the destructive phase in the journal BEFORE removing the
@@ -2055,11 +2079,21 @@ impl ProfileManager {
             journal.phase = "replaced".into();
             write_journal(&profiles_dir, &journal)?;
             if let Err(error) = fail_point("before-replacement") {
-                rollback_restore(&profiles_dir, &temp_dir, Some(&safety_dir))?;
+                rollback_restore(
+                    &profiles_dir,
+                    &manifest.profile_id,
+                    &temp_dir,
+                    Some(&safety_dir),
+                )?;
                 return Err(error);
             }
             if let Err(error) = fs::remove_dir_all(&target_dir) {
-                rollback_restore(&profiles_dir, &temp_dir, Some(&safety_dir))?;
+                rollback_restore(
+                    &profiles_dir,
+                    &manifest.profile_id,
+                    &temp_dir,
+                    Some(&safety_dir),
+                )?;
                 return Err(HiError::from_io(
                     "profile.restore",
                     "Could not replace existing profile",
@@ -2067,7 +2101,12 @@ impl ProfileManager {
                 ));
             }
             if let Err(error) = fail_point("after-removal") {
-                rollback_restore(&profiles_dir, &temp_dir, Some(&safety_dir))?;
+                rollback_restore(
+                    &profiles_dir,
+                    &manifest.profile_id,
+                    &temp_dir,
+                    Some(&safety_dir),
+                )?;
                 return Err(error);
             }
         }
@@ -2075,6 +2114,7 @@ impl ProfileManager {
         if let Err(error) = fs::rename(&temp_dir, &target_dir) {
             rollback_restore(
                 &profiles_dir,
+                &manifest.profile_id,
                 &temp_dir,
                 safety_backup.as_deref().map(Path::new),
             )?;
@@ -2217,24 +2257,16 @@ fn path_is_under(child: &Path, parent: &Path) -> bool {
 /// Roll back an aborted restore: restore the old profile from the safety
 /// snapshot when one exists, then remove staging and the journal. Every
 /// failure is propagated - rollback failures are never swallowed.
+/// `profile_id` must come from the validated journal, not from parsing the
+/// safety directory name (which breaks for hyphenated IDs like "team-alpha").
 fn rollback_restore(
     profiles_root: &Path,
+    profile_id: &str,
     staging: &Path,
     safety: Option<&Path>,
 ) -> Result<(), HiError> {
     if let Some(safety) = safety {
-        let profile_id = safety
-            .file_name()
-            .and_then(|n| n.to_str())
-            .and_then(|n| n.split('-').next().map(|s| s.to_string()))
-            .unwrap_or_default();
-        if profile_id.is_empty() {
-            return Err(HiError::persistence_failure(
-                "profile.restore",
-                "Safety snapshot path does not identify a profile.",
-            ));
-        }
-        let target = profiles_root.join(&profile_id);
+        let target = profiles_root.join(profile_id);
         if !target.is_dir() {
             crate::contracts::copy_dir_all(safety, &target).map_err(|e| {
                 HiError::from_io(
@@ -2263,12 +2295,82 @@ fn rollback_restore(
 /// Recover interrupted restores. Completes the commit when staged content
 /// exists, otherwise restores the previous profile from the safety snapshot.
 /// Orphan staging directories (crash before the first journal write) are
-/// removed. A journal that cannot be parsed or validated is surfaced as an
+/// removed ONLY after the journal has been read and validated, so a staging
+/// directory that is referenced by an active journal is never deleted.
+/// A journal that cannot be parsed or validated is surfaced as an
 /// error rather than deleted, so no silent loss can occur.
 pub fn recover_interrupted_restores(profiles_root: &Path) -> Result<usize, HiError> {
     if !profiles_root.is_dir() {
         return Ok(0);
     }
+
+    // ── Step 1: read and validate the journal first ──────────────────────
+    // We must know which staging directory the journal owns before sweeping
+    // orphans, so that we never delete a staging dir referenced by the journal.
+    let journal_path = journal_file(profiles_root);
+    let journal: Option<RestoreJournal> = if journal_path.is_file() {
+        let text = fs::read_to_string(&journal_path).map_err(|e| {
+            HiError::from_io("profile.restore", "Could not read restore journal", &e)
+        })?;
+        let j: RestoreJournal = serde_json::from_str(&text).map_err(|_| {
+            HiError::persistence_failure(
+                "profile.restore",
+                "Interrupted restore journal is malformed; manual review required.",
+            )
+        })?;
+        if j.version != 1 || validate_profile_id(&j.profile_id).is_err() {
+            return Err(HiError::persistence_failure(
+                "profile.restore",
+                "Interrupted restore journal is invalid; manual review required.",
+            ));
+        }
+        // ── Issue 3: strict path validation ──────────────────────────────
+        // target must be exactly profiles_root/profile_id
+        let expected_target = profiles_root.join(&j.profile_id);
+        let journal_target = PathBuf::from(&j.target);
+        if journal_target != expected_target {
+            return Err(HiError::persistence_failure(
+                "profile.restore",
+                "Journal target path does not match the expected profile directory; manual review required.",
+            ));
+        }
+        // staging must be a direct child of profiles_root with the .restore- prefix
+        let journal_staging = PathBuf::from(&j.staging);
+        let staging_name = journal_staging
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("");
+        if journal_staging.parent() != Some(profiles_root) || !staging_name.starts_with(".restore-")
+        {
+            return Err(HiError::persistence_failure(
+                "profile.restore",
+                "Journal staging path is not a valid restore staging directory; manual review required.",
+            ));
+        }
+        // safety must be inside the approved restore-safety subtree
+        if let Some(safety_str) = j.safety.as_deref() {
+            let safety_path = PathBuf::from(safety_str);
+            let safety_root = profiles_root
+                .parent()
+                .unwrap_or(profiles_root)
+                .join("backups")
+                .join("restore-safety");
+            if !path_is_under(&safety_path, &safety_root) {
+                return Err(HiError::persistence_failure(
+                    "profile.restore",
+                    "Journal safety path is outside the approved restore-safety directory; manual review required.",
+                ));
+            }
+        }
+        Some(j)
+    } else {
+        None
+    };
+
+    // ── Step 2: collect the staging path owned by the journal (if any) ───
+    let journal_staging: Option<PathBuf> = journal.as_ref().map(|j| PathBuf::from(&j.staging));
+
+    // ── Step 3: sweep orphan staging dirs, skipping the journalled one ───
     let mut recovered = 0usize;
     let entries = fs::read_dir(profiles_root)
         .map_err(|e| HiError::from_io("profile.restore", "Could not list profiles folder", &e))?;
@@ -2276,6 +2378,12 @@ pub fn recover_interrupted_restores(profiles_root: &Path) -> Result<usize, HiErr
         let name = entry.file_name().to_string_lossy().to_string();
         let path = entry.path();
         if name.starts_with(".restore-") && path.is_dir() {
+            // Never delete a staging directory that is referenced by a live journal.
+            if let Some(ref owned) = journal_staging {
+                if &path == owned {
+                    continue;
+                }
+            }
             fs::remove_dir_all(&path).map_err(|e| {
                 HiError::from_io(
                     "profile.restore",
@@ -2286,32 +2394,14 @@ pub fn recover_interrupted_restores(profiles_root: &Path) -> Result<usize, HiErr
             recovered += 1;
         }
     }
-    let journal_path = journal_file(profiles_root);
-    if !journal_path.is_file() {
-        return Ok(recovered);
-    }
-    let text = fs::read_to_string(&journal_path)
-        .map_err(|e| HiError::from_io("profile.restore", "Could not read restore journal", &e))?;
-    let journal: RestoreJournal = serde_json::from_str(&text).map_err(|_| {
-        HiError::persistence_failure(
-            "profile.restore",
-            "Interrupted restore journal is malformed; manual review required.",
-        )
-    })?;
-    if journal.version != 1 || validate_profile_id(&journal.profile_id).is_err() {
-        return Err(HiError::persistence_failure(
-            "profile.restore",
-            "Interrupted restore journal is invalid; manual review required.",
-        ));
-    }
+
+    // ── Step 4: execute journal recovery ─────────────────────────────────
+    let journal = match journal {
+        None => return Ok(recovered),
+        Some(j) => j,
+    };
     let staging = PathBuf::from(&journal.staging);
     let target = PathBuf::from(&journal.target);
-    if !path_is_under(&staging, profiles_root) || !path_is_under(&target, profiles_root) {
-        return Err(HiError::persistence_failure(
-            "profile.restore",
-            "Interrupted restore journal references paths outside the profiles folder.",
-        ));
-    }
     if target.is_dir() {
         // The rename committed; clean staging leftovers and the journal.
         if staging.is_dir() {
@@ -3601,6 +3691,292 @@ mod tests {
 
         // Scenario D: no journal present is a clean no-op.
         assert_eq!(manager.recover_pending().expect("clean recovery"), 0);
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    // ── Issue 1: journal is read before orphans are swept ─────────────────
+    #[test]
+    fn journal_staging_not_deleted_as_orphan() {
+        // Build a minimal profile so we have a valid archive to restore.
+        let (data, manager) = manager("vault-journal-ordering");
+        manager
+            .create_profile("jorder", "Journal Order", PASSWORD_A)
+            .expect("create");
+        {
+            let v = manager.unlock("jorder", PASSWORD_A).expect("unlock");
+            v.write_file("docs/original.txt", b"original content")
+                .expect("write");
+        }
+        let _archive = manager
+            .create_backup("jorder", &data.join("jorder.zip").to_string_lossy())
+            .expect("backup");
+        // Pretend a crash happened between staging completion and the commit:
+        // create a staging dir and write a journal that owns it.
+        let profiles_dir = data.join("profiles");
+        let target = profiles_dir.join("jorder");
+        let staging = profiles_dir.join(".restore-jorder-ordered-1");
+        copy_dir_all(&target, &staging).expect("copy to staging");
+        let journal = RestoreJournal {
+            version: 1,
+            profile_id: "jorder".into(),
+            phase: "staged".into(),
+            staging: staging.to_string_lossy().into_owned(),
+            target: target.to_string_lossy().into_owned(),
+            safety: None,
+            timestamp_ms: now_ms(),
+        };
+        write_journal(&profiles_dir, &journal).expect("write journal");
+        // Add a second, unrelated orphan that should be swept.
+        let orphan = profiles_dir.join(".restore-unrelated-orphan");
+        fs::create_dir_all(&orphan).expect("create orphan");
+        // Recovery must NOT delete the journal-owned staging directory.
+        let recovered = manager.recover_pending().expect("recover");
+        assert!(recovered >= 1, "orphan should have been swept");
+        assert!(!orphan.exists(), "unrelated orphan must be removed");
+        // The staging was consumed by the journal-driven commit.
+        assert!(
+            !staging.exists(),
+            "journalled staging must be committed, not orphaned"
+        );
+        assert!(target.is_dir(), "profile must be present after recovery");
+        assert!(
+            !journal_file(&profiles_dir).exists(),
+            "journal must be cleared"
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    // ── Issue 2: hyphenated profile IDs survive rollback ──────────────────
+    #[test]
+    fn hyphenated_profile_id_survives_rollback() {
+        let (data, manager) = manager("vault-hyphen-rollback");
+        manager
+            .create_profile("team-alpha", "Team Alpha", PASSWORD_A)
+            .expect("create team-alpha");
+        {
+            let v = manager.unlock("team-alpha", PASSWORD_A).expect("unlock");
+            v.write_file("docs/team-data.txt", b"team alpha original")
+                .expect("write team data");
+        }
+        let archive_path = data.join("team-alpha.zip").to_string_lossy().into_owned();
+        manager
+            .create_backup("team-alpha", &archive_path)
+            .expect("backup");
+
+        // Inject a fail-point that fires after the safety snapshot but before
+        // the rename, so rollback must reinstate from the safety snapshot.
+        set_fail_points(&["after-removal"]);
+        let result = manager.restore_backup(&archive_path);
+        clear_fail_points();
+        assert!(result.is_err(), "fail-point must abort the restore");
+
+        // "team-alpha" profile must have survived rollback intact.
+        let vault = manager
+            .unlock("team-alpha", PASSWORD_A)
+            .expect("team-alpha must still be unlockable after rollback");
+        assert_eq!(
+            vault
+                .read_file("docs/team-data.txt")
+                .expect("read team data"),
+            b"team alpha original",
+            "original content must survive rollback for hyphenated profile id"
+        );
+        let profiles_dir = data.join("profiles");
+        let leftovers: Vec<String> = fs::read_dir(&profiles_dir)
+            .expect("list profiles")
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with(".restore-"))
+            .collect();
+        assert!(leftovers.is_empty(), "no staging leftovers: {leftovers:?}");
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    // ── Issue 3: journal with invalid paths is rejected without touching data ──
+    #[test]
+    fn journal_path_validation_rejects_invalid_journals() {
+        let (data, manager) = manager("vault-journal-paths");
+        manager
+            .create_profile("pathtest", "Path Test", PASSWORD_A)
+            .expect("create");
+        {
+            let v = manager.unlock("pathtest", PASSWORD_A).expect("unlock");
+            v.write_file("important.txt", b"must survive")
+                .expect("write");
+        }
+        let profiles_dir = data.join("profiles");
+        let target = profiles_dir.join("pathtest");
+
+        // Case A: target path does not equal profiles_root/profile_id.
+        let bad_target = RestoreJournal {
+            version: 1,
+            profile_id: "pathtest".into(),
+            phase: "staged".into(),
+            staging: profiles_dir
+                .join(".restore-pt-1")
+                .to_string_lossy()
+                .into_owned(),
+            target: profiles_dir
+                .join("other-profile")
+                .to_string_lossy()
+                .into_owned(),
+            safety: None,
+            timestamp_ms: now_ms(),
+        };
+        write_journal(&profiles_dir, &bad_target).expect("write journal");
+        let err = manager.recover_pending().unwrap_err();
+        assert!(
+            err.message.contains("target path"),
+            "wrong target must be rejected: {}",
+            err.message
+        );
+        // Profile data must be intact.
+        assert!(
+            target.is_dir(),
+            "profile must survive invalid journal rejection"
+        );
+        remove_journal(&profiles_dir).expect("clear journal");
+
+        // Case B: staging is not a direct .restore- child of profiles_root.
+        let bad_staging = RestoreJournal {
+            version: 1,
+            profile_id: "pathtest".into(),
+            phase: "staged".into(),
+            staging: data.join("somewhere-else").to_string_lossy().into_owned(),
+            target: target.to_string_lossy().into_owned(),
+            safety: None,
+            timestamp_ms: now_ms(),
+        };
+        write_journal(&profiles_dir, &bad_staging).expect("write journal");
+        let err = manager.recover_pending().unwrap_err();
+        assert!(
+            err.message.contains("staging path"),
+            "invalid staging must be rejected: {}",
+            err.message
+        );
+        assert!(
+            target.is_dir(),
+            "profile must survive invalid staging journal"
+        );
+        remove_journal(&profiles_dir).expect("clear journal");
+
+        // Case C: safety path is outside the restore-safety directory.
+        let bad_safety = RestoreJournal {
+            version: 1,
+            profile_id: "pathtest".into(),
+            phase: "safety".into(),
+            staging: profiles_dir
+                .join(".restore-pt-2")
+                .to_string_lossy()
+                .into_owned(),
+            target: target.to_string_lossy().into_owned(),
+            safety: Some(data.join("evil-safety").to_string_lossy().into_owned()),
+            timestamp_ms: now_ms(),
+        };
+        write_journal(&profiles_dir, &bad_safety).expect("write journal");
+        let err = manager.recover_pending().unwrap_err();
+        assert!(
+            err.message.contains("safety path"),
+            "invalid safety must be rejected: {}",
+            err.message
+        );
+        assert!(
+            target.is_dir(),
+            "profile must survive invalid safety journal"
+        );
+        remove_journal(&profiles_dir).expect("clear journal");
+
+        // After all rejections the vault is still usable.
+        let vault = manager
+            .unlock("pathtest", PASSWORD_A)
+            .expect("still unlockable");
+        assert_eq!(
+            vault.read_file("important.txt").expect("read"),
+            b"must survive"
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    // ── Issue 4: tail-anchor detects deletion of trailing keyed entries ───
+    #[test]
+    fn audit_tail_truncation_is_detected() {
+        let (data, manager) = manager("vault-tail-truncation");
+        manager
+            .create_profile("tailtest", "Tail Test", PASSWORD_A)
+            .expect("create");
+        let vault = manager.unlock("tailtest", PASSWORD_A).expect("unlock");
+        // Append several keyed entries so we have a chain tail to attack.
+        vault
+            .append_audit("doc.saved", "local", "Entry 1")
+            .expect("append 1");
+        vault
+            .append_audit("doc.saved", "local", "Entry 2")
+            .expect("append 2");
+        vault
+            .append_audit("doc.saved", "local", "Entry 3")
+            .expect("append 3");
+        assert!(vault.verify_audit().valid, "clean chain must verify");
+
+        let apath = audit_path(&data, "tailtest");
+        let lines = read_lines(&apath);
+        assert!(lines.len() >= 4, "expect genesis + 3 keyed entries");
+
+        // Truncate the last keyed entry from the chain (simulates an attacker
+        // deleting trailing entries and reconstructing the hash chain).
+        let truncated = lines[..lines.len() - 1].to_vec();
+        write_lines(&apath, &truncated);
+
+        // The anchor now encodes seq/hash of entry 3; truncated chain ends at
+        // entry 2 — tail-anchor mismatch must be detected.
+        let result = vault.verify_audit();
+        assert!(!result.valid, "tail-truncated chain must fail verification");
+        assert!(
+            result.detail.contains("authenticated") || result.detail.contains("anchor"),
+            "failure must mention authentication/anchor: {}",
+            result.detail
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    // ── Issue 2+4 combined: distinct old/new content survives rollback + audit ──
+    #[test]
+    fn hyphenated_profile_distinct_content_survives_rollback_and_audit() {
+        let (data, manager) = manager("vault-hyphen-audit");
+        manager
+            .create_profile("team-beta", "Team Beta", PASSWORD_A)
+            .expect("create");
+        {
+            let v = manager.unlock("team-beta", PASSWORD_A).expect("unlock");
+            v.write_file("report.txt", b"original report")
+                .expect("write");
+            v.append_audit("doc.saved", "local", "saved report")
+                .expect("audit");
+        }
+        let archive_path = data.join("team-beta.zip").to_string_lossy().into_owned();
+        manager
+            .create_backup("team-beta", &archive_path)
+            .expect("backup");
+        // Modify the profile after the backup so old ≠ new content.
+        {
+            let v = manager.unlock("team-beta", PASSWORD_A).expect("unlock");
+            v.write_file("report.txt", b"new report")
+                .expect("overwrite");
+        }
+        // Abort restore after safety snapshot; rollback must restore OLD content.
+        set_fail_points(&["after-safety"]);
+        let res = manager.restore_backup(&archive_path);
+        clear_fail_points();
+        assert!(res.is_err());
+        let v = manager
+            .unlock("team-beta", PASSWORD_A)
+            .expect("still unlockable");
+        assert_eq!(
+            v.read_file("report.txt").expect("read"),
+            b"new report",
+            "post-backup modification must survive rollback"
+        );
+        // Audit chain must still be valid after rollback.
+        assert!(v.verify_audit().valid, "audit must be valid after rollback");
         let _ = fs::remove_dir_all(&data);
     }
 }

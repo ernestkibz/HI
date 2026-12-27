@@ -1317,6 +1317,15 @@ fn validate_workspace_restore_journal(
         None => None,
     };
     journal_safety_parts(&journal.safety)?;
+    // The safety snapshot must live below a real restore-safety directory.
+    // Checking only the final snapshot child would accept a symlinked or
+    // junctioned safety root, which could redirect writes outside app data.
+    vault::ensure_real_directory(
+        &parent.join("restore-safety"),
+        false,
+        "backup.restore",
+        "restore-safety folder",
+    )?;
     let staging = parent.join(staging_name);
     let safety = parent.join(&journal.safety);
 
@@ -1559,13 +1568,12 @@ fn restore_workspace_archive(
         // All archive bytes have now been decoded and validated into staging.
         // Preserve the complete current root before the destructive swap.
         let safety_root = parent.join("restore-safety");
-        fs::create_dir_all(&safety_root).map_err(|e| {
-            HiError::from_io(
-                "backup.restore",
-                "Could not prepare restore-safety folder",
-                &e,
-            )
-        })?;
+        vault::ensure_real_directory(
+            &safety_root,
+            true,
+            "backup.restore",
+            "restore-safety folder",
+        )?;
         let safety = vault::create_unique_child_dir(&safety_root, "workspace", "backup.restore")?;
         let had_root = root.exists();
         if had_root {
@@ -2375,6 +2383,45 @@ mod tests {
         assert!(
             error.message.contains("real directory"),
             "expected symlink rejection, got: {}",
+            error.message
+        );
+        let _ = fs::remove_dir(&link);
+        let _ = fs::remove_file(&link);
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn workspace_restore_journal_rejects_symlinked_safety_root() {
+        let data = temp_workspace("workspace-journal-safety-root-link");
+        let root = data.join("workspaces");
+        fs::create_dir_all(&root).expect("create root");
+        let target = data.join("outside-safety");
+        fs::create_dir_all(target.join("workspace-safe")).expect("create outside safety");
+        let link = data.join("restore-safety");
+        if !try_create_dir_link(&target, &link) {
+            let _ = fs::remove_dir_all(&data);
+            return;
+        }
+        assert!(
+            fs::symlink_metadata(&link)
+                .expect("inspect test link")
+                .file_type()
+                .is_symlink(),
+            "the test link must be reported as a symlink"
+        );
+        let journal = WorkspaceRestoreJournal {
+            version: WORKSPACE_RESTORE_JOURNAL_VERSION,
+            root: "workspaces".into(),
+            staging: ".workspaces-restore-crafted".into(),
+            old: None,
+            safety: "restore-safety/workspace-safe".into(),
+        };
+        write_workspace_restore_journal(&data, &journal).expect("write crafted journal");
+        let error = recover_interrupted_workspace_restore(&root)
+            .expect_err("symlinked restore-safety root must be rejected");
+        assert!(
+            error.message.contains("restore-safety folder"),
+            "expected safety-root rejection, got: {}",
             error.message
         );
         let _ = fs::remove_dir(&link);

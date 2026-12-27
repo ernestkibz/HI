@@ -1,5 +1,96 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+---
+
+## Session 2026-12-28 — S5 final security hardening (IMPLEMENTED; S5 still PARTIAL)
+
+**Working branch:** `freepi/s5-final-security-hardening`, based on `e3f2dbe5cb938ad91cd3ddeb3a6d9437905e48c6` (the last `origin/ninja/full-roadmap-execution` checkpoint). `main` was not modified, nothing was merged into `main`, and no force-push was used. This branch is limited to the S5 security scope; the earlier UI-01 and profile-creation-recovery work remains on separate branches and was not included.
+
+### Context and provenance
+
+The two S5 security fixes had already been implemented and tested on earlier feature branches. This pass ports their code and tests onto the current roadmap checkpoint so the hardening can be reviewed as a standalone change, without pulling in unrelated work. It also closes a practical Windows test-coverage gap by exercising the restore-journal link rejection through an unprivileged directory junction when symlink creation is unavailable.
+
+- `4bbe7ef` on `kiro/s5-security-hardening` -> code/test portions ported to `dfbb64230fed7f0b805ad4df5c696ca3eaeb492a`.
+- `7245856` on `freepi/s5-security-followup` -> code/test portions ported to `a8d977c`.
+- `e839791` on this branch -> test-only Windows junction fallback so `workspace_restore_journal_rejects_symlinked_staging` actually runs without elevation.
+
+A final independent read-only review of this branch found two remaining edge cases: a symlinked or junctioned `restore-safety` root, and a crash during a profile restore rollback that could leave a partial target. Both are fixed in this session with regression tests. The prior `kiro` handoff text was intentionally not copied; this section records this branch's scope and checks.
+
+### Scoped fixes
+
+**Audit write authority and chain bootstrap (`app/src-tauri/src/vault.rs`)**
+- Added a private `AuditWriteAuthority`: only the internal profile-creation path may write the first audit entry. The public `Vault::append_audit` API and the `vault.appendAudit` Tauri command always use the existing-profile authority.
+- A missing audit file for an existing profile is rejected before any append can recreate it. A caller-supplied event named `profile.created` is no longer authorization to bootstrap a deleted chain.
+- Missing-chain verification accepts only the authenticated genesis anchor for a zero-keyed-entry profile. A legacy static anchor does not authorize a missing or empty chain; a legitimate non-empty legacy chain still verifies and migrates to the keyed tail anchor on its next append.
+
+**Transactional workspace restore (`app/src-tauri/src/lib.rs`)**
+- Archive entries are fully extracted and validated into a unique sibling staging directory before the live workspace root is modified. Partial validation failures leave the live root untouched and clean up staging.
+- A durable journal is written before the first destructive rename. Startup recovery can finish a swap or roll back when the old root is available; the pre-restore safety snapshot is only returned after a successful commit.
+- A process-wide workspace I/O mutex serializes restore and recovery scopes, and workspace restore continues to enforce the existing restore resource limits.
+
+**Restore-journal path and link validation (`app/src-tauri/src/lib.rs`)**
+- Journal root, staging, old-root, and safety paths are validated as direct children with expected prefixes; `..`, wrong-root, and wrong-prefix values are rejected.
+- Journal, root, staging, old-root, and safety paths are checked with `symlink_metadata` and rejected when they are symlinks. Journal files are capped at 64 KiB and must be regular files with a supported version.
+- Added Windows test fallback: when `symlink_dir` is rejected (no Developer Mode/elevation), the test creates an NTFS junction with `mklink /J` and asserts that Rust reports it as a symlink. This verifies the production rejection path on this host.
+
+**Restore-safety root and partial-rollback hardening (`app/src-tauri/src/lib.rs`, `app/src-tauri/src/vault.rs`)**
+- Added `ensure_real_directory`, which rejects a symlinked/junctioned fixed restore directory before creating or writing through it. Workspace and profile restore now validate the `restore-safety` root (and the profile `backups` parent), not only the final snapshot child.
+- Profile restore now records a `rolling-back` journal phase before copying the safety snapshot. Recovery deletes a partial target and restores the safety snapshot instead of interpreting the partial directory as a committed restore.
+- Recovery also treats a pre-fix `replaced` journal with both target and staging present as uncommitted and rebuilds the old profile from safety. A failed stage is never rolled forward during rollback.
+- These changes were added after the independent review identified the safety-root and partial-rollback issues.
+
+### Regression coverage (added or ported)
+
+Audit:
+- `audit_missing_chain_requires_or_authenticates_genesis_state`
+- `audit_public_append_cannot_bootstrap_a_missing_chain`
+- `audit_legacy_static_anchor_does_not_authorize_missing_or_empty_chain`
+
+Workspace restore and journal:
+- `workspace_restore_recovers_after_journal_before_swap`
+- `workspace_restore_recovers_after_root_rename_before_commit`
+- `workspace_restore_recovers_after_staging_rename_before_cleanup`
+- `workspace_restore_recovers_after_old_root_cleanup_before_journal_removal`
+- `workspace_restore_fresh_root_completes_after_journal_crash`
+- `workspace_restore_journal_rejects_path_traversal`
+- `workspace_restore_journal_rejects_symlinked_staging` (now junction-backed on Windows)
+- `workspace_restore_journal_rejects_symlinked_safety_root`
+- `workspace_io_lock_serializes_until_the_restore_scope_releases`
+- `workspace_restore_late_failure_leaves_live_workspace_untouched`
+- `workspace_restore_rejects_traversal_before_live_mutation`
+- `workspace_restore_commits_only_after_full_staging`
+
+Profile restore:
+- `restore_rejects_symlinked_restore_safety_root`
+- `profile_restore_recovers_partial_rollback_from_safety`
+- `profile_restore_rolling_back_does_not_roll_forward_an_absent_target`
+
+### Verification results (actual, this branch)
+
+- `cargo test --all-targets` (from `app/src-tauri`): **61 passed, 0 failed** (warnings only: unused `verify_audit_file`, unused `path_is_under`, and an `unused_mut` test helper).
+- `cargo fmt --all -- --check`: **clean**.
+- `npm test` (from `app`): **87 passed, 0 failed**.
+- `npm run build` (from `app`): **succeeded**, 601 modules transformed.
+- `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED** (153 distinct capability/GTR IDs).
+- `cargo clippy`: **not run** - the `cargo-clippy` component is not installed for `stable-x86_64-pc-windows-msvc` in this environment.
+- Full Tauri `cargo build --release` and native Windows acceptance: **not run**. S4 and S5 remain **PARTIAL**.
+
+No frontend application source changed in these commits; the frontend suite and build are the unchanged baseline checks.
+
+### Residual limitations
+
+- The crash tests inject panics at journal/rename boundaries; they do not simulate machine power loss. On Windows, parent-directory fsync is not available through the portable API and is a no-op; the journal file itself is flushed before each rename. This remains a durability caveat, not a test failure.
+- The in-process workspace mutex does not protect against another process running as the same OS user modifying the same files. The OS account and file permissions remain the security boundary.
+- D-12 remains: a legacy static anchor cannot detect tail truncation of a non-empty legacy chain until the first keyed append migrates it.
+
+### Next steps
+
+- Review this branch on its own; do not merge it into `main`.
+- Complete S5 acceptance with a full Tauri release build and native Windows workspace-restore/audit checks.
+- S4 remains PARTIAL pending native Windows document-workflow acceptance.
+
+---
+
 ## DEVELOPMENT PAUSED — 2026-12-27
 
 **Status: HI is PAUSED, not complete.** Development is paused until a sustainable AI coding-agent arrangement (without restrictive session limits or unaffordable usage costs) is established. No further implementation was performed after the pause was requested.

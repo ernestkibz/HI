@@ -2214,13 +2214,23 @@ impl ProfileManager {
                 .unwrap_or(&profiles_dir)
                 .join("backups")
                 .join("restore-safety");
-            fs::create_dir_all(&safety_root).map_err(|e| {
-                HiError::from_io(
-                    "profile.restore",
-                    "Could not prepare safety snapshot folder",
-                    &e,
-                )
-            })?;
+            ensure_real_directory(
+                &safety_root.parent().ok_or_else(|| {
+                    HiError::persistence_failure(
+                        "profile.restore",
+                        "Restore safety folder has no parent directory.",
+                    )
+                })?,
+                true,
+                "profile.restore",
+                "backups folder",
+            )?;
+            ensure_real_directory(
+                &safety_root,
+                true,
+                "profile.restore",
+                "restore-safety folder",
+            )?;
             let safety_dir =
                 create_unique_child_dir(&safety_root, &manifest.profile_id, "profile.restore")?;
             if let Err(error) = crate::contracts::copy_dir_all(&target_dir, &safety_dir) {
@@ -2413,6 +2423,61 @@ pub(crate) fn path_is_symlink(path: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// Ensure a fixed restore directory is a real directory. When `create` is true
+/// a missing final component is created with `create_dir` (never `create_dir_all`)
+/// so a planted symlink at that component is rejected rather than followed.
+/// Callers must ensure the parent path is trusted.
+pub(crate) fn ensure_real_directory(
+    path: &Path,
+    create: bool,
+    operation: &str,
+    label: &str,
+) -> Result<(), HiError> {
+    loop {
+        match fs::symlink_metadata(path) {
+            Ok(meta) if meta.file_type().is_symlink() || !meta.is_dir() => {
+                return Err(HiError::persistence_failure(
+                    operation,
+                    format!(
+                        "{label} is a symbolic link or not a directory; manual review required."
+                    ),
+                ));
+            }
+            Ok(_) => return Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound && create => {
+                match fs::create_dir(path) {
+                    Ok(()) => continue,
+                    Err(create_error)
+                        if create_error.kind() == std::io::ErrorKind::AlreadyExists =>
+                    {
+                        continue;
+                    }
+                    Err(create_error) => {
+                        return Err(HiError::from_io(
+                            operation,
+                            &format!("Could not create {label}"),
+                            &create_error,
+                        ));
+                    }
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                return Err(HiError::persistence_failure(
+                    operation,
+                    format!("{label} is missing; manual review required."),
+                ));
+            }
+            Err(error) => {
+                return Err(HiError::from_io(
+                    operation,
+                    &format!("Could not inspect {label}"),
+                    &error,
+                ));
+            }
+        }
+    }
+}
+
 /// Create a uniquely named directory directly below `parent`. `create_dir`
 /// (not `create_dir_all`) is used so a pre-existing path - including a
 /// symlink - is never followed; collisions are retried with a fresh name.
@@ -2481,6 +2546,28 @@ fn write_journal(profiles_root: &Path, journal: &RestoreJournal) -> Result<(), H
     write_result
 }
 
+/// Persist a phase transition in the already-written restore journal so a crash
+/// during rollback is recoverable. Only the phase changes; all ownership and
+/// path fields are preserved exactly as written by the restore operation.
+fn mark_restore_phase(profiles_root: &Path, phase: &str) -> Result<(), HiError> {
+    let path = journal_file(profiles_root);
+    let text = fs::read_to_string(&path).map_err(|e| {
+        HiError::from_io(
+            "profile.restore",
+            "Could not read restore journal before rollback",
+            &e,
+        )
+    })?;
+    let mut journal: RestoreJournal = serde_json::from_str(&text).map_err(|_| {
+        HiError::persistence_failure(
+            "profile.restore",
+            "Restore journal is malformed before rollback; manual review required.",
+        )
+    })?;
+    journal.phase = phase.to_string();
+    write_journal(profiles_root, &journal)
+}
+
 fn remove_journal(profiles_root: &Path) -> Result<(), HiError> {
     let path = journal_file(profiles_root);
     // Remove the path itself; never follow a symlink at the journal path.
@@ -2544,6 +2631,12 @@ fn rollback_restore(
     staging: &Path,
     safety: Option<&Path>,
 ) -> Result<(), HiError> {
+    if safety.is_some() {
+        // Record that replacement must be resolved by rolling back to the old
+        // profile, so a crash during the rollback copy is never mistaken for a
+        // successful commit of the staged content.
+        mark_restore_phase(profiles_root, "rolling-back")?;
+    }
     if let Some(safety) = safety {
         let target = profiles_root.join(profile_id);
         if path_is_symlink(&target) {
@@ -2569,6 +2662,76 @@ fn rollback_restore(
             )
         })?;
     }
+    if staging.is_dir() {
+        if path_is_symlink(staging) {
+            return Err(HiError::persistence_failure(
+                "profile.restore",
+                "Refusing to remove a symlinked restore staging directory; manual review required.",
+            ));
+        }
+        fs::remove_dir_all(staging).map_err(|e| {
+            HiError::from_io("profile.restore", "Could not remove restore staging", &e)
+        })?;
+    }
+    remove_journal(profiles_root)
+}
+
+/// Replace any partial target with the safety snapshot, then clear the
+/// rollback-owned directories. This is idempotent: a crash during the copy
+/// leaves the journal in the rollback phase with the safety snapshot intact,
+/// so the next recovery retries instead of treating a partial target as a
+/// successful commit.
+fn restore_profile_from_safety(
+    profiles_root: &Path,
+    target: &Path,
+    safety: &Path,
+    staging: &Path,
+) -> Result<(), HiError> {
+    match fs::symlink_metadata(target) {
+        Ok(meta) if meta.file_type().is_symlink() => {
+            return Err(HiError::persistence_failure(
+                "profile.restore",
+                "Refusing to replace a symlinked profile directory; manual review required.",
+            ));
+        }
+        Ok(meta) if meta.is_dir() => {
+            fs::remove_dir_all(target).map_err(|e| {
+                HiError::from_io(
+                    "profile.restore",
+                    "Could not remove a partial profile during rollback",
+                    &e,
+                )
+            })?;
+        }
+        Ok(_) => {
+            return Err(HiError::persistence_failure(
+                "profile.restore",
+                "Profile path is not a directory; manual review required.",
+            ));
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            return Err(HiError::from_io(
+                "profile.restore",
+                "Could not inspect the profile during rollback",
+                &error,
+            ));
+        }
+    }
+    crate::contracts::copy_dir_all(safety, target).map_err(|e| {
+        HiError::from_io(
+            "profile.restore",
+            "Could not restore previous profile from safety snapshot",
+            &e,
+        )
+    })?;
+    fs::remove_dir_all(safety).map_err(|e| {
+        HiError::from_io(
+            "profile.restore",
+            "Could not remove safety snapshot after rollback",
+            &e,
+        )
+    })?;
     if staging.is_dir() {
         if path_is_symlink(staging) {
             return Err(HiError::persistence_failure(
@@ -2678,11 +2841,11 @@ pub fn recover_interrupted_restores(profiles_root: &Path) -> Result<usize, HiErr
             // restore-safety directory: `{profile_id}-...`, no `..`, not a symlink.
             if let Some(safety_str) = j.safety.as_deref() {
                 let safety_path = PathBuf::from(safety_str);
-                let safety_root = profiles_root
+                let backups_root = profiles_root
                     .parent()
                     .unwrap_or(profiles_root)
-                    .join("backups")
-                    .join("restore-safety");
+                    .join("backups");
+                let safety_root = backups_root.join("restore-safety");
                 let safety_name = safety_path
                     .file_name()
                     .and_then(|n| n.to_str())
@@ -2692,10 +2855,20 @@ pub fn recover_interrupted_restores(profiles_root: &Path) -> Result<usize, HiErr
                     || !safety_name.starts_with(&safety_prefix)
                 {
                     return Err(HiError::persistence_failure(
-                    "profile.restore",
-                    "Journal safety path is not a valid restore-safety snapshot; manual review required.",
-                ));
+                        "profile.restore",
+                        "Journal safety path is not a valid restore-safety snapshot; manual review required.",
+                    ));
                 }
+                // Reject a symlinked/junctioned safety root itself, not only
+                // the final snapshot child. Canonicalizing the parent alone
+                // would otherwise follow a linked root outside app data.
+                ensure_real_directory(&backups_root, false, "profile.restore", "backups folder")?;
+                ensure_real_directory(
+                    &safety_root,
+                    false,
+                    "profile.restore",
+                    "restore-safety folder",
+                )?;
             }
             Some(j)
         }
@@ -2750,8 +2923,50 @@ pub fn recover_interrupted_restores(profiles_root: &Path) -> Result<usize, HiErr
     };
     let staging = PathBuf::from(&journal.staging);
     let target = PathBuf::from(&journal.target);
+    if journal.phase == "rolling-back" {
+        if let Some(safety) = journal.safety.as_deref() {
+            let safety_path = PathBuf::from(safety);
+            if safety_path.is_dir() {
+                restore_profile_from_safety(profiles_root, &target, &safety_path, &staging)?;
+                return Ok(recovered + 1);
+            }
+        }
+        if target.is_dir() {
+            // The rollback copy completed before the safety snapshot was
+            // removed. The target is complete; finish the cleanup.
+            if staging.is_dir() {
+                fs::remove_dir_all(&staging).map_err(|e| {
+                    HiError::from_io("profile.restore", "Could not remove restore staging", &e)
+                })?;
+            }
+            remove_journal(profiles_root)?;
+            return Ok(recovered + 1);
+        }
+        return Err(HiError::persistence_failure(
+            "profile.restore",
+            "Interrupted rollback lost its safety snapshot; manual review required.",
+        ));
+    }
     if target.is_dir() {
-        // The rename committed; clean staging leftovers and the journal.
+        if journal.phase == "replaced" && staging.is_dir() {
+            // A destructive phase with both target and staging present means
+            // replacement did not commit, and (for pre-fix journals) could
+            // also be a partially completed rollback. Rebuild the old profile
+            // from the safety snapshot rather than accepting a partial target.
+            if let Some(safety) = journal.safety.as_deref() {
+                let safety_path = PathBuf::from(safety);
+                if safety_path.is_dir() {
+                    restore_profile_from_safety(profiles_root, &target, &safety_path, &staging)?;
+                    return Ok(recovered + 1);
+                }
+            }
+            return Err(HiError::persistence_failure(
+                "profile.restore",
+                "Interrupted replacement cannot be rolled back because the safety snapshot is missing; manual review required.",
+            ));
+        }
+        // The rename committed, or the restore was aborted before replacement.
+        // Clean staging leftovers and the journal.
         if staging.is_dir() {
             fs::remove_dir_all(&staging).map_err(|e| {
                 HiError::from_io("profile.restore", "Could not remove restore staging", &e)
@@ -2921,6 +3136,43 @@ mod tests {
         let data = temp_workspace(tag);
         let manager = ProfileManager::new(&data);
         (data, manager)
+    }
+
+    fn try_create_dir_link(target: &Path, link: &Path) -> bool {
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(target, link).is_ok()
+        }
+        #[cfg(windows)]
+        {
+            if std::os::windows::fs::symlink_dir(target, link).is_ok() {
+                return true;
+            }
+            // Use an NTFS junction when symlink creation requires elevation.
+            // `symlink_metadata` reports a junction as a symlink, so this still
+            // exercises the restore path rejection.
+            std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(link)
+                .arg(target)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .map(|status| status.success())
+                .unwrap_or(false)
+        }
+        #[cfg(not(any(unix, windows)))]
+        {
+            let _ = (target, link);
+            false
+        }
+    }
+
+    fn remove_test_link(link: &Path) {
+        if path_is_symlink(link) {
+            let _ = fs::remove_dir(link);
+            let _ = fs::remove_file(link);
+        }
     }
 
     #[test]
@@ -4821,6 +5073,168 @@ mod tests {
         let _ = manager
             .unlock("safetest", PASSWORD_A)
             .expect("still unlockable");
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn restore_rejects_symlinked_restore_safety_root() {
+        let (data, manager) = manager("vault-safety-root-symlink");
+        manager
+            .create_profile("safetest", "Safety Root Test", PASSWORD_A)
+            .expect("create");
+        let profiles_dir = data.join("profiles");
+        let target = profiles_dir.join("safetest");
+        let backups = data.join("backups");
+        fs::create_dir_all(&backups).expect("backups root");
+        let outside = data.join("outside-safety");
+        fs::create_dir_all(outside.join("safetest-1")).expect("outside safety");
+        let safety_root = backups.join("restore-safety");
+        if !try_create_dir_link(&outside, &safety_root) {
+            let _ = fs::remove_dir_all(&data);
+            return;
+        }
+        assert!(
+            fs::symlink_metadata(&safety_root)
+                .expect("inspect test link")
+                .file_type()
+                .is_symlink(),
+            "the test link must be reported as a symlink"
+        );
+        let journal = RestoreJournal {
+            version: 1,
+            profile_id: "safetest".into(),
+            phase: "safety".into(),
+            staging: profiles_dir
+                .join(".restore-safetest-1")
+                .to_string_lossy()
+                .into_owned(),
+            target: target.to_string_lossy().into_owned(),
+            safety: Some(
+                safety_root
+                    .join("safetest-1")
+                    .to_string_lossy()
+                    .into_owned(),
+            ),
+            timestamp_ms: now_ms(),
+        };
+        write_journal(&profiles_dir, &journal).expect("write crafted journal");
+        let error = manager
+            .recover_pending()
+            .expect_err("symlinked restore-safety root must be rejected");
+        assert!(
+            error.message.contains("restore-safety folder"),
+            "expected safety-root rejection, got: {}",
+            error.message
+        );
+        remove_test_link(&safety_root);
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn profile_restore_recovers_partial_rollback_from_safety() {
+        let (data, manager) = manager("vault-partial-rollback");
+        manager
+            .create_profile("rollback", "Rollback Test", PASSWORD_A)
+            .expect("create");
+        {
+            let vault = manager.unlock("rollback", PASSWORD_A).expect("unlock");
+            vault
+                .write_file("docs/proof.txt", b"old content")
+                .expect("seed old content");
+        }
+        let profiles_dir = data.join("profiles");
+        let target = profiles_dir.join("rollback");
+        let safety_root = data.join("backups").join("restore-safety");
+        fs::create_dir_all(&safety_root).expect("safety root");
+        let safety = safety_root.join("rollback-0");
+        copy_dir_all(&target, &safety).expect("safety copy");
+        let staging = profiles_dir.join(".restore-rollback-0");
+        copy_dir_all(&target, &staging).expect("staged copy");
+        fs::write(staging.join("staged-marker.txt"), b"must not commit").expect("staged marker");
+
+        // Simulate a rollback copy that failed after deleting the old profile
+        // and creating a partial target.
+        fs::remove_dir_all(&target).expect("remove original target");
+        fs::create_dir_all(&target).expect("partial target");
+        fs::write(target.join("partial.txt"), b"partial").expect("partial marker");
+
+        let journal = RestoreJournal {
+            version: 1,
+            profile_id: "rollback".into(),
+            phase: "rolling-back".into(),
+            staging: staging.to_string_lossy().into_owned(),
+            target: target.to_string_lossy().into_owned(),
+            safety: Some(safety.to_string_lossy().into_owned()),
+            timestamp_ms: now_ms(),
+        };
+        write_journal(&profiles_dir, &journal).expect("write rollback journal");
+        let recovered = manager.recover_pending().expect("recover partial rollback");
+        assert!(recovered >= 1);
+        assert!(!target.join("partial.txt").exists());
+        assert!(!target.join("staged-marker.txt").exists());
+        assert!(!safety.exists());
+        assert!(!staging.exists());
+        assert!(!journal_file(&profiles_dir).exists());
+        let vault = manager
+            .unlock("rollback", PASSWORD_A)
+            .expect("restored profile must unlock");
+        assert_eq!(
+            vault
+                .read_file("docs/proof.txt")
+                .expect("read restored file"),
+            b"old content"
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn profile_restore_rolling_back_does_not_roll_forward_an_absent_target() {
+        let (data, manager) = manager("vault-absent-rollback-target");
+        manager
+            .create_profile("rollback", "Rollback Test", PASSWORD_A)
+            .expect("create");
+        {
+            let vault = manager.unlock("rollback", PASSWORD_A).expect("unlock");
+            vault
+                .write_file("docs/proof.txt", b"old content")
+                .expect("seed old content");
+        }
+        let profiles_dir = data.join("profiles");
+        let target = profiles_dir.join("rollback");
+        let safety_root = data.join("backups").join("restore-safety");
+        fs::create_dir_all(&safety_root).expect("safety root");
+        let safety = safety_root.join("rollback-0");
+        copy_dir_all(&target, &safety).expect("safety copy");
+        let staging = profiles_dir.join(".restore-rollback-0");
+        copy_dir_all(&target, &staging).expect("staged copy");
+        fs::write(staging.join("staged-marker.txt"), b"must not commit").expect("staged marker");
+        fs::remove_dir_all(&target).expect("remove original target");
+
+        let journal = RestoreJournal {
+            version: 1,
+            profile_id: "rollback".into(),
+            phase: "rolling-back".into(),
+            staging: staging.to_string_lossy().into_owned(),
+            target: target.to_string_lossy().into_owned(),
+            safety: Some(safety.to_string_lossy().into_owned()),
+            timestamp_ms: now_ms(),
+        };
+        write_journal(&profiles_dir, &journal).expect("write rollback journal");
+        manager.recover_pending().expect("recover absent target");
+        assert!(target.is_dir(), "rollback must restore the old profile");
+        assert!(
+            !target.join("staged-marker.txt").exists(),
+            "failed restore staging must not be rolled forward"
+        );
+        let vault = manager
+            .unlock("rollback", PASSWORD_A)
+            .expect("restored profile must unlock");
+        assert_eq!(
+            vault
+                .read_file("docs/proof.txt")
+                .expect("read restored file"),
+            b"old content"
+        );
         let _ = fs::remove_dir_all(&data);
     }
 }

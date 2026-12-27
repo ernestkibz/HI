@@ -1,5 +1,76 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-27 — S5 security hardening resumed (IMPLEMENTED; S4/S5 remain PARTIAL)
+
+**Working branch:** `kiro/s5-security-hardening`, created from the verified checkpoint
+`e3f2dbe5cb938ad91cd3ddeb3a6d9437905e48c6` (`origin/ninja/full-roadmap-execution`).
+The original dirty workspace (`C:\Users\earne\Downloads\HI`) was not changed. `main`
+was not modified, no force-push was used, and S6 was not started.
+
+### S5 defects corrected
+
+1. **Audit bootstrap bypass (root cause: event name was treated as authority).**
+   `append_audit_inner` now takes an internal `AuditWriteAuthority`. Only the genuine
+   profile-creation path may bootstrap a missing audit file; the public
+   `Vault::append_audit` / `vault_append_audit` path always uses `ExistingProfile`.
+   A caller-controlled `profile.created` event can no longer recreate a deleted chain.
+2. **Legacy audit-chain deletion (root cause: legacy anchor was accepted for a missing
+   file).** Missing-file verification rejects all non-genesis anchors, including the
+   legacy static anchor. A legacy static anchor is accepted only when a non-empty chain
+   still exists, preserving legitimate migration; the next keyed append still advances
+   it to the tail-anchor format. An empty chain with a legacy anchor is rejected.
+3. **Non-transactional workspace restore (root cause: files were written to the live
+   root while archive entries were still being decoded).** Workspace restore now extracts
+   and fully validates the archive into a sibling staging directory, snapshots the
+   existing root, swaps via rename, and rolls back the swap on commit failure. A late
+   malformed/oversized/traversal entry cannot partially overwrite live files.
+
+### Restore-journal hardening
+
+- Reads reject a symlinked or non-regular journal and cap journal size at 64 KiB.
+- Journal writes use an exclusively created temp file, fsync, and rename; cleanup is
+  performed on failure.
+- Staging and safety directories use fresh uniquely created names
+  (`.restore-<profile>-...`, `<profile>-...`) to avoid pre-existing path/symlink reuse.
+- Recovery rejects symlinked targets and orphan `.restore-*` symlinks before cleanup;
+  rollback and staging cleanup reject symlinked profile/staging directories.
+- Workspace staging/safety allocation also uses symlink-safe unique directories.
+
+### Regression tests added
+
+- `audit_public_append_cannot_bootstrap_a_missing_chain`
+- `audit_legacy_static_anchor_does_not_authorize_missing_or_empty_chain`
+- `workspace_restore_late_failure_leaves_live_workspace_untouched`
+- `workspace_restore_rejects_traversal_before_live_mutation`
+- `workspace_restore_commits_only_after_full_staging`
+
+### Verification executed (this session, Windows)
+
+- `cargo fmt --all`: clean; no formatting drift.
+- Rust library test suite (`cargo test --lib --no-fail-fast`, with the existing
+  dependency cache): **48 passed, 0 failed**.
+- TypeScript tests (`npm test`): **87 passed, 0 failed**.
+- Frontend production build (`npm run build`): **succeeded** (601 modules).
+- `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED** (153 capability/GTR IDs covered).
+- `cargo clippy --lib --tests`: **not available** in the installed toolchain
+  (`cargo-clippy.exe` missing); install with `rustup component add clippy`.
+- Full Tauri `cargo build --release` / native Windows acceptance: **not run in this
+  pass**. These remain S4/S5 acceptance gates.
+
+### Remaining S5/S4 limitations
+
+- **S4: PARTIAL** and **S5: PARTIAL** remain accurate.
+- Native Windows desktop acceptance and full Tauri release build are still outstanding.
+- **D-12** remains: a legacy-anchored, non-empty chain still cannot detect tail
+  truncation until its first keyed append.
+- Native Windows journal-symlink tests were not added because creating symlinks is not
+  reliably permitted in the test environment; the production checks are in place.
+
+The pause entry below records the earlier pause state. This session supersedes it for
+the S5 security-hardening work only; S4/S5 are still not accepted.
+
+---
+
 ## DEVELOPMENT PAUSED — 2026-12-27
 
 **Status: HI is PAUSED, not complete.** Development is paused until a sustainable AI coding-agent arrangement (without restrictive session limits or unaffordable usage costs) is established. No further implementation was performed after the pause was requested.

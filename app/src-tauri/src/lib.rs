@@ -9,6 +9,7 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{Manager, State};
@@ -811,6 +812,7 @@ fn create_backup(
     app: tauri::AppHandle,
     request: BackupCreateRequest,
 ) -> Result<BackupResult, HiError> {
+    let _guard = workspace_io_guard("backup.create")?;
     let root = workspaces_root(&app)?;
     let dest = Path::new(&request.dest_path);
     if let Some(parent) = dest.parent() {
@@ -910,6 +912,223 @@ struct RestoreResult {
     safety_backup: String,
 }
 
+static WORKSPACE_IO_LOCK: Mutex<()> = Mutex::new(());
+static WORKSPACE_PATH_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+fn workspace_io_guard(operation: &str) -> Result<std::sync::MutexGuard<'static, ()>, HiError> {
+    WORKSPACE_IO_LOCK
+        .lock()
+        .map_err(|_| HiError::backend_failure(operation, "Workspace restore lock is unavailable."))
+}
+
+fn unique_absent_child(parent: &Path, prefix: &str) -> Result<PathBuf, HiError> {
+    for _ in 0..128 {
+        let candidate = parent.join(format!(
+            "{prefix}-{}-{}",
+            now_ms(),
+            WORKSPACE_PATH_COUNTER.fetch_add(1, Ordering::SeqCst)
+        ));
+        match fs::symlink_metadata(&candidate) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(candidate),
+            Ok(_) => continue,
+            Err(error) => {
+                return Err(HiError::from_io(
+                    "backup.restore",
+                    "Could not inspect restore path",
+                    &error,
+                ))
+            }
+        }
+    }
+    Err(HiError::persistence_failure(
+        "backup.restore",
+        "Could not allocate a unique restore path.",
+    ))
+}
+
+/// Extract a workspace backup into a sibling staging directory, validate every
+/// file, then commit by swapping the complete workspace root. A late malformed
+/// or oversized entry therefore cannot leave the live workspace partially
+/// overwritten. The pre-restore snapshot is only exposed after a successful
+/// commit.
+fn restore_workspace_archive(
+    archive: &mut zip::ZipArchive<fs::File>,
+    root: &Path,
+    limits: &vault::RestoreLimits,
+) -> Result<(u32, PathBuf), HiError> {
+    if vault::path_is_symlink(root) {
+        return Err(HiError::persistence_failure(
+            "backup.restore",
+            "Refusing to replace a symlinked workspace root.",
+        ));
+    }
+    if archive.len() > limits.entries_max {
+        return Err(HiError::malformed_input(
+            "backup.restore",
+            "Backup archive contains too many entries.",
+        ));
+    }
+    let parent = root.parent().ok_or_else(|| {
+        HiError::malformed_input("backup.restore", "Workspace root has no parent directory.")
+    })?;
+    let staging = vault::create_unique_child_dir(parent, ".workspaces-restore", "backup.restore")?;
+    let result = (|| -> Result<(u32, PathBuf), HiError> {
+        let mut restored = 0u32;
+        let mut actual_total = 0u64;
+        for index in 0..archive.len() {
+            let mut entry = archive
+                .by_index(index)
+                .map_err(|e| HiError::persistence_failure("backup.restore", e.to_string()))?;
+            let Some(path) = entry.enclosed_name().map(|p| p.to_path_buf()) else {
+                return Err(HiError::malformed_input(
+                    "backup.restore",
+                    "Backup contains an unsafe path.",
+                ));
+            };
+            if entry.is_dir() {
+                continue;
+            }
+            let name = path.to_string_lossy().replace('\\', "/");
+            if name == "manifest.json" {
+                continue;
+            }
+            let Some(rest) = name.strip_prefix("workspaces/") else {
+                return Err(HiError::malformed_input(
+                    "backup.restore",
+                    "Backup contains an unexpected entry.",
+                ));
+            };
+            let mut parts = rest.splitn(2, '/');
+            let workspace_name = parts.next().unwrap_or("");
+            let rel = match parts.next() {
+                Some(rel) if !rel.is_empty() => rel,
+                _ => {
+                    return Err(HiError::malformed_input(
+                        "backup.restore",
+                        "Backup contains an invalid workspace entry.",
+                    ))
+                }
+            };
+            let workspace = sanitize_workspace(workspace_name).map_err(|_| {
+                HiError::malformed_input(
+                    "backup.restore",
+                    format!("Backup contains an unsupported workspace '{workspace_name}'."),
+                )
+            })?;
+            let relative = safe_rel(rel)?;
+            if entry.size() > limits.entry_max {
+                return Err(HiError::malformed_input(
+                    "backup.restore",
+                    "Backup archive contains an oversized entry.",
+                ));
+            }
+            let mut data = Vec::new();
+            (&mut entry)
+                .take(limits.entry_max + 1)
+                .read_to_end(&mut data)
+                .map_err(|e| HiError::persistence_failure("backup.restore", e.to_string()))?;
+            if data.len() as u64 > limits.entry_max {
+                return Err(HiError::malformed_input(
+                    "backup.restore",
+                    "Backup archive contains an oversized entry.",
+                ));
+            }
+            actual_total = actual_total.checked_add(data.len() as u64).ok_or_else(|| {
+                HiError::malformed_input("backup.restore", "Entry sizes overflow.")
+            })?;
+            if actual_total > limits.total_max {
+                return Err(HiError::malformed_input(
+                    "backup.restore",
+                    "Backup archive expands beyond the maximum allowed total size.",
+                ));
+            }
+            let target = staging.join(&workspace).join(&relative);
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent).map_err(|e| {
+                    HiError::from_io(
+                        "backup.restore",
+                        "Could not create restore staging folder",
+                        &e,
+                    )
+                })?;
+            }
+            fs::write(&target, data).map_err(|e| {
+                HiError::from_io("backup.restore", "Could not restore staged file", &e)
+            })?;
+            restored += 1;
+        }
+        if restored == 0 {
+            return Err(HiError::malformed_input(
+                "backup.restore",
+                "The backup did not contain any workspace files.",
+            ));
+        }
+
+        // All archive bytes have now been decoded and validated into staging.
+        // Preserve the complete current root before the destructive swap.
+        let safety_root = parent.join("restore-safety");
+        fs::create_dir_all(&safety_root).map_err(|e| {
+            HiError::from_io(
+                "backup.restore",
+                "Could not prepare restore-safety folder",
+                &e,
+            )
+        })?;
+        let safety = vault::create_unique_child_dir(&safety_root, "workspace", "backup.restore")?;
+        let had_root = root.exists();
+        if had_root {
+            if !root.is_dir() {
+                return Err(HiError::persistence_failure(
+                    "backup.restore",
+                    "The workspace root is not a directory.",
+                ));
+            }
+            copy_dir_all(root, &safety).map_err(|e| {
+                HiError::from_io("backup.restore", "Could not make safety backup", &e)
+            })?;
+        }
+        let old = unique_absent_child(parent, ".workspaces-old")?;
+        if had_root {
+            fs::rename(root, &old).map_err(|e| {
+                HiError::from_io(
+                    "backup.restore",
+                    "Could not stage the current workspace root",
+                    &e,
+                )
+            })?;
+        }
+        if let Err(error) = fs::rename(&staging, root) {
+            if had_root {
+                if let Err(rollback_error) = fs::rename(&old, root) {
+                    return Err(HiError::persistence_failure(
+                        "backup.restore",
+                        format!(
+                            "Could not commit the restored workspace and the rollback failed. The previous workspace remains at '{}'. Commit error: {error}. Rollback error: {rollback_error}.",
+                            old.display()
+                        ),
+                    ));
+                }
+            }
+            return Err(HiError::from_io(
+                "backup.restore",
+                "Could not commit the restored workspace",
+                &error,
+            ));
+        }
+        if had_root {
+            // The new root is committed and the safety snapshot is durable;
+            // failure to clear the old directory must not turn a successful
+            // restore into a reported failure.
+            let _ = fs::remove_dir_all(&old);
+        }
+        Ok((restored, safety))
+    })();
+    if result.is_err() {
+        let _ = fs::remove_dir_all(&staging);
+    }
+    result
+}
+
 #[tauri::command]
 fn restore_backup(
     app: tauri::AppHandle,
@@ -958,86 +1177,11 @@ fn restore_backup(
             "This zip file is not an HI workspace backup.",
         ));
     }
+    let _guard = workspace_io_guard("backup.restore")?;
     let root = workspaces_root(&app)?;
-    let stamp = format!("{:013}", now_ms());
-    let safety_dir = data_root(&app)?.join("restore-safety").join(&stamp);
-    copy_dir_all(&root, &safety_dir)
-        .map_err(|e| HiError::from_io("backup.restore", "Could not make safety backup", &e))?;
-
-    let mut restored = 0u32;
-    let mut actual_total = 0u64;
-    for i in 0..archive.len() {
-        let mut entry = archive
-            .by_index(i)
-            .map_err(|e| HiError::persistence_failure("backup.restore", e.to_string()))?;
-        let Some(name) = entry.enclosed_name().map(|p| p.to_path_buf()) else {
-            continue;
-        };
-        let text = name.to_string_lossy().replace('\\', "/");
-        let rest = match text.strip_prefix("workspaces/") {
-            Some(r) => r,
-            None => continue,
-        };
-        let mut parts = rest.splitn(2, '/');
-        let ws = parts.next().unwrap_or("");
-        let rel = match parts.next() {
-            Some(r) if !r.is_empty() => r,
-            _ => continue,
-        };
-        let ws_ok = match sanitize_workspace(ws) {
-            Ok(value) => value,
-            Err(_) => continue,
-        };
-        let rel_path = match safe_rel(rel) {
-            Ok(p) => p,
-            Err(_) => continue,
-        };
-        if entry.is_dir() {
-            continue;
-        }
-        if entry.size() > limits.entry_max {
-            return Err(HiError::malformed_input(
-                "backup.restore",
-                "Backup archive contains an oversized entry.",
-            ));
-        }
-        let target = root.join(&ws_ok).join(&rel_path);
-        if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent).map_err(|e| {
-                HiError::from_io("backup.restore", "Could not create restore folder", &e)
-            })?;
-        }
-        let mut data = Vec::new();
-        entry
-            .by_ref()
-            .take(limits.entry_max + 1)
-            .read_to_end(&mut data)
-            .map_err(|e| HiError::persistence_failure("backup.restore", e.to_string()))?;
-        if data.len() as u64 > limits.entry_max {
-            return Err(HiError::malformed_input(
-                "backup.restore",
-                "Backup archive contains an oversized entry.",
-            ));
-        }
-        actual_total = actual_total.saturating_add(data.len() as u64);
-        if actual_total > limits.total_max {
-            return Err(HiError::malformed_input(
-                "backup.restore",
-                "Backup archive expands beyond the maximum allowed total size.",
-            ));
-        }
-        fs::write(&target, data)
-            .map_err(|e| HiError::from_io("backup.restore", "Could not restore file", &e))?;
-        restored += 1;
-    }
-    if restored == 0 {
-        return Err(HiError::malformed_input(
-            "backup.restore",
-            "The backup did not contain any workspace files.",
-        ));
-    }
+    let (files, safety_dir) = restore_workspace_archive(&mut archive, &root, &limits)?;
     Ok(RestoreResult {
-        files: restored,
+        files,
         safety_backup: safety_dir.to_string_lossy().to_string(),
     })
 }
@@ -1406,4 +1550,134 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running HI");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contracts::temp_workspace;
+    use zip::write::SimpleFileOptions;
+
+    fn write_workspace_archive(path: &Path, files: &[(&str, &[u8])]) {
+        let file = fs::File::create(path).expect("create archive");
+        let mut writer = zip::ZipWriter::new(file);
+        let options =
+            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        writer
+            .start_file("manifest.json", options)
+            .expect("manifest entry");
+        writer
+            .write_all(br#"{"format":"hi-workspace-backup","version":1}"#)
+            .expect("write manifest");
+        for (name, data) in files {
+            writer.start_file(*name, options).expect("file entry");
+            writer.write_all(data).expect("write file");
+        }
+        writer.finish().expect("finish archive");
+    }
+
+    fn open_archive(path: &Path) -> zip::ZipArchive<fs::File> {
+        zip::ZipArchive::new(fs::File::open(path).expect("open archive")).expect("read archive")
+    }
+
+    fn tiny_limits() -> vault::RestoreLimits {
+        vault::RestoreLimits {
+            entry_max: 8,
+            total_max: 64,
+            entries_max: 32,
+            ..vault::RestoreLimits::default()
+        }
+    }
+
+    #[test]
+    fn workspace_restore_late_failure_leaves_live_workspace_untouched() {
+        let data = temp_workspace("workspace-restore-late-failure");
+        let root = data.join("workspaces");
+        fs::create_dir_all(root.join("office")).expect("create office");
+        fs::write(root.join("office").join("existing.txt"), b"original").expect("seed original");
+
+        let archive_path = data.join("late.zip");
+        write_workspace_archive(
+            &archive_path,
+            &[
+                ("workspaces/office/good.txt", b"good"),
+                ("workspaces/office/bad.txt", b"this entry is oversized"),
+            ],
+        );
+        let mut archive = open_archive(&archive_path);
+        let error = restore_workspace_archive(&mut archive, &root, &tiny_limits())
+            .expect_err("oversized late entry must fail");
+        assert!(
+            error.message.contains("oversized"),
+            "expected oversized rejection, got: {}",
+            error.message
+        );
+        assert_eq!(
+            fs::read(root.join("office").join("existing.txt")).expect("read original"),
+            b"original",
+            "live workspace must not be partially overwritten"
+        );
+        assert!(
+            !root.join("office").join("good.txt").exists(),
+            "no staged file may leak into the live workspace before commit"
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn workspace_restore_rejects_traversal_before_live_mutation() {
+        let data = temp_workspace("workspace-restore-traversal");
+        let root = data.join("workspaces");
+        fs::create_dir_all(root.join("office")).expect("create office");
+        fs::write(root.join("office").join("old.txt"), b"old").expect("seed old");
+
+        let archive_path = data.join("traversal.zip");
+        write_workspace_archive(
+            &archive_path,
+            &[("workspaces/office/../escape.txt", b"escape")],
+        );
+        let mut archive = open_archive(&archive_path);
+        let error = restore_workspace_archive(&mut archive, &root, &tiny_limits())
+            .expect_err("traversal entry must be rejected");
+        assert!(
+            error.message.to_lowercase().contains("path"),
+            "expected path rejection, got: {}",
+            error.message
+        );
+        assert_eq!(
+            fs::read(root.join("office").join("old.txt")).expect("read old"),
+            b"old"
+        );
+        assert!(!data.join("escape.txt").exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn workspace_restore_commits_only_after_full_staging() {
+        let data = temp_workspace("workspace-restore-commit");
+        let root = data.join("workspaces");
+        fs::create_dir_all(root.join("office")).expect("create office");
+        fs::write(root.join("office").join("old.txt"), b"old").expect("seed old");
+
+        let archive_path = data.join("commit.zip");
+        write_workspace_archive(&archive_path, &[("workspaces/office/new.txt", b"new")]);
+        let mut archive = open_archive(&archive_path);
+        let (files, safety) =
+            restore_workspace_archive(&mut archive, &root, &tiny_limits()).expect("restore");
+        assert_eq!(files, 1);
+        assert!(
+            !root.join("office").join("old.txt").exists(),
+            "committed restore replaces the prior workspace root"
+        );
+        assert_eq!(
+            fs::read(root.join("office").join("new.txt")).expect("read new"),
+            b"new"
+        );
+        assert_eq!(
+            fs::read(safety.join("office").join("old.txt")).expect("read safety"),
+            b"old",
+            "pre-restore safety snapshot must preserve the previous content"
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
 }

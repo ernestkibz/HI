@@ -1,5 +1,86 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S5 profile-creation recovery (IMPLEMENTED; S4/S5 remain PARTIAL)
+
+**Branch:** `freepi/s5-profile-creation-recovery`, created from verified
+`freepi/s5-security-followup` at
+`fda46a6280d680ec91bb266aedb7686e1328f918`.
+
+**Implementation commit:**
+`fa1b7f38fd67b309b65af3be58b6eee642830b50`.
+
+`main` was not modified and no force-push was used. S6 was not started. S4 and S5
+remain **PARTIAL**; native Windows acceptance and the full Tauri release build are
+still outstanding. This is the Stage 1 security recovery record; UI-01 is deliberately
+separate from this commit.
+
+### Fix
+
+Profile creation previously wrote metadata, then the keystore (with the genesis
+audit anchor), then the initial `profile.created` audit entry. A crash between those
+steps could leave a profile with no audit file. Public audit append correctly refuses
+to bootstrap an existing profile, so that interrupted profile was stranded.
+
+The creation path now:
+
+- Writes a durable, MAC-authenticated
+  `.profile-creation.v1.json` intent **before** metadata or keystore state. The intent
+  binds the profile id, exact metadata, and the complete keystore (including the
+  genesis audit anchor) under an HMAC derived from the profile audit key. The file is
+  fsynced and committed with a new-file-safe rename.
+- Recovers only after the caller has authenticated the profile with its password or
+  recovery key. The intent MAC is verified with the DEK-derived audit key; missing
+  metadata or keystore may then be reinstalled from the authenticated intent.
+- Completes a missing chain only when it is genuinely the first creation state: the
+  keystore must authenticate the genesis anchor. The initial `profile.created` entry
+  is appended through the internal `AuditWriteAuthority::ProfileCreation` path, never
+  through public section-level append authority.
+- Finalizes an intent only after the initial entry is durable. A crash between the
+  initial commit and intent removal is reconciled by verifying the existing chain and
+  confirming its first entry is `profile.created`; repeated recovery does not append
+  duplicates.
+- Runs reconciliation during password unlock, recovery-key unlock, and recovery-key
+  password reset, returning the profile to a normal verified state.
+- Rejects malformed, truncated, wrong-version, wrong-profile, MAC-tampered, metadata-
+  inconsistent, and keystore-inconsistent intents.
+- Preserves the established-profile security failure: if a previously advanced profile
+  has its audit chain deleted, even an otherwise valid lingering creation intent is
+  rejected because the keystore no longer authenticates the genesis state. Public
+  `append_audit` remains `ExistingProfile`-only and never gains bootstrap authority.
+
+Encryption, keystore integrity checks, keyed audit verification, legacy structural
+verification and migration behavior are otherwise unchanged.
+
+### Regression tests and verification (Windows)
+
+- Rust (`cargo test --all-targets`): **63 passed, 0 failed**, including:
+  `profile_creation_finalizes_the_creation_intent_after_the_first_audit_entry`,
+  `profile_creation_recovers_from_each_pre_audit_interruption`,
+  `profile_creation_recovery_finalizes_after_the_initial_audit_commit`,
+  `profile_creation_recovery_does_not_bootstrap_a_deleted_established_chain`,
+  `profile_creation_recovery_rejects_tampered_and_malformed_intents`, and
+  `public_append_with_forged_creation_event_cannot_bootstrap_a_missing_chain`.
+- TypeScript tests (`npm test`): **87 passed, 0 failed**.
+- Frontend production build (`npm run build`): **succeeded** (601 modules).
+- `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED** (153 capability/GTR IDs).
+- `cargo fmt --all -- --check`: **clean**.
+- `cargo clippy --version`: **not available** — `cargo-clippy.exe` is missing from
+  the installed stable toolchain.
+
+### Remaining limitations
+
+- **S4: PARTIAL** and **S5: PARTIAL** remain accurate. Native Windows acceptance and
+  the full Tauri release build are still required before either can be accepted.
+- Creation interruption tests use deterministic injected panics at each stage; they do
+  not simulate physical power loss or disk-cache loss. The intent file itself is
+  fsynced, while parent-directory fsync remains Unix-only, as recorded elsewhere.
+- **D-12** remains: a legacy static-anchored, non-empty chain cannot detect tail
+  truncation until its first keyed append.
+- UI-01 reference-aligned workspace work is not part of this S5 security commit and
+  must use its own branch after this security stage.
+
+---
+
 ## Session 2026-12-27 — S5 security review follow-up (IMPLEMENTED; S4/S5 remain PARTIAL)
 
 **Branch:** `freepi/s5-security-followup`, based on `kiro/s5-security-hardening`

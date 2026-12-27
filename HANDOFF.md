@@ -1,5 +1,58 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-27 — Planning: S5 final three-issue correction pass (PLAN ONLY — not implemented)
+
+**Working branch:** `kiro/s5-integration-review` HEAD `856dd45` (unchanged — no code was modified this session).
+
+### What this session did
+
+Independent review of commit `856dd45` identified three remaining issues. This session explored the codebase, diagnosed each issue precisely, and produced a complete implementation plan. No code changes were made.
+
+**Plan file:** `.kiro/plan_s5_final_fixes.md`
+
+### Three issues identified by independent review
+
+| # | Severity | Area | Issue |
+| --- | --- | --- | --- |
+| 1 | Critical | Audit chain | `append_audit_inner` passes `None` for the anchor argument to `verify_audit_file_keyed`, so the stored tail-anchor is never checked before an append. A truncated chain is silently re-anchored on the next normal unlock (which appends `profile.unlocked`). |
+| 2 | Medium | Restore safety path | `path_is_under` uses `Path::starts_with` (component-wise, no `..\` rejection). The safety-path check also only requires the path to be *under* `restore-safety/`, not a *direct child* of it. Requirement: safety snapshots must be direct children of `restore-safety/` with no `..` components. |
+| 3 | Test | Journal recovery | `journal_staging_not_deleted_as_orphan` leaves `target.is_dir() == true` before calling `recover_pending()`. Branch 1 fires (target exists → delete staging, clear journal) instead of branch 2 (staging exists → rename to target). The test does not prove what it claims. |
+
+### Planned fixes (not yet implemented — see plan file)
+
+**Fix 1 — Audit anchor:** Read the stored `audit_mac_anchor` from the keystore at the start of every keyed append. If it matches the old domain (`hi.audit.anchor.v1|`), treat as legacy migration (verify MACs, skip tail check, new-domain anchor written after entry lands). Otherwise pass the anchor to `verify_audit_file_keyed` and reject on mismatch. Use `constant_time_eq` for the legacy-domain comparison. Add 4 new tests (truncation blocked during unlock, truncation blocked on direct append, corrupted anchor cannot be rewritten, legacy profile migrates safely).
+
+**Fix 2 — Path traversal:** Add `path_is_direct_child()` (rejects `..` components, checks `child.parent() == Some(parent)`). Switch the safety-path check in `recover_interrupted_restores` from `path_is_under` to `path_is_direct_child`. Add `restore_safety_path_traversal_rejected` test (dotdot path, too-deep path, valid direct child). Net +1 test.
+
+**Fix 3 — Test rewrite:** Remove `target` before calling `recover_pending()`. Write a distinct `replacement-marker.txt` inside staging only. Assert the marker is present in the committed result to prove branch 2 ran. Net 0 (1 rewritten).
+
+**Fix 4 — Docs:** Rename second `D-6` row (DICOM decision) to `D-12` in `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`.
+
+### Expected outcome after implementation
+
+- Rust tests: 38 passed (33 current + 4 new audit tests + 1 new traversal test)
+- TypeScript tests: 81 passed (unchanged)
+- `cargo fmt --check`, `cargo clippy`, `cargo build --release`, `python scripts/verify_specs.py` all clean
+
+### Tests not yet executed (blocked on implementation)
+
+All five planned new/rewritten tests. The plan describes exact function signatures, test names, and assertions needed.
+
+### Next steps (precise)
+
+1. Add `AUDIT_ANCHOR_DOMAIN_V1_LEGACY` constant after line 97 in `vault.rs`.
+2. Add `audit_anchor_hex_legacy()` after `audit_anchor_hex()` (~line 650).
+3. Replace the verification block in `append_audit_inner` (~lines 922–944) with the anchor-resolution block from the plan.
+4. Replace `path_is_under` body (~lines 2252–2254) with the `..`-rejecting version; add `path_is_direct_child()` immediately after.
+5. Change the call site in `recover_interrupted_restores` (~line 2358) from `path_is_under` to `path_is_direct_child`; update error message.
+6. Rewrite `journal_staging_not_deleted_as_orphan` test (~lines 3698–3747) per plan.
+7. Add 4 new audit tests + 1 new traversal test (all appended in `mod tests`).
+8. Rename second `D-6` → `D-12` in `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`.
+9. Run full verification suite; update this HANDOFF with actual results.
+10. Commit and push to `kiro/s5-integration-review`. Keep S5 PARTIAL. Do not start S6.
+
+---
+
 ## Session 2026-12-27 — Kiro S1-S2 security hardening: restore recovery, path validation, rollback, audit tail-anchor
 
 **Working branch:** `kiro/s5-integration-review` (continuing from prior commit `3bbe832`; `main`, `feature/unified-workspaces`, `kiro/review-s1-s4` and `deepseek/s5-spreadsheets` were not modified).

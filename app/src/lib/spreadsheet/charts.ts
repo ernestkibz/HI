@@ -2,6 +2,7 @@
 import type { FormulaEngine } from './formula.ts';
 import { FormulaError } from './formula-types.ts';
 import { addressOf, parseRangeRef, type ChartSeries, type ChartSpec, type WorkbookData } from './model.ts';
+import { escSvg, safeSvgColor, safeSvgNumber } from './svg-safety.ts';
 
 export const CHART_PALETTE = ['3B82F6', 'EF4444', '10B981', 'F59E0B', '8B5CF6', 'EC4899', '06B6D4', '84CC16', 'F97316', '6366F1'];
 
@@ -210,9 +211,12 @@ export function resolveChartData(workbook: WorkbookData, chart: ChartSpec, engin
     const type = s.type || (chart.type === 'combo' ? 'column' : chart.type === 'doughnut' ? 'pie' : chart.type);
     const trendline = s.trendline || (seriesDefaultTrend(chart, i));
     const trendlineValues = trendline ? computeTrendline(valuesData.values, trendline) : undefined;
+    const paletteColor = `#${CHART_PALETTE[i % CHART_PALETTE.length]}`;
+    const rawColor = (s.color || '').trim();
+    const candidateColor = rawColor ? (rawColor.startsWith('#') ? rawColor : `#${rawColor}`) : paletteColor;
     return {
       name: s.name || `Series${i + 1}`,
-      color: `#${(s.color || CHART_PALETTE[i % CHART_PALETTE.length]).replace('#', '')}`,
+      color: safeSvgColor(candidateColor, paletteColor),
       type: type as ResolvedSeries['type'],
       axis: chart.type === 'combo' ? s.axis || 'primary' : 'primary',
       marker: s.marker ?? chart.markers ?? false,
@@ -238,7 +242,7 @@ function seriesDefaultTrend(chart: ChartSpec, index: number): ChartSpec['trendli
 }
 
 function esc(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return escSvg(text);
 }
 
 function niceStep(range: number): number {
@@ -291,8 +295,8 @@ function formatAxis(value: number): string {
 
 /** Render a chart to a standalone SVG string. */
 export function renderChartSvg(workbook: WorkbookData, chart: ChartSpec, engine: FormulaEngine): string {
-  const width = chart.width || 640;
-  const height = chart.height || 400;
+  const width = safeSvgNumber(chart.width, 640) || 640;
+  const height = safeSvgNumber(chart.height, 400) || 400;
   const data = resolveChartData(workbook, chart, engine);
   const titleH = chart.title ? 28 : 10;
   const legendPos = chart.legend || 'right';

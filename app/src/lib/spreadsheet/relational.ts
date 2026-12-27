@@ -6,6 +6,7 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { parseCSV, toCSV } from '../csv.ts';
 import { createId } from './model.ts';
+import { escSvg } from './svg-safety.ts';
 
 export type RelationalColumnType =
   | 'text'
@@ -1372,8 +1373,8 @@ export function renderBarChartSvg(labels: string[], values: number[], title: str
     const y = margin.top + plotH - ((value - min) / range) * plotH;
     const top = Math.min(zeroY, y);
     const h = Math.max(1, Math.abs(y - zeroY));
-    parts.push(`<rect class="report-bar" data-label="${label.replace(/"/g, '&quot;')}" x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${barW.toFixed(2)}" height="${h.toFixed(2)}" fill="#3B82F6"/>`);
-    parts.push(`<text x="${(x + barW / 2).toFixed(2)}" y="${margin.top + plotH + 14}" text-anchor="middle" font-size="10" fill="#374151">${label.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`);
+    parts.push(`<rect class="report-bar" data-label="${escSvg(label)}" x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${barW.toFixed(2)}" height="${h.toFixed(2)}" fill="#3B82F6"/>`);
+    parts.push(`<text x="${(x + barW / 2).toFixed(2)}" y="${margin.top + plotH + 14}" text-anchor="middle" font-size="10" fill="#374151">${escSvg(label)}</text>`);
     parts.push(`<text x="${(x + barW / 2).toFixed(2)}" y="${(top - 4).toFixed(2)}" text-anchor="middle" font-size="9" fill="#374151">${value}</text>`);
   });
   parts.push('</svg>');

@@ -915,17 +915,39 @@ fn restore_backup(
     app: tauri::AppHandle,
     request: BackupRestoreRequest,
 ) -> Result<RestoreResult, HiError> {
+    let limits = vault::RestoreLimits::default();
+    let archive_meta = fs::metadata(&request.archive_path)
+        .map_err(|e| HiError::from_io("backup.restore", "Could not open backup", &e))?;
+    if archive_meta.len() > limits.archive_max {
+        return Err(HiError::malformed_input(
+            "backup.restore",
+            "Backup archive exceeds the maximum allowed size.",
+        ));
+    }
     let archive_file = fs::File::open(&request.archive_path)
         .map_err(|e| HiError::from_io("backup.restore", "Could not open backup", &e))?;
     let mut archive = zip::ZipArchive::new(archive_file).map_err(|e| {
         HiError::malformed_input("backup.restore", format!("Not a valid zip backup: {e}"))
     })?;
+    if archive.len() > limits.entries_max {
+        return Err(HiError::malformed_input(
+            "backup.restore",
+            "Backup archive contains too many entries.",
+        ));
+    }
     let manifest_ok = archive
         .by_name("manifest.json")
         .ok()
-        .and_then(|mut f| {
+        .and_then(|f| {
+            if f.size() > limits.manifest_max {
+                return None;
+            }
             let mut text = String::new();
-            f.read_to_string(&mut text).ok()?;
+            let mut limited = f.take(limits.manifest_max + 1);
+            limited.read_to_string(&mut text).ok()?;
+            if text.len() as u64 > limits.manifest_max {
+                return None;
+            }
             serde_json::from_str::<serde_json::Value>(&text).ok()
         })
         .map(|v| v.get("format").and_then(|f| f.as_str()) == Some("hi-workspace-backup"))
@@ -943,6 +965,7 @@ fn restore_backup(
         .map_err(|e| HiError::from_io("backup.restore", "Could not make safety backup", &e))?;
 
     let mut restored = 0u32;
+    let mut actual_total = 0u64;
     for i in 0..archive.len() {
         let mut entry = archive
             .by_index(i)
@@ -972,6 +995,12 @@ fn restore_backup(
         if entry.is_dir() {
             continue;
         }
+        if entry.size() > limits.entry_max {
+            return Err(HiError::malformed_input(
+                "backup.restore",
+                "Backup archive contains an oversized entry.",
+            ));
+        }
         let target = root.join(&ws_ok).join(&rel_path);
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent).map_err(|e| {
@@ -980,8 +1009,23 @@ fn restore_backup(
         }
         let mut data = Vec::new();
         entry
+            .by_ref()
+            .take(limits.entry_max + 1)
             .read_to_end(&mut data)
             .map_err(|e| HiError::persistence_failure("backup.restore", e.to_string()))?;
+        if data.len() as u64 > limits.entry_max {
+            return Err(HiError::malformed_input(
+                "backup.restore",
+                "Backup archive contains an oversized entry.",
+            ));
+        }
+        actual_total = actual_total.saturating_add(data.len() as u64);
+        if actual_total > limits.total_max {
+            return Err(HiError::malformed_input(
+                "backup.restore",
+                "Backup archive expands beyond the maximum allowed total size.",
+            ));
+        }
         fs::write(&target, data)
             .map_err(|e| HiError::from_io("backup.restore", "Could not restore file", &e))?;
         restored += 1;

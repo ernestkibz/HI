@@ -37,12 +37,22 @@ The prior planning entry below recorded a plan at `856dd45`; the plan itself was
 ### Verification results (actual, this session)
 
 - Rust tests (lightweight harness compiling `vault.rs` + `contracts.rs` without the Tauri/webkit dependency, due to sandbox disk/RAM limits): **43 passed, 0 failed**.
-- TypeScript tests (`node --test tests/*.test.ts`): **81 passed, 0 failed**.
+- TypeScript tests (`node --test tests/*.test.ts`): **87 passed, 0 failed** (81 existing + 6 new SVG-safety tests).
 - `npm run build` (`tsc --noEmit` + vite production build): **succeeded** (600 modules).
 - `cargo fmt --check`: **clean**.
 - `cargo clippy` (harness lib): **completes, warnings only, no errors**.
 - `python3 scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
 - Full `cargo build --release` for the Tauri crate was **not** run in this sandbox (disk/RAM constraints); it must be run in a full build environment before S5 is accepted.
+
+### Part 5C security-surface audit (this session)
+
+Audited the other user-controlled rendering/IO surfaces for injection and traversal:
+
+- **SVG chart/sparkline rendering (fixed).** `renderChartSvg`, `renderSparklineSvg` and `renderBarChartSvg` interpolated workbook-controlled values (series `color`, sparkline `color`/`highColor`/`lowColor`/`negativeColor`, `width`/`height`, chart `type`, relational chart `title`/labels) directly into SVG markup that is rendered via `dangerouslySetInnerHTML`. A crafted imported workbook could break out of a `fill="..."` attribute. Added `app/src/lib/spreadsheet/svg-safety.ts` (`escSvg`, `safeSvgColor`, `safeSvgNumber`) and applied it across `charts.ts`, `data-ops.ts`, `relational.ts`. Added `app/tests/svg-safety.test.ts` (6 tests) covering payloads such as `red" onload="alert(1)` and `#fff"/><script>…`.
+- **Markdown rendering (verified safe).** `renderMarkdown` escapes HTML before inline transforms and only emits `https?://` links.
+- **Rich-HTML import (verified safe).** DOCX via mammoth (sanitised output); ODT builder uses `xmlEscape` on all text; print-preview uses `escHtml` on cell/header/footer text.
+- **Archive extraction.** Both profile and workspace restore use `ZipArchive` `enclosed_name()` (zip-slip safe) plus `sanitize_workspace`/`safe_rel`. The workspace `restore_backup` in `lib.rs` previously lacked resource caps; added `RestoreLimits` enforcement (archive size, entry count, per-entry size, manifest size, aggregate decompressed total) to match the profile restore path.
+- **File paths / persistence.** `safe_rel`, `sanitize_workspace`, `path_is_under`/`path_is_safe_direct_child` validated and tested.
 
 ### Status
 

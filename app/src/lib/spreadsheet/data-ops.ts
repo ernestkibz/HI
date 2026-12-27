@@ -15,6 +15,7 @@ import {
 } from './model.ts';
 import { FormulaEngine as FormulaEngineClass } from './formula.ts';
 import { shiftRelativeFormula } from './conditional.ts';
+import { escSvg, safeSvgColor } from './svg-safety.ts';
 
 /* --------------------------------- Sort ---------------------------------- */
 
@@ -552,11 +553,17 @@ export function computeSparklineValues(engine: FormulaEngine, sheetIndex: number
 
 /** Render a sparkline to an SVG string sized to fit a cell. */
 export function renderSparklineSvg(spec: SparklineSpec, values: number[], width = 120, height = 24): string {
-  const color = `#${(spec.color || '2563EB').replace('#', '')}`;
-  const highColor = `#${(spec.highColor || '15803D').replace('#', '')}`;
-  const lowColor = `#${(spec.lowColor || 'B91C1C').replace('#', '')}`;
-  const negativeColor = `#${(spec.negativeColor || 'DC2626').replace('#', '')}`;
-  const parts: string[] = [`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" class="hi-sparkline" data-type="${spec.type}">`];
+  const hex = (v: string | undefined, fallback: string): string => {
+    const raw = (v || '').trim();
+    const candidate = raw ? (raw.startsWith('#') ? raw : `#${raw}`) : `#${fallback}`;
+    return safeSvgColor(candidate, `#${fallback}`);
+  };
+  const color = hex(spec.color, '2563EB');
+  const highColor = hex(spec.highColor, '15803D');
+  const lowColor = hex(spec.lowColor, 'B91C1C');
+  const negativeColor = hex(spec.negativeColor, 'DC2626');
+  const sparkType = ['line', 'column', 'winloss'].includes(spec.type) ? spec.type : 'line';
+  const parts: string[] = [`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" class="hi-sparkline" data-type="${escSvg(sparkType)}">`];
   if (!values.length) {
     parts.push('</svg>');
     return parts.join('');

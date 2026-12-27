@@ -9,7 +9,7 @@ HI uses Folio as one consistent product identity while giving each profession a 
 
 ### Shared shell
 
-- **Global rail:** seven workspace destinations, visible active state, compact labels and keyboard navigation.
+- **Global topbar (UI-01):** HI wordmark, Home and seven workspace destinations, visible active state, keyboard navigation, search, engine status and theme controls. Individual workspaces keep their own navigation hierarchy beneath it.
 - **Workspace header:** current workspace and project, primary actions, save/sync/engine status and contextual help.
 - **Command palette:** discoverable workspace commands, files, project actions and settings. It must filter results by current user's permissions.
 - **Project and file layer:** recent projects, pinned locations, file open/create/import/export, history and explicit external-service status (opened only in the system browser and labelled external).
@@ -78,6 +78,19 @@ Every workspace implements the same state language:
 - destructive-action confirmation with destination and data scope;
 - recoverable error, retry and restore guidance;
 - no-results, filtered-out and permission-restricted distinctions.
+
+## UI-01 reference alignment
+
+UI-01 introduces an **Obsidian** theme as the default for new sessions while preserving the existing morning, afternoon, evening and night themes. It establishes a shared topbar shell, a reference-aligned workspace overview, and reusable atlas/card/inspector primitives. The detailed mapping and implementation record are in [`UI-01_REFERENCE_ALIGNED_WORKSPACE.md`](UI-01_REFERENCE_ALIGNED_WORKSPACE.md).
+
+The foundation is intentionally layered:
+
+- The shell reuses the existing typed workspace, preference, search and overlay state. It does not create parallel navigation state.
+- The home atlas derives from `WORKSPACES` and real file/engine state. Capability lists are descriptive metadata; the UI does not invent task completion or file counts.
+- Flip and inspect interactions remain keyboard-operable. Shared focus-visible and reduced-motion rules apply to the new surfaces.
+- Workspace-specific composition stays intact. Later sprints migrate each workspace to deeper reference patterns without forcing all professions into the same internal layout.
+
+The reference's fanned deck, checklist persistence and developer gallery are study inputs, not copied product surfaces. A deck and checklist need real HI data models before they can be added.
 
 ## Verification of interface work
 

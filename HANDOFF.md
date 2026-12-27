@@ -1,5 +1,71 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — UI-01 reference-aligned workspace foundation (IMPLEMENTED; native acceptance pending)
+
+**Branch:** `freepi/ui-01-reference-aligned-workspace-experience`, created after the
+completed S5 profile-creation recovery branch (`fa1b7f3`; S5 documentation commit
+`5de4765`).
+
+**Implementation commit:**
+`e1280ec8188ed2aab65929984eec358e0d0cc913`.
+
+`main` was not modified and no force-push was used. S4 and S5 remain **PARTIAL**;
+native Windows acceptance and the full Tauri release build remain outstanding. UI-01
+is a separate UI track item and does not alter S5 audit or profile-creation authority.
+
+### Delivered
+
+- Replaced the global left rail with a reference-aligned topbar carrying the HI
+  brand, Home plus all seven workspace destinations, search/command trigger,
+  engine readiness, theme cycle, Help and Settings. Existing workspace canvases,
+  overlays, shortcuts, notifications and status bar behavior were preserved.
+- Added the `obsidian` theme as the default for new sessions, kept the existing
+  four themes, and bundled the three OFL-licensed reference font families locally
+  with their license texts and notices.
+- Added reusable `WorkspaceAtlas` primitives with CSS discipline artwork,
+  accessible flip faces, pointer and keyboard operation, and a shared inspector
+  dialog. Focus stays on the visible face after a flip; the inspector traps Tab
+  and restores focus when it closes.
+- Rebuilt Home as a reference-aligned overview using real workspace, recent-work
+  and engine data. Recent-work rows open through the shared context. Shared file
+  explorers now record normal file opens in that persisted recent-work model.
+- Kept each workspace's own layout and tools. Code now treats Obsidian as a dark
+  theme. The reference deck and checklist were intentionally deferred because HI
+  has no corresponding persisted pin/task model in this slice.
+
+The reference inspection, source-hash record, component mapping and detailed
+verification record are in
+[`docs/UI-01_REFERENCE_ALIGNED_WORKSPACE.md`](docs/UI-01_REFERENCE_ALIGNED_WORKSPACE.md).
+
+### Verification (Windows)
+
+- `npm test`: **87 passed, 0 failed**.
+- `npm run build`: **passed** (`tsc --noEmit` and Vite 6.4.6, 602 modules).
+- `cargo test --all-targets`: **63 passed, 0 failed**.
+- `cargo fmt --all -- --check`: **clean**.
+- Chromium browser-preview checks: all eight destinations, real recent-work flow,
+  theme persistence, pointer and keyboard card flip, inspector navigation, Tab
+  containment, Escape focus restoration, and no horizontal overflow at 1366×768,
+  1440×900, 1920×1080, 1024×768 and 860×700. Screenshots are under
+  `docs/screenshots/ui-01/`.
+- `cargo clippy` remains unavailable on the installed stable Rust toolchain; no
+  Rust logic changed in UI-01.
+
+### Limitations and next steps
+
+- This is **not** a native Windows acceptance run. Launch the Tauri build and
+  repeat the interaction, font-rendering and multi-DPI checks in a native window.
+- Deep workspace recomposition remains future work. The shared shell, tokens and
+  atlas primitives are ready for workspace-specific panels, but Office ribbons,
+  Code panels, Design modes, Architecture trees, Research panes, Clinical context
+  and Infrastructure detail were not rebuilt in this slice.
+- The reference's deck and persisted checklist surfaces remain deferred until HI
+  has real pinned-work and task records.
+- Do not merge to `main` until the outstanding native acceptance and visual review
+  are completed.
+
+---
+
 ## Session 2026-12-28 — S5 profile-creation recovery (IMPLEMENTED; S4/S5 remain PARTIAL)
 
 **Branch:** `freepi/s5-profile-creation-recovery`, created from verified

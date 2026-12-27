@@ -73,6 +73,16 @@ The prototype also invoked user-installed reference engines not represented in a
 
 `app/public/licenses/docx-MIT.txt`, `app/public/licenses/mammoth-BSD-2-Clause.txt`, and `app/public/licenses/jszip-LICENSE.markdown` are retained for the prototype document libraries. They do not cover the prohibited prototype dependencies above.
 
+### 2.5 Bundled UI font assets (UI-01)
+
+UI-01 bundles three self-hosted variable WOFF2 font files under `app/public/fonts/`. They are static UI assets, not engine dependencies, and are used only for HI's own interface typography. The ofl-1.1 license texts are stored beside the font files.
+
+| Asset | Source | License | Bundled use | Status |
+| --- | --- | --- | --- | --- |
+| Bricolage Grotesque | [ateliertriay/bricolage](https://github.com/ateliertriay/bricolage), fetched from the Google Fonts Latin variable WOFF2 endpoint on 2026-12-28 | SIL Open Font License 1.1 | HI display headings | Noticed; OFL text at `app/public/fonts/OFL-BricolageGrotesque.txt` |
+| Plus Jakarta Sans | [tokotype/PlusJakartaSans](https://github.com/tokotype/PlusJakartaSans), fetched from the Google Fonts Latin variable WOFF2 endpoint on 2026-12-28 | SIL Open Font License 1.1 | HI interface body typography | Noticed; OFL text at `app/public/fonts/OFL-PlusJakartaSans.txt` |
+| JetBrains Mono | [JetBrains/JetBrainsMono](https://github.com/JetBrains/JetBrainsMono), fetched from the Google Fonts Latin variable WOFF2 endpoint on 2026-12-28 | SIL Open Font License 1.1 | HI keyboard hints and technical metadata | Noticed; OFL text at `app/public/fonts/OFL-JetBrainsMono.txt` |
+
 ## 3. Target dependency candidates (not present in the prototype and not yet approved by pin review)
 
 These general-purpose libraries are under consideration for the target architecture. Each requires provenance, license, version pin, transitive dependency, and vulnerability review before adoption. Their presence here is a planning record, not an approval.

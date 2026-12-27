@@ -282,3 +282,26 @@ The debug binary (`app/src-tauri/target/debug/hi-desktop.exe`) was launched and 
 - Confirming engine detection panel lists .NET SDK and Gitea correctly.
 
 These checks are the recommended first manual step of Sprint S1.
+
+---
+
+## UI-01 addendum (2026-12-28)
+
+UI-01 is recorded separately from the historical prototype and S5 security
+records.
+
+- **Branch:** freepi/ui-01-reference-aligned-workspace-experience
+- **Scope:** Reference-aligned unified topbar shell, Obsidian theme and
+  self-hosted HI typography, reusable workspace atlas primitives, Home
+  overview with real workspace/recent/engine state, and shared recent-work
+  recording from workspace file explorers.
+- **Verification:** 87 frontend tests passed; production build succeeded;
+  63 Rust tests and cargo fmt check passed; Chromium browser preview checks
+  covered all eight destinations, card flip, inspector, theme persistence,
+  recent-work flow and 1366/1440/1920 desktop sizes. Details and screenshot
+  evidence are in UI-01_REFERENCE_ALIGNED_WORKSPACE.md.
+- **Native acceptance:** Not performed. This addendum does not claim a native
+  Windows desktop acceptance run and does not change S4 or S5 from PARTIAL.
+- **Relationship to S5:** UI-01 is a separate UI feature branch and commit. It
+  does not merge into main and does not alter S5 audit or profile-creation
+  authority.

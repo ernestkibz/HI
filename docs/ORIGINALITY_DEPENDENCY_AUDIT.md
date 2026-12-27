@@ -66,6 +66,14 @@ These packages are provenance-checked against the 35 reference repositories only
 | CSL style files | User-installable data | Data; per-item license review required |
 | TextMate grammars | Syntax definitions | Data; per-grammar license check required |
 
+## Bundled UI font assets (UI-01)
+
+| Asset | Source lineage | License | Audit result |
+| --- | --- | --- | --- |
+| Bricolage Grotesque variable WOFF2 | ateliertriay/bricolage, fetched from the Google Fonts Latin subset endpoint | SIL OFL 1.1 | Static UI asset only; self-hosted in `app/public/fonts/`; OFL text retained. Not from the 35 reference repositories and not a capability engine. |
+| Plus Jakarta Sans variable WOFF2 | tokotype/PlusJakartaSans, fetched from the Google Fonts Latin subset endpoint | SIL OFL 1.1 | Static UI asset only; self-hosted in `app/public/fonts/`; OFL text retained. Not from the 35 reference repositories and not a capability engine. |
+| JetBrains Mono variable WOFF2 | JetBrains/JetBrainsMono, fetched from the Google Fonts Latin subset endpoint | SIL OFL 1.1 | Static UI asset only; self-hosted in `app/public/fonts/`; OFL text retained. Not from the 35 reference repositories and not a capability engine. |
+
 ## Optional user tools and toolchains (not bundled, not capability delivery)
 
 | Item | Reference project? | Rule |

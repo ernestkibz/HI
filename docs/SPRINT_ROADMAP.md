@@ -36,6 +36,7 @@ Withdrawn identifiers OF-35, CD-15, DS-17, DS-18, AR-13, and RS-12 define no pro
 | S3 | Folio shell completion, design tokens, settings, command palette, accessibility base | L | S1 | W2 |
 | S4 | Office document engine | XL | S1, S2 | W3 |
 | S5 | Office spreadsheet, formula engine, charts, relational data | XL | S4 | W3 |
+| UI-01 | Reference-aligned unified workspace foundation (topbar shell, Obsidian theme, home atlas and inspector) | L | S3; begins after the S5 profile-creation security recovery | W2 |
 | S6 | Office presentation, PDF engine, diagram engine, calendar, tasks | XL | S4 | W3 |
 | S7 | Code editor, project explorer, terminal, Git, notebooks | XL | S1, S2 | W4 |
 | S8 | Code LSP, DAP, task runner, test explorer, .NET, HTTP client | XL | S7 | W4 |
@@ -90,6 +91,14 @@ Withdrawn identifiers OF-35, CD-15, DS-17, DS-18, AR-13, and RS-12 define no pro
 - **Work:** OF-11..OF-17, OF-27..OF-29; 150+ function engine, dynamic arrays, circular reference handling, charts, pivot tables, conditional formatting, validation, sort/filter, sparklines, print/PDF, relational tables, formula columns, views, forms, reports, query builder.
 - **Acceptance:** XLSX/ODS/CSV round-trip; formula acceptance tests; pivot refresh; chart export; relational form and report workflow; access rules.
 - **Verification:** formula regression suite; large-sheet streaming; malformed files; permission denial.
+
+### UI-01 — Reference-aligned unified workspace foundation
+
+- **Status:** Implemented on `freepi/ui-01-reference-aligned-workspace-experience`; verification is tracked in [`UI-01_REFERENCE_ALIGNED_WORKSPACE.md`](UI-01_REFERENCE_ALIGNED_WORKSPACE.md). This is a UI-01 track item and does not renumber S5-S20.
+- **Work:** Obsidian theme and self-hosted typography; topbar shell across all seven environments; reference-aligned home atlas with flip cards and inspector; real recent-work index and system facts; shared shell/overview primitives. Existing workspace canvases and per-workspace navigation are preserved.
+- **Acceptance:** shell navigation reaches every environment; overview actions use real file/workspace state; flip and inspector interactions are keyboard-operable and close cleanly; Obsidian and existing themes render; no regression in command palette, settings, help, engines or status bar.
+- **Verification:** frontend tests and production build; browser interaction pass at 1366x768, 1440x900 and 1920x1080; screenshot evidence; native Windows acceptance remains outstanding.
+- **Boundary:** the reference deck, persistent checklist and component gallery are deferred until HI has their real data models. Deep workspace-specific recomposition remains future work.
 
 ### S6 — Office presentation, PDF, diagram, calendar, tasks
 

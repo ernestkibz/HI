@@ -14,6 +14,7 @@ Priority follows the existing inventory convention: **P0** is required to make a
 | Identity and access | Named local profile, locked sessions, least-privilege roles, auditable sensitive actions | Facility teams and optional identity federation | Shared Infrastructure; clinical policy enforced in Clinical backend |
 | Search | Indexed metadata and file content where permitted; workspace and project filters | Cross-workspace saved queries and optional remote indexes | Shared search service with per-record access checks |
 | Engines/services | Detect, explain capabilities and prerequisites, preflight, launch, status, cancellation and logs | Managed install/update and profiles | Shared adapter registry |
+| Unified shell and workspace atlas | Topbar navigation, Obsidian design language, reference-aligned home atlas, flip cards, inspector, saved theme choice | Deep per-workspace recomposition, pinned-work deck and real task checklists | Folio shell |
 | Preferences | Theme, workspace layout, shortcuts, autosave and accessibility preferences | Synced preferences with explicit opt-in | Folio shell |
 | Privacy and recovery | Data classification, backup/restore, retention-aware deletion, diagnostics that exclude sensitive content | Optional encrypted sync and organization policy | Shared Infrastructure; stricter Clinical profile |
 

@@ -95,6 +95,13 @@ const AUDIT_MAC_DOMAIN: &[u8] = b"hi.audit.mac.v1|";
 /// Prevents both MAC-strip attacks (anchor checks the key binding) and
 /// tail-truncation attacks (anchor encodes the last keyed entry identity).
 const AUDIT_ANCHOR_DOMAIN: &[u8] = b"hi.audit.tail-anchor.v1|";
+/// Legacy anchor domain used before the tail-anchor format. The old anchor
+/// bound only the profile id and key material (never the last keyed entry), so
+/// it cannot detect tail truncation. It is accepted only so pre-upgrade
+/// profiles can migrate to the tail-anchor format on their next keyed append;
+/// current code never writes it. See docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md
+/// decision D-12 for the documented limitation of this static format.
+const AUDIT_ANCHOR_DOMAIN_V1_LEGACY: &[u8] = b"hi.audit.anchor.v1|";
 
 /* -------------------------------------------------------------------------- */
 /* Test-only failure injection                                                */
@@ -346,6 +353,16 @@ pub struct Keystore {
     /// profiles created before keyed audit authentication.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audit_mac_anchor: Option<String>,
+    /// Write-ahead intent for a keyed audit append. Set to the new tail-anchor
+    /// BEFORE the audit entry is written to disk, then cleared (and
+    /// `audit_mac_anchor` advanced) after the entry is durable. On recovery,
+    /// if the chain tail matches this pending anchor the append is rolled
+    /// forward; otherwise it is rolled back. This makes the two-file update
+    /// (chain.jsonl + keystore.bin) crash-safe without ever silently repairing
+    /// a tampered chain: the pending value can only match an entry whose MAC
+    /// verifies under the profile key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_audit_anchor: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -652,6 +669,16 @@ fn audit_anchor_hex(
     hex_encode(&hmac_sha256(audit_key, &message))
 }
 
+/// Compute the legacy (pre-tail-anchor) anchor value for a profile. Used only
+/// to recognise and migrate pre-upgrade keystores; never written by current
+/// code. Because it encodes only profile_id it is identical for every tail,
+/// which is exactly why the old format cannot detect truncation.
+fn audit_anchor_hex_legacy(profile_id: &str, audit_key: &[u8; KEY_LEN]) -> String {
+    let mut message = AUDIT_ANCHOR_DOMAIN_V1_LEGACY.to_vec();
+    message.extend_from_slice(profile_id.as_bytes());
+    hex_encode(&hmac_sha256(audit_key, &message))
+}
+
 fn audit_file(profile_dir: &Path) -> PathBuf {
     profile_dir.join("audit").join("chain.jsonl")
 }
@@ -749,6 +776,26 @@ fn verify_audit_file_keyed(
     anchor: Option<&str>,
 ) -> AuditVerification {
     if !path.is_file() {
+        // A missing chain file is only legitimate when no keyed entries are
+        // expected. If the keystore holds a tail anchor that is neither the
+        // genesis anchor nor a legacy static anchor, keyed entries existed and
+        // the chain file has been deleted - treat that as tampering rather
+        // than silently accepting an empty chain.
+        if let (Some(profile_id), Some(key), Some(stored)) = (profile_id, audit_key, anchor) {
+            let genesis_anchor = audit_anchor_hex(profile_id, key, 0, "genesis");
+            let legacy_anchor = audit_anchor_hex_legacy(profile_id, key);
+            let stored_bytes = stored.as_bytes();
+            if !constant_time_eq(stored_bytes, genesis_anchor.as_bytes())
+                && !constant_time_eq(stored_bytes, legacy_anchor.as_bytes())
+            {
+                return AuditVerification {
+                    valid: false,
+                    entries: 0,
+                    first_bad_seq: Some(1),
+                    detail: "Audit chain file is missing but the keystore holds a tail anchor for keyed entries (possible deletion).".into(),
+                };
+            }
+        }
         return AuditVerification {
             valid: true,
             entries: 0,
@@ -823,7 +870,7 @@ fn verify_audit_file_keyed(
                 };
             };
             match audit_entry_mac(&entry, key) {
-                Ok(computed) if computed == mac => {}
+                Ok(computed) if constant_time_eq(computed.as_bytes(), mac.as_bytes()) => {}
                 _ => {
                     return AuditVerification {
                         valid: false,
@@ -849,22 +896,50 @@ fn verify_audit_file_keyed(
         expected_seq += 1;
         count += 1;
     }
-    if let (Some(profile_id), Some(key), Some(anchor)) = (profile_id, audit_key, anchor) {
-        if keyed_entries == 0 {
-            return AuditVerification {
-                valid: false,
-                entries: count,
-                first_bad_seq: None,
-                detail: "Audit anchor is present but the chain carries no keyed entries.".into(),
-            };
-        }
-        if audit_anchor_hex(profile_id, key, last_keyed_seq, &last_keyed_hash) != anchor {
-            return AuditVerification {
-                valid: false,
-                entries: count,
-                first_bad_seq: None,
-                detail: "Audit chain is not authenticated for this profile key.".into(),
-            };
+    if let (Some(profile_id), Some(key)) = (profile_id, audit_key) {
+        let new_anchor = audit_anchor_hex(profile_id, key, last_keyed_seq, &last_keyed_hash);
+        let genesis_anchor = audit_anchor_hex(profile_id, key, 0, "genesis");
+        let legacy_anchor = audit_anchor_hex_legacy(profile_id, key);
+        match anchor {
+            None => {
+                // A chain carrying keyed entries MUST also carry a keystore
+                // anchor. A missing anchor with keyed entries is treated as
+                // anchor removal (tampering), never silently re-anchored.
+                if keyed_entries > 0 {
+                    return AuditVerification {
+                        valid: false,
+                        entries: count,
+                        first_bad_seq: None,
+                        detail: "Audit chain carries keyed entries but the keystore has no anchor (possible anchor removal).".into(),
+                    };
+                }
+                // Legacy unkeyed history (or an empty chain) with no anchor:
+                // valid, and preserved as-is. The first keyed append writes a
+                // tail-anchor.
+            }
+            Some(stored) => {
+                let stored_bytes = stored.as_bytes();
+                if constant_time_eq(stored_bytes, new_anchor.as_bytes()) {
+                    // Tail-anchor matches the last keyed entry: authenticated.
+                } else if keyed_entries == 0
+                    && constant_time_eq(stored_bytes, genesis_anchor.as_bytes())
+                {
+                    // Genesis anchor with no keyed entries yet: pre-first-append.
+                } else if constant_time_eq(stored_bytes, legacy_anchor.as_bytes()) {
+                    // Legacy static anchor: accepted so the profile can migrate
+                    // to the tail-anchor format on its next keyed append. This
+                    // format cannot detect tail truncation - a documented
+                    // limitation (D-12), never a silent bypass of MAC checks
+                    // (keyed entries above were still authenticated).
+                } else {
+                    return AuditVerification {
+                        valid: false,
+                        entries: count,
+                        first_bad_seq: None,
+                        detail: "Audit chain is not authenticated for this profile key (anchor mismatch).".into(),
+                    };
+                }
+            }
         }
     }
     AuditVerification {
@@ -875,23 +950,54 @@ fn verify_audit_file_keyed(
     }
 }
 
-/// Persist the tail-anchor into the keystore, preserving every other field.
-/// Called after every keyed entry is appended so the anchor always reflects
-/// the most recently written keyed entry. The first call also establishes the
-/// anchor; subsequent calls update it in-place.
-/// Legacy profiles (no prior anchor) get the anchor set here on first keyed
-/// append without any existing-anchor mismatch check — the anchor did not
-/// exist before this call, so there is nothing to mismatch.
-fn write_audit_tail_anchor(
+/// Reconcile an interrupted keyed audit append. A pending anchor is written to
+/// the keystore BEFORE the audit entry is persisted, then the anchor is
+/// advanced and the pending marker cleared AFTER the entry is durable. If a
+/// crash occurs in between, this reconciles the two files:
+/// - the chain tail matches the pending anchor  -> roll forward (advance anchor),
+/// - otherwise (entry never landed)             -> roll back (discard pending).
+/// The pending value can only match an entry whose MAC verifies under the
+/// profile key, so this never silently repairs a tampered chain.
+///
+/// Returns the effective tail-anchor to verify against.
+fn recover_pending_audit_anchor(
     profile_dir: &Path,
     profile_id: &str,
     audit_key: &[u8; KEY_LEN],
-    last_keyed_seq: u64,
-    last_keyed_hash: &str,
-) -> Result<(), HiError> {
+    chain_path: &Path,
+) -> Result<Option<String>, HiError> {
     let mut keystore = read_keystore(profile_dir)?;
-    let anchor = audit_anchor_hex(profile_id, audit_key, last_keyed_seq, last_keyed_hash);
-    keystore.audit_mac_anchor = Some(anchor);
+    let Some(pending) = keystore.pending_audit_anchor.clone() else {
+        return Ok(keystore.audit_mac_anchor);
+    };
+    let check = verify_audit_file_keyed(
+        chain_path,
+        Some(profile_id),
+        Some(audit_key),
+        Some(&pending),
+    );
+    if check.valid {
+        keystore.audit_mac_anchor = Some(pending);
+    }
+    keystore.pending_audit_anchor = None;
+    write_json_file(&profile_dir.join("keystore.bin"), &keystore)?;
+    Ok(keystore.audit_mac_anchor)
+}
+
+/// Record the write-ahead intent for a keyed append. The current anchor is
+/// kept until the entry is durable; only `pending_audit_anchor` changes.
+fn write_pending_audit_anchor(profile_dir: &Path, pending_anchor: &str) -> Result<(), HiError> {
+    let mut keystore = read_keystore(profile_dir)?;
+    keystore.pending_audit_anchor = Some(pending_anchor.to_string());
+    write_json_file(&profile_dir.join("keystore.bin"), &keystore)
+}
+
+/// Commit a keyed append: advance the anchor to the new tail and clear the
+/// pending intent in a single keystore write.
+fn commit_audit_anchor(profile_dir: &Path, new_anchor: &str) -> Result<(), HiError> {
+    let mut keystore = read_keystore(profile_dir)?;
+    keystore.audit_mac_anchor = Some(new_anchor.to_string());
+    keystore.pending_audit_anchor = None;
     write_json_file(&profile_dir.join("keystore.bin"), &keystore)
 }
 fn append_audit_inner(
@@ -919,20 +1025,18 @@ fn append_audit_inner(
             ));
         }
     }
-    // Verify the existing chain before writing the anchor or appending.
-    // We deliberately verify WITHOUT the anchor here so that a legacy chain
-    // (no keyed entries yet) passes the check; the anchor is written below
-    // Verify the existing chain before appending.
-    // We deliberately verify WITHOUT the anchor here so that a legacy chain
-    // (no keyed entries yet) passes the check. The tail-anchor is written
-    // AFTER the new entry is synced to disk, so it always reflects the
-    // actual last keyed entry on disk.
-    let verification = verify_audit_file_keyed(
-        &path,
-        Some(profile_id),
-        audit_key,
-        None, // tail-anchor checked on the public verify_audit path only
-    );
+    // Resolve the stored tail-anchor (reconciling any interrupted prior
+    // append) BEFORE verifying. Keystore read/parse failures are hard errors:
+    // we never fall back to "no anchor" and skip the tail check. A chain with
+    // keyed entries but no anchor is rejected by the verifier (possible anchor
+    // removal), never silently re-anchored.
+    let stored_anchor: Option<String> = if let Some(key) = audit_key {
+        recover_pending_audit_anchor(profile_dir, profile_id, key, &path)?
+    } else {
+        None
+    };
+    let verification =
+        verify_audit_file_keyed(&path, Some(profile_id), audit_key, stored_anchor.as_deref());
     if !verification.valid {
         return Err(HiError::persistence_failure(
             "audit.append",
@@ -972,6 +1076,16 @@ fn append_audit_inner(
         fs::create_dir_all(parent)
             .map_err(|e| HiError::from_io("audit.append", "Could not create audit folder", &e))?;
     }
+    // Write-ahead intent: record the pending anchor for the entry about to be
+    // persisted. If we crash after the entry lands but before the anchor is
+    // committed, the next append/unlock reconciles via this pending value.
+    let new_anchor = if let Some(key) = audit_key {
+        let anchor = audit_anchor_hex(profile_id, key, entry.seq, &entry.hash);
+        write_pending_audit_anchor(profile_dir, &anchor)?;
+        Some(anchor)
+    } else {
+        None
+    };
     let mut file = OpenOptions::new()
         .create(true)
         .append(true)
@@ -983,10 +1097,10 @@ fn append_audit_inner(
         .map_err(|e| HiError::from_io("audit.append", "Could not write audit entry", &e))?;
     file.sync_data()
         .map_err(|e| HiError::from_io("audit.append", "Could not flush audit entry", &e))?;
-    // After the entry is on disk, update the tail-anchor so it reflects the
-    // new last keyed entry. For unkeyed (bootstrap) appends this is skipped.
-    if let Some(key) = audit_key {
-        write_audit_tail_anchor(profile_dir, profile_id, key, entry.seq, &entry.hash)?;
+    // Commit the anchor only after the entry is durable. For unkeyed
+    // (bootstrap) appends there is no anchor to commit.
+    if let Some(anchor) = new_anchor {
+        commit_audit_anchor(profile_dir, &anchor)?;
     }
     Ok(entry)
 }
@@ -1263,7 +1377,19 @@ impl Vault {
     pub fn verify_audit(&self) -> AuditVerification {
         let anchor = match read_keystore(&self.profile_dir) {
             Ok(keystore) => keystore.audit_mac_anchor,
-            Err(_) => None,
+            Err(error) => {
+                // Never fall back to "no anchor" on a keystore read/parse
+                // failure - that would skip the tail-anchor check.
+                return AuditVerification {
+                    valid: false,
+                    entries: 0,
+                    first_bad_seq: None,
+                    detail: format!(
+                        "Could not read keystore to verify the audit anchor: {}",
+                        error.message
+                    ),
+                };
+            }
         };
         verify_audit_file_keyed(
             &audit_file(&self.profile_dir),
@@ -1420,6 +1546,7 @@ impl ProfileManager {
             recovery_salt: hex_encode(&recovery_salt),
             recovery_wrapped_dek,
             audit_mac_anchor: Some(audit_anchor),
+            pending_audit_anchor: None,
         };
         auth_hash.zeroize();
         write_json_file(&dir.join("profile.json"), &metadata)?;
@@ -2050,7 +2177,12 @@ impl ProfileManager {
                 .unwrap_or(&profiles_dir)
                 .join("backups")
                 .join("restore-safety");
-            let safety_dir = safety_root.join(format!("{}-{}", manifest.profile_id, now_ms()));
+            let safety_dir = safety_root.join(format!(
+                "{}-{}-{}",
+                manifest.profile_id,
+                now_ms(),
+                TEMP_COUNTER.fetch_add(1, Ordering::SeqCst)
+            ));
             if let Err(error) = crate::contracts::copy_dir_all(&target_dir, &safety_dir) {
                 let _ = fs::remove_dir_all(&temp_dir);
                 remove_journal(&profiles_dir)?;
@@ -2250,8 +2382,42 @@ fn remove_journal(profiles_root: &Path) -> Result<(), HiError> {
     Ok(())
 }
 
+/// True when `child` is lexically inside `parent` and contains no `..`
+/// component. Component-wise `starts_with` alone would accept `parent/../x`
+/// because `..` is a normal component.
 fn path_is_under(child: &Path, parent: &Path) -> bool {
+    use std::path::Component;
+    if child.components().any(|c| c == Component::ParentDir) {
+        return false;
+    }
     child.starts_with(parent)
+}
+
+/// True when `child` is a direct child of `parent`: no `..` components, parent
+/// matches exactly, the child is not a symlink, and (when both resolve) the
+/// canonical child is still directly under the canonical parent. Used to
+/// validate journal-referenced safety snapshots so a tampered journal cannot
+/// point recovery at an arbitrary directory or through a symlink.
+fn path_is_safe_direct_child(child: &Path, parent: &Path) -> bool {
+    use std::path::Component;
+    if child.components().any(|c| c == Component::ParentDir) {
+        return false;
+    }
+    if child.parent() != Some(parent) {
+        return false;
+    }
+    if let Ok(meta) = fs::symlink_metadata(child) {
+        if meta.file_type().is_symlink() {
+            return false;
+        }
+    }
+    if let (Ok(canon_child), Ok(canon_parent)) = (fs::canonicalize(child), fs::canonicalize(parent))
+    {
+        if canon_child.parent() != Some(canon_parent.as_path()) {
+            return false;
+        }
+    }
+    true
 }
 
 /// Roll back an aborted restore: restore the old profile from the safety
@@ -2334,20 +2500,24 @@ pub fn recover_interrupted_restores(profiles_root: &Path) -> Result<usize, HiErr
                 "Journal target path does not match the expected profile directory; manual review required.",
             ));
         }
-        // staging must be a direct child of profiles_root with the .restore- prefix
+        // staging must be a profile-specific direct child of profiles_root:
+        // `.restore-{profile_id}-...`, no `..`, not a symlink.
         let journal_staging = PathBuf::from(&j.staging);
         let staging_name = journal_staging
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or("");
-        if journal_staging.parent() != Some(profiles_root) || !staging_name.starts_with(".restore-")
+        let staging_prefix = format!(".restore-{}-", j.profile_id);
+        if !path_is_safe_direct_child(&journal_staging, profiles_root)
+            || !staging_name.starts_with(&staging_prefix)
         {
             return Err(HiError::persistence_failure(
                 "profile.restore",
                 "Journal staging path is not a valid restore staging directory; manual review required.",
             ));
         }
-        // safety must be inside the approved restore-safety subtree
+        // safety must be a profile-specific direct child of the approved
+        // restore-safety directory: `{profile_id}-...`, no `..`, not a symlink.
         if let Some(safety_str) = j.safety.as_deref() {
             let safety_path = PathBuf::from(safety_str);
             let safety_root = profiles_root
@@ -2355,10 +2525,17 @@ pub fn recover_interrupted_restores(profiles_root: &Path) -> Result<usize, HiErr
                 .unwrap_or(profiles_root)
                 .join("backups")
                 .join("restore-safety");
-            if !path_is_under(&safety_path, &safety_root) {
+            let safety_name = safety_path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("");
+            let safety_prefix = format!("{}-", j.profile_id);
+            if !path_is_safe_direct_child(&safety_path, &safety_root)
+                || !safety_name.starts_with(&safety_prefix)
+            {
                 return Err(HiError::persistence_failure(
                     "profile.restore",
-                    "Journal safety path is outside the approved restore-safety directory; manual review required.",
+                    "Journal safety path is not a valid restore-safety snapshot; manual review required.",
                 ));
             }
         }
@@ -3711,11 +3888,25 @@ mod tests {
             .create_backup("jorder", &data.join("jorder.zip").to_string_lossy())
             .expect("backup");
         // Pretend a crash happened between staging completion and the commit:
-        // create a staging dir and write a journal that owns it.
+        // the live target is gone, a journal owns a staging directory that
+        // holds the replacement content, and an unrelated orphan also exists.
         let profiles_dir = data.join("profiles");
         let target = profiles_dir.join("jorder");
         let staging = profiles_dir.join(".restore-jorder-ordered-1");
         copy_dir_all(&target, &staging).expect("copy to staging");
+        // Write a marker that exists ONLY in staging, so we can prove the
+        // committed profile came from journal-owned staging (branch 2), not
+        // from the pre-existing target (branch 1).
+        fs::create_dir_all(staging.join("docs")).expect("staging docs dir");
+        fs::write(
+            staging.join("docs").join("replacement-marker.txt"),
+            b"staging-only marker",
+        )
+        .expect("write staging marker");
+        // Remove the target so target.is_dir() == false and recovery MUST take
+        // the "staging exists -> rename staging to target" branch.
+        fs::remove_dir_all(&target).expect("remove target before recovery");
+        assert!(!target.is_dir(), "target must be absent before recovery");
         let journal = RestoreJournal {
             version: 1,
             profile_id: "jorder".into(),
@@ -3739,6 +3930,12 @@ mod tests {
             "journalled staging must be committed, not orphaned"
         );
         assert!(target.is_dir(), "profile must be present after recovery");
+        // The marker proves branch 2 ran: the target was restored from
+        // journal-owned staging, not left as the original target.
+        assert!(
+            target.join("docs").join("replacement-marker.txt").is_file(),
+            "recovery must commit journal-owned staging content into the target"
+        );
         assert!(
             !journal_file(&profiles_dir).exists(),
             "journal must be cleared"
@@ -3866,7 +4063,7 @@ mod tests {
             profile_id: "pathtest".into(),
             phase: "safety".into(),
             staging: profiles_dir
-                .join(".restore-pt-2")
+                .join(".restore-pathtest-2")
                 .to_string_lossy()
                 .into_owned(),
             target: target.to_string_lossy().into_owned(),
@@ -3977,6 +4174,356 @@ mod tests {
         );
         // Audit chain must still be valid after rollback.
         assert!(v.verify_audit().valid, "audit must be valid after rollback");
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    // ── S5 audit-anchor hardening ───────────────────────────────────────────
+    #[test]
+    fn audit_tail_truncation_blocked_during_unlock() {
+        let (data, manager) = manager("vault-audit-trunc-unlock");
+        manager
+            .create_profile("truncunlock", "Trunc Unlock", PASSWORD_A)
+            .expect("create");
+        {
+            let v = manager.unlock("truncunlock", PASSWORD_A).expect("unlock");
+            v.append_audit("test.one", "local", "first")
+                .expect("append 1");
+            v.append_audit("test.two", "local", "second")
+                .expect("append 2");
+        }
+        // Truncate the last keyed entry from the chain.
+        let apath = audit_path(&data, "truncunlock");
+        let mut lines = read_lines(&apath);
+        lines.pop().expect("has lines");
+        write_lines(&apath, &lines);
+        // Unlocking appends profile.unlocked; the tail-anchor mismatch must
+        // abort the unlock rather than silently re-anchoring.
+        let err = manager.unlock("truncunlock", PASSWORD_A).unwrap_err();
+        assert_eq!(
+            err.code,
+            ErrorCode::PersistenceFailure,
+            "unexpected: {err:?}"
+        );
+        assert!(
+            err.message.to_lowercase().contains("audit"),
+            "message: {}",
+            err.message
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn audit_tail_truncation_blocked_before_append() {
+        let (data, manager) = manager("vault-audit-trunc-append");
+        manager
+            .create_profile("truncappend", "Trunc Append", PASSWORD_A)
+            .expect("create");
+        let v = manager.unlock("truncappend", PASSWORD_A).expect("unlock");
+        v.append_audit("test.one", "local", "first")
+            .expect("append 1");
+        v.append_audit("test.two", "local", "second")
+            .expect("append 2");
+        let apath = audit_path(&data, "truncappend");
+        let mut lines = read_lines(&apath);
+        lines.pop();
+        write_lines(&apath, &lines);
+        let err = v.append_audit("test.three", "local", "third").unwrap_err();
+        assert_eq!(err.code, ErrorCode::PersistenceFailure);
+        assert!(err.message.to_lowercase().contains("audit"));
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn audit_corrupted_anchor_cannot_be_silently_repaired() {
+        let (data, manager) = manager("vault-audit-corrupt-anchor");
+        manager
+            .create_profile("corruptanch", "Corrupt Anchor", PASSWORD_A)
+            .expect("create");
+        let v = manager.unlock("corruptanch", PASSWORD_A).expect("unlock");
+        v.append_audit("test.one", "local", "first")
+            .expect("append");
+        let kpath = keystore_path(&data, "corruptanch");
+        let garbage = format!("{}{}", "c0ffee".repeat(10), "0000");
+        set_keystore_anchor(&kpath, &garbage);
+        let err = v.append_audit("test.two", "local", "second").unwrap_err();
+        assert_eq!(err.code, ErrorCode::PersistenceFailure);
+        // The anchor must NOT be silently rewritten.
+        let text = fs::read_to_string(&kpath).expect("read keystore");
+        assert!(
+            text.contains(&garbage),
+            "corrupted anchor must be preserved, not repaired"
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn audit_missing_anchor_with_keyed_entries_rejected() {
+        let (data, manager) = manager("vault-audit-missing-anchor");
+        manager
+            .create_profile("missinganch", "Missing Anchor", PASSWORD_A)
+            .expect("create");
+        let v = manager.unlock("missinganch", PASSWORD_A).expect("unlock");
+        v.append_audit("test.one", "local", "first")
+            .expect("append");
+        let kpath = keystore_path(&data, "missinganch");
+        strip_keystore_anchor(&kpath);
+        // verify must fail: keyed entries exist but the anchor was removed.
+        assert!(
+            !v.verify_audit().valid,
+            "missing anchor with keyed entries must fail verification"
+        );
+        let err = v.append_audit("test.two", "local", "second").unwrap_err();
+        assert_eq!(err.code, ErrorCode::PersistenceFailure);
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn audit_complete_file_deletion_detected() {
+        let (data, manager) = manager("vault-audit-file-deletion");
+        manager
+            .create_profile("auditdel", "Audit Delete", PASSWORD_A)
+            .expect("create");
+        let v = manager.unlock("auditdel", PASSWORD_A).expect("unlock");
+        v.append_audit("test.one", "local", "first")
+            .expect("append");
+        let apath = audit_path(&data, "auditdel");
+        fs::remove_file(&apath).expect("delete chain");
+        assert!(
+            !v.verify_audit().valid,
+            "deleting the chain must fail verification"
+        );
+        let err = v.append_audit("test.two", "local", "second").unwrap_err();
+        assert_eq!(err.code, ErrorCode::PersistenceFailure);
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn audit_keystore_unreadable_fails_append() {
+        let (data, manager) = manager("vault-audit-keystore-corrupt");
+        manager
+            .create_profile("kscorrupt", "KS Corrupt", PASSWORD_A)
+            .expect("create");
+        let v = manager.unlock("kscorrupt", PASSWORD_A).expect("unlock");
+        v.append_audit("test.one", "local", "first")
+            .expect("append");
+        let kpath = keystore_path(&data, "kscorrupt");
+        fs::write(&kpath, b"{ not valid json").expect("corrupt keystore");
+        // Keystore read/parse failure is a hard error, never a skipped check.
+        assert!(
+            !v.verify_audit().valid,
+            "corrupt keystore must fail verification"
+        );
+        let err = v.append_audit("test.two", "local", "second").unwrap_err();
+        assert!(
+            matches!(
+                err.code,
+                ErrorCode::PersistenceFailure | ErrorCode::MalformedInput
+            ),
+            "unexpected: {err:?}"
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn audit_legacy_static_anchor_migrates_on_first_keyed_append() {
+        let (data, manager) = manager("vault-audit-legacy-static");
+        manager
+            .create_profile("legacystatic", "Legacy Static", PASSWORD_A)
+            .expect("create");
+        let v = manager.unlock("legacystatic", PASSWORD_A).expect("unlock");
+        v.append_audit("test.one", "local", "first")
+            .expect("append");
+        // Rewrite the keystore anchor to the legacy static-domain value to
+        // simulate a pre-upgrade profile. The legacy anchor binds only the
+        // profile id, so it cannot detect tail truncation (documented D-12).
+        let legacy = audit_anchor_hex_legacy("legacystatic", &v.audit_key);
+        let kpath = keystore_path(&data, "legacystatic");
+        set_keystore_anchor(&kpath, &legacy);
+        // Verification accepts the legacy anchor (MACs still checked).
+        assert!(v.verify_audit().valid, "legacy anchor must verify");
+        // The next keyed append migrates the anchor to the tail-anchor format.
+        v.append_audit("test.two", "local", "second")
+            .expect("append after legacy");
+        let text = fs::read_to_string(&kpath).expect("read keystore");
+        assert!(
+            !text.contains(&legacy),
+            "legacy anchor must be replaced by a tail-anchor"
+        );
+        assert!(v.verify_audit().valid, "chain must verify after migration");
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn audit_interrupted_append_rolls_forward() {
+        let (data, manager) = manager("vault-audit-interrupted-forward");
+        manager
+            .create_profile("interrupted", "Interrupted", PASSWORD_A)
+            .expect("create");
+        let v = manager.unlock("interrupted", PASSWORD_A).expect("unlock");
+        v.append_audit("test.one", "local", "first")
+            .expect("append 1");
+        v.append_audit("test.two", "local", "second")
+            .expect("append 2");
+        // Simulate a crash after entry 2 landed but before the anchor commit:
+        // anchor points at entry 1, pending points at entry 2.
+        let apath = audit_path(&data, "interrupted");
+        let lines = read_lines(&apath);
+        let entries = parse_entries(&lines);
+        let keyed: Vec<&AuditEntry> = entries.iter().filter(|e| e.mac.is_some()).collect();
+        let prev = keyed[keyed.len() - 2];
+        let last = keyed[keyed.len() - 1];
+        let anchor1 = audit_anchor_hex("interrupted", &v.audit_key, prev.seq, &prev.hash);
+        let anchor2 = audit_anchor_hex("interrupted", &v.audit_key, last.seq, &last.hash);
+        let kpath = keystore_path(&data, "interrupted");
+        {
+            let text = fs::read_to_string(&kpath).expect("read ks");
+            let mut val: serde_json::Value = serde_json::from_str(&text).expect("parse");
+            let map = val.as_object_mut().expect("obj");
+            map.insert("auditMacAnchor".into(), serde_json::Value::String(anchor1));
+            map.insert(
+                "pendingAuditAnchor".into(),
+                serde_json::Value::String(anchor2),
+            );
+            fs::write(&kpath, serde_json::to_string_pretty(&val).expect("enc")).expect("write");
+        }
+        // Next append reconciles: rolls the anchor forward to entry 2, then
+        // appends entry 3.
+        v.append_audit("test.three", "local", "third")
+            .expect("append after interrupted");
+        let text = fs::read_to_string(&kpath).expect("read ks");
+        assert!(
+            !text.contains("pendingAuditAnchor"),
+            "pending marker must be cleared"
+        );
+        assert!(
+            v.verify_audit().valid,
+            "chain must verify after roll-forward"
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn audit_interrupted_append_rolls_back_when_entry_missing() {
+        let (data, manager) = manager("vault-audit-interrupted-back");
+        manager
+            .create_profile("interruptedback", "Interrupted Back", PASSWORD_A)
+            .expect("create");
+        let v = manager
+            .unlock("interruptedback", PASSWORD_A)
+            .expect("unlock");
+        v.append_audit("test.one", "local", "first")
+            .expect("append 1");
+        // Simulate a crash after the pending marker was written but before the
+        // entry landed: pending points at a non-existent entry.
+        let kpath = keystore_path(&data, "interruptedback");
+        {
+            let text = fs::read_to_string(&kpath).expect("read ks");
+            let mut val: serde_json::Value = serde_json::from_str(&text).expect("parse");
+            let map = val.as_object_mut().expect("obj");
+            map.insert(
+                "pendingAuditAnchor".into(),
+                serde_json::Value::String("deadbeef".repeat(8)),
+            );
+            fs::write(&kpath, serde_json::to_string_pretty(&val).expect("enc")).expect("write");
+        }
+        v.append_audit("test.two", "local", "second")
+            .expect("append after rollback");
+        let text = fs::read_to_string(&kpath).expect("read ks");
+        assert!(
+            !text.contains("pendingAuditAnchor"),
+            "pending marker must be cleared"
+        );
+        assert!(v.verify_audit().valid, "chain must verify after roll-back");
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn restore_safety_path_traversal_rejected() {
+        let (data, manager) = manager("vault-safety-traversal");
+        manager
+            .create_profile("safetest", "Safety Test", PASSWORD_A)
+            .expect("create");
+        let profiles_dir = data.join("profiles");
+        let target = profiles_dir.join("safetest");
+        let safety_root = data.join("backups").join("restore-safety");
+        fs::create_dir_all(&safety_root).expect("safety root");
+
+        // Case A: safety path contains `..`.
+        let dotdot = safety_root.join("..").join("escape");
+        let j = RestoreJournal {
+            version: 1,
+            profile_id: "safetest".into(),
+            phase: "safety".into(),
+            staging: profiles_dir
+                .join(".restore-safetest-1")
+                .to_string_lossy()
+                .into_owned(),
+            target: target.to_string_lossy().into_owned(),
+            safety: Some(dotdot.to_string_lossy().into_owned()),
+            timestamp_ms: now_ms(),
+        };
+        write_journal(&profiles_dir, &j).expect("write");
+        let err = manager.recover_pending().unwrap_err();
+        assert!(
+            err.message.contains("safety path"),
+            "dotdot rejected: {}",
+            err.message
+        );
+        remove_journal(&profiles_dir).expect("clear");
+
+        // Case B: safety under restore-safety but not a direct child (too deep).
+        let deep = safety_root.join("subdir").join("safetest-1");
+        fs::create_dir_all(deep.parent().unwrap()).expect("subdir");
+        let j = RestoreJournal {
+            version: 1,
+            profile_id: "safetest".into(),
+            phase: "safety".into(),
+            staging: profiles_dir
+                .join(".restore-safetest-2")
+                .to_string_lossy()
+                .into_owned(),
+            target: target.to_string_lossy().into_owned(),
+            safety: Some(deep.to_string_lossy().into_owned()),
+            timestamp_ms: now_ms(),
+        };
+        write_journal(&profiles_dir, &j).expect("write");
+        let err = manager.recover_pending().unwrap_err();
+        assert!(
+            err.message.contains("safety path"),
+            "too-deep rejected: {}",
+            err.message
+        );
+        remove_journal(&profiles_dir).expect("clear");
+
+        // Case C: direct child but wrong profile prefix.
+        let wrong_prefix = safety_root.join("other-123");
+        fs::create_dir_all(&wrong_prefix).expect("wrong prefix dir");
+        let j = RestoreJournal {
+            version: 1,
+            profile_id: "safetest".into(),
+            phase: "safety".into(),
+            staging: profiles_dir
+                .join(".restore-safetest-3")
+                .to_string_lossy()
+                .into_owned(),
+            target: target.to_string_lossy().into_owned(),
+            safety: Some(wrong_prefix.to_string_lossy().into_owned()),
+            timestamp_ms: now_ms(),
+        };
+        write_journal(&profiles_dir, &j).expect("write");
+        let err = manager.recover_pending().unwrap_err();
+        assert!(
+            err.message.contains("safety path"),
+            "wrong prefix rejected: {}",
+            err.message
+        );
+        remove_journal(&profiles_dir).expect("clear");
+
+        // Profile still intact and unlockable.
+        assert!(target.is_dir());
+        let _ = manager
+            .unlock("safetest", PASSWORD_A)
+            .expect("still unlockable");
         let _ = fs::remove_dir_all(&data);
     }
 }

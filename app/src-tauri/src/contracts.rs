@@ -701,6 +701,30 @@ fn prune_history(dir: &Path) {
     }
 }
 
+/// Next snapshot id: strictly greater than any existing id, so rapid writes
+/// within the same millisecond never overwrite each other's snapshot. Snapshot
+/// ids stay numeric-only because `restore_snapshot` validates them as digits.
+fn next_snapshot_id(hdir: &Path) -> u64 {
+    let mut max_existing = 0u64;
+    if let Ok(entries) = fs::read_dir(hdir) {
+        for entry in entries.filter_map(|e| e.ok()) {
+            if let Some(name) = entry.file_name().to_str() {
+                if let Ok(value) = name.parse::<u64>() {
+                    if value > max_existing {
+                        max_existing = value;
+                    }
+                }
+            }
+        }
+    }
+    let now = now_ms();
+    if now > max_existing {
+        now
+    } else {
+        max_existing + 1
+    }
+}
+
 fn snapshot_if_needed(base: &Path, rel: &Path, target: &Path) -> Result<(), HiError> {
     if !target.is_file() {
         return Ok(());
@@ -709,7 +733,7 @@ fn snapshot_if_needed(base: &Path, rel: &Path, target: &Path) -> Result<(), HiEr
     fs::create_dir_all(&hdir).map_err(|e| {
         HiError::from_io("workspace.snapshot", "Could not prepare history folder", &e)
     })?;
-    let snapshot = hdir.join(format!("{:013}", now_ms()));
+    let snapshot = hdir.join(format!("{:013}", next_snapshot_id(&hdir)));
     fs::copy(target, snapshot).map_err(|e| {
         HiError::from_io("workspace.snapshot", "Could not save history snapshot", &e)
     })?;

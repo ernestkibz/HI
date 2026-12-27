@@ -1,5 +1,56 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session — S5 security re-review: audit tail-anchor, restore journal, D-12 (IMPLEMENTED)
+
+**Working branch:** `ninja/full-roadmap-execution`, based on checkpoint `918f7c687eb07b0daf233df5b03701d407ad20d9` (the S5 three-issue correction plan commit on `kiro/s5-integration-review`). `main` was not modified and nothing was merged to `main`.
+
+### Context
+
+The prior planning entry below recorded a plan at `856dd45`; the plan itself was committed as `918f7c6`. This session independently implemented and hardened the S5 audit-anchor and restore-journal fixes against the governing acceptance criteria, correcting defects in the plan's approach (notably: the plan's Fix 1 would have silently skipped the tail check for legacy anchors and treated a missing anchor as "no check" — that is the "silently repair invalid audit state" defect the directive forbids).
+
+### Implemented changes
+
+**Audit tail-anchor (`app/src-tauri/src/vault.rs`)**
+- Added `AUDIT_ANCHOR_DOMAIN_V1_LEGACY` (`hi.audit.anchor.v1|`) and `audit_anchor_hex_legacy()` to recognise the old static anchor format.
+- `verify_audit_file_keyed`: missing chain file is now detected when the keystore holds a non-genesis/non-legacy anchor (complete-deletion detection); per-entry MAC comparison switched to `constant_time_eq`; final anchor check accepts the current tail anchor, the genesis anchor (only when there are zero keyed entries), or the legacy static anchor (migration only — per-entry MACs still fully verified). A `None` anchor with keyed entries present is rejected as possible anchor removal; a `None` anchor with zero keyed entries preserves legacy unkeyed history.
+- `append_audit_inner`: resolves the stored anchor through `recover_pending_audit_anchor()` (keystore read/parse failure is a hard error, never a skipped check) and verifies the chain against it before appending, so tail truncation is blocked both during unlock and before direct appends.
+- Crash-safe two-file update via a `pending_audit_anchor` field on `Keystore` (write-ahead intent): `write_pending_audit_anchor()` before the entry is persisted, `commit_audit_anchor()` after `sync_data()`. Recovery rolls forward when the chain tail matches the pending anchor (MAC-verified) and rolls back otherwise — it never silently repairs a tampered chain.
+- `Vault::verify_audit`: a keystore read failure now returns an invalid verification result instead of falling back to `None`.
+
+**Restore journal (`app/src-tauri/src/vault.rs`)**
+- `path_is_under` now rejects `..` components.
+- Added `path_is_safe_direct_child()`: no `..`, exact parent match, not a symlink, and canonical containment.
+- `recover_interrupted_restores` validates the journal staging path as a profile-specific direct child (`.restore-{profile_id}-…`) and the safety path as a profile-specific direct child of `backups/restore-safety/` (`{profile_id}-…`).
+- Safety snapshot directory names now include a monotonic counter for uniqueness.
+- Rewrote `journal_staging_not_deleted_as_orphan` so it actually proves branch 2: staging holds a unique `replacement-marker.txt`, target is removed before recovery, and the marker is asserted present in the committed target.
+
+**History snapshot fix (`app/src-tauri/src/contracts.rs`)**
+- `snapshot_if_needed` used `now_ms()` for the snapshot id, so rapid writes in the same millisecond overwrote snapshots. Added `next_snapshot_id()` returning `max(now_ms, max_existing + 1)` (id stays numeric-only, validated by `restore_snapshot`). Fixed two previously flaky contract tests.
+
+**Decision register (`docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`)**
+- Preserved the original DICOM decision as **D-6**; reassigned the audit tail-anchor migration decision to **D-12** and documented the legacy static-anchor limitation (a legacy-anchored profile is protected only by per-entry MACs + static anchor until its first keyed append).
+
+### New tests (10) + 1 rewritten
+
+`audit_tail_truncation_blocked_during_unlock`, `audit_tail_truncation_blocked_before_append`, `audit_corrupted_anchor_cannot_be_silently_repaired`, `audit_missing_anchor_with_keyed_entries_rejected`, `audit_complete_file_deletion_detected`, `audit_keystore_unreadable_fails_append`, `audit_legacy_static_anchor_migrates_on_first_keyed_append`, `audit_interrupted_append_rolls_forward`, `audit_interrupted_append_rolls_back_when_entry_missing`, `restore_safety_path_traversal_rejected`, plus the rewritten `journal_staging_not_deleted_as_orphan`.
+
+### Verification results (actual, this session)
+
+- Rust tests (lightweight harness compiling `vault.rs` + `contracts.rs` without the Tauri/webkit dependency, due to sandbox disk/RAM limits): **43 passed, 0 failed**.
+- TypeScript tests (`node --test tests/*.test.ts`): **81 passed, 0 failed**.
+- `npm run build` (`tsc --noEmit` + vite production build): **succeeded** (600 modules).
+- `cargo fmt --check`: **clean**.
+- `cargo clippy` (harness lib): **completes, warnings only, no errors**.
+- `python3 scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- Full `cargo build --release` for the Tauri crate was **not** run in this sandbox (disk/RAM constraints); it must be run in a full build environment before S5 is accepted.
+
+### Status
+
+- **S4: PARTIAL** (native Windows document workflow acceptance still to be demonstrated).
+- **S5: PARTIAL** (security fixes implemented and tested; full Tauri release build + native Windows verification still outstanding).
+
+---
+
 ## Session 2026-12-27 — Planning: S5 final three-issue correction pass (PLAN ONLY — not implemented)
 
 **Working branch:** `kiro/s5-integration-review` HEAD `856dd45` (unchanged — no code was modified this session).

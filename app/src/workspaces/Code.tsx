@@ -27,7 +27,7 @@ export default function Code() {
   const [activePath, setActivePath] = useState<string | null>(null);
   const [dock, setDock] = useState<'terminal' | 'git' | null>(null);
   const [reloadTree, setReloadTree] = useState(0);
-  const dark = prefs.theme === 'evening' || prefs.theme === 'night';
+  const dark = prefs.theme === 'obsidian' || prefs.theme === 'evening' || prefs.theme === 'night';
   const activeTab = tabs.find((tab) => tab.path === activePath) || null;
 
   useEffect(() => {
@@ -470,7 +470,7 @@ function GitPanel({ path }: { path: string }) {
   const [diffLoading, setDiffLoading] = useState(false);
   const [diffError, setDiffError] = useState('');
   const [diffIndex, setDiffIndex] = useState(0);
-  const dark = prefs.theme === 'evening' || prefs.theme === 'night';
+  const dark = prefs.theme === 'obsidian' || prefs.theme === 'evening' || prefs.theme === 'night';
   const diffFiles = useMemo(() => parseUnifiedDiff(diff?.text || ''), [diff]);
   const shownDiff = diffFiles[Math.min(diffIndex, Math.max(0, diffFiles.length - 1))] || null;
 

@@ -12,15 +12,17 @@ import Research from '../workspaces/Research';
 import Clinical from '../workspaces/Clinical';
 import Infrastructure from '../workspaces/Infrastructure';
 
-const RAIL_LABELS: Record<string, string> = {
-  home: 'Start',
+const THEME_ORDER: ThemeId[] = ['obsidian', 'morning', 'afternoon', 'evening', 'night'];
+
+const NAV_LABELS: Record<string, string> = {
+  home: 'Home',
   office: 'Office',
   code: 'Code',
   design: 'Design',
-  'architecture-drawing': 'Arch',
+  'architecture-drawing': 'Architecture',
   research: 'Research',
   clinical: 'Clinical',
-  'shared-infrastructure': 'Infra',
+  'shared-infrastructure': 'Infrastructure',
 };
 
 export function AppShell() {
@@ -38,6 +40,7 @@ export function AppShell() {
   const current = WORKSPACES.find((item) => item.id === workspace) || null;
   const availableEngines = engines.filter((engine) => engine.available).length;
   const themeLabel = THEMES.find((theme) => theme.id === prefs.theme)?.label || '';
+  const navIds: WorkspaceId[] = ['home', ...WORKSPACES.map((item) => item.id)];
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -56,70 +59,103 @@ export function AppShell() {
   }, [openOverlay, overlay]);
 
   const cycleTheme = () => {
-    const order: ThemeId[] = ['morning', 'afternoon', 'evening', 'night'];
-    const next = order[(order.indexOf(prefs.theme) + 1) % order.length];
+    const next = THEME_ORDER[(THEME_ORDER.indexOf(prefs.theme) + 1) % THEME_ORDER.length];
     setTheme(next);
   };
 
   return (
     <div className="app-shell">
-      <nav className="rail" aria-label="Workspaces">
-        <button className="rail-logo" onClick={() => setWorkspace('home')} title="HI Home">
-          HI
+      <header className="hi-topbar">
+        <button
+          type="button"
+          className="hi-brand"
+          onClick={() => setWorkspace('home')}
+          aria-label="Human Intelligence (HI) — go to Home"
+          title="Human Intelligence (HI) — Home"
+        >
+          <span className="hi-brand-mark" aria-hidden="true">
+            HI
+          </span>
+          <span className="hi-brand-word">
+            Human Intelligence <span className="hi-brand-paren">(HI)</span>
+          </span>
         </button>
-        <div className="rail-nav">
-          {(['home', ...WORKSPACES.map((item) => item.id)] as WorkspaceId[]).map((id) => (
-            <button
-              key={id}
-              className={`rail-item ${workspace === id ? 'active' : ''}`}
-              onClick={() => setWorkspace(id)}
-              title={id === 'home' ? 'Home overview' : `${WORKSPACES.find((item) => item.id === id)?.name} — ${WORKSPACES.find((item) => item.id === id)?.tagline}`}
-            >
-              <Icon name={WORKSPACE_ICONS[id]} size={19} />
-              <span className="rail-label">{RAIL_LABELS[id]}</span>
-            </button>
-          ))}
-        </div>
-        <div className="rail-bottom">
-          <button className="rail-item small" onClick={() => openOverlay('help')} title="Help (F1)">
-            <Icon name="help" size={18} />
-          </button>
-          <button className="rail-item small" onClick={() => openOverlay('settings')} title="Settings">
-            <Icon name="settings" size={18} />
-          </button>
-        </div>
-      </nav>
 
-      <div className="app-body">
-        <header className="topbar">
-          <div className="topbar-title">
-            <span className="eyebrow">{current ? current.name : 'Home'}</span>
-            <strong className="serif">{current ? current.name : 'HI'}</strong>
-            <span className="topbar-tagline">{current ? current.tagline : 'Unified professional workspace'}</span>
-          </div>
-          <button className="search-trigger" onClick={() => openOverlay('palette')}>
+        <nav className="hi-nav" aria-label="Primary navigation">
+          {navIds.map((id) => {
+            const definition = WORKSPACES.find((item) => item.id === id);
+            return (
+              <button
+                key={id}
+                type="button"
+                className={`hi-nav-item ${workspace === id ? 'active' : ''}`}
+                onClick={() => setWorkspace(id)}
+                aria-current={workspace === id ? 'page' : undefined}
+                title={definition ? `${definition.name} — ${definition.tagline}` : 'Home overview'}
+              >
+                <Icon name={WORKSPACE_ICONS[id]} size={15} />
+                <span className="hi-nav-label">{NAV_LABELS[id]}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="hi-topbar-actions">
+          <button
+            type="button"
+            className="hi-search"
+            onClick={() => openOverlay('palette')}
+            aria-label="Search files or run a command (Ctrl K)"
+            title="Search files or run a command"
+          >
             <Icon name="search" size={15} />
-            <span>Search files or run a command</span>
+            <span className="hi-search-label">Search or run a command</span>
             <kbd>Ctrl K</kbd>
           </button>
-          <div className="topbar-actions">
-            <button className="icon-btn" title={`Theme: ${themeLabel}. Click for the next appearance.`} onClick={cycleTheme}>
-              <Icon name="sun" size={17} />
-            </button>
-            <button className="topbar-pill" onClick={() => openOverlay('engines')} title="Engine readiness">
-              <span className={`engine-dot ${availableEngines > 0 ? 'ok' : ''}`} />
-              <Icon name="cpu" size={15} />
-              <span>Engines {engines.length ? `${availableEngines}/${engines.length}` : ''}</span>
-            </button>
-            <button className="icon-btn" title="Help (F1)" onClick={() => openOverlay('help')}>
-              <Icon name="help" size={17} />
-            </button>
-            <button className="icon-btn" title="Settings" onClick={() => openOverlay('settings')}>
-              <Icon name="settings" size={17} />
-            </button>
-          </div>
-        </header>
+          <button
+            type="button"
+            className="topbar-pill hi-engines"
+            onClick={() => openOverlay('engines')}
+            title="Engine readiness"
+            aria-label={`Engine readiness: ${engines.length ? `${availableEngines} of ${engines.length} ready` : 'checking'}`}
+          >
+            <span className={`engine-dot ${availableEngines > 0 ? 'ok' : ''}`} />
+            <Icon name="cpu" size={15} />
+            <span className="hi-engines-label">
+              {engines.length ? `${availableEngines}/${engines.length}` : 'Engines'}
+            </span>
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title={`Theme: ${themeLabel}. Click for the next appearance.`}
+            aria-label={`Theme: ${themeLabel}. Switch to the next theme.`}
+            onClick={cycleTheme}
+          >
+            <Icon name="sun" size={17} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title="Help (F1)"
+            aria-label="Help (F1)"
+            onClick={() => openOverlay('help')}
+          >
+            <Icon name="help" size={17} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            title="Settings"
+            aria-label="Settings"
+            onClick={() => openOverlay('settings')}
+          >
+            <Icon name="settings" size={17} />
+          </button>
+        </div>
+      </header>
 
+      <div className="app-body">
         <main className="app-main">
           {workspace === 'home' && <Home />}
           {workspace === 'office' && <Office />}

@@ -328,6 +328,7 @@ export function FileExplorer({ workspace, onOpen, activePath, fileFilter, title 
                 if (entry.isDir) {
                   setCollapsed((c) => ({ ...c, [entry.path]: !c[entry.path] }));
                 } else {
+                  addRecent(workspace as never, entry.path);
                   onOpen(entry.path);
                 }
               }}

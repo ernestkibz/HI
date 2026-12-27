@@ -337,6 +337,7 @@ export function HelpPanel() {
 /* ------------------------------ Settings ----------------------------- */
 
 const THEME_SWATCHES: Record<ThemeId, string[]> = {
+  obsidian: ['#000000', '#4a5680', '#94a4ce'],
   morning: ['#fbf8f2', '#9a6b2f', '#2a251e'],
   afternoon: ['#f5ebd8', '#b0722a', '#3a2c1c'],
   evening: ['#2b2420', '#d28b5e', '#f0e3d2'],

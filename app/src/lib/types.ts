@@ -8,7 +8,7 @@ export type WorkspaceId =
   | 'clinical'
   | 'shared-infrastructure';
 
-export type ThemeId = 'morning' | 'afternoon' | 'evening' | 'night';
+export type ThemeId = 'obsidian' | 'morning' | 'afternoon' | 'evening' | 'night';
 
 export interface FileEntry {
   path: string;
@@ -414,6 +414,7 @@ export const WORKSPACES: WorkspaceDefinition[] = [
 ];
 
 export const THEMES: { id: ThemeId; label: string; hint: string }[] = [
+  { id: 'obsidian', label: 'Obsidian', hint: 'Black drafting table, blue-slate ink' },
   { id: 'morning', label: 'Morning', hint: 'Bright paper, warm ink' },
   { id: 'afternoon', label: 'Afternoon', hint: 'Cream and bronze' },
   { id: 'evening', label: 'Evening', hint: 'Dusk and copper' },

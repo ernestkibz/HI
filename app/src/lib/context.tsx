@@ -86,7 +86,7 @@ interface AppContextValue extends AppState {
 }
 
 const DEFAULT_PREFS: Prefs = {
-  theme: 'morning',
+  theme: 'obsidian',
   fontSize: 14,
   showStatusBar: true,
   autoSave: true,

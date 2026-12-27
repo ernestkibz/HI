@@ -11,7 +11,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
     intro:
       'HI is one desktop application with seven professional workspaces. Each workspace uses the same file management, themes, history, search and notifications.',
     steps: [
-      'Use the left rail to move between workspaces.',
+      'Use the top navigation to move between workspaces.',
       'Press Ctrl+K to search files in the current workspace or run a command.',
       'Every save keeps the previous version in History, so you can restore earlier work.',
       'Workspace files live in the HI data folder on this device. Use the upload and export buttons in the file list.',

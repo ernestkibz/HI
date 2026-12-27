@@ -102,6 +102,14 @@ const AUDIT_ANCHOR_DOMAIN: &[u8] = b"hi.audit.tail-anchor.v1|";
 /// current code never writes it. See docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md
 /// decision D-12 for the documented limitation of this static format.
 const AUDIT_ANCHOR_DOMAIN_V1_LEGACY: &[u8] = b"hi.audit.anchor.v1|";
+/// Authenticated intent for a first-time profile creation. It is written
+/// before any profile state that could be mistaken for an established profile,
+/// and is consumed only by the internal recovery path after the initial
+/// `profile.created` audit entry is durable.
+const PROFILE_CREATION_INTENT_DOMAIN: &[u8] = b"hi.profile.creation.v1|";
+const PROFILE_CREATION_INTENT_FILE: &str = ".profile-creation.v1.json";
+const PROFILE_CREATION_INTENT_VERSION: u32 = 1;
+const PROFILE_CREATION_INTENT_MAX_BYTES: u64 = 256 * 1024;
 
 /* -------------------------------------------------------------------------- */
 /* Test-only failure injection                                                */
@@ -318,14 +326,14 @@ impl Default for KdfParams {
     }
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct SealedBytes {
     pub nonce: String,
     pub ciphertext: String,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileMetadata {
     pub schema_version: u32,
@@ -335,7 +343,7 @@ pub struct ProfileMetadata {
     pub created_at_ms: u64,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Keystore {
     pub schema_version: u32,
@@ -379,6 +387,76 @@ pub struct ProfileSummary {
 pub struct ProfileCreated {
     pub profile: ProfileSummary,
     pub recovery_key: String,
+}
+
+/// Durable, authenticated record of a first-time profile creation that has
+/// not yet durably committed its initial `profile.created` audit entry.
+///
+/// The whole keystore is included so recovery can finish a creation that was
+/// interrupted after `profile.json` was written but before `keystore.bin` was
+/// written. It is never trusted for authorization until the MAC below has been
+/// verified with the audit key derived from the unlocked profile DEK.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ProfileCreationIntent {
+    version: u32,
+    profile_id: String,
+    metadata: ProfileMetadata,
+    keystore: Keystore,
+    mac: String,
+}
+
+#[derive(Serialize)]
+struct ProfileCreationIntentPayload<'a> {
+    version: u32,
+    profile_id: &'a str,
+    metadata: &'a ProfileMetadata,
+    keystore: &'a Keystore,
+}
+
+struct ProfileUnlockMaterial {
+    intent: Option<ProfileCreationIntent>,
+    metadata: ProfileMetadata,
+    keystore: Keystore,
+    metadata_missing: bool,
+    keystore_missing: bool,
+}
+
+/// Test-only crash injection for the creation transaction. Using a
+/// thread-local avoids interfering with the global failure-injection points
+/// used by restore tests.
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum ProfileCreationCrashPoint {
+    AfterIntent,
+    AfterMetadata,
+    AfterKeystore,
+    BeforeFirstAudit,
+    AfterInitialAudit,
+}
+
+#[cfg(test)]
+thread_local! {
+    static PROFILE_CREATION_CRASH_POINT: std::cell::Cell<Option<ProfileCreationCrashPoint>> =
+        const { std::cell::Cell::new(None) };
+}
+
+#[cfg(test)]
+fn set_profile_creation_crash(point: ProfileCreationCrashPoint) {
+    PROFILE_CREATION_CRASH_POINT.with(|cell| cell.set(Some(point)));
+}
+
+#[cfg(test)]
+fn clear_profile_creation_crash() {
+    PROFILE_CREATION_CRASH_POINT.with(|cell| cell.set(None));
+}
+
+#[cfg(test)]
+fn injected_profile_creation_crash(point: ProfileCreationCrashPoint) {
+    let should_panic = PROFILE_CREATION_CRASH_POINT.with(|cell| cell.get() == Some(point));
+    if should_panic {
+        panic!("simulated power loss at profile creation stage {point:?}");
+    }
 }
 
 pub fn validate_profile_id(profile_id: &str) -> Result<(), HiError> {
@@ -463,6 +541,430 @@ fn write_json_file(path: &Path, value: &impl Serialize) -> Result<(), HiError> {
     }
     fs::write(path, bytes)
         .map_err(|e| HiError::from_io("profile.write", "Could not write profile file", &e))
+}
+
+fn profile_creation_intent_path(profile_dir: &Path) -> PathBuf {
+    profile_dir.join(PROFILE_CREATION_INTENT_FILE)
+}
+
+fn profile_creation_intent_mac(
+    intent: &ProfileCreationIntent,
+    audit_key: &[u8; KEY_LEN],
+) -> Result<String, HiError> {
+    let payload = ProfileCreationIntentPayload {
+        version: intent.version,
+        profile_id: &intent.profile_id,
+        metadata: &intent.metadata,
+        keystore: &intent.keystore,
+    };
+    let mut message = PROFILE_CREATION_INTENT_DOMAIN.to_vec();
+    message.extend_from_slice(
+        &serde_json::to_vec(&payload)
+            .map_err(|e| HiError::backend_failure("profile.create", e.to_string()))?,
+    );
+    Ok(hex_encode(&hmac_sha256(audit_key, &message)))
+}
+
+/// Write the creation intent to a brand-new file and fsync it. This happens
+/// before metadata/keystore state, so a crash cannot leave a partially-created
+/// profile without a durable authenticated record of how to finish it.
+fn write_profile_creation_intent(
+    profile_dir: &Path,
+    intent: &ProfileCreationIntent,
+) -> Result<(), HiError> {
+    let path = profile_creation_intent_path(profile_dir);
+    if path.exists() {
+        return Err(HiError::conflict(
+            "profile.create",
+            "A profile creation intent already exists for this profile.",
+        ));
+    }
+    let bytes = serde_json::to_vec_pretty(intent)
+        .map_err(|e| HiError::backend_failure("profile.create", e.to_string()))?;
+    let tmp = profile_dir.join(format!(
+        ".profile-creation.v1.{}.{}.tmp",
+        std::process::id(),
+        TEMP_COUNTER.fetch_add(1, Ordering::SeqCst)
+    ));
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)
+        .map_err(|e| {
+            HiError::from_io(
+                "profile.create",
+                "Could not create the profile creation intent",
+                &e,
+            )
+        })?;
+    file.write_all(&bytes).map_err(|e| {
+        HiError::from_io(
+            "profile.create",
+            "Could not write the profile creation intent",
+            &e,
+        )
+    })?;
+    file.sync_all().map_err(|e| {
+        HiError::from_io(
+            "profile.create",
+            "Could not flush the profile creation intent",
+            &e,
+        )
+    })?;
+    drop(file);
+    if path.exists() {
+        let _ = fs::remove_file(&tmp);
+        return Err(HiError::conflict(
+            "profile.create",
+            "A profile creation intent already exists for this profile.",
+        ));
+    }
+    fs::rename(&tmp, &path).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        HiError::from_io(
+            "profile.create",
+            "Could not commit the profile creation intent",
+            &e,
+        )
+    })
+}
+
+fn read_profile_creation_intent(
+    profile_dir: &Path,
+    profile_id: &str,
+) -> Result<Option<ProfileCreationIntent>, HiError> {
+    let path = profile_creation_intent_path(profile_dir);
+    let metadata = match fs::symlink_metadata(&path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => {
+            return Err(HiError::from_io(
+                "profile.read",
+                "Could not inspect the profile creation intent",
+                &error,
+            ))
+        }
+    };
+    if metadata.file_type().is_symlink() || !metadata.file_type().is_file() {
+        return Err(corrupt_file(
+            "profile.read",
+            "The profile creation intent is not a regular file.",
+        ));
+    }
+    if metadata.len() > PROFILE_CREATION_INTENT_MAX_BYTES {
+        return Err(corrupt_file(
+            "profile.read",
+            "The profile creation intent is too large.",
+        ));
+    }
+    let bytes = fs::read(&path).map_err(|e| {
+        HiError::from_io(
+            "profile.read",
+            "Could not read the profile creation intent",
+            &e,
+        )
+    })?;
+    let intent: ProfileCreationIntent = serde_json::from_slice(&bytes).map_err(|_| {
+        corrupt_file(
+            "profile.read",
+            "The profile creation intent is malformed or contains unexpected fields.",
+        )
+    })?;
+    if intent.version != PROFILE_CREATION_INTENT_VERSION {
+        return Err(corrupt_file(
+            "profile.read",
+            "The profile creation intent version is unsupported.",
+        ));
+    }
+    if intent.profile_id != profile_id {
+        return Err(corrupt_file(
+            "profile.read",
+            "The profile creation intent does not match this profile.",
+        ));
+    }
+    if intent.metadata.profile_id != profile_id {
+        return Err(corrupt_file(
+            "profile.read",
+            "The profile creation intent metadata does not match this profile.",
+        ));
+    }
+    if intent.metadata.schema_version != 1 || intent.keystore.schema_version != 1 {
+        return Err(corrupt_file(
+            "profile.read",
+            "The profile creation intent has an unsupported schema.",
+        ));
+    }
+    Ok(Some(intent))
+}
+
+fn remove_profile_creation_intent(profile_dir: &Path) -> Result<(), HiError> {
+    let path = profile_creation_intent_path(profile_dir);
+    match fs::remove_file(&path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(HiError::from_io(
+            "profile.create",
+            "Could not finalize the profile creation intent",
+            &error,
+        )),
+    }
+}
+
+/// Compare the immutable cryptographic creation material. Audit anchors are
+/// deliberately excluded: after the first audit entry they legitimately
+/// advance, and a crash can leave a pending anchor in the on-disk keystore.
+fn profile_creation_keystore_material(actual: &Keystore, intended: &Keystore) -> bool {
+    actual.schema_version == intended.schema_version
+        && actual.kdf == intended.kdf
+        && actual.auth_salt == intended.auth_salt
+        && actual.auth_hash == intended.auth_hash
+        && actual.wrap_salt == intended.wrap_salt
+        && actual.wrapped_dek == intended.wrapped_dek
+        && actual.recovery_salt == intended.recovery_salt
+        && actual.recovery_wrapped_dek == intended.recovery_wrapped_dek
+}
+
+fn load_profile_unlock_material(
+    profile_dir: &Path,
+    profile_id: &str,
+) -> Result<ProfileUnlockMaterial, HiError> {
+    let intent = read_profile_creation_intent(profile_dir, profile_id)?;
+    if let Some(intent) = &intent {
+        if intent.metadata.display_name.trim().is_empty()
+            || intent.metadata.created_at_ms == 0
+            || intent.metadata.roles.is_empty()
+        {
+            return Err(corrupt_file(
+                "profile.read",
+                "The profile creation intent metadata is incomplete.",
+            ));
+        }
+    }
+
+    let metadata_path = profile_dir.join("profile.json");
+    let metadata_missing = !metadata_path.exists();
+    let metadata = if !metadata_missing {
+        let metadata = read_metadata(profile_dir, profile_id)?;
+        if let Some(intent) = &intent {
+            if metadata != intent.metadata {
+                return Err(corrupt_file(
+                    "profile.read",
+                    "Profile metadata is inconsistent with the creation intent.",
+                ));
+            }
+        }
+        metadata
+    } else if let Some(intent) = &intent {
+        intent.metadata.clone()
+    } else {
+        return Err(HiError::not_found(
+            "profile.read",
+            "Profile metadata was not found.",
+        ));
+    };
+
+    let keystore_path = profile_dir.join("keystore.bin");
+    let keystore_missing = !keystore_path.exists();
+    let keystore = if !keystore_missing {
+        let keystore = read_keystore(profile_dir)?;
+        if let Some(intent) = &intent {
+            if !profile_creation_keystore_material(&keystore, &intent.keystore) {
+                return Err(corrupt_file(
+                    "profile.read",
+                    "The keystore is inconsistent with the creation intent.",
+                ));
+            }
+        }
+        keystore
+    } else if let Some(intent) = &intent {
+        intent.keystore.clone()
+    } else {
+        return Err(HiError::not_found(
+            "profile.read",
+            "Keystore was not found.",
+        ));
+    };
+
+    Ok(ProfileUnlockMaterial {
+        intent,
+        metadata,
+        keystore,
+        metadata_missing,
+        keystore_missing,
+    })
+}
+
+fn verify_profile_creation_intent(
+    intent: &ProfileCreationIntent,
+    profile_id: &str,
+    audit_key: &[u8; KEY_LEN],
+) -> Result<(), HiError> {
+    let expected_genesis = audit_anchor_hex(profile_id, audit_key, 0, "genesis");
+    if intent.keystore.audit_mac_anchor.as_deref() != Some(expected_genesis.as_str()) {
+        return Err(corrupt_file(
+            "profile.create",
+            "The profile creation intent is not bound to the authenticated genesis anchor.",
+        ));
+    }
+    if intent.keystore.pending_audit_anchor.is_some() {
+        return Err(corrupt_file(
+            "profile.create",
+            "The profile creation intent carries an unexpected pending audit anchor.",
+        ));
+    }
+    let expected = profile_creation_intent_mac(intent, audit_key)?;
+    if !constant_time_eq(expected.as_bytes(), intent.mac.as_bytes()) {
+        return Err(corrupt_file(
+            "profile.create",
+            "The profile creation intent failed authentication.",
+        ));
+    }
+    Ok(())
+}
+
+fn first_audit_entry(path: &Path) -> Result<Option<AuditEntry>, HiError> {
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let text = fs::read_to_string(path)
+        .map_err(|e| HiError::from_io("profile.create", "Could not read audit chain", &e))?;
+    for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        let entry: AuditEntry = serde_json::from_str(line).map_err(|_| {
+            corrupt_file(
+                "profile.create",
+                "The audit chain is malformed during creation recovery.",
+            )
+        })?;
+        return Ok(Some(entry));
+    }
+    Ok(None)
+}
+
+/// Verify a password against the profile keystore and unwrap the DEK. This
+/// supports an interrupted creation where one of the pre-audit files may only
+/// exist inside the authenticated creation intent.
+fn authenticate_profile_password(
+    profile_dir: &Path,
+    profile_id: &str,
+    password: &str,
+    operation: &str,
+) -> Result<(ProfileUnlockMaterial, [u8; KEY_LEN]), HiError> {
+    let material = load_profile_unlock_material(profile_dir, profile_id)?;
+    let auth_salt = hex_decode(&material.keystore.auth_salt)
+        .ok_or_else(|| corrupt_file(operation, "Keystore salt is malformed."))?;
+    let expected_auth = hex_decode(&material.keystore.auth_hash)
+        .ok_or_else(|| corrupt_file(operation, "Keystore password hash is malformed."))?;
+    let wrap_salt = hex_decode(&material.keystore.wrap_salt)
+        .ok_or_else(|| corrupt_file(operation, "Keystore salt is malformed."))?;
+    let mut computed_auth = derive_password_auth(password, &auth_salt, &material.keystore.kdf)?;
+    let auth_ok = constant_time_eq(&computed_auth, &expected_auth);
+    computed_auth.zeroize();
+    if !auth_ok {
+        return Err(HiError::new(
+            ErrorCode::PermissionDenied,
+            operation,
+            "Wrong password or corrupted keystore.",
+        ));
+    }
+    let (nonce, ciphertext) = decode_sealed(operation, &material.keystore.wrapped_dek)?;
+    let mut kek = derive_password_kek(operation, password, &wrap_salt, &material.keystore.kdf)?;
+    let dek_bytes = open(
+        operation,
+        &kek,
+        &nonce,
+        &ciphertext,
+        password_wrap_aad(profile_id).as_bytes(),
+    );
+    kek.zeroize();
+    let dek_bytes = dek_bytes?;
+    if dek_bytes.len() != KEY_LEN {
+        return Err(corrupt_file(operation, "Decrypted key is invalid."));
+    }
+    let mut dek = [0u8; KEY_LEN];
+    dek.copy_from_slice(&dek_bytes);
+    Ok((material, dek))
+}
+
+/// Complete a genuinely interrupted first-time profile creation. The caller
+/// must have authenticated the profile (password or recovery key) and derived
+/// the audit MAC key. This function is the only place that may append the
+/// bootstrap `profile.created` entry, and it requires a MAC-verified intent
+/// plus either an authenticated existing chain or the authenticated genesis
+/// anchor.
+fn recover_authenticated_profile_creation(
+    profile_id: &str,
+    profile_dir: &Path,
+    material: &ProfileUnlockMaterial,
+    audit_key: &[u8; KEY_LEN],
+) -> Result<bool, HiError> {
+    let Some(intent) = material.intent.as_ref() else {
+        return Ok(false);
+    };
+    verify_profile_creation_intent(intent, profile_id, audit_key)?;
+
+    // Only after the intent is authenticated may missing pre-audit state be
+    // reinstalled from it.
+    if material.metadata_missing {
+        write_json_file(&profile_dir.join("profile.json"), &material.metadata)?;
+    }
+    if material.keystore_missing {
+        write_json_file(&profile_dir.join("keystore.bin"), &material.keystore)?;
+    }
+
+    let chain_path = audit_file(profile_dir);
+    let anchor = recover_pending_audit_anchor(profile_dir, profile_id, audit_key, &chain_path)?;
+    let verification = verify_audit_file_keyed(
+        &chain_path,
+        Some(profile_id),
+        Some(audit_key),
+        anchor.as_deref(),
+    );
+    if !verification.valid {
+        return Err(HiError::persistence_failure(
+            "profile.create",
+            format!(
+                "Refusing to recover profile creation over an invalid audit chain: {}",
+                verification.detail
+            ),
+        ));
+    }
+
+    if let Some(first) = first_audit_entry(&chain_path)? {
+        if first.event != "profile.created" {
+            return Err(HiError::persistence_failure(
+                "profile.create",
+                "The profile has an audit chain that does not begin with a creation entry.",
+            ));
+        }
+        // The initial entry is already durable. This covers a crash between
+        // that commit and intent removal, making recovery idempotent.
+        remove_profile_creation_intent(profile_dir)?;
+        return Ok(true);
+    }
+
+    // No initial entry has been committed. This is only a recoverable
+    // first-time creation when the keystore still authenticates the genesis
+    // anchor. A profile whose chain was deleted after establishment has an
+    // advanced tail anchor and is rejected here (and by the verifier above).
+    let genesis = audit_anchor_hex(profile_id, audit_key, 0, "genesis");
+    if anchor.as_deref() != Some(genesis.as_str()) {
+        return Err(HiError::persistence_failure(
+            "profile.create",
+            "The audit chain is missing for an established profile - possible tampering.",
+        ));
+    }
+
+    append_audit_inner(
+        profile_id,
+        profile_dir,
+        "profile.created",
+        "local",
+        "Profile created with password and recovery key.",
+        Some(audit_key),
+        AuditWriteAuthority::ProfileCreation,
+    )?;
+    remove_profile_creation_intent(profile_dir)?;
+    Ok(true)
 }
 
 fn decode_sealed(
@@ -1514,7 +2016,7 @@ impl ProfileManager {
         })?;
 
         let result = self.create_profile_inner(profile_id, &display_name, password, &dir);
-        if result.is_err() {
+        if result.is_err() && !profile_creation_intent_path(&dir).exists() {
             let _ = fs::remove_dir_all(&dir);
         }
         result
@@ -1582,8 +2084,25 @@ impl ProfileManager {
             pending_audit_anchor: None,
         };
         auth_hash.zeroize();
+        let mut intent = ProfileCreationIntent {
+            version: PROFILE_CREATION_INTENT_VERSION,
+            profile_id: profile_id.to_string(),
+            metadata: metadata.clone(),
+            keystore: keystore.clone(),
+            mac: String::new(),
+        };
+        intent.mac = profile_creation_intent_mac(&intent, &audit_key)?;
+        write_profile_creation_intent(dir, &intent)?;
+        #[cfg(test)]
+        injected_profile_creation_crash(ProfileCreationCrashPoint::AfterIntent);
         write_json_file(&dir.join("profile.json"), &metadata)?;
+        #[cfg(test)]
+        injected_profile_creation_crash(ProfileCreationCrashPoint::AfterMetadata);
         write_json_file(&dir.join("keystore.bin"), &keystore)?;
+        #[cfg(test)]
+        injected_profile_creation_crash(ProfileCreationCrashPoint::AfterKeystore);
+        #[cfg(test)]
+        injected_profile_creation_crash(ProfileCreationCrashPoint::BeforeFirstAudit);
 
         append_audit_inner(
             profile_id,
@@ -1594,6 +2113,9 @@ impl ProfileManager {
             Some(&audit_key),
             AuditWriteAuthority::ProfileCreation,
         )?;
+        #[cfg(test)]
+        injected_profile_creation_crash(ProfileCreationCrashPoint::AfterInitialAudit);
+        remove_profile_creation_intent(dir)?;
         drop(audit_key);
         let mut dek_for_vault = dek;
         let vault = Vault::from_dek(profile_id.to_string(), dir.to_path_buf(), dek_for_vault);
@@ -1619,43 +2141,12 @@ impl ProfileManager {
                 format!("Profile '{profile_id}' was not found."),
             ));
         }
-        let _metadata = read_metadata(&dir, profile_id)?;
-        let keystore = read_keystore(&dir)?;
-        let auth_salt = hex_decode(&keystore.auth_salt)
-            .ok_or_else(|| corrupt_file("profile.unlock", "Keystore salt is malformed."))?;
-        let expected_auth = hex_decode(&keystore.auth_hash).ok_or_else(|| {
-            corrupt_file("profile.unlock", "Keystore password hash is malformed.")
-        })?;
-        let wrap_salt = hex_decode(&keystore.wrap_salt)
-            .ok_or_else(|| corrupt_file("profile.unlock", "Keystore salt is malformed."))?;
-        let mut computed_auth = derive_password_auth(password, &auth_salt, &keystore.kdf)?;
-        let auth_ok = constant_time_eq(&computed_auth, &expected_auth);
-        computed_auth.zeroize();
-        if !auth_ok {
-            return Err(HiError::new(
-                ErrorCode::PermissionDenied,
-                "profile.unlock",
-                "Wrong password or corrupted keystore.",
-            ));
-        }
-        let (nonce, ciphertext) = decode_sealed("profile.unlock", &keystore.wrapped_dek)?;
-        let mut kek = derive_password_kek("profile.unlock", password, &wrap_salt, &keystore.kdf)?;
-        let dek_bytes = open(
-            "profile.unlock",
-            &kek,
-            &nonce,
-            &ciphertext,
-            password_wrap_aad(profile_id).as_bytes(),
-        );
-        kek.zeroize();
-        let dek_bytes = dek_bytes?;
-        if dek_bytes.len() != KEY_LEN {
-            return Err(corrupt_file("profile.unlock", "Decrypted key is invalid."));
-        }
-        let mut dek = [0u8; KEY_LEN];
-        dek.copy_from_slice(&dek_bytes);
+        let (material, dek) =
+            authenticate_profile_password(&dir, profile_id, password, "profile.unlock")?;
+        let audit_key = derive_audit_mac_key(profile_id, &dek);
+        recover_authenticated_profile_creation(profile_id, &dir, &material, &audit_key)?;
+        drop(audit_key);
         let vault = Vault::from_dek(profile_id.to_string(), dir, dek);
-        dek.zeroize();
         vault.append_audit(
             "profile.unlocked",
             "local",
@@ -1666,6 +2157,31 @@ impl ProfileManager {
 
     pub fn unlock(&self, profile_id: &str, password: &str) -> Result<Vault, HiError> {
         self.unlock_inner(profile_id, password)
+    }
+
+    /// Complete an interrupted first-time profile creation without unlocking
+    /// the vault. The same verification runs automatically during unlock, so
+    /// this entry point exists for recovery callers and tests.
+    pub fn recover_interrupted_profile_creation(
+        &self,
+        profile_id: &str,
+        password: &str,
+    ) -> Result<bool, HiError> {
+        validate_profile_id(profile_id)?;
+        let dir = profile_dir(&self.root, profile_id)?;
+        if !dir.is_dir() {
+            return Err(HiError::not_found(
+                "profile.recovery",
+                format!("Profile '{profile_id}' was not found."),
+            ));
+        }
+        let (material, dek) =
+            authenticate_profile_password(&dir, profile_id, password, "profile.recovery")?;
+        let audit_key = derive_audit_mac_key(profile_id, &dek);
+        let recovered =
+            recover_authenticated_profile_creation(profile_id, &dir, &material, &audit_key)?;
+        drop(audit_key);
+        Ok(recovered)
     }
 
     fn unwrap_dek_with_recovery_key(
@@ -1719,9 +2235,11 @@ impl ProfileManager {
                 format!("Profile '{profile_id}' was not found."),
             ));
         }
-        let _metadata = read_metadata(&dir, profile_id)?;
-        let keystore = read_keystore(&dir)?;
-        let dek = Self::unwrap_dek_with_recovery_key(profile_id, &keystore, recovery_key)?;
+        let material = load_profile_unlock_material(&dir, profile_id)?;
+        let dek = Self::unwrap_dek_with_recovery_key(profile_id, &material.keystore, recovery_key)?;
+        let audit_key = derive_audit_mac_key(profile_id, &dek);
+        recover_authenticated_profile_creation(profile_id, &dir, &material, &audit_key)?;
+        drop(audit_key);
         let vault = Vault::from_dek(profile_id.to_string(), dir, dek);
         vault.append_audit(
             "profile.unlocked.recovery",
@@ -1746,9 +2264,13 @@ impl ProfileManager {
                 format!("Profile '{profile_id}' was not found."),
             ));
         }
-        let _metadata = read_metadata(&dir, profile_id)?;
+        let material = load_profile_unlock_material(&dir, profile_id)?;
+        let mut dek =
+            Self::unwrap_dek_with_recovery_key(profile_id, &material.keystore, recovery_key)?;
+        let audit_key = derive_audit_mac_key(profile_id, &dek);
+        recover_authenticated_profile_creation(profile_id, &dir, &material, &audit_key)?;
+        drop(audit_key);
         let mut keystore = read_keystore(&dir)?;
-        let mut dek = Self::unwrap_dek_with_recovery_key(profile_id, &keystore, recovery_key)?;
         let auth_random = random_bytes(16)?;
         let wrap_random = random_bytes(16)?;
         let mut auth_salt = Vec::with_capacity(AUTH_DOMAIN.len() + auth_random.len());
@@ -4821,6 +5343,274 @@ mod tests {
         let _ = manager
             .unlock("safetest", PASSWORD_A)
             .expect("still unlockable");
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    fn create_profile_with_simulated_crash(
+        manager: &ProfileManager,
+        profile_id: &str,
+        point: ProfileCreationCrashPoint,
+    ) {
+        set_profile_creation_crash(point);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            manager.create_profile(profile_id, "Crash Tester", PASSWORD_A)
+        }));
+        clear_profile_creation_crash();
+        assert!(
+            result.is_err(),
+            "creation should be interrupted at {point:?}"
+        );
+    }
+
+    fn creation_intent_path(data: &Path, profile_id: &str) -> PathBuf {
+        data.join("profiles")
+            .join(profile_id)
+            .join(PROFILE_CREATION_INTENT_FILE)
+    }
+
+    #[test]
+    fn profile_creation_finalizes_the_creation_intent_after_the_first_audit_entry() {
+        let (data, manager) = manager("vault-creation-normal");
+        manager
+            .create_profile("normal", "Normal Creation", PASSWORD_A)
+            .expect("create");
+        let intent = creation_intent_path(&data, "normal");
+        assert!(!intent.exists(), "intent must be finalized after commit");
+        let entries = parse_entries(&read_lines(&audit_path(&data, "normal")));
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].seq, 1);
+        assert_eq!(entries[0].event, "profile.created");
+
+        let vault = manager.unlock("normal", PASSWORD_A).expect("unlock");
+        assert!(vault.verify_audit().valid);
+        assert_eq!(
+            parse_entries(&read_lines(&audit_path(&data, "normal"))).len(),
+            2
+        );
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn profile_creation_recovers_from_each_pre_audit_interruption() {
+        for (index, point) in [
+            ProfileCreationCrashPoint::AfterMetadata,
+            ProfileCreationCrashPoint::AfterKeystore,
+            ProfileCreationCrashPoint::BeforeFirstAudit,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let (data, manager) = manager(&format!("vault-creation-recover-{index}"));
+            let profile_id = format!("recover{index}");
+            create_profile_with_simulated_crash(&manager, &profile_id, point);
+
+            let dir = data.join("profiles").join(&profile_id);
+            assert!(
+                dir.join("profile.json").is_file(),
+                "metadata should exist after {point:?}"
+            );
+            if point == ProfileCreationCrashPoint::AfterMetadata {
+                assert!(
+                    !dir.join("keystore.bin").exists(),
+                    "keystore should not exist at this interruption point"
+                );
+            } else {
+                assert!(dir.join("keystore.bin").is_file());
+            }
+            assert!(
+                !audit_path(&data, &profile_id).exists(),
+                "the first audit entry must not exist after {point:?}"
+            );
+            assert!(creation_intent_path(&data, &profile_id).is_file());
+
+            let recovered = manager
+                .recover_interrupted_profile_creation(&profile_id, PASSWORD_A)
+                .expect("recover");
+            assert!(recovered, "recovery should report completion");
+            assert!(!creation_intent_path(&data, &profile_id).exists());
+            let first = parse_entries(&read_lines(&audit_path(&data, &profile_id)));
+            assert_eq!(first.len(), 1);
+            assert_eq!(first[0].event, "profile.created");
+
+            // A second recovery after the intent is gone must not append a
+            // duplicate creation entry.
+            let recovered_again = manager
+                .recover_interrupted_profile_creation(&profile_id, PASSWORD_A)
+                .expect("second recovery");
+            assert!(!recovered_again);
+            assert_eq!(
+                parse_entries(&read_lines(&audit_path(&data, &profile_id))).len(),
+                1
+            );
+
+            let vault = manager
+                .unlock(&profile_id, PASSWORD_A)
+                .expect("unlock after recovery");
+            assert!(vault.verify_audit().valid);
+            vault
+                .append_audit("test.after.recovery", "local", "audit still appends")
+                .expect("append after recovery");
+            assert!(vault.verify_audit().valid);
+            assert_eq!(
+                parse_entries(&read_lines(&audit_path(&data, &profile_id))).len(),
+                3
+            );
+            let _ = fs::remove_dir_all(&data);
+        }
+    }
+
+    #[test]
+    fn profile_creation_recovery_finalizes_after_the_initial_audit_commit() {
+        let (data, manager) = manager("vault-creation-after-audit");
+        create_profile_with_simulated_crash(
+            &manager,
+            "afteraudit",
+            ProfileCreationCrashPoint::AfterInitialAudit,
+        );
+        assert!(
+            creation_intent_path(&data, "afteraudit").is_file(),
+            "the intent must still exist after the injected crash"
+        );
+        let chain = audit_path(&data, "afteraudit");
+        assert_eq!(parse_entries(&read_lines(&chain)).len(), 1);
+
+        let recovered = manager
+            .recover_interrupted_profile_creation("afteraudit", PASSWORD_A)
+            .expect("reconcile committed creation");
+        assert!(recovered);
+        assert!(!creation_intent_path(&data, "afteraudit").exists());
+        assert_eq!(
+            parse_entries(&read_lines(&chain)).len(),
+            1,
+            "recovery must not duplicate the committed creation entry"
+        );
+
+        assert!(!manager
+            .recover_interrupted_profile_creation("afteraudit", PASSWORD_A)
+            .expect("idempotent recovery"));
+        assert_eq!(parse_entries(&read_lines(&chain)).len(), 1);
+        let vault = manager.unlock("afteraudit", PASSWORD_A).expect("unlock");
+        assert!(vault.verify_audit().valid);
+        assert_eq!(parse_entries(&read_lines(&chain)).len(), 2);
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn profile_creation_recovery_does_not_bootstrap_a_deleted_established_chain() {
+        let (data, manager) = manager("vault-creation-deleted-established");
+        create_profile_with_simulated_crash(
+            &manager,
+            "established",
+            ProfileCreationCrashPoint::AfterInitialAudit,
+        );
+        let audit_path = audit_path(&data, "established");
+        assert!(audit_path.is_file());
+        assert!(creation_intent_path(&data, "established").is_file());
+        fs::remove_file(&audit_path).expect("delete established audit chain");
+
+        let error = manager
+            .recover_interrupted_profile_creation("established", PASSWORD_A)
+            .expect_err("deleted chain must not be treated as interrupted creation");
+        assert!(
+            error.message.contains("invalid audit chain")
+                || error.message.contains("possible tampering"),
+            "unexpected error: {}",
+            error.message
+        );
+        assert!(
+            !audit_path.exists(),
+            "rejected recovery must not recreate the deleted chain"
+        );
+        assert!(
+            manager.unlock("established", PASSWORD_A).is_err(),
+            "unlock must also refuse to bootstrap a deleted established chain"
+        );
+        assert!(!audit_path.exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn profile_creation_recovery_rejects_tampered_and_malformed_intents() {
+        let malformed_cases = ["tampered", "malformed", "inconsistent", "wrongid"];
+        for profile_id in malformed_cases {
+            let (data, manager) = manager(&format!("vault-creation-bad-{profile_id}"));
+            create_profile_with_simulated_crash(
+                &manager,
+                profile_id,
+                ProfileCreationCrashPoint::AfterKeystore,
+            );
+            let intent_path = creation_intent_path(&data, profile_id);
+            let text = fs::read_to_string(&intent_path).expect("read intent");
+            let mut intent: serde_json::Value = serde_json::from_str(&text).expect("parse intent");
+            match profile_id {
+                "tampered" => {
+                    intent["mac"] = serde_json::Value::String(
+                        "0000000000000000000000000000000000000000000000000000000000000000".into(),
+                    );
+                    fs::write(
+                        &intent_path,
+                        serde_json::to_string_pretty(&intent).expect("re-encode"),
+                    )
+                    .expect("write tampered intent");
+                }
+                "malformed" => {
+                    fs::write(&intent_path, b"{ this is not json").expect("write malformed intent");
+                }
+                "inconsistent" => {
+                    intent["metadata"]["displayName"] =
+                        serde_json::Value::String("Tampered Name".into());
+                    fs::write(
+                        &intent_path,
+                        serde_json::to_string_pretty(&intent).expect("re-encode"),
+                    )
+                    .expect("write inconsistent intent");
+                }
+                "wrongid" => {
+                    intent["profileId"] = serde_json::Value::String("someone-else".into());
+                    fs::write(
+                        &intent_path,
+                        serde_json::to_string_pretty(&intent).expect("re-encode"),
+                    )
+                    .expect("write wrong-id intent");
+                }
+                _ => unreachable!(),
+            }
+            let error = manager
+                .recover_interrupted_profile_creation(profile_id, PASSWORD_A)
+                .expect_err("invalid intent must not authorize recovery");
+            assert!(
+                error.message.contains("intent")
+                    || error.message.contains("authentication")
+                    || error.message.contains("inconsistent"),
+                "unexpected error for {profile_id}: {}",
+                error.message
+            );
+            assert!(
+                !audit_path(&data, profile_id).exists(),
+                "invalid intent must not create an audit chain"
+            );
+            let _ = fs::remove_dir_all(&data);
+        }
+    }
+
+    #[test]
+    fn public_append_with_forged_creation_event_cannot_bootstrap_a_missing_chain() {
+        let (data, manager) = manager("vault-creation-public-bootstrap");
+        manager
+            .create_profile("forged", "Forged", PASSWORD_A)
+            .expect("create");
+        let vault = manager.unlock("forged", PASSWORD_A).expect("unlock");
+        let chain = audit_path(&data, "forged");
+        fs::remove_file(&chain).expect("delete chain");
+        let error = vault
+            .append_audit("profile.created", "attacker", "forged bootstrap")
+            .expect_err("public auth must not bootstrap");
+        assert!(
+            error.message.contains("missing") || error.message.contains("tampering"),
+            "unexpected error: {}",
+            error.message
+        );
+        assert!(!chain.exists());
         let _ = fs::remove_dir_all(&data);
     }
 }

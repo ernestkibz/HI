@@ -185,7 +185,7 @@
       "title": "Presentation Editor — Speaker Notes and Presenter View",
       "environment": "office",
       "status": "partial",
-      "evidence": "Per-slide speaker notes and a presenter view with current slide, next-slide preview, notes, navigation and keyboard controls work. Missing: elapsed timer, blank screen, slide navigator and notes-only print.",
+      "evidence": "Per-slide speaker notes and a presenter view with current slide, next-slide preview, notes, navigation and keyboard controls work. Presenter mode shows an elapsed timer, uses the split-screen layout, lists a clickable slide navigator and toggles a blank screen from a button or the B key. A notes-page view renders every slide's notes and invokes printing through a notes-only print layout. Missing: rich-text formatting in speaker notes.",
       "kind": "capability"
     },
     {

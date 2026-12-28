@@ -218,6 +218,9 @@ export function PresentationEditor({
   const [presenting, setPresenting] = useState(false);
   const [presentIndex, setPresentIndex] = useState(0);
   const [presentStep, setPresentStep] = useState(0);
+  const [presentElapsed, setPresentElapsed] = useState(0);
+  const [presentBlank, setPresentBlank] = useState(false);
+  const [notesPrintOpen, setNotesPrintOpen] = useState(false);
   const [previewStep, setPreviewStep] = useState<number | null>(null);
   const [newTarget, setNewTarget] = useState<SlideAnimationTarget>('title');
   const [newEffect, setNewEffect] = useState<SlideAnimationEffect>('fade-in');
@@ -488,6 +491,7 @@ export function PresentationEditor({
   const advancePresent = useCallback(() => {
     const slide = slides[presentIndex];
     if (!slide) return;
+    setPresentBlank(false);
     const steps = animationSteps(slide).length;
     if (presentStep < steps) {
       setPresentStep(presentStep + 1);
@@ -500,6 +504,7 @@ export function PresentationEditor({
   }, [slides, presentIndex, presentStep]);
 
   const retreatPresent = useCallback(() => {
+    setPresentBlank(false);
     if (presentStep > 0) {
       setPresentStep(presentStep - 1);
       return;
@@ -511,18 +516,43 @@ export function PresentationEditor({
     }
   }, [slides, presentIndex, presentStep]);
 
+  const goToPresentSlide = (index: number) => {
+    setPresentIndex(Math.max(0, Math.min(index, slides.length - 1)));
+    setPresentStep(0);
+    setPresentBlank(false);
+  };
+
   const openPresent = () => {
     if (!deck) return;
     setPresentIndex(selected);
     setPresentStep(0);
+    setPresentElapsed(0);
+    setPresentBlank(false);
+    setNotesPrintOpen(false);
     setPresenting(true);
   };
 
   useEffect(() => {
     if (!presenting) return;
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setPresentElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [presenting]);
+
+  useEffect(() => {
+    if (!presenting) return;
     const onKey = (event: KeyboardEvent) => {
+      if (notesPrintOpen || document.querySelector('.presentation-notes-sheet')) {
+        if (event.key === 'Escape') setNotesPrintOpen(false);
+        return;
+      }
       if (event.key === 'Escape') {
         setPresenting(false);
+      } else if (event.key === 'b' || event.key === 'B') {
+        event.preventDefault();
+        setPresentBlank((value) => !value);
       } else if (event.key === 'ArrowRight' || event.key === ' ' || event.key === 'PageDown') {
         event.preventDefault();
         advancePresent();
@@ -534,10 +564,10 @@ export function PresentationEditor({
     window.addEventListener('keydown', onKey);
     presentRef.current?.focus();
     return () => window.removeEventListener('keydown', onKey);
-  }, [presenting, advancePresent, retreatPresent]);
+  }, [presenting, advancePresent, retreatPresent, notesPrintOpen]);
 
   useEffect(() => {
-    if (!presenting) return;
+    if (!presenting || notesPrintOpen) return;
     const slide = slides[presentIndex];
     const transition = slide?.transition;
     if (!transition || transition.trigger !== 'after' || presentIndex >= slides.length - 1) return;
@@ -548,7 +578,7 @@ export function PresentationEditor({
       setPresentStep(0);
     }, Math.max(0, transition.after));
     return () => window.clearTimeout(timer);
-  }, [presenting, presentIndex, presentStep, slides]);
+  }, [presenting, presentIndex, presentStep, slides, notesPrintOpen]);
 
   if (loading) {
     return (
@@ -1111,17 +1141,26 @@ export function PresentationEditor({
           aria-label="Presenter view"
           tabIndex={-1}
         >
-          <div className="presentation-overlay-main">
-            <div
-              key={presentIndex}
-              className={`presentation-overlay-canvas ${transitionClassName(presentSlide?.transition?.kind, presentIndex)}`}
-              style={
-                presentSlide?.transition
-                  ? ({ '--hi-transition-ms': `${presentSlide.transition.duration}ms` } as CSSProperties)
-                  : undefined
-              }
-            >
-              <SlideCanvas slide={slides[presentIndex]} playback={slideAnimationView(slides[presentIndex], presentStep)} />
+          <div className={`presentation-overlay-main ${presentBlank ? 'is-blank' : ''}`}>
+            <div className="presentation-overlay-stage">
+              <div
+                key={presentIndex}
+                className={`presentation-overlay-canvas ${transitionClassName(presentSlide?.transition?.kind, presentIndex)}`}
+                style={
+                  presentSlide?.transition
+                    ? ({ '--hi-transition-ms': `${presentSlide.transition.duration}ms` } as CSSProperties)
+                    : undefined
+                }
+              >
+                <SlideCanvas slide={slides[presentIndex]} playback={slideAnimationView(slides[presentIndex], presentStep)} />
+              </div>
+              {presentBlank && (
+                <div className="presentation-overlay-blank" role="status">
+                  <span className="presentation-overlay-blank-mark" aria-hidden="true" />
+                  <strong>Screen blanked</strong>
+                  <span>Press B or choose Resume to show the slide.</span>
+                </div>
+              )}
             </div>
             <div className="presentation-overlay-controls">
               <button
@@ -1137,6 +1176,9 @@ export function PresentationEditor({
                   Motion {Math.min(presentStep, presentSteps.length)} / {presentSteps.length}
                 </span>
               )}
+              <span className="presentation-overlay-timer">
+                Elapsed {formatElapsed(presentElapsed)}
+              </span>
               <button
                 className="btn ghost small"
                 onClick={advancePresent}
@@ -1144,13 +1186,25 @@ export function PresentationEditor({
               >
                 Next
               </button>
+              <button
+                className="btn ghost small"
+                onClick={() => setPresentBlank((value) => !value)}
+                aria-pressed={presentBlank}
+              >
+                {presentBlank ? 'Resume' : 'Blank'}
+              </button>
               <button className="btn small" onClick={() => setPresenting(false)}>
                 <Icon name="close" size={14} /> Exit
               </button>
             </div>
           </div>
           <aside className="presentation-overlay-side">
-            <div className="presentation-overlay-label">Speaker notes</div>
+            <div className="presentation-overlay-side-head">
+              <div className="presentation-overlay-label">Speaker notes</div>
+              <button className="btn ghost small" onClick={() => setNotesPrintOpen(true)}>
+                Notes pages
+              </button>
+            </div>
             <div className="presentation-overlay-notes">
               {slides[presentIndex].notes || 'No notes for this slide.'}
             </div>
@@ -1160,11 +1214,78 @@ export function PresentationEditor({
             ) : (
               <div className="muted">End of presentation</div>
             )}
+            <div className="presentation-overlay-label">Slides</div>
+            <div className="presentation-slide-nav">
+              {slides.map((slide, index) => (
+                <button
+                  key={slide.id ?? index}
+                  type="button"
+                  className={`presentation-slide-nav-item ${index === presentIndex ? 'is-current' : ''}`}
+                  onClick={() => goToPresentSlide(index)}
+                  aria-current={index === presentIndex ? 'true' : undefined}
+                >
+                  <span className="presentation-slide-nav-number">{index + 1}</span>
+                  <span className="presentation-slide-nav-title">
+                    {slide.title || `Slide ${index + 1}`}
+                  </span>
+                </button>
+              ))}
+            </div>
           </aside>
+        </div>
+      )}
+
+      {notesPrintOpen && (
+        <div
+          className="presentation-notes-sheet-layer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Notes pages"
+        >
+          <div className="presentation-notes-sheet">
+            <div className="presentation-notes-sheet-header">
+              <div>
+                <div className="presentation-notes-sheet-title">Notes pages</div>
+                <div className="presentation-notes-sheet-subtitle">
+                  {deck?.title || 'Presentation'} · {slides.length} slides
+                </div>
+              </div>
+              <div className="presentation-notes-sheet-actions">
+                <button className="btn ghost small" onClick={() => setNotesPrintOpen(false)}>
+                  Close
+                </button>
+                <button className="btn small" onClick={() => window.print()}>
+                  Print notes
+                </button>
+              </div>
+            </div>
+            <div className="presentation-notes-pages">
+              {slides.map((slide, index) => (
+                <section key={slide.id ?? index} className="presentation-notes-page">
+                  <div className="presentation-notes-page-head">
+                    <span className="presentation-notes-page-number">Slide {index + 1}</span>
+                    <span className="presentation-notes-page-title">
+                      {slide.title || 'Untitled slide'}
+                    </span>
+                  </div>
+                  <div className="presentation-notes-page-body">
+                    {slide.notes || 'No speaker notes for this slide.'}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </div>
   );
+}
+
+function formatElapsed(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(total / 60);
+  const remainder = total % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
 }
 
 function baseNameFromTitle(title: string): string {

@@ -254,14 +254,20 @@ with timing and trigger grouping; the Motion inspector previews them and the pre
 advances animation steps and supports automatic slide advance, verified in the native
 Tauri window. OF-20 remains PARTIAL.
 
+Presenter-view improvements are implemented at `PENDING-PRESENTER`: the presenter
+shows an elapsed timer, clickable slide navigator, blank-screen toggle and
+timed notes-page preview, with a notes-only print stylesheet and print action, verified
+in the native Tauri window. OF-21 remains PARTIAL pending rich-text speaker notes.
+
 PDF page labels are implemented at `03b65c3`: the HI PDF reader resolves the
 catalog `/PageLabels` number tree (decimal, Roman and alphabetic styles with
 prefixes and start values) and surfaces labels in page navigation, page meta and
 search hits, verified in the native Tauri window. OF-22 remains PARTIAL.
 
 PDF image/font rendering, remaining diagram features, masters, shapes, per-shape
-animation, PPTX motion import/export, CalDAV sync, non-16:9 sizes, and native Windows
-release acceptance are still outstanding, so S6 is not complete.
+animation, PPTX motion import/export, rich-text speaker notes, CalDAV sync,
+non-16:9 sizes, and native Windows release acceptance are still outstanding, so S6 is
+not complete.
 See `docs/COMPLETION_MATRIX.md` and `HANDOFF.md`.
 
 ## Gate record

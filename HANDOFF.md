@@ -1,5 +1,55 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 HI presenter timer, navigator, blank screen and notes pages (IMPLEMENTED; OF-21 remains PARTIAL)
+
+**Branch:** `freepi/s6-presentations`, continuing on top of `b4f6ab8`.
+**Commit:** `PENDING-PRESENTER` -- Extend the HI presenter view.
+
+### Outcome
+
+- Added a live elapsed timer while retaining the existing total slide count and
+  Motion counter in presenter view.
+- Added a clickable slide navigator with current-slide highlighting. Jumping to
+  a slide resets its animation step and unblanks the screen.
+- Added a blank-screen mode toggle via the Blank/Resume button and the B key;
+  slide navigation unblanks. The notes side rail stays visible while blanked.
+- Added a Notes pages view with every slide number, title and note, plus a
+  Print notes action. A print-only stylesheet hides the app and prints just the
+  notes pages. The speaker-note editor remains plain text.
+- While Notes pages is open, presenter keyboard navigation and auto-advance are
+  paused; Escape closes the sheet without exiting presenter.
+- Updated the OF-21 description. Manifest counts remain 0 implemented, 72 partial,
+  65 planned, 10 unavailable, 6 withdrawn.
+
+### Verification (native Windows Tauri dev app)
+
+- `npx tsc --noEmit`: passed.
+- `node --test tests/*.test.ts`: **129 passed, 0 failed**.
+- `npm run build`: passed.
+- `python scripts/generate_capability_manifest.py` and
+  `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- With the 3-slide `s6-presenter-verification.hislides`:
+  - Presenter opened at `1 / 3` with `Elapsed 00:00`; it advanced to
+    `Elapsed 00:02` after 1.5 seconds.
+  - The navigator listed all three slides; selecting slide 2 changed the slide
+    count to `2 / 3`, updated the current highlight and displayed slide 2 notes.
+  - The Blank button and B key toggled the black blank-screen overlay and the
+    Resume/Blank label; both resumed correctly.
+  - Notes pages displayed all three note bodies. Stubbing `window.print`
+    confirmed that Print notes invokes it.
+  - Chromium print-to-PDF produced 3 pages whose extracted text contained only
+    notes-page headers and notes bodies, not the slide canvas.
+  - With Notes pages open, ArrowRight left the presenter at `1 / 2`; Escape closed
+    only the sheet, leaving the presenter open at `1 / 2`.
+- Screenshots: [presentation-presenter-timer-navigator.png](docs/screenshots/s6/presentation-presenter-timer-navigator.png)
+  and [presentation-notes-pages.png](docs/screenshots/s6/presentation-notes-pages.png).
+  The verification deck and temporary print PDF were removed afterwards.
+
+### Remaining for OF-21
+
+- Rich-text formatting in speaker notes. The split-screen presenter view already
+  satisfies the specified fallback when a separate presenter display is absent.
+
 ## Session 2026-12-28 — S6 HI presentation transitions and animations (IMPLEMENTED; OF-20 now PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `9eda0d5`.

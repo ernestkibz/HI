@@ -3,7 +3,7 @@
 ## Session 2026-12-28 — S6 HI rich-text speaker notes complete OF-21 (IMPLEMENTED)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `a73c488`.
-**Commit:** `PENDING-RICHTEXT` -- Add rich-text speaker notes.
+**Commit:** `4b3e71b` -- Add rich-text speaker notes.
 
 ### Outcome
 

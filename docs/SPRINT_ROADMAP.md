@@ -255,7 +255,7 @@ advances animation steps and supports automatic slide advance, verified in the n
 Tauri window. OF-20 remains PARTIAL.
 
 Presenter views and rich-text speaker notes are implemented at `d251f84` and
-`PENDING-RICHTEXT`: the presenter shows an elapsed timer, clickable slide
+`4b3e71b`: the presenter shows an elapsed timer, clickable slide
 navigator, blank-screen toggle and timed notes-page preview, with a notes-only
 print stylesheet and print action. Speaker notes support bold, italic, underline
 and bullets with toolbar/shortcut controls, a live preview, formatted presenter

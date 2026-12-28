@@ -3,7 +3,7 @@
 ## Session 2026-12-28 — S6 HI diagram editor slice (IMPLEMENTED; OF-25/OF-26 remain PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `41ed162`.
-**Commit:** `PENDING` -- Implement native HI diagram editor for Office.
+**Commit:** `5196b31` -- Implement native HI diagram editor for Office.
 
 ### Outcome
 

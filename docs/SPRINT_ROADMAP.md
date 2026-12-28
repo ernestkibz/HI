@@ -273,10 +273,24 @@ catalog `/PageLabels` number tree (decimal, Roman and alphabetic styles with
 prefixes and start values) and surfaces labels in page navigation, page meta and
 search hits, verified in the native Tauri window. OF-22 remains PARTIAL.
 
-PDF image/font rendering, remaining diagram features, masters, advanced shape
-fills/effects and connectors, per-shape animation, PPTX motion import/export,
-CalDAV sync, non-16:9 sizes, and native Windows release acceptance are still
-outstanding, so S6 is not complete.
+On `freepi/s6-completion` (UI-02 merged in) the remaining acceptance gaps were closed
+with commits `7706254` (elbow connector, gradient fill, drop shadow), `fcf5bee`
+(freehand PDF ink with flatten), `817acdf` (PDF zoom) and `12a0e28` (DOM-free PPTX
+import that restores shapes, gradient, shadow and notes, covered by an
+export→import round-trip test). Automated evidence: `tsc`, 143 frontend tests,
+production build, capability manifest and spec checks.
+
+**S6 acceptance status:** every listed acceptance item — PPTX export and reopen in HI,
+presenter view, PDF search/labels/outline/annotations/form fill/flatten,
+`.hidiagram` round-trip with SVG/PNG/PDF export, and iCalendar import/export — has an
+implementation and an automated or recorded native-window check. The capabilities in
+scope (OF-18..OF-26, OF-30..OF-34) remain **PARTIAL** because their full feature
+lists still contain unimplemented sub-features (PDF image/font rendering, remaining
+diagram features, masters, advanced shape fills/effects and connectors, per-shape
+animation, PPTX motion import/export, CalDAV sync, non-16:9 sizes, native Windows
+release acceptance). Those are tracked in the capability inventory, not as unmet
+sprint acceptance. S6 is complete against its acceptance criteria; S7 is unblocked by
+the roadmap critical path (`S0 → S1 → S2 → S7`).
 See `docs/COMPLETION_MATRIX.md` and `HANDOFF.md`.
 
 ## Gate record

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CodeEditor, DiffEditor, languageFromPath } from '../components/CodeEditor';
+import { NotebookViewer } from '../components/NotebookViewer';
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
 import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
@@ -268,18 +269,21 @@ export default function Code() {
               <p>{activeTab.error}</p>
             </div>
           )}
-          {editorSurface && moduleId !== 'dotnet' && activeTab && !activeTab.loading && !activeTab.error && (
-            <CodeEditor
-              value={activeTab.content}
-              language={languageFromPath(activeTab.path)}
-              dark={dark}
-              fontSize={prefs.fontSize}
-              onChange={(value) =>
-                setTabs((current) => current.map((tab) => (tab.path === activeTab.path ? { ...tab, content: value } : tab)))
-              }
-              onSave={() => saveTab(activeTab.path)}
-            />
-          )}
+          {editorSurface && moduleId !== 'dotnet' && activeTab && !activeTab.loading && !activeTab.error &&
+            (activeTab.path.toLowerCase().endsWith('.ipynb') ? (
+              <NotebookViewer source={activeTab.content} />
+            ) : (
+              <CodeEditor
+                value={activeTab.content}
+                language={languageFromPath(activeTab.path)}
+                dark={dark}
+                fontSize={prefs.fontSize}
+                onChange={(value) =>
+                  setTabs((current) => current.map((tab) => (tab.path === activeTab.path ? { ...tab, content: value } : tab)))
+                }
+                onSave={() => saveTab(activeTab.path)}
+              />
+            ))}
         </div>
         <div className="editor-status">
           <span>{activeTab ? activeTab.path : 'No open file'}</span>

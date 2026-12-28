@@ -567,7 +567,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 
 | Field | Value |
 |---|---|
-| **Capability** | Open .ipynb files; display notebook as read-only with rendered Markdown cells, source-highlighted code cells, and static output cells (text, image, HTML table, error); export notebook as Markdown |
+| **Capability** | Open .ipynb files; display notebook as read-only with rendered Markdown cells, source-highlighted code cells, and static output cells (text, image, HTML table, error); export notebook as Markdown. **Implemented 2026-12-28:** HI notebook viewer opens `.ipynb`, renders Markdown cells, code listings with execution counts, and static outputs (stream, text, image, sanitised HTML, error), rejects malformed notebooks, and exports Markdown from the viewer. **Remaining:** source syntax highlighting, command-palette export entry |
 | **Home Environment** | Code |
 | **Also Accessible From** | Research (view analysis notebooks) |
 | **HI Interface** | Code → open .ipynb → notebook viewer; command palette "Export as Markdown" |

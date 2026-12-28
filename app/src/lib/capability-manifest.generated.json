@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 71,
-    "planned": 65,
+    "partial": 72,
+    "planned": 64,
     "unavailable": 10,
     "withdrawn": 6,
     "total": 153
@@ -400,8 +400,8 @@
       "id": "CD-13",
       "title": "Notebooks — Read-Only Display",
       "environment": "code",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI notebook viewer parses .ipynb and renders read-only Markdown, code listings and static outputs (text, image, HTML, error) with a Markdown export; syntax highlighting and a command-palette export entry are missing.",
       "kind": "capability"
     },
     {

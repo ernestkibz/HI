@@ -352,3 +352,15 @@
     display: none;
   }
 }
+
+/* Notebook read-only viewer (S7 CD-13) */
+.notebook-viewer { display: flex; flex-direction: column; gap: 12px; padding: 16px; overflow: auto; }
+.notebook-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.notebook-cell { border: 1px solid var(--border, #2a2a2a); border-radius: 8px; padding: 12px 14px; background: var(--surface, #1b1b1b); }
+.notebook-cell-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted, #888); margin-bottom: 6px; }
+.notebook-code { margin: 0; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+.notebook-markdown p:first-child { margin-top: 0; }
+.notebook-outputs { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.notebook-output pre { margin: 0; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.notebook-output-error pre { color: #d43a3a; }
+.notebook-output img { max-width: 100%; height: auto; }

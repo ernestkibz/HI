@@ -1,5 +1,38 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S7 first slice: read-only notebook viewer (CD-13; PARTIAL)
+
+**Branch:** `freepi/s7-code-workspace` (created from `freepi/s6-completion` at `434e574`).
+**S6 close-out:** acceptance items all evidenced (see roadmap S6 checkpoint); in-scope
+capabilities remain PARTIAL for listed sub-features.
+
+### Outcome
+
+- New `app/src/lib/notebook.ts`: DOM-free `.ipynb` (nbformat 4) parser with cell
+  kinds, execution counts, output kinds (stream, text, image, HTML, error), hard caps
+  on cell/output counts and text size, a sanitiser that strips scripts, event
+  handlers and `javascript:` URLs, and a Markdown projection.
+- New `NotebookViewer` component: read-only rendered Markdown cells, code listings
+  with execution counts, static outputs (text, image, sanitised HTML, error) and an
+  **Export as Markdown** download; malformed notebooks show a clear error card.
+- Code workspace renders `.ipynb` tabs through the viewer instead of the text editor.
+
+### Verification
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: **147 passed, 0 failed** (new `notebook.test.ts`: parsing, malformed
+  rejection, HTML sanitising, Markdown export).
+- `CD-13` recorded as PARTIAL in the curated status table (syntax highlighting and the
+  command-palette export entry remain).
+
+### Next S7 work
+
+- Editor: multi-cursor, split view, snippets, hunk revert.
+- Source control: stash, merge, rebase, conflict scenarios.
+- Terminal: real PTY sessions with cancel/kill; notebook highlighting.
+
+---
+
 ## Session 2026-12-28 — S6 continuation: PPTX export → reopen round-trip (OF-19 slice; PARTIAL)
 
 **Branch:** `freepi/s6-completion`.

@@ -40,6 +40,9 @@ No changes were made to `main`, and no force-push was used.
 - Screenshots: `docs/screenshots/s6/office-calendar-month.png`,
   `office-calendar-agenda.png`, `office-tasks-list.png`, `office-tasks-board.png`, and
   `office-tasks-board-drag.png`.
+- Independent subagent review was attempted, but helper-agent credits were exhausted
+  before it produced findings. The slice was self-reviewed and verified with tests,
+  type-check, build and browser checks; no independent review is claimed.
 
 ### Remaining for S6
 

@@ -1,5 +1,51 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 HI PDF annotation surfaces slice (IMPLEMENTED; OF-23 now PARTIAL)
+
+**Branch:** `freepi/s6-presentations`, continuing on top of `018dcee`.
+**Commit:** `PENDING` -- Add HI PDF highlight and note annotation workflow.
+
+### Outcome
+
+- `PdfViewer` now accepts `annotations` and an `onAddHighlight` callback. A
+  toolbar **Highlight** button turns the visual page into a drag surface; pointer
+  drags create a normalised region (`x`, `y`, `w`, `h` in 0..1 page space), and a
+  banner asks for an optional note before the highlight is saved. Existing
+  highlight regions are drawn over the SVG page and a live draft rectangle shows
+  while dragging.
+- Office PDF tool gained an **Annotations** sidebar with a per-page note form, a
+  highlight/page-note list with jump-to-page and delete, and a page counter.
+  Annotations are loaded from and saved to `annotations.json` in the Office
+  workspace.
+- `Export annotated PDF` writes a new `-annotated.pdf` copy (never overwrites the
+  source) using the existing `exportAnnotatedPdf` flatten helper, drawing highlight
+  rectangles and note boxes into the page content.
+- OF-23 was promoted from `unavailable` to `partial`; manifest counts are now
+  0 implemented, 71 partial, 66 planned, 10 unavailable, 6 withdrawn.
+
+### Verification (native Windows Tauri dev app)
+
+- `npx tsc --noEmit`: passed.
+- `node --test tests/*.test.ts`: **122 passed, 0 failed**.
+- `npm run build`: passed.
+- `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- Native desktop verification with `s6-pdf-annotation-verification.pdf`: a drag
+  created a highlight at page coordinates `{x:0.09,y:0.25,w:0.69,h:0.05}`; the
+  annotation list showed the highlight and a second page note; `annotations.json`
+  on disk matched the view; export produced
+  `s6-pdf-annotation-verification-annotated.pdf`, which opened in the same reader
+  with the baked highlight, note box and flattened “HI highlight …” / “HI note …”
+  text visible.
+- Screenshots: `docs/screenshots/s6/pdf-annotations.png` (annotating the source) and
+  `docs/screenshots/s6/pdf-annotations-exported.png` (flattened result).
+
+### Remaining for OF-23
+
+- Underline, strikeout, ink and stamp annotations; text-selection anchoring rather
+  than freehand rectangles; editing existing note text; configurable colours and
+  tags; PDF-native annotation objects instead of flattened page content; and
+  import/export of annotation sidecars.
+
 ## Session 2026-12-28 — S6 HI PDF basic visual rendering slice (IMPLEMENTED; OF-22 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `92b12f9`.

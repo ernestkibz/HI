@@ -13,9 +13,9 @@
   ],
   "counts": {
     "implemented": 0,
-    "partial": 70,
+    "partial": 71,
     "planned": 66,
-    "unavailable": 11,
+    "unavailable": 10,
     "withdrawn": 6,
     "total": 153
   },
@@ -200,8 +200,8 @@
       "id": "OF-23",
       "title": "PDF Tool — Annotation",
       "environment": "office",
-      "status": "unavailable",
-      "evidence": "PDF annotation surfaces are not implemented yet; a pdf-lib flatten/metadata helper exists but is not wired to any UI.",
+      "status": "partial",
+      "evidence": "Office PDF reader supports page-pinned notes, yellow drag-to-highlight region annotations stored in the workspace annotations.json, an annotation list that jumps back to its page and deletes entries, and flattened export of notes and highlights into a new PDF copy; verified in the native desktop app and covered by unit tests. Missing: underline/strikeout/ink/stamp annotations, text-selection anchoring, editing existing note text, colours/tags, PDF-native annotation objects (currently flattened with pdf-lib), and annotation sidecar import/export.",
       "kind": "capability"
     },
     {

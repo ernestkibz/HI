@@ -6,9 +6,10 @@
  * Visual page rendering (paints, images and vector graphics) is the next PDF
  * milestone; this slice displays the text layer of each page.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import { readPdfDocument, searchPdfDocument, type PdfDocumentModel } from '../lib/pdf-engine';
+import type { PdfAnnotation, PdfRect } from '../lib/pdf-annotate';
 import {
   fillPdfFormFields,
   initialPdfFormValues,
@@ -23,6 +24,8 @@ interface Props {
   gotoPage?: number;
   onPageChange?: (page: number, total: number) => void;
   onSavePdf?: (bytes: Uint8Array) => Promise<void> | void;
+  annotations?: PdfAnnotation[];
+  onAddHighlight?: (page: number, rect: PdfRect, note: string) => void;
 }
 
 function escapeRegExp(value: string): string {
@@ -43,7 +46,7 @@ function highlighted(text: string, query: string): ReactNode {
   );
 }
 
-export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf }: Props) {
+export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, annotations = [], onAddHighlight }: Props) {
   const [model, setModel] = useState<PdfDocumentModel | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -56,6 +59,11 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf }
   const [saving, setSaving] = useState(false);
   const [formMessage, setFormMessage] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [highlightMode, setHighlightMode] = useState(false);
+  const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
+  const [draftRect, setDraftRect] = useState<PdfRect | null>(null);
+  const [pendingHighlight, setPendingHighlight] = useState<{ page: number; rect: PdfRect } | null>(null);
+  const [highlightNote, setHighlightNote] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -86,6 +94,14 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf }
       cancelled = true;
     };
   }, [base64, fileKey]);
+
+  useEffect(() => {
+    setHighlightMode(false);
+    setDragStart(null);
+    setDraftRect(null);
+    setPendingHighlight(null);
+    setHighlightNote('');
+  }, [pageIndex, base64, fileKey]);
 
   useEffect(() => {
     if (!model || !gotoPage) return;
@@ -119,6 +135,58 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf }
     } finally {
       setSaving(false);
     }
+  };
+
+  const pointInPage = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return {
+      x: Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width)),
+      y: Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height)),
+    };
+  };
+
+  const startHighlightDrag = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (!highlightMode || !onAddHighlight) return;
+    event.preventDefault();
+    const point = pointInPage(event);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragStart(point);
+    setDraftRect({ x: point.x, y: point.y, w: 0, h: 0 });
+  };
+
+  const moveHighlightDrag = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (!dragStart) return;
+    const point = pointInPage(event);
+    setDraftRect({
+      x: Math.min(dragStart.x, point.x),
+      y: Math.min(dragStart.y, point.y),
+      w: Math.abs(point.x - dragStart.x),
+      h: Math.abs(point.y - dragStart.y),
+    });
+  };
+
+  const endHighlightDrag = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (!dragStart) return;
+    const point = pointInPage(event);
+    const rect: PdfRect = {
+      x: Math.min(dragStart.x, point.x),
+      y: Math.min(dragStart.y, point.y),
+      w: Math.abs(point.x - dragStart.x),
+      h: Math.abs(point.y - dragStart.y),
+    };
+    setDragStart(null);
+    setDraftRect(null);
+    if (rect.w < 0.01 || rect.h < 0.01) return;
+    setPendingHighlight({ page: page?.index ?? pageIndex + 1, rect });
+    setHighlightNote('');
+    setHighlightMode(false);
+  };
+
+  const saveHighlight = () => {
+    if (!pendingHighlight || !onAddHighlight) return;
+    onAddHighlight(pendingHighlight.page, pendingHighlight.rect, highlightNote.trim());
+    setPendingHighlight(null);
+    setHighlightNote('');
   };
 
   if (loading) {
@@ -203,11 +271,27 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf }
           </button>
           <button
             className={`btn small ${viewMode === 'text' ? 'primary' : 'ghost'}`}
-            onClick={() => setViewMode('text')}
+            onClick={() => {
+              setViewMode('text');
+              setHighlightMode(false);
+            }}
           >
             Text
           </button>
         </div>
+        {onAddHighlight && (
+          <button
+            className={`btn small ${highlightMode ? 'primary' : 'ghost'}`}
+            onClick={() => {
+              if (viewMode !== 'visual') setViewMode('visual');
+              setPendingHighlight(null);
+              setHighlightMode((value) => !value);
+            }}
+            title="Drag on the page to highlight a region"
+          >
+            Highlight
+          </button>
+        )}
         <div className="pdf-search">
           <Icon name="search" size={13} />
           <input
@@ -233,6 +317,30 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf }
           HI PDF · text layer + basic render
         </span>
       </div>
+      {pendingHighlight && (
+        <div className="pdf-highlight-banner">
+          <span>Highlight on page {pendingHighlight.page}</span>
+          <input
+            className="input small"
+            placeholder="Optional note"
+            value={highlightNote}
+            onChange={(event) => setHighlightNote(event.target.value)}
+            aria-label="Highlight note"
+          />
+          <button className="btn primary small" onClick={saveHighlight}>
+            Add highlight
+          </button>
+          <button
+            className="btn ghost small"
+            onClick={() => {
+              setPendingHighlight(null);
+              setHighlightNote('');
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
       {query.trim() && (
         <div className="pdf-search-results">
           {hits.length === 0 && (
@@ -288,10 +396,13 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf }
             {viewMode === 'visual' ? (
               page.graphics.shapes.length || page.graphics.texts.length ? (
                 <svg
-                  className="pdf-page-svg"
+                  className={`pdf-page-svg${highlightMode ? ' is-annotating' : ''}`}
                   viewBox={`0 0 ${page.width} ${page.height}`}
                   role="img"
                   aria-label={`Page ${page.index} visual rendering`}
+                  onPointerDown={startHighlightDrag}
+                  onPointerMove={moveHighlightDrag}
+                  onPointerUp={endHighlightDrag}
                 >
                   <rect x={0} y={0} width={page.width} height={page.height} fill="#ffffff" />
                   <g transform={`translate(0 ${page.height}) scale(1 -1)`}>
@@ -318,6 +429,44 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf }
                       {item.text}
                     </text>
                   ))}
+                  {annotations
+                    .filter(
+                      (annotation) =>
+                        annotation.kind === 'highlight' &&
+                        annotation.page === page.index &&
+                        annotation.rect,
+                    )
+                    .map((annotation) => {
+                      const rect = annotation.rect as PdfRect;
+                      const color = annotation.color ?? '#ffe066';
+                      return (
+                        <rect
+                          key={annotation.id}
+                          x={rect.x * page.width}
+                          y={rect.y * page.height}
+                          width={rect.w * page.width}
+                          height={rect.h * page.height}
+                          fill={color}
+                          fillOpacity={0.35}
+                          stroke={color}
+                          strokeOpacity={0.8}
+                          strokeWidth={0.8}
+                        />
+                      );
+                    })}
+                  {draftRect && (
+                    <rect
+                      x={draftRect.x * page.width}
+                      y={draftRect.y * page.height}
+                      width={draftRect.w * page.width}
+                      height={draftRect.h * page.height}
+                      fill="#ffe066"
+                      fillOpacity={0.25}
+                      stroke="#b58b00"
+                      strokeWidth={0.8}
+                      strokeDasharray="4 3"
+                    />
+                  )}
                 </svg>
               ) : (
                 <div className="pdf-message">

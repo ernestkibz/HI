@@ -21,6 +21,7 @@ import { exportDocxFromModel } from '../lib/document-docx';
 import { exportOdtFromModel } from '../lib/document-odt';
 import { createFromTemplate, listBuiltinTemplates } from '../lib/document-model';
 import { extOf, readWorkbookFromBytes, writeWorkbookBytes } from '../lib/office-sheets';
+import { exportAnnotatedPdf, type PdfAnnotation, type PdfRect } from '../lib/pdf-annotate';
 import type { WorkbookData, SheetData } from '../lib/office-sheets';
 import type { FileEntry } from '../lib/types';
 import '../styles/office.css';
@@ -866,6 +867,8 @@ function SheetsTool({
 
 /* -------------------------------- PDF -------------------------------- */
 
+const OFFICE_ANNOTATIONS_FILE = 'annotations.json';
+
 function PdfTool({
   workspace,
   pdfs,
@@ -877,15 +880,36 @@ function PdfTool({
   path: string | null;
   onPick: (path: string | null) => void;
 }) {
-  const { notify } = useApp();
+  const { notify, refreshWorkspaceFiles } = useApp();
   const [base64, setBase64] = useState('');
   const [loading, setLoading] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [annotations, setAnnotations] = useState<PdfAnnotation[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [gotoPage, setGotoPage] = useState<number | undefined>(undefined);
+  const [note, setNote] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     if (!path && pdfs.length) onPick(pdfs[0].path);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pdfs, path]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const text = await workspaceStore.readText(workspace, OFFICE_ANNOTATIONS_FILE);
+        const parsed = JSON.parse(text);
+        if (!cancelled && Array.isArray(parsed)) setAnnotations(parsed);
+      } catch {
+        if (!cancelled) setAnnotations([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [workspace]);
 
   useEffect(() => {
     if (!path) {
@@ -894,6 +918,8 @@ function PdfTool({
     }
     let cancelled = false;
     setLoading(true);
+    setGotoPage(undefined);
+    setCurrentPage(1);
     backend
       .readWorkspaceBinary(workspace, path)
       .then((data) => {
@@ -910,11 +936,83 @@ function PdfTool({
     };
   }, [workspace, path, reloadKey, notify]);
 
+  const persistAnnotations = async (next: PdfAnnotation[]) => {
+    setAnnotations(next);
+    try {
+      await workspaceStore.writeText(workspace, OFFICE_ANNOTATIONS_FILE, JSON.stringify(next, null, 2), true);
+      await refreshWorkspaceFiles(workspace);
+    } catch (err) {
+      notify('error', 'Could not save annotations', String(err));
+    }
+  };
+
+  const addPageNote = async () => {
+    if (!path || !note.trim()) return;
+    const entry: PdfAnnotation = {
+      id: `a${Date.now()}`,
+      file: path,
+      page: currentPage,
+      note: note.trim(),
+      created: Date.now(),
+    };
+    await persistAnnotations([entry, ...annotations]);
+    setNote('');
+    notify('success', 'Page note saved', `${path} · page ${currentPage}`);
+  };
+
+  const addHighlight = async (page: number, rect: PdfRect, highlightNote: string) => {
+    if (!path) return;
+    const entry: PdfAnnotation = {
+      id: `a${Date.now()}`,
+      file: path,
+      page,
+      note: highlightNote,
+      created: Date.now(),
+      kind: 'highlight',
+      color: '#ffe066',
+      rect,
+    };
+    await persistAnnotations([entry, ...annotations]);
+    notify('success', highlightNote ? 'Highlight and note saved' : 'Highlight saved', `${path} · page ${page}`);
+  };
+
+  const removeAnnotation = async (id: string) => {
+    await persistAnnotations(annotations.filter((item) => item.id !== id));
+  };
+
+  const openAnnotation = (item: PdfAnnotation) => {
+    if (item.file !== path) onPick(item.file);
+    setGotoPage(item.page);
+  };
+
+  const exportAnnotated = async () => {
+    if (!path || !base64 || exporting) return;
+    const fileAnnotations = annotations.filter((item) => item.file === path);
+    if (!fileAnnotations.length) return;
+    setExporting(true);
+    try {
+      const bytes = await exportAnnotatedPdf(base64, fileAnnotations);
+      const base = path.replace(/\.pdf$/i, '');
+      let dest = `${base}-annotated.pdf`;
+      let index = 2;
+      while (pdfs.some((file) => file.path === dest)) dest = `${base}-annotated-${index++}.pdf`;
+      await workspaceStore.writeBinary(workspace, dest, bytesToBase64(bytes));
+      await refreshWorkspaceFiles(workspace);
+      notify('success', 'Annotated PDF exported', dest);
+    } catch (err) {
+      notify('error', 'Could not export annotated PDF', String(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   if (!path) {
     return (
       <EmptyState icon="pdf" title="No PDF selected" text="Import a PDF with the upload button in the file list, then select it here." />
     );
   }
+
+  const fileAnnotations = annotations.filter((item) => item.file === path);
 
   return (
     <div className="pdf-tool">
@@ -933,23 +1031,84 @@ function PdfTool({
         <button className="btn ghost small" onClick={() => setReloadKey((k) => k + 1)}>
           <Icon name="refresh" size={13} /> Reload
         </button>
+        <button
+          className="btn ghost small"
+          onClick={exportAnnotated}
+          disabled={!fileAnnotations.length || exporting}
+          title="Write a flattened copy with notes and highlights drawn into the page"
+        >
+          {exporting ? 'Exporting…' : 'Export annotated PDF'}
+        </button>
       </div>
       {loading && <div className="pane-message">Loading PDF…</div>}
       {!loading && base64 && (
-        <PdfViewer
-          base64={base64}
-          fileKey={`${path}-${reloadKey}`}
-          onSavePdf={async (bytes) => {
-            try {
-              await workspaceStore.writeBinary(workspace, path, bytesToBase64(bytes));
-              notify('success', 'Filled PDF saved', path);
-              setReloadKey((key) => key + 1);
-            } catch (err) {
-              notify('error', 'Could not save PDF', String(err));
-              throw err;
-            }
-          }}
-        />
+        <div className="pdf-library">
+          <div className="pdf-reader-pane">
+            <PdfViewer
+              base64={base64}
+              fileKey={`${path}-${reloadKey}`}
+              gotoPage={gotoPage}
+              onPageChange={(page) => setCurrentPage(page)}
+              annotations={fileAnnotations}
+              onAddHighlight={addHighlight}
+              onSavePdf={async (bytes) => {
+                try {
+                  await workspaceStore.writeBinary(workspace, path, bytesToBase64(bytes));
+                  notify('success', 'Filled PDF saved', path);
+                  setReloadKey((key) => key + 1);
+                } catch (err) {
+                  notify('error', 'Could not save PDF', String(err));
+                  throw err;
+                }
+              }}
+            />
+          </div>
+          <aside className="annotation-pane" aria-label="PDF annotations">
+            <div className="pane-heading compact">
+              <h3>Annotations</h3>
+              <span className="muted small-text">{fileAnnotations.length}</span>
+            </div>
+            <div className="annotation-form">
+              <div className="annotation-target">
+                Page {currentPage} · {path.split('/').pop()}
+              </div>
+              <textarea
+                rows={3}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="Write a note about this page…"
+              />
+              <button className="btn primary small" onClick={addPageNote} disabled={!note.trim()}>
+                Pin note to page {currentPage}
+              </button>
+            </div>
+            <div className="annotation-list">
+              {fileAnnotations.length === 0 && (
+                <div className="list-empty">
+                  No annotations yet. Pin a page note, or choose Highlight and drag on the page.
+                </div>
+              )}
+              {fileAnnotations.map((item) => (
+                <div key={item.id} className="annotation-card">
+                  <button className="annotation-body" onClick={() => openAnnotation(item)} title="Go to this page">
+                    <span className="annotation-meta">
+                      {item.kind === 'highlight' ? 'Highlight' : 'Page note'} · page {item.page}
+                    </span>
+                    <span className="annotation-note">{item.note || 'Highlighted region'}</span>
+                  </button>
+                  <button
+                    className="icon-btn tiny"
+                    onClick={() => removeAnnotation(item.id)}
+                    title="Delete annotation"
+                  >
+                    <Icon name="trash" size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="list-foot">Saved in {OFFICE_ANNOTATIONS_FILE}</div>
+          </aside>
+        </div>
       )}
     </div>
   );

@@ -1491,6 +1491,26 @@ kbd {
   display: flex;
   gap: 4px;
 }
+.pdf-highlight-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--line);
+  background: #fff8dd;
+  color: #5b4a12;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.pdf-highlight-banner .input {
+  width: 240px;
+  min-width: 140px;
+}
+.pdf-page-svg.is-annotating {
+  cursor: crosshair;
+  touch-action: none;
+}
 .pdf-page-svg {
   display: block;
   width: 100%;

@@ -1,5 +1,11 @@
 /** PDF annotations: flatten page notes and region highlights into a new PDF with pdf-lib. */
-import { base64ToBytes } from './backend';
+
+function base64ToBytes(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
 
 export interface PdfRect {
   /** Normalised 0..1 coordinates with origin at the top-left of the page. */

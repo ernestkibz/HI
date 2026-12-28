@@ -3,7 +3,7 @@
 ## Session 2026-12-28 — S6 HI PDF search filters and match navigation (IMPLEMENTED; OF-22 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `c7bd9f2`.
-**Commit:** `PENDING` -- Add HI PDF search filters and occurrence navigation.
+**Commit:** `54a25e5` -- Add HI PDF search filters and occurrence navigation.
 
 ### Outcome
 

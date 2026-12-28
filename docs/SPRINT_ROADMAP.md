@@ -243,7 +243,7 @@ supports drag-to-highlight regions and page notes persisted in `annotations.json
 annotation list with jump and delete, and flattened export to a new `-annotated.pdf`
 copy, verified in the native Tauri window. OF-23 is now PARTIAL.
 
-PDF search options are implemented at `PENDING`: case-sensitive and whole-word
+PDF search options are implemented at `54a25e5`: case-sensitive and whole-word
 filters, occurrence-level previous/next navigation, and active-match
 highlighting across pages in the reader, verified in the native Tauri window.
 OF-22 remains PARTIAL.

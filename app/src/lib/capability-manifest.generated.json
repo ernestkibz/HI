@@ -393,7 +393,7 @@
       "title": "REST/HTTP Client",
       "environment": "code",
       "status": "partial",
-      "evidence": "Rust http_request backend exists; no HTTP client UI.",
+      "evidence": "Code workspace REST client: method, URL validation, headers, body, send via the Rust bridge, status/duration/headers/pretty-JSON response view and named saved requests in the Code workspace; environments, collections, other body types and history remain.",
       "kind": "capability"
     },
     {

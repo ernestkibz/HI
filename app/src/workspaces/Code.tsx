@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CodeEditor, DiffEditor, languageFromPath } from '../components/CodeEditor';
 import { NotebookViewer } from '../components/NotebookViewer';
 import { EmptyState } from '../components/Common';
@@ -7,6 +7,7 @@ import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModul
 import { WORKSPACE_MODULES } from '../lib/workspaceModules';
 import { backend } from '../lib/backend';
 import { hasUnmergedChanges, hunkPatch, parseUnifiedDiff, type DiffHunk, type FileDiff } from '../lib/git-diff';
+import { HttpPanel } from '../components/HttpPanel';
 import { newTerminalOperationId, terminalErrorMessage } from '../lib/terminal';
 import { engineAdapter } from '../lib/platform';
 import { useApp } from '../lib/context';
@@ -231,8 +232,13 @@ export default function Code() {
               <GitPanel path={projectPath} />
             </div>
           )}
-          {!editorSurface && moduleId !== 'terminal' && moduleId !== 'git' && (
+          {!editorSurface && moduleId !== 'terminal' && moduleId !== 'git' && moduleId !== 'http' && (
             <ModulePlaceholder workspace="code" module={activeModule} />
+          )}
+          {moduleId === 'http' && (
+            <div className="module-dock">
+              <HttpPanel />
+            </div>
           )}
           {editorSurface && moduleId === 'dotnet' && (
             <div className="module-note-panel">
@@ -254,7 +260,7 @@ export default function Code() {
             <EmptyState
               icon="code"
               title="Open a file to edit"
-              text="Choose a file from the project tree. The HI code editor component is planned for Sprint S7; the current surface saves plain-text edits back to the file on this device."
+              text="Choose a file from the project tree. Files open in the HI code editor (highlighting, find and replace, snippets) and save back to the project on this device."
             >
               <div className="chip-row">
                 <span className="chip static">Project: {projectPath || 'â€”'}</span>

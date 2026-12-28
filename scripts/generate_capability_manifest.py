@@ -101,7 +101,7 @@ OVERRIDES: dict[str, tuple[str, str]] = {
     "CD-6": ("partial", "Integrated terminal opens real shell sessions (cmd, Windows PowerShell, PowerShell 7) with tabs, live output polling and session kill, plus one-shot commands with operation-id cancel; no PTY, shell integration, search or environment overrides."),
     "CD-7": ("partial", "Real git branch, status, commit, branch switch/create, diff, per-hunk working-tree revert, stash push/list/apply/pop/drop, merge and non-interactive rebase with abort; conflict editor, tags, remotes and blame/history missing."),
     "CD-11": ("partial", ".NET SDK detection only; build/test wizard and diagnostics are missing."),
-    "CD-12": ("partial", "Rust http_request backend exists; no HTTP client UI."),
+    "CD-12": ("partial", "Code workspace REST client: method, URL validation, headers, body, send via the Rust bridge, status/duration/headers/pretty-JSON response view and named saved requests in the Code workspace; environments, collections, other body types and history remain."),
     "CD-13": ("partial", "HI notebook viewer parses .ipynb and renders read-only Markdown, highlighted code cells (language mapped from the kernelspec) and static outputs (text, image, HTML, error) with a Markdown export; a command-palette export entry is missing."),
     "CD-14": ("partial", "Optional Gitea service entry and HTTP probe exist; repository connector UI is missing."),
     # Design

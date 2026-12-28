@@ -1,5 +1,31 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## S8 (2026-12-29) — Sprint branch `freepi/s8-code-intelligence`
+
+S7 acceptance was recorded on `freepi/s7-code-workspace` (`f80cb4e`); S8 work starts
+on `freepi/s8-code-intelligence` (branched from that commit).
+
+### S8 slice 1 — REST/HTTP client (CD-12; PARTIAL)
+
+- `app/src/lib/http-client.ts`: saved-request model, `validateHttpUrl`
+  (http/https only), `normaliseHeaders` (trim, drop blanks, de-duplicate),
+  `parseSavedRequests`/`serialiseSavedRequests` (malformed entries dropped, cap 200),
+  `prettyResponseBody`, `statusTone`.
+- `app/src/components/HttpPanel.tsx`: method selector, URL field, editable headers,
+  body for non-GET/HEAD, Send through `backend.httpRequest`, response view with
+  status tone, duration, headers, pretty JSON and truncation notice; named saved
+  requests stored at `http/requests.json` in the Code workspace with load and delete.
+- Code → HTTP module now renders the panel instead of a placeholder.
+- Tests: `app/tests/http-client.test.ts` (validation, header normalising, round-trip,
+  malformed entries, pretty printing, status tones).
+
+### Verification
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: **166 passed, 0 failed**.
+
+---
+
 ## Session 2026-12-29 — S7 eighth slice: real terminal sessions (CD-6 slice; PARTIAL)
 
 ### Outcome

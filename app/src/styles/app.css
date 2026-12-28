@@ -1487,6 +1487,82 @@ kbd {
   color: #111;
   padding: 0 1px;
 }
+.pdf-form-panel {
+  width: 300px;
+  flex-shrink: 0;
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.pdf-form-scroll {
+  flex: 1;
+  overflow: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pdf-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.pdf-form-head {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.pdf-form-label {
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pdf-form-field input[type='text'],
+.pdf-form-field textarea,
+.pdf-form-field select {
+  width: 100%;
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.pdf-form-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pdf-form-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink);
+}
+.pdf-form-message {
+  margin: 0 12px 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 11.5px;
+  color: var(--ink);
+  background: var(--accent-soft);
+}
+.pdf-form-message.error {
+  color: var(--err);
+  background: transparent;
+  border-color: var(--err);
+}
+.pdf-form-actions {
+  padding: 8px 12px 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 6px;
+}
 
 /* ----------------------------- Diagrams ------------------------------ */
 

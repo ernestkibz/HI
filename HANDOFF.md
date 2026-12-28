@@ -1,5 +1,49 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 HI PDF form filling slice (IMPLEMENTED; OF-24 PARTIAL)
+
+**Branch:** `freepi/s6-presentations`, continuing on top of `942b747`.
+**Commit:** `PENDING` -- Add HI PDF AcroForm reading, filling and save.
+
+### Outcome
+
+- Added `app/src/lib/pdf-forms.ts`: detects AcroForm text, checkbox, radio,
+  dropdown and option-list fields; reads names, required/read-only flags, options
+  and values; fills values with pdf-lib and returns a new PDF byte array.
+- Extended `app/src/components/PdfViewer.tsx` with a `Form fields (N)` toolbar
+  toggle, a form panel with per-field controls, save status/error messages, and an
+  `onSavePdf` callback. Files opened without a workspace save target remain
+  read-only.
+- Wired Office's PDF tool to save the filled PDF back to the opened workspace path
+  via `workspaceStore.writeBinary` and reload the reader; added PDF form styles in
+  `app/src/styles/app.css`.
+- Added `app/tests/pdf-forms.test.ts` (4 tests) covering detection, values,
+  fill/save round trips and partial updates.
+- Moved OF-24 from `unavailable` to `partial`. Manifest: 0 implemented, 70 partial,
+  66 planned, 11 unavailable, 6 withdrawn.
+
+### Verification (native Windows Tauri dev app)
+
+- `npx tsc --noEmit` (from `app`): passed.
+- `node --test tests/*.test.ts` (from `app`): **119 passed, 0 failed**.
+- `npm run build` (from `app`): passed (Vite 6.4.6).
+- `python scripts/generate_capability_manifest.py` and
+  `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- Native desktop verification with a generated AcroForm PDF
+  (`s6-pdf-form-verification.pdf`): Office → PDF → Form fields (3); edited
+  `approval.name` from “Ada Lovelace” to “Grace Hopper”, checked
+  `approval.approved`, selected `approval.rating` = “High”, clicked
+  “Save filled PDF”, saw the success notification, and confirmed the values both
+  in the reloaded form panel and by reading the saved file from disk.
+- Screenshot: `docs/screenshots/s6/pdf-form-fill.png`.
+
+### Remaining for PDF forms
+
+- Multi-select dropdown/option lists, signature and push-button fields, form
+  flattening, XFDF/JSON export, required-field validation and XFA forms.
+- Form field widget rendering on the page is not yet shown visually; the field
+  panel is the editing surface. Visual page rendering remains the next PDF slice.
+
 ## Session 2026-12-28 — S6 HI PDF reader slice (IMPLEMENTED; OF-22 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `62a8495`.

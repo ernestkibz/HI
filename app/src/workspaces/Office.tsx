@@ -935,7 +935,22 @@ function PdfTool({
         </button>
       </div>
       {loading && <div className="pane-message">Loading PDF…</div>}
-      {!loading && base64 && <PdfViewer base64={base64} fileKey={`${path}-${reloadKey}`} />}
+      {!loading && base64 && (
+        <PdfViewer
+          base64={base64}
+          fileKey={`${path}-${reloadKey}`}
+          onSavePdf={async (bytes) => {
+            try {
+              await workspaceStore.writeBinary(workspace, path, bytesToBase64(bytes));
+              notify('success', 'Filled PDF saved', path);
+              setReloadKey((key) => key + 1);
+            } catch (err) {
+              notify('error', 'Could not save PDF', String(err));
+              throw err;
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

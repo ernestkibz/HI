@@ -227,8 +227,12 @@ Tauri dev window. OF-25 and OF-26 remain PARTIAL.
 The HI PDF reader slice is implemented at commit `7ee6a9c`: an HI-owned PDF document
 model with page geometry, metadata, an outline tree, a content-stream text layer with
 ToUnicode decoding, in-document search with hit counts and highlighting, and page
-navigation, verified in the native Tauri dev window. OF-22 remains PARTIAL; OF-23 and
-OF-24 remain unavailable.
+navigation, verified in the native Tauri dev window. OF-22 remains PARTIAL.
+
+HI PDF form filling is implemented at `PENDING`: AcroForm text, checkbox, radio,
+dropdown and option-list fields are detected, edited in the reader, saved back to the
+workspace PDF and verified in the native Tauri window. OF-24 is PARTIAL; OF-23 remains
+unavailable.
 
 PDF visual rendering, remaining diagram features, masters, shapes, animations,
 CalDAV sync, non-16:9 sizes, and native Windows release acceptance are still

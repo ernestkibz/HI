@@ -9,12 +9,20 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Icon } from './Icon';
 import { readPdfDocument, searchPdfDocument, type PdfDocumentModel } from '../lib/pdf-engine';
+import {
+  fillPdfFormFields,
+  initialPdfFormValues,
+  readPdfFormFields,
+  type PdfFormField,
+  type PdfFormValues,
+} from '../lib/pdf-forms';
 
 interface Props {
   base64: string;
   fileKey?: string;
   gotoPage?: number;
   onPageChange?: (page: number, total: number) => void;
+  onSavePdf?: (bytes: Uint8Array) => Promise<void> | void;
 }
 
 function escapeRegExp(value: string): string {
@@ -35,12 +43,18 @@ function highlighted(text: string, query: string): ReactNode {
   );
 }
 
-export function PdfViewer({ base64, fileKey, gotoPage, onPageChange }: Props) {
+export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf }: Props) {
   const [model, setModel] = useState<PdfDocumentModel | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
   const [query, setQuery] = useState('');
+  const [fields, setFields] = useState<PdfFormField[]>([]);
+  const [formValues, setFormValues] = useState<PdfFormValues>({});
+  const [showForm, setShowForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formMessage, setFormMessage] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,9 +62,18 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange }: Props) {
     setError(null);
     setModel(null);
     setPageIndex(0);
-    readPdfDocument(base64)
-      .then((next) => {
-        if (!cancelled) setModel(next);
+    setFields([]);
+    setFormValues({});
+    setShowForm(false);
+    setFormMessage(null);
+    setFormError(null);
+    Promise.all([readPdfDocument(base64), readPdfFormFields(base64).catch(() => [])])
+      .then(([next, nextFields]) => {
+        if (cancelled) return;
+        setModel(next);
+        setFields(nextFields);
+        setFormValues(initialPdfFormValues(nextFields));
+        setShowForm(nextFields.length > 0);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -76,6 +99,26 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange }: Props) {
   }, [pageIndex, model]);
 
   const hits = useMemo(() => searchPdfDocument(model?.pages ?? [], query), [model, query]);
+
+  const setFormValue = (name: string, value: string | boolean | string[]) => {
+    setFormValues((current) => ({ ...current, [name]: value }));
+  };
+
+  const saveForm = async () => {
+    if (!onSavePdf || saving) return;
+    setSaving(true);
+    setFormError(null);
+    setFormMessage(null);
+    try {
+      const bytes = await fillPdfFormFields(base64, formValues);
+      await onSavePdf(bytes);
+      setFormMessage('Filled form values were saved to the PDF.');
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -160,6 +203,14 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange }: Props) {
             aria-label="Search text in document"
           />
         </div>
+        {fields.length > 0 && (
+          <button
+            className={`btn small ${showForm ? 'primary' : 'ghost'}`}
+            onClick={() => setShowForm((value) => !value)}
+          >
+            Form fields ({fields.length})
+          </button>
+        )}
         <span
           className="pdf-engine-badge"
           title="HI-owned PDF parser and text layer. Visual page rendering is the next PDF milestone."
@@ -229,6 +280,110 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange }: Props) {
             )}
           </article>
         </div>
+        {showForm && fields.length > 0 && (
+          <aside className="pdf-form-panel" aria-label="PDF form fields">
+            <div className="pane-heading compact">
+              <h3>Form fields</h3>
+              <span className="muted small-text">{fields.length}</span>
+            </div>
+            <div className="pdf-form-scroll">
+              {fields.map((field) => {
+                const value = formValues[field.name];
+                return (
+                  <div className="pdf-form-field" key={field.name}>
+                    <div className="pdf-form-head">
+                      <span className="pdf-form-label">{field.name}</span>
+                      <span className="muted small-text">
+                        {field.kind}
+                        {field.required ? ' · required' : ''}
+                      </span>
+                    </div>
+                    {field.kind === 'text' &&
+                      (field.multiline ? (
+                        <textarea
+                          rows={3}
+                          aria-label={field.name}
+                          disabled={field.readOnly}
+                          value={typeof value === 'string' ? value : ''}
+                          onChange={(event) => setFormValue(field.name, event.target.value)}
+                        />
+                      ) : (
+                        <input
+                          type="text"
+                          aria-label={field.name}
+                          disabled={field.readOnly}
+                          value={typeof value === 'string' ? value : ''}
+                          onChange={(event) => setFormValue(field.name, event.target.value)}
+                        />
+                      ))}
+                    {field.kind === 'checkbox' && (
+                      <label className="pdf-form-inline">
+                        <input
+                          type="checkbox"
+                          disabled={field.readOnly}
+                          checked={Boolean(value)}
+                          onChange={(event) => setFormValue(field.name, event.target.checked)}
+                        />
+                        Checked
+                      </label>
+                    )}
+                    {field.kind === 'radio' && (
+                      <div className="pdf-form-options">
+                        {(field.options ?? []).map((option) => (
+                          <label key={option} className="pdf-form-inline">
+                            <input
+                              type="radio"
+                              name={`pdf-field-${field.name}`}
+                              disabled={field.readOnly}
+                              checked={value === option}
+                              onChange={() => setFormValue(field.name, option)}
+                            />
+                            {option}
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                    {(field.kind === 'dropdown' || field.kind === 'optionlist') && (
+                      <select
+                        aria-label={field.name}
+                        disabled={field.readOnly}
+                        value={Array.isArray(value) ? value[0] ?? '' : ''}
+                        onChange={(event) => setFormValue(field.name, [event.target.value])}
+                      >
+                        <option value="">(none)</option>
+                        {(field.options ?? []).map((option) => (
+                          <option key={option} value={option}>
+                            {option}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {field.kind !== 'text' &&
+                      field.kind !== 'checkbox' &&
+                      field.kind !== 'radio' &&
+                      field.kind !== 'dropdown' &&
+                      field.kind !== 'optionlist' && (
+                        <span className="muted small-text">Not editable in this slice.</span>
+                      )}
+                  </div>
+                );
+              })}
+            </div>
+            {formError && <div className="pdf-form-message error">{formError}</div>}
+            {formMessage && <div className="pdf-form-message">{formMessage}</div>}
+            {onSavePdf ? (
+              <div className="pdf-form-actions">
+                <button className="btn primary small" onClick={saveForm} disabled={saving}>
+                  {saving ? 'Saving…' : 'Save filled PDF'}
+                </button>
+              </div>
+            ) : (
+              <div className="pdf-form-actions muted small-text">
+                Opened read-only; open from a workspace to save field values.
+              </div>
+            )}
+          </aside>
+        )}
       </div>
     </div>
   );

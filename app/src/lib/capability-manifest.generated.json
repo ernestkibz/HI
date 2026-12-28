@@ -13,9 +13,9 @@
   ],
   "counts": {
     "implemented": 0,
-    "partial": 69,
+    "partial": 70,
     "planned": 66,
-    "unavailable": 12,
+    "unavailable": 11,
     "withdrawn": 6,
     "total": 153
   },
@@ -208,8 +208,8 @@
       "id": "OF-24",
       "title": "PDF Tool — Form Filling",
       "environment": "office",
-      "status": "unavailable",
-      "evidence": "PDF form detection and filling are not available; no AcroForm surface exists yet.",
+      "status": "partial",
+      "evidence": "HI PDF forms detect AcroForm text, checkbox, radio, dropdown and option-list fields, show them in the reader, fill values and save a new PDF byte stream; verified in the native desktop app and covered by round-trip tests. Missing: multi-select choice lists, signature and push-button fields, form flattening, XFDF/JSON export, required-field validation and XFA forms.",
       "kind": "capability"
     },
     {

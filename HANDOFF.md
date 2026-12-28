@@ -5,7 +5,8 @@
 **Branch:** `freepi/ui-02-workspace-interface-alignment`, created from
 `freepi/ui-01-reference-aligned-workspace-experience` (`f19cba6`).
 
-**Implementation commit:** see the follow-up commit that records the SHA in this file.
+**Implementation commit:** `6a48a9ae58a416f984c3e508f4b53bfe2edea3ce` (documentation SHA
+recorded in the follow-up commit).
 
 `main` was not modified and no force-push was used. UI-02 is a cross-cutting UI sprint
 and does not renumber S0–S20. It changes no capability status: the manifest is still

@@ -1,5 +1,37 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 continuation: PDF freehand ink annotation (OF-23 slice; PARTIAL)
+
+**Branch:** `freepi/s6-completion`.
+
+### Outcome
+
+- `PdfAnnotation` gains `kind: 'ink'` with a normalised `points` path and stroke
+  `width`; `normaliseInkPoints` clamps to the page, drops duplicate samples and caps
+  the path at 2000 points.
+- `PdfViewer` adds an **Ink** tool: press-drag draws a dashed live stroke over the
+  rendered page, release saves it. Ink strokes render from the sidecar on reopen
+  and are page-scoped like highlights and notes.
+- `exportAnnotatedPdf` flattens ink into the PDF as vector polylines (round caps)
+  with an optional caption; Office records the new annotation kind and labels it in
+  the annotations list.
+
+### Verification
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: **142 passed, 0 failed** (new test covers point clamping and ink
+  flattening, asserting the `HI ink` caption and drawn shapes).
+- Inventory OF-23 updated; status remains PARTIAL (remaining items listed there).
+
+### Remaining S6 work
+
+- OF-19 residual shapes/effects, OF-22 PDF outline/thumbnail/text-selection gaps,
+  OF-23 ink colour/width picker and other annotation types, OF-24 form widget
+  rendering, OF-25/26 diagram gaps, OF-30/31 calendar/task gaps, OF-32..34
+  connector surfaces, native Tauri acceptance evidence.
+
+---
+
 ## Session 2026-12-28 — S6 continuation: UI-02 shell merged, OF-19 connectors/gradient/shadow (PARTIAL)
 
 **Branch:** `freepi/s6-completion`, created from `freepi/s6-presentations` (`aaa259b`).

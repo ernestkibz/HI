@@ -16,7 +16,7 @@ import {
   type PdfDocumentModel,
   type PdfSearchOptions,
 } from '../lib/pdf-engine';
-import type { PdfAnnotation, PdfRect } from '../lib/pdf-annotate';
+import type { PdfAnnotation, PdfInkPoint, PdfRect } from '../lib/pdf-annotate';
 import {
   fillPdfFormFields,
   initialPdfFormValues,
@@ -33,6 +33,7 @@ interface Props {
   onSavePdf?: (bytes: Uint8Array) => Promise<void> | void;
   annotations?: PdfAnnotation[];
   onAddHighlight?: (page: number, rect: PdfRect, note: string) => void;
+  onAddInk?: (page: number, points: PdfInkPoint[], note: string) => void;
 }
 
 function highlighted(
@@ -66,7 +67,7 @@ function highlighted(
   return nodes;
 }
 
-export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, annotations = [], onAddHighlight }: Props) {
+export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, annotations = [], onAddHighlight, onAddInk }: Props) {
   const [model, setModel] = useState<PdfDocumentModel | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -87,6 +88,8 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
   const [draftRect, setDraftRect] = useState<PdfRect | null>(null);
   const [pendingHighlight, setPendingHighlight] = useState<{ page: number; rect: PdfRect } | null>(null);
   const [highlightNote, setHighlightNote] = useState('');
+  const [inkMode, setInkMode] = useState(false);
+  const [inkStroke, setInkStroke] = useState<PdfInkPoint[] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,6 +127,8 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
     setDraftRect(null);
     setPendingHighlight(null);
     setHighlightNote('');
+    setInkMode(false);
+    setInkStroke(null);
   }, [pageIndex, base64, fileKey]);
 
   useEffect(() => {
@@ -187,6 +192,13 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
   };
 
   const startHighlightDrag = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (inkMode && onAddInk) {
+      event.preventDefault();
+      const point = pointInPage(event);
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setInkStroke([point]);
+      return;
+    }
     if (!highlightMode || !onAddHighlight) return;
     event.preventDefault();
     const point = pointInPage(event);
@@ -196,6 +208,17 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
   };
 
   const moveHighlightDrag = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (inkStroke) {
+      const point = pointInPage(event);
+      setInkStroke((stroke) => {
+        if (!stroke) return stroke;
+        const last = stroke[stroke.length - 1];
+        if (last && Math.abs(last.x - point.x) < 0.002 && Math.abs(last.y - point.y) < 0.002) return stroke;
+        if (stroke.length >= 2000) return stroke;
+        return [...stroke, point];
+      });
+      return;
+    }
     if (!dragStart) return;
     const point = pointInPage(event);
     setDraftRect({
@@ -207,6 +230,16 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
   };
 
   const endHighlightDrag = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (inkStroke) {
+      const point = pointInPage(event);
+      const stroke = inkStroke;
+      setInkStroke(null);
+      const finished = [...stroke, point];
+      if (finished.length < 2 || !onAddInk) return;
+      onAddInk(page?.index ?? pageIndex + 1, finished, '');
+      setInkMode(false);
+      return;
+    }
     if (!dragStart) return;
     const point = pointInPage(event);
     const rect: PdfRect = {
@@ -325,6 +358,7 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
             onClick={() => {
               setViewMode('text');
               setHighlightMode(false);
+              setInkMode(false);
             }}
           >
             Text
@@ -336,11 +370,26 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
             onClick={() => {
               if (viewMode !== 'visual') setViewMode('visual');
               setPendingHighlight(null);
+              setInkMode(false);
               setHighlightMode((value) => !value);
             }}
             title="Drag on the page to highlight a region"
           >
             Highlight
+          </button>
+        )}
+        {onAddInk && (
+          <button
+            className={`btn small ${inkMode ? 'primary' : 'ghost'}`}
+            onClick={() => {
+              if (viewMode !== 'visual') setViewMode('visual');
+              setHighlightMode(false);
+              setPendingHighlight(null);
+              setInkMode((value) => !value);
+            }}
+            title="Draw a freehand ink stroke on the page"
+          >
+            Ink
           </button>
         )}
         <div className="pdf-search">
@@ -490,7 +539,7 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
             {viewMode === 'visual' ? (
               page.graphics.shapes.length || page.graphics.texts.length ? (
                 <svg
-                  className={`pdf-page-svg${highlightMode ? ' is-annotating' : ''}`}
+                  className={`pdf-page-svg${highlightMode || inkMode ? ' is-annotating' : ''}`}
                   viewBox={`0 0 ${page.width} ${page.height}`}
                   role="img"
                   aria-label={`Page ${page.index} visual rendering`}
@@ -548,6 +597,39 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
                         />
                       );
                     })}
+                  {annotations
+                    .filter(
+                      (annotation) =>
+                        annotation.kind === 'ink' &&
+                        annotation.page === page.index &&
+                        (annotation.points?.length ?? 0) > 1,
+                    )
+                    .map((annotation) => (
+                      <polyline
+                        key={annotation.id}
+                        points={(annotation.points ?? [])
+                          .map((point) => `${point.x * page.width},${point.y * page.height}`)
+                          .join(' ')}
+                        fill="none"
+                        stroke={annotation.color ?? '#d43a3a'}
+                        strokeWidth={annotation.width ?? 2}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    ))}
+                  {inkStroke && (
+                    <polyline
+                      points={inkStroke
+                        .map((point) => `${point.x * page.width},${point.y * page.height}`)
+                        .join(' ')}
+                      fill="none"
+                      stroke="#d43a3a"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeDasharray="6 4"
+                    />
+                  )}
                   {draftRect && (
                     <rect
                       x={draftRect.x * page.width}

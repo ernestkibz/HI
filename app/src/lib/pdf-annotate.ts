@@ -15,15 +15,43 @@ export interface PdfRect {
   h: number;
 }
 
+export interface PdfInkPoint {
+  /** Normalised 0..1 coordinates with origin at the top-left of the page. */
+  x: number;
+  y: number;
+}
+
 export interface PdfAnnotation {
   id: string;
   file: string;
   page: number;
   note: string;
   created: number;
-  kind?: 'note' | 'highlight';
+  kind?: 'note' | 'highlight' | 'ink';
   color?: string;
   rect?: PdfRect;
+  /** Freehand stroke path for `ink` annotations. */
+  points?: PdfInkPoint[];
+  /** Ink stroke width in points. */
+  width?: number;
+}
+
+const MAX_INK_POINTS = 2000;
+
+/** Clamp freehand points to the page and cap the stored path length. */
+export function normaliseInkPoints(raw: PdfInkPoint[]): PdfInkPoint[] {
+  const clean: PdfInkPoint[] = [];
+  for (const point of raw) {
+    const x = Number(point?.x);
+    const y = Number(point?.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const next = { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) };
+    const last = clean[clean.length - 1];
+    if (last && Math.abs(last.x - next.x) < 0.002 && Math.abs(last.y - next.y) < 0.002) continue;
+    clean.push(next);
+    if (clean.length >= MAX_INK_POINTS) break;
+  }
+  return clean;
 }
 
 function hexToRgb(hex: string | undefined, fallback: [number, number, number]): [number, number, number] {
@@ -64,6 +92,7 @@ export async function exportAnnotatedPdf(base64: string, annotations: PdfAnnotat
   const pages = pdf.getPages();
   let drawnNotes = 0;
   let drawnHighlights = 0;
+  let drawnInk = 0;
   for (const annotation of annotations) {
     const page = pages[annotation.page - 1];
     if (!page) continue;
@@ -103,6 +132,36 @@ export async function exportAnnotatedPdf(base64: string, annotations: PdfAnnotat
       }
       continue;
     }
+    if (annotation.kind === 'ink' && (annotation.points?.length ?? 0) > 1) {
+      const points = normaliseInkPoints(annotation.points ?? []);
+      const [r, g, b] = hexToRgb(annotation.color, [0.85, 0.12, 0.12]);
+      const thickness = Math.max(0.5, Math.min(24, annotation.width ?? 2));
+      for (let i = 1; i < points.length; i += 1) {
+        const from = points[i - 1];
+        const to = points[i];
+        page.drawLine({
+          start: { x: from.x * width, y: height - from.y * height },
+          end: { x: to.x * width, y: height - to.y * height },
+          thickness,
+          color: rgb(r, g, b),
+          opacity: 0.92,
+          lineCap: 1,
+        });
+      }
+      if (annotation.note.trim()) {
+        const noteText = asciiFold(`HI ink (p.${annotation.page}): ${annotation.note.trim()}`);
+        page.drawText(wrapLines(noteText, 70).join('\n'), {
+          x: 18,
+          y: 18,
+          size: 7.5,
+          font,
+          color: rgb(0.2, 0.17, 0.13),
+          lineHeight: 9,
+        });
+      }
+      drawnInk += 1;
+      continue;
+    }
     if (!annotation.note.trim()) continue;
     const text = asciiFold(`HI note p.${annotation.page}: ${annotation.note.trim()}`);
     const lines = wrapLines(text, 42);
@@ -133,6 +192,7 @@ export async function exportAnnotatedPdf(base64: string, annotations: PdfAnnotat
   }
   const out = await pdf.save({ useObjectStreams: false });
   void drawnHighlights;
+  void drawnInk;
   return out;
 }
 

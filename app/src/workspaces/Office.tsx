@@ -23,7 +23,13 @@ import { exportDocxFromModel } from '../lib/document-docx';
 import { exportOdtFromModel } from '../lib/document-odt';
 import { createFromTemplate, listBuiltinTemplates } from '../lib/document-model';
 import { extOf, readWorkbookFromBytes, writeWorkbookBytes } from '../lib/office-sheets';
-import { exportAnnotatedPdf, type PdfAnnotation, type PdfRect } from '../lib/pdf-annotate';
+import {
+  exportAnnotatedPdf,
+  normaliseInkPoints,
+  type PdfAnnotation,
+  type PdfInkPoint,
+  type PdfRect,
+} from '../lib/pdf-annotate';
 import type { WorkbookData, SheetData } from '../lib/office-sheets';
 import type { FileEntry } from '../lib/types';
 import '../styles/office.css';
@@ -959,6 +965,24 @@ function PdfTool({
     notify('success', highlightNote ? 'Highlight and note saved' : 'Highlight saved', `${path} · page ${page}`);
   };
 
+  const addInk = async (page: number, points: PdfInkPoint[], inkNote: string) => {
+    if (!path) return;
+    const entry: PdfAnnotation = {
+      id: `a${Date.now()}`,
+      file: path,
+      page,
+      note: inkNote,
+      created: Date.now(),
+      kind: 'ink',
+      color: '#d43a3a',
+      width: 2,
+      points: normaliseInkPoints(points),
+    };
+    if ((entry.points?.length ?? 0) < 2) return;
+    await persistAnnotations([entry, ...annotations]);
+    notify('success', 'Ink stroke saved', `${path} · page ${page}`);
+  };
+
   const removeAnnotation = async (id: string) => {
     await persistAnnotations(annotations.filter((item) => item.id !== id));
   };
@@ -1034,6 +1058,7 @@ function PdfTool({
               onPageChange={(page) => setCurrentPage(page)}
               annotations={fileAnnotations}
               onAddHighlight={addHighlight}
+              onAddInk={addInk}
               onSavePdf={async (bytes) => {
                 try {
                   await workspaceStore.writeBinary(workspace, path, bytesToBase64(bytes));
@@ -1068,16 +1093,18 @@ function PdfTool({
             <div className="annotation-list">
               {fileAnnotations.length === 0 && (
                 <div className="list-empty">
-                  No annotations yet. Pin a page note, or choose Highlight and drag on the page.
+                  No annotations yet. Pin a page note, or choose Highlight or Ink and draw on the page.
                 </div>
               )}
               {fileAnnotations.map((item) => (
                 <div key={item.id} className="annotation-card">
                   <button className="annotation-body" onClick={() => openAnnotation(item)} title="Go to this page">
                     <span className="annotation-meta">
-                      {item.kind === 'highlight' ? 'Highlight' : 'Page note'} · page {item.page}
+                      {item.kind === 'highlight' ? 'Highlight' : item.kind === 'ink' ? 'Ink' : 'Page note'} · page {item.page}
                     </span>
-                    <span className="annotation-note">{item.note || 'Highlighted region'}</span>
+                    <span className="annotation-note">
+                      {item.note || (item.kind === 'ink' ? 'Freehand stroke' : 'Highlighted region')}
+                    </span>
                   </button>
                   <button
                     className="icon-btn tiny"

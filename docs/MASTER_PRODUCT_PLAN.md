@@ -3,14 +3,14 @@
 **Status:** Product direction. Reconciled to the independent-engineering strategy.  
 **Owner:** HI product owner.  
 **Maintainer:** HI lead engineering agent.  
-**Scope:** Product model, seven-environment outcomes, product decisions, and release policy.  
+**Scope:** Product model, six-workspace outcomes with the shared services layer, product decisions, and release policy.  
 **Normative sources:** `requirements.md` and `FEATURE_INVENTORY.md`. Architecture in `docs/PLATFORM_ARCHITECTURE_PLAN.md`. Roadmap in `docs/SPRINT_ROADMAP.md`.
 
 ## Purpose
 
-HI is one local-first desktop ecosystem for individual professionals. It contains seven fully integrated professional environments inside one application: Office, Code, Design, Architecture Drawing, Research, Clinical, and Shared Infrastructure. The environments share one file and project system, identity layer, search index, settings system, backup service, design language, and command registry.
+HI is one local-first desktop ecosystem for individual professionals. It contains six fully integrated professional workspaces inside one application: Office, Code, Design, Architecture Drawing, Research, and Clinical. Shared Infrastructure is the platform-services and administration layer that every workspace uses; it is reachable from the shell and is **not** a seventh workspace. All of them share one file and project system, identity layer, search index, settings system, backup service, design language, and command registry.
 
-HI is not seven applications sharing a launcher. It is also not an integration shell around upstream applications. Every professional capability is implemented by HI.
+HI is not six applications sharing a launcher. It is also not an integration shell around upstream applications. Every professional capability is implemented by HI.
 
 ## Product decisions
 
@@ -27,9 +27,9 @@ HI is not seven applications sharing a launcher. It is also not an integration s
 | Delivery | Dependency-ordered capability increments with desktop workflow acceptance. No dates or staffing assumptions. |
 | Scope changes | Do not reduce professional scope to ease delivery. Record genuine technical boundaries as `[LIMITATION]` in the inventory. |
 
-## The seven environments
+## The six workspaces and the services layer
 
-| Environment | Product outcome | Capability IDs |
+| Workspace | Product outcome | Capability IDs |
 | --- | --- | --- |
 | **Office** | Document authoring, spreadsheet and formula engine, presentations, PDF reader/annotation/forms, diagram engine, relational data, calendar, tasks | OF-1..OF-35 |
 | **Code** | Project-aware editor, LSP, DAP, tasks, tests, terminal, Git, .NET integration, HTTP client, notebooks, optional Gitea connector | CD-1..CD-15 |
@@ -37,8 +37,15 @@ HI is not seven applications sharing a launcher. It is also not an integration s
 | **Architecture Drawing** | 2D CAD and DXF, IFC viewing and authoring, takeoff, validation, 3DM editing, DXF viewer, 3D viewer, visual programming, clash/model comparison/issues, parametric 3D, technical documentation | AR-1..AR-16 |
 | **Research** | Reference library, PDF reading and annotation, citation processor, writing and publishing, literature review, data analysis | RS-1..RS-12 |
 | **Clinical** | Synthetic patient generation, chart, encounters, notes, orders, labs, audit, imaging links, DICOM viewer, FHIR synthetic export, PHI gate, medication interaction visibility | CL-1..CL-14 |
-| **Shared Infrastructure** | Accounts and roles, search, encrypted backup, service registry, service lifecycle, providers, automation and flow editor, diagnostics | SI-1..SI-12 |
 | **Cross-environment** | Global Tool Registry, notifications, undo, drag-and-drop, project schema, background tasks | GTR-01..GTR-25, IC-1..IC-5 |
+
+### Shared Infrastructure — platform services, not a workspace
+
+| Layer | Product outcome | Capability IDs |
+| --- | --- | --- |
+| **Shared Infrastructure** | Accounts and roles, search, encrypted backup, service registry, service lifecycle, providers, automation and flow editor, diagnostics | SI-1..SI-12 |
+
+Shared Infrastructure appears in the Folio shell as a services and administration area (topbar services control, Settings and the Shared services panel). It is never listed as a workspace destination and owns no professional editing surface.
 
 ## Integration principles
 

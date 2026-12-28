@@ -4,6 +4,8 @@ import { PdfViewer } from '../components/PdfViewer';
 import { HistoryMenu } from '../components/HistoryMenu';
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
+import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
+import { WORKSPACE_MODULES, moduleIdForTool } from '../lib/workspaceModules';
 import { backend, fileExt, isTauri } from '../lib/backend';
 import { workspaceStore } from '../lib/platform';
 import { useApp } from '../lib/context';
@@ -19,11 +21,8 @@ import type { FileEntry } from '../lib/types';
 
 type ResearchTool = 'references' | 'pdf' | 'writing';
 
-const TOOL_LIST: { id: ResearchTool; label: string; icon: 'book' | 'pdf' | 'edit'; hint: string }[] = [
-  { id: 'references', label: 'References', icon: 'book', hint: 'Reference library with citation formats' },
-  { id: 'pdf', label: 'PDF & annotations', icon: 'pdf', hint: 'Read PDFs and pin notes to pages' },
-  { id: 'writing', label: 'Writing', icon: 'edit', hint: 'Draft papers, cite references and export' },
-];
+/** Research modules that currently have a working HI interface. */
+const WORKING_RESEARCH_TOOLS: ResearchTool[] = ['references', 'pdf', 'writing'];
 
 interface Annotation {
   id: string;
@@ -61,7 +60,12 @@ function uniqueName(files: FileEntry[], base: string, ext: string): string {
 
 export default function Research() {
   const { filesByWorkspace, openRequest, consumeOpenRequest, openFile } = useApp();
-  const [tool, setTool] = useState<ResearchTool>('references');
+  const [moduleId, setModuleId] = useWorkspaceModule('research', 'references');
+  const activeModule = resolveModule('research', moduleId);
+  const tool: ResearchTool | null = WORKING_RESEARCH_TOOLS.includes(moduleId as ResearchTool)
+    ? (moduleId as ResearchTool)
+    : null;
+  const setTool = (id: ResearchTool) => setModuleId(id);
   const [pdfPath, setPdfPath] = useState<string | null>(null);
   const [writePath, setWritePath] = useState<string | null>(null);
 
@@ -86,8 +90,8 @@ export default function Research() {
           setWritePath(path);
           setTool('writing');
         }
-      } else if (openRequest.tool && TOOL_LIST.some((t) => t.id === openRequest.tool)) {
-        setTool(openRequest.tool as ResearchTool);
+      } else if (openRequest.tool && moduleIdForTool('research', openRequest.tool)) {
+        setModuleId(openRequest.tool);
       }
       consumeOpenRequest();
     }
@@ -121,14 +125,17 @@ export default function Research() {
         </div>
       </div>
       <div className="ws-main">
-        <div className="tool-tabs">
-          {TOOL_LIST.map((item) => (
-            <button key={item.id} className={`tool-tab ${tool === item.id ? 'active' : ''}`} onClick={() => setTool(item.id)} title={item.hint}>
-              <Icon name={item.icon} size={15} />
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <WorkspaceModuleBar
+          workspace="research"
+          modules={WORKSPACE_MODULES.research}
+          active={moduleId}
+          onSelect={setModuleId}
+          meta={
+            <span className="tool-tabs-info">
+              {files.length} files · {pdfs.length} PDFs · {writables.length} documents
+            </span>
+          }
+        />
         <div className="tool-surface">
           {tool === 'references' && <ReferencesTool workspace="research" />}
           {tool === 'pdf' && (
@@ -148,6 +155,7 @@ export default function Research() {
               onPick={setWritePath}
             />
           )}
+          {!tool && <ModulePlaceholder workspace="research" module={activeModule} />}
         </div>
       </div>
     </div>

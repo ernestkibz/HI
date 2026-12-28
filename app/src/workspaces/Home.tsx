@@ -83,13 +83,14 @@ export default function Home() {
         <div className="hi-hero-copy">
           <div className="hi-kicker">Human Intelligence · Local workspace</div>
           <h1 className="hi-hero-title">
-            Seven professions.
+            Six professions.
             <br />
             One drafting table.
           </h1>
           <p className="hi-hero-copytext">
-            HI brings writing, code, design, drawing, research, clinical training and shared services into one
-            local-first workspace. One file model, one appearance system, one place to begin.
+            HI brings writing, code, design, drawing, research and clinical training into one local-first
+            workspace, with shared services as a platform layer. One file model, one appearance system, one
+            place to begin.
           </p>
           <div className="hi-hero-actions">
             <button type="button" className="hi-btn hi-btn--primary" onClick={() => openOverlay('palette')}>

@@ -1,4 +1,4 @@
-import rawManifest from './capability-manifest.generated.json';
+import rawManifest from './capability-manifest.generated.json' with { type: 'json' };
 import type { CapabilityManifest, CapabilityStatus } from './types';
 
 /**

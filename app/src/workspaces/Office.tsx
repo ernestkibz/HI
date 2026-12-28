@@ -9,6 +9,8 @@ import { TaskPanel } from '../components/TaskPanel';
 import { RelationalDataTool } from '../components/RelationalDataTool';
 import { DiagramPanel } from '../components/DiagramPanel';
 import { HistoryMenu } from '../components/HistoryMenu';
+import { WorkspaceModuleBar, useWorkspaceModule } from '../components/WorkspaceFrame';
+import { WORKSPACE_MODULES } from '../lib/workspaceModules';
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
 import { backend, base64ToBytes, bytesToBase64, fileExt } from '../lib/backend';
@@ -28,29 +30,15 @@ import '../styles/office.css';
 import '../styles/planning.css';
 import '../styles/diagram.css';
 
-type OfficeTool = 'documents' | 'sheets' | 'slides' | 'calendar' | 'tasks' | 'pdf' | 'data' | 'diagrams';
+type OfficeTool = 'documents' | 'sheets' | 'presentations' | 'calendar' | 'tasks' | 'pdf' | 'data' | 'diagrams';
 
-const TOOL_LIST: {
-  id: OfficeTool;
-  label: string;
-  icon: 'file' | 'table' | 'slides' | 'calendar' | 'check' | 'pdf' | 'database' | 'diagram';
-  hint: string;
-}[] = [
-  { id: 'documents', label: 'Documents', icon: 'file', hint: 'Markdown, text, DOCX and ODT documents' },
-  { id: 'sheets', label: 'Sheets', icon: 'table', hint: 'XLSX, ODS and CSV workbooks with formulas, charts, pivots and print' },
-  { id: 'slides', label: 'Presentations', icon: 'slides', hint: 'HI decks, speaker notes and PPTX interchange' },
-  { id: 'calendar', label: 'Calendar', icon: 'calendar', hint: 'HI calendar with recurrence, multiple calendars and iCalendar interchange' },
-  { id: 'tasks', label: 'Tasks', icon: 'check', hint: 'HI tasks with subtasks, priority, tags, recurrence and list/board views' },
-  { id: 'pdf', label: 'PDF', icon: 'pdf', hint: 'HI-owned PDF workspace support (in progress)' },
-  { id: 'data', label: 'Data', icon: 'database', hint: 'Relational tables, forms, views, reports and access rules' },
-  { id: 'diagrams', label: 'Diagrams', icon: 'diagram', hint: 'Flowcharts, BPMN, UML and network diagrams in .hidiagram' },
-];
+const OFFICE_MODULES = WORKSPACE_MODULES.office;
 
 function toolForPath(path: string): OfficeTool {
   const ext = fileExt(path);
   if (ext === 'pdf') return 'pdf';
   if (['csv', 'tsv', 'xlsx', 'xls', 'ods'].includes(ext)) return 'sheets';
-  if (ext === 'hislides' || ext === 'pptx') return 'slides';
+  if (ext === 'hislides' || ext === 'pptx') return 'presentations';
   if (ext === 'hicalendar' || ext === 'ics') return 'calendar';
   if (ext === 'hitasks') return 'tasks';
   if (ext === 'hidb') return 'data';
@@ -68,8 +56,10 @@ function uniqueName(files: FileEntry[], base: string, ext: string): string {
 }
 
 export default function Office() {
-  const { filesByWorkspace, refreshWorkspaceFiles, openRequest, consumeOpenRequest, notify, openFile, setWorkspace } = useApp();
-  const [tool, setTool] = useState<OfficeTool>('documents');
+  const { filesByWorkspace, refreshWorkspaceFiles, openRequest, consumeOpenRequest, notify, openFile, openOverlay } = useApp();
+  const [moduleId, selectModule] = useWorkspaceModule('office');
+  const tool = moduleId as OfficeTool;
+  const setTool = (id: string | OfficeTool) => selectModule(id);
   const [docPath, setDocPath] = useState<string | null>(null);
   const [sheetPath, setSheetPath] = useState<string | null>(null);
   const [slidePath, setSlidePath] = useState<string | null>(null);
@@ -85,11 +75,11 @@ export default function Office() {
   const openPath = useCallback(
     (path: string, forcedTool?: string) => {
       const nextTool = (forcedTool as OfficeTool | undefined) || toolForPath(path);
-      const resolved: OfficeTool = TOOL_LIST.some((t) => t.id === nextTool) ? nextTool : toolForPath(path);
+      const resolved: OfficeTool = OFFICE_MODULES.some((m) => m.id === nextTool) ? nextTool : toolForPath(path);
       setTool(resolved);
       if (resolved === 'documents') setDocPath(path);
       if (resolved === 'sheets') setSheetPath(path);
-      if (resolved === 'slides') setSlidePath(path);
+      if (resolved === 'presentations') setSlidePath(path);
       if (resolved === 'calendar') setCalendarPath(path);
       if (resolved === 'tasks') setTaskPath(path);
       if (resolved === 'pdf') setPdfPath(path);
@@ -102,7 +92,7 @@ export default function Office() {
   useEffect(() => {
     if (openRequest && openRequest.workspace === 'office') {
       if (openRequest.path) openPath(openRequest.path, openRequest.tool);
-      else if (openRequest.tool && TOOL_LIST.some((t) => t.id === openRequest.tool)) setTool(openRequest.tool as OfficeTool);
+      else if (openRequest.tool && OFFICE_MODULES.some((m) => m.id === openRequest.tool)) setTool(openRequest.tool as OfficeTool);
       consumeOpenRequest();
     }
   }, [openRequest, openPath, consumeOpenRequest]);
@@ -126,25 +116,18 @@ export default function Office() {
         <div className="ws-sidebar-note">
           <div className="eyebrow">Connected services</div>
           <p>Collaboration, data, mail and calendar services can be connected from Shared Infrastructure.</p>
-          <button className="btn ghost small" onClick={() => setWorkspace('shared-infrastructure')}>
+          <button className="btn ghost small" onClick={() => openOverlay('services')}>
             Check services <Icon name="chevron-right" size={12} />
           </button>
         </div>
       </div>
       <div className="ws-main">
-        <div className="tool-tabs">
-          {TOOL_LIST.map((item) => (
-            <button
-              key={item.id}
-              className={`tool-tab ${tool === item.id ? 'active' : ''}`}
-              onClick={() => setTool(item.id)}
-              title={item.hint}
-            >
-              <Icon name={item.icon} size={15} />
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <WorkspaceModuleBar
+          workspace="office"
+          modules={OFFICE_MODULES}
+          active={tool}
+          onSelect={(id) => setTool(id)}
+        />
         <div className="tool-surface">
           {tool === 'documents' && (
             docPath && ['docx', 'odt'].includes(fileExt(docPath)) ? (
@@ -166,7 +149,7 @@ export default function Office() {
           {tool === 'sheets' && (
             <SpreadsheetEditor workspace="office" files={files} path={sheetPath} onPick={setSheetPath} />
           )}
-          {tool === 'slides' && (
+          {tool === 'presentations' && (
             <PresentationEditor
               workspace="office"
               files={files}
@@ -215,7 +198,7 @@ function activePath(
 ): string | null {
   if (tool === 'documents') return paths.docPath;
   if (tool === 'sheets') return paths.sheetPath;
-  if (tool === 'slides') return paths.slidePath;
+  if (tool === 'presentations') return paths.slidePath;
   if (tool === 'calendar') return paths.calendarPath;
   if (tool === 'tasks') return paths.taskPath;
   if (tool === 'pdf') return paths.pdfPath;

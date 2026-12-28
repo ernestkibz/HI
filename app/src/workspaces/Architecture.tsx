@@ -2,6 +2,8 @@ import { useEffect, useMemo } from 'react';
 import { FileExplorer } from '../components/FileExplorer';
 import { EmptyState, StatusPill } from '../components/Common';
 import { Icon } from '../components/Icon';
+import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
+import { WORKSPACE_MODULES } from '../lib/workspaceModules';
 import { fileExt } from '../lib/backend';
 import { useApp } from '../lib/context';
 
@@ -9,6 +11,8 @@ const MODEL_EXTENSIONS = ['ifc', '3dm', 'dxf'];
 
 export default function Architecture() {
   const { filesByWorkspace, openRequest, consumeOpenRequest, notify, engines } = useApp();
+  const [moduleId, setModuleId] = useWorkspaceModule('architecture-drawing', 'models');
+  const activeModule = resolveModule('architecture-drawing', moduleId);
 
   const files = filesByWorkspace['architecture-drawing'] || [];
   const models = useMemo(
@@ -48,15 +52,28 @@ export default function Architecture() {
         </div>
       </div>
       <div className="ws-main">
-        <div className="tool-tabs">
-          <div className="tool-tab active">
-            <Icon name="cube" size={15} /> Model review
+        <WorkspaceModuleBar
+          workspace="architecture-drawing"
+          modules={WORKSPACE_MODULES['architecture-drawing']}
+          active={moduleId}
+          onSelect={setModuleId}
+          meta={<span className="tool-tabs-info">{models.length} model files in workspace</span>}
+        />
+        {moduleId !== 'models' && (
+          <div className="tool-surface model-surface">
+            <ModulePlaceholder
+              workspace="architecture-drawing"
+              module={activeModule}
+              note={
+                <p className="muted small-text">
+                  Model files imported into this workspace stay listed in the file explorer for when the
+                  HI-owned engine for this area is built.
+                </p>
+              }
+            />
           </div>
-          <div className="tool-tabs-info">
-            {models.length} models in workspace
-          </div>
-        </div>
-        <div className="tool-surface model-surface">
+        )}
+        {moduleId === 'models' && <div className="tool-surface model-surface">
           <div className="engine-unavailable">
             <strong>Model inspection — not yet available</strong>
             <p>
@@ -74,7 +91,7 @@ export default function Architecture() {
               </div>
             )}
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   );

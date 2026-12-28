@@ -1,3 +1,7 @@
+/**
+ * HI has exactly six professional workspaces. Home is the shell overview and
+ * shared infrastructure is an administration layer, not a seventh workspace.
+ */
 export type WorkspaceId =
   | 'home'
   | 'office'
@@ -5,8 +9,10 @@ export type WorkspaceId =
   | 'design'
   | 'architecture-drawing'
   | 'research'
-  | 'clinical'
-  | 'shared-infrastructure';
+  | 'clinical';
+
+/** Storage scope for platform services; not a navigable professional workspace. */
+export type ServiceScope = 'shared-infrastructure';
 
 export type ThemeId = 'obsidian' | 'morning' | 'afternoon' | 'evening' | 'night';
 
@@ -402,16 +408,16 @@ export const WORKSPACES: WorkspaceDefinition[] = [
     capabilities: ['Synthetic patients', 'Records', 'Encounters', 'Notes', 'Audit trail'],
     projects: ['OpenEMR', 'OpenMRS', 'Synthea', 'OpenELIS Global', 'Orthanc'],
   },
-  {
-    id: 'shared-infrastructure',
-    name: 'Shared Infrastructure',
-    short: 'SI',
-    tagline: 'Services, sync, automation and backup',
-    description: 'Shared services for HI: local service registry with live checks, detected infrastructure tools and setup guidance.',
-    capabilities: ['Services', 'Authentication', 'Sync', 'Automation', 'Backup'],
-    projects: ['Nextcloud', 'Keycloak', 'Syncthing', 'Node-RED', 'Orthanc'],
-  },
 ];
+
+/** Platform services and administration, presented outside the six workspaces. */
+export const SHARED_INFRASTRUCTURE = {
+  id: 'shared-infrastructure' as ServiceScope,
+  name: 'Shared Infrastructure',
+  tagline: 'Services, sync, automation and backup',
+  description:
+    'Shared platform services for HI: the local service registry with live checks, detected infrastructure tools, recovery and settings. This is an administration layer, not a professional workspace.',
+};
 
 export const THEMES: { id: ThemeId; label: string; hint: string }[] = [
   { id: 'obsidian', label: 'Obsidian', hint: 'Black drafting table, blue-slate ink' },

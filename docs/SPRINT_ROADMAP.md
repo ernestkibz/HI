@@ -3,7 +3,7 @@
 **Status:** Dependency-ordered roadmap for the independent-engineering strategy. Replaces the previous reuse/sidecar roadmap.  
 **Owner:** HI lead engineering agent.  
 **Approval:** Product owner.  
-**Scope:** All seven environments and their original engineering workstreams, from shared foundation through Windows release.  
+**Scope:** All six professional workspaces, the shared services layer and their original engineering workstreams, from shared foundation through Windows release.  
 **Sources:** `requirements.md`, `FEATURE_INVENTORY.md`, `docs/PLATFORM_ARCHITECTURE_PLAN.md`.  
 **Acceptance criteria for this deliverable:** `docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md`.
 

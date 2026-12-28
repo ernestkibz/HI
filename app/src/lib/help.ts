@@ -9,7 +9,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
   overview: {
     title: 'HI overview',
     intro:
-      'HI is one desktop application with seven professional workspaces. Each workspace uses the same file management, themes, history, search and notifications.',
+      'HI is one desktop application with six professional workspaces. Each workspace uses the same file management, themes, history, search and notifications. Shared Infrastructure is a platform administration layer, not a seventh workspace.',
     steps: [
       'Use the top navigation to move between workspaces.',
       'Press Ctrl+K to search files in the current workspace or run a command.',

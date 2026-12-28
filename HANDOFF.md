@@ -1,5 +1,47 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 continuation: UI-02 shell merged, OF-19 connectors/gradient/shadow (PARTIAL)
+
+**Branch:** `freepi/s6-completion`, created from `freepi/s6-presentations` (`aaa259b`).
+**Merge:** UI-02 (`freepi/ui-02-workspace-interface-alignment`, `0a81dda`) merged in; the
+Office module bar now wraps the delivered S6 surfaces (documents, spreadsheets,
+presentations, PDF, diagrams, data, calendar, tasks — all eight have an interface), and
+the Office services note opens the Shared services overlay instead of a removed workspace.
+
+### Outcome
+
+- Added an **elbow connector** shape kind (`elbowConnector`) mapped to PPTX
+  `bentConnector3`, rendered as an orthogonal polyline in the editor.
+- Added a two-stop **gradient fill** and an **outer drop shadow** to the slide shape
+  model. Both render in the editor and persist in `.hislides`; the PPTX writer adds
+  the shadow through pptxgenjs and injects the gradient into the named shape's slide
+  XML after the write (pptxgenjs emits solid fills only).
+- Shape inspector gains gradient end colour and shadow controls; fill/gradient
+  controls are disabled for open shapes (line, arrow, elbow connector).
+- Updated the OF-19 inventory record (still PARTIAL: curved connector, callouts,
+  pattern/picture fill, dashes/arrow ends, glow/reflection, grouping, SmartArt and
+  other listed items remain).
+
+### Verification
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: **141 passed, 0 failed** (new test asserts `bentConnector3`, `gradFill`,
+  both gradient stops and the shadow in exported slide XML, plus normalisation).
+- `python scripts/generate_capability_manifest.py`: unchanged counts (1 implemented,
+  71 partial, 65 planned, 10 unavailable, 6 withdrawn).
+- `python scripts/verify_specs.py`: ALL STRUCTURAL CHECKS PASSED.
+
+### Remaining S6 work
+
+- OF-18 masters/logo/theme-set validation, OF-20 motion preview acceptance evidence,
+  OF-22 PDF outline/thumbnail/text-selection gaps, OF-23 ink annotation and re-open
+  acceptance, OF-24 form widget visual rendering, OF-25 BPMN pools/lanes/auto-layout,
+  OF-26 Mermaid/CSV/PlantUML import, OF-30 CalDAV and 5-day week, OF-31 combined
+  filters/assignee, OF-32..OF-34 connector surfaces.
+- Native Windows/Tauri acceptance evidence and the Thunderbird `.ics` import check.
+
+---
+
 ## Session 2026-12-28 — S6 HI presentation shapes (OF-19 slice; PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `471cd1c`.

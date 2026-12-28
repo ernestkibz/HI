@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { useApp } from '../lib/context';
 import { workspaceStore } from '../lib/platform';
@@ -20,6 +20,7 @@ import {
   duplicateSlide,
   exportPptx,
   importPptx,
+  isOpenShapeKind,
   moveSlide,
   newSlideAnimation,
   newSlideShape,
@@ -147,8 +148,8 @@ function starPoints(outer: number, inner: number): string {
   }).join(' ');
 }
 
-function SlideShapeArt({ shape }: { shape: SlideShape }) {
-  const fill = shape.fill === 'none' ? 'none' : shape.fill;
+function SlideShapeArt({ shape, gradientId }: { shape: SlideShape; gradientId?: string }) {
+  const fill = shape.fill === 'none' ? 'none' : gradientId ? `url(#${gradientId})` : shape.fill;
   const stroke = shape.outline === 'none' || shape.outlineWidth <= 0 ? 'none' : shape.outline;
   const strokeProps = {
     stroke,
@@ -196,6 +197,8 @@ function SlideShapeArt({ shape }: { shape: SlideShape }) {
           <polygon points="97,50 78,36 78,64" fill={stroke} />
         </>
       );
+    case 'elbowConnector':
+      return <polyline points="3,50 50,50 50,97 97,97" fill="none" {...strokeProps} />;
     default:
       return null;
   }
@@ -219,6 +222,7 @@ function SlideCanvas({
   onUpdateShape?: (shapeId: string, patch: Partial<SlideShape>) => void;
 }) {
   const ink = slideInk(slide.background);
+  const gradientPrefix = useId();
   const shapes = slide.shapes ?? [];
   const startShapeDrag = (shape: SlideShape, event: ReactPointerEvent<SVGGElement>) => {
     if (!shapeEditing) return;
@@ -315,10 +319,14 @@ function SlideCanvas({
         <div className={`slide-shapes${shapeEditing ? ' is-editable' : ''}`} aria-hidden="true">
           {shapes.map((shape) => {
             const selected = shape.id === selectedShapeId;
+            const gradientId =
+              shape.gradient && shape.fill !== 'none' && !isOpenShapeKind(shape.kind)
+                ? `${gradientPrefix}-${shape.id}`
+                : undefined;
             return (
               <svg
                 key={shape.id}
-                className={`slide-shape${selected ? ' is-selected' : ''}`}
+                className={`slide-shape${selected ? ' is-selected' : ''}${shape.shadow ? ' has-shadow' : ''}`}
                 viewBox="0 0 100 100"
                 preserveAspectRatio="none"
                 style={{
@@ -327,11 +335,20 @@ function SlideCanvas({
                   width: `${shape.w}%`,
                   height: `${shape.h}%`,
                   overflow: 'visible',
+                  ...(shape.shadow ? { filter: 'drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35))' } : {}),
                 }}
               >
+                {gradientId && (
+                  <defs>
+                    <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stopColor={shape.fill} />
+                      <stop offset="1" stopColor={shape.gradient} />
+                    </linearGradient>
+                  </defs>
+                )}
                 <g className="slide-shape-group" onPointerDown={(event) => startShapeDrag(shape, event)}>
                   <rect className="slide-shape-hit" x={0} y={0} width={100} height={100} fill="transparent" />
-                  <SlideShapeArt shape={shape} />
+                  <SlideShapeArt shape={shape} gradientId={gradientId} />
                   {selected && (
                     <rect
                       className="slide-shape-selection"
@@ -1278,7 +1295,7 @@ export function PresentationEditor({
                     <input
                       type="checkbox"
                       checked={selectedShape.fill !== 'none'}
-                      disabled={selectedShape.kind === 'line' || selectedShape.kind === 'arrow'}
+                      disabled={isOpenShapeKind(selectedShape.kind)}
                       onChange={(event) =>
                         updateShape(selectedShape.id, {
                           fill: event.target.checked ? (current.accent || '#9a6b2f') : 'none',
@@ -1291,9 +1308,29 @@ export function PresentationEditor({
                     type="color"
                     aria-label="Shape fill colour"
                     value={selectedShape.fill === 'none' ? (current.accent || '#9a6b2f') : selectedShape.fill}
-                    disabled={selectedShape.fill === 'none' || selectedShape.kind === 'line' || selectedShape.kind === 'arrow'}
-                    onChange={(event) => updateShape(selectedShape.id, { fill: event.target.value })}
+                    disabled={selectedShape.fill === 'none' || isOpenShapeKind(selectedShape.kind)}
+                    onChange={(event) =>
+                      updateShape(selectedShape.id, { fill: event.target.value, gradient: '' })
+                    }
                   />
+                  <label>
+                    Gradient to
+                    <input
+                      type="color"
+                      aria-label="Shape gradient end colour"
+                      value={selectedShape.gradient || selectedShape.fill}
+                      disabled={selectedShape.fill === 'none' || isOpenShapeKind(selectedShape.kind)}
+                      onChange={(event) => updateShape(selectedShape.id, { gradient: event.target.value })}
+                    />
+                  </label>
+                  <label className="slide-shape-check">
+                    <input
+                      type="checkbox"
+                      checked={selectedShape.shadow === true}
+                      onChange={(event) => updateShape(selectedShape.id, { shadow: event.target.checked })}
+                    />
+                    Shadow
+                  </label>
                   <label>
                     Outline
                     <input

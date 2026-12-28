@@ -189,7 +189,13 @@ export type SlideShapeKind =
   | 'hexagon'
   | 'star5'
   | 'line'
-  | 'arrow';
+  | 'arrow'
+  | 'elbowConnector';
+
+/** Kinds that have no interior, so fill and gradient controls do not apply. */
+export function isOpenShapeKind(kind: SlideShapeKind): boolean {
+  return kind === 'line' || kind === 'arrow' || kind === 'elbowConnector';
+}
 
 export const SLIDE_SHAPES: { id: SlideShapeKind; label: string }[] = [
   { id: 'rect', label: 'Rectangle' },
@@ -204,6 +210,7 @@ export const SLIDE_SHAPES: { id: SlideShapeKind; label: string }[] = [
   { id: 'star5', label: 'Star' },
   { id: 'line', label: 'Line' },
   { id: 'arrow', label: 'Arrow' },
+  { id: 'elbowConnector', label: 'Elbow connector' },
 ];
 
 /** A shape is positioned in slide percentages so the canvas stays responsive. */
@@ -215,6 +222,10 @@ export interface SlideShape {
   w: number;
   h: number;
   fill: string;
+  /** Second stop of a linear gradient; empty or missing means a solid fill. */
+  gradient?: string;
+  /** Draw an outer drop shadow in the editor and in exported PPTX. */
+  shadow?: boolean;
   outline: string;
   outlineWidth: number;
 }
@@ -432,15 +443,18 @@ export function newSlide(layout: Slide['layout'] = 'title-body', deck?: SlideDec
 
 export function newSlideShape(kind: SlideShapeKind, accent: string, ink = '#2a251e'): SlideShape {
   slideShapeSeq += 1;
-  const line = kind === 'line' || kind === 'arrow';
+  const line = isOpenShapeKind(kind);
+  const connector = kind === 'elbowConnector';
   return {
     id: `sh-${Date.now()}-${slideShapeSeq}`,
     kind,
-    x: line ? 22 : 34,
-    y: line ? 48 : 30,
+    x: connector ? 30 : line ? 22 : 34,
+    y: connector ? 30 : line ? 48 : 30,
     w: line ? 42 : 32,
-    h: line ? 3 : 32,
+    h: connector ? 30 : line ? 3 : 32,
     fill: line ? 'none' : accent,
+    gradient: '',
+    shadow: false,
     outline: ink,
     outlineWidth: line ? 3 : 1.5,
   };
@@ -483,6 +497,8 @@ function normaliseShapes(raw: unknown, accent: string): SlideShape[] {
         x: boundedFraction(source.x, base.x, 0, Math.max(0, 100 - w)),
         y: boundedFraction(source.y, base.y, 0, Math.max(0, 100 - h)),
         fill: safeShapeColor(source.fill, base.fill),
+        gradient: source.gradient ? safeShapeColor(source.gradient, '') : '',
+        shadow: source.shadow === true,
         outline: safeShapeColor(source.outline, base.outline),
         outlineWidth: boundedFraction(source.outlineWidth, base.outlineWidth, 0, 20),
       },
@@ -714,10 +730,64 @@ const PPTX_SHAPE_KINDS: Record<SlideShapeKind, string> = {
   star5: 'star5',
   line: 'line',
   arrow: 'line',
+  elbowConnector: 'bentConnector3',
 };
 
 const PPTX_SLIDE_WIDTH = 13.333;
 const PPTX_SLIDE_HEIGHT = 7.5;
+
+interface PptxGradientTarget {
+  slide: number;
+  name: string;
+  from: string;
+  to: string;
+}
+
+/**
+ * pptxgenjs writes solid fills only, so a linear gradient is injected into the
+ * generated slide XML after the write by replacing the named shape's fill.
+ */
+interface PptxZip {
+  file(path: string): { async(kind: string): Promise<string> } | null;
+  file(path: string, data: string): void;
+  generateAsync(options: { type: string }): Promise<unknown>;
+}
+
+async function applySlideGradients(bytes: Uint8Array, targets: PptxGradientTarget[]): Promise<Uint8Array> {
+  const mod = await import('jszip');
+  const JSZip = ((mod as unknown as { default?: unknown }).default || mod) as {
+    loadAsync: (data: Uint8Array) => Promise<PptxZip>;
+  };
+  const zip = await JSZip.loadAsync(bytes);
+  const bySlide = new Map<number, PptxGradientTarget[]>();
+  for (const target of targets) {
+    bySlide.set(target.slide, [...(bySlide.get(target.slide) ?? []), target]);
+  }
+  for (const [slideIndex, slideTargets] of bySlide) {
+    const path = `ppt/slides/slide${slideIndex + 1}.xml`;
+    const entry = zip.file(path);
+    if (!entry) continue;
+    let xml = await entry.async('string');
+    for (const target of slideTargets) {
+      const nameAt = xml.indexOf(`name="${target.name}"`);
+      if (nameAt === -1) continue;
+      const spAt = xml.indexOf('<p:spPr>', nameAt);
+      if (spAt === -1) continue;
+      const rest = xml.slice(spAt);
+      const match = /<a:solidFill>[\s\S]*?<\/a:solidFill>/.exec(rest);
+      if (!match || match.index === undefined) continue;
+      const gradient =
+        `<a:gradFill rotWithShape="1"><a:gsLst>` +
+        `<a:gs pos="0"><a:srgbClr val="${target.from}"/></a:gs>` +
+        `<a:gs pos="100000"><a:srgbClr val="${target.to}"/></a:gs>` +
+        `</a:gsLst><a:lin ang="5400000" scaled="0"/></a:gradFill>`;
+      xml = xml.slice(0, spAt + match.index) + gradient + rest.slice(match.index + match[0].length);
+    }
+    zip.file(path, xml);
+  }
+  const out = await zip.generateAsync({ type: 'uint8array' });
+  return out as Uint8Array;
+}
 
 export async function exportPptx(deck: SlideDeck): Promise<Uint8Array> {
   const mod = await import('pptxgenjs');
@@ -743,7 +813,9 @@ export async function exportPptx(deck: SlideDeck): Promise<Uint8Array> {
   pptx.author = 'HI Office';
   pptx.company = 'HI';
   const theme = SLIDE_THEMES[deck.theme] || SLIDE_THEMES.folio;
-  for (const source of deck.slides) {
+  const gradientTargets: PptxGradientTarget[] = [];
+  for (let slideNumber = 0; slideNumber < deck.slides.length; slideNumber += 1) {
+    const source = deck.slides[slideNumber];
     const slide = pptx.addSlide();
     const bg = hex(source.background, hex(theme.background, 'FBF8F2'));
     const accent = hex(source.accent, hex(theme.accent, '9A6B2F'));
@@ -789,10 +861,13 @@ export async function exportPptx(deck: SlideDeck): Promise<Uint8Array> {
       const y = (shape.y / 100) * PPTX_SLIDE_HEIGHT;
       const w = (shape.w / 100) * PPTX_SLIDE_WIDTH;
       const h = (shape.h / 100) * PPTX_SLIDE_HEIGHT;
-      const line = shape.kind === 'line' || shape.kind === 'arrow';
-      const options: Record<string, unknown> = { x, y, w, h };
+      const line = isOpenShapeKind(shape.kind);
+      const options: Record<string, unknown> = { x, y, w, h, objectName: `hi-shape-${shape.id}` };
       if (line || shape.fill === 'none') options.fill = { color: 'FFFFFF', transparency: 100 };
       else options.fill = { color: hex(shape.fill, accent) };
+      if (shape.shadow) {
+        options.shadow = { type: 'outer', color: '000000', opacity: 0.35, blur: 3, offset: 2, angle: 45 };
+      }
       if (shape.outline !== 'none' && shape.outlineWidth > 0) {
         options.line = {
           color: hex(shape.outline, ink),
@@ -802,12 +877,21 @@ export async function exportPptx(deck: SlideDeck): Promise<Uint8Array> {
       } else {
         options.line = { color: 'FFFFFF', transparency: 100 };
       }
+      if (!line && shape.fill !== 'none' && shape.gradient) {
+        gradientTargets.push({
+          slide: slideNumber,
+          name: `hi-shape-${shape.id}`,
+          from: hex(shape.fill, accent),
+          to: hex(shape.gradient, accent),
+        });
+      }
       slide.addShape(PPTX_SHAPE_KINDS[shape.kind], options);
     }
     if (source.notes) slide.addNotes(plainSpeakerNotes(source.notes));
   }
   const data = await pptx.write({ outputType: 'arraybuffer' });
-  return data instanceof Uint8Array ? data : new Uint8Array(data);
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  return gradientTargets.length ? applySlideGradients(bytes, gradientTargets) : bytes;
 }
 
 export async function importPptx(bytes: Uint8Array): Promise<SlideDeck> {

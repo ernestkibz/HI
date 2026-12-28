@@ -132,6 +132,8 @@ test('slide shapes have safe defaults and are normalised from JSON', () => {
     x: 10,
     y: 20,
     fill: '#123456',
+    gradient: '',
+    shadow: false,
     outline: '#abcdef',
     outlineWidth: 2,
   });
@@ -167,6 +169,24 @@ test('exportPptx serialises slide shapes with fill and outline', async () => {
   assert.ok(xml.includes('prst="ellipse"'));
   assert.ok(xml.includes('123456'));
   assert.ok(xml.includes('abcdef'));
+});
+
+test('exportPptx writes elbow connectors, gradient fills and drop shadows', async () => {
+  const deck = createDeck('Shape effects');
+  deck.slides[0].shapes = [
+    { id: 'elbow', kind: 'elbowConnector', x: 10, y: 10, w: 40, h: 30, fill: 'none', outline: '#334455', outlineWidth: 2 },
+    { id: 'grad', kind: 'rect', x: 20, y: 20, w: 30, h: 30, fill: '#112233', gradient: '#aabbcc', shadow: true, outline: '#000000', outlineWidth: 1 },
+  ];
+  const bytes = await exportPptx(deck);
+  const zip = await JSZip.loadAsync(bytes);
+  const xml = (await zip.file('ppt/slides/slide1.xml')!.async('string')).toLowerCase();
+  assert.ok(xml.includes('bentconnector3'));
+  assert.ok(xml.includes('gradfill'));
+  assert.ok(xml.includes('112233') && xml.includes('aabbcc'));
+  assert.ok(xml.includes('effectlst') || xml.includes('outershdw'));
+  const reloaded = normaliseDeck(JSON.parse(JSON.stringify(deck)));
+  assert.equal(reloaded.slides[0].shapes?.[1].gradient, '#aabbcc');
+  assert.equal(reloaded.slides[0].shapes?.[1].shadow, true);
 });
 
 test('exportPptx produces a valid package containing every slide', async () => {

@@ -9,6 +9,7 @@ import {
   createDeck,
   duplicateSlide,
   exportPptx,
+  importPptx,
   moveSlide,
   newSlideShape,
   normaliseDeck,
@@ -187,6 +188,45 @@ test('exportPptx writes elbow connectors, gradient fills and drop shadows', asyn
   const reloaded = normaliseDeck(JSON.parse(JSON.stringify(deck)));
   assert.equal(reloaded.slides[0].shapes?.[1].gradient, '#aabbcc');
   assert.equal(reloaded.slides[0].shapes?.[1].shadow, true);
+});
+
+test('importPptx restores text, notes and shapes from a deck exported by HI', async () => {
+  const deck = createDeck('Round trip');
+  deck.slides[0].title = 'Quarterly round trip';
+  deck.slides[0].notes = 'Speaker note for the deck';
+  deck.slides[0].shapes = [
+    {
+      id: 's1', kind: 'rect', x: 10, y: 20, w: 30, h: 40,
+      fill: '#112233', gradient: '#445566', shadow: true, outline: '#000000', outlineWidth: 2,
+    },
+    {
+      id: 's2', kind: 'elbowConnector', x: 40, y: 10, w: 30, h: 20,
+      fill: 'none', outline: '#223344', outlineWidth: 2.5,
+    },
+    {
+      id: 's3', kind: 'ellipse', x: 50, y: 50, w: 20, h: 20,
+      fill: '#aabbcc', outline: '#334455', outlineWidth: 1,
+    },
+  ];
+  const bytes = await exportPptx(deck);
+  const back = await importPptx(bytes);
+  assert.equal(back.slides.length, deck.slides.length);
+  assert.equal(back.slides[0].title, 'Quarterly round trip');
+  assert.match(back.slides[0].notes ?? '', /Speaker note for the deck/);
+  const shapes = back.slides[0].shapes ?? [];
+  const kinds = shapes.map((shape) => shape.kind);
+  assert.ok(kinds.includes('rect'));
+  assert.ok(kinds.includes('elbowConnector'));
+  assert.ok(kinds.includes('ellipse'));
+  const rect = shapes.find((shape) => shape.kind === 'rect' && shape.fill === '#112233');
+  assert.ok(rect);
+  assert.equal(rect.gradient, '#445566');
+  assert.equal(rect.shadow, true);
+  const ellipse = shapes.find((shape) => shape.kind === 'ellipse');
+  assert.ok(ellipse);
+  assert.equal(ellipse.fill, '#aabbcc');
+  assert.equal(ellipse.outline, '#334455');
+  assert.ok(ellipse.x >= 49 && ellipse.x <= 51);
 });
 
 test('exportPptx produces a valid package containing every slide', async () => {

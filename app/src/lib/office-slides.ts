@@ -894,33 +894,134 @@ export async function exportPptx(deck: SlideDeck): Promise<Uint8Array> {
   return gradientTargets.length ? applySlideGradients(bytes, gradientTargets) : bytes;
 }
 
+const EMU_PER_INCH = 914400;
+const DEFAULT_SLIDE_WIDTH_EMU = 12192000; // 13.333 in
+const DEFAULT_SLIDE_HEIGHT_EMU = 6858000; // 7.5 in
+
+const PPTX_PRST_TO_KIND = new Map<string, SlideShapeKind>();
+for (const [kind, prst] of Object.entries(PPTX_SHAPE_KINDS)) {
+  if (!PPTX_PRST_TO_KIND.has(prst)) PPTX_PRST_TO_KIND.set(prst, kind as SlideShapeKind);
+}
+
+function decodeXmlText(text: string): string {
+  return text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)))
+    .replace(/&amp;/g, '&');
+}
+
+/** Paragraph text of a slide or notes XML part, using regex so it also runs outside a DOM. */
+function pptxParagraphs(xml: string): string[] {
+  const paragraphs: string[] = [];
+  for (const match of xml.matchAll(/<a:p>([\s\S]*?)<\/a:p>/g)) {
+    const runs = Array.from(match[1].matchAll(/<a:t>([\s\S]*?)<\/a:t>/g))
+      .map((run) => decodeXmlText(run[1]))
+      .join('')
+      .trim();
+    if (runs) paragraphs.push(runs);
+  }
+  return paragraphs;
+}
+
+/** Read the non-placeholder shapes of one slide XML part back into the HI shape model. */
+function pptxShapes(xml: string, slideWidth: number, slideHeight: number, accent: string, ink: string): SlideShape[] {
+  const shapes: SlideShape[] = [];
+  let index = 0;
+  for (const match of xml.matchAll(/<p:sp>([\s\S]*?)<\/p:sp>/g)) {
+    const block = match[1];
+    if (/txBox="1"/.test(block) || /<p:ph\b/.test(block)) continue;
+    const prst = /<a:prstGeom prst="([^"]+)"/.exec(block)?.[1];
+    const kind = prst ? PPTX_PRST_TO_KIND.get(prst) : undefined;
+    if (!kind) continue;
+    const off = /<a:off x="(-?\d+)" y="(-?\d+)"\/>/.exec(block);
+    const ext = /<a:ext cx="(\d+)" cy="(\d+)"\/>/.exec(block);
+    if (!off || !ext) continue;
+    const toPercent = (value: number, total: number) =>
+      Math.min(100, Math.max(0, Math.round((value / total) * 10000) / 100));
+    const x = toPercent(Number(off[1]), slideWidth);
+    const y = toPercent(Number(off[2]), slideHeight);
+    const w = Math.max(1, toPercent(Number(ext[1]), slideWidth));
+    const h = Math.max(1, toPercent(Number(ext[2]), slideHeight));
+    const line = isOpenShapeKind(kind);
+
+    let fill = line ? 'none' : accent;
+    let gradient = '';
+    const grad = /<a:gradFill[\s\S]*?<\/a:gradFill>/.exec(block);
+    if (grad) {
+      const stops = Array.from(grad[0].matchAll(/<a:srgbClr val="([0-9a-fA-F]{6})"/g)).map(
+        (stop) => `#${stop[1].toLowerCase()}`,
+      );
+      if (stops.length >= 1) fill = stops[0];
+      if (stops.length >= 2) gradient = stops[1];
+    } else if (/<a:noFill\/>/.test(block)) {
+      fill = 'none';
+    } else {
+      const solid = /<a:solidFill>\s*<a:srgbClr val="([0-9a-fA-F]{6})"/.exec(block);
+      if (solid && !line) fill = `#${solid[1].toLowerCase()}`;
+    }
+
+    let outline = ink;
+    let outlineWidth = line ? 3 : 1.5;
+    const lineEl = /<a:ln\b([^>]*)>([\s\S]*?)<\/a:ln>/.exec(block);
+    if (lineEl) {
+      const width = /w="(\d+)"/.exec(lineEl[1]);
+      if (width) outlineWidth = Math.min(20, Math.max(0, Math.round((Number(width[1]) / 12700) * 100) / 100));
+      const colour = /<a:srgbClr val="([0-9a-fA-F]{6})"/.exec(lineEl[2]);
+      if (colour) outline = `#${colour[1].toLowerCase()}`;
+      if (/<a:noFill\/>/.test(lineEl[2]) || outlineWidth === 0) {
+        outline = 'none';
+        outlineWidth = 0;
+      }
+    }
+
+    shapes.push({
+      id: `imp-${Date.now()}-${index}`,
+      kind,
+      x,
+      y,
+      w,
+      h,
+      fill,
+      gradient,
+      shadow: /<a:outerShdw\b/.test(block),
+      outline,
+      outlineWidth,
+    });
+    index += 1;
+    if (shapes.length >= 120) break;
+  }
+  return shapes;
+}
+
 export async function importPptx(bytes: Uint8Array): Promise<SlideDeck> {
   const zip = await JSZip.loadAsync(bytes);
   const slidePaths = Object.keys(zip.files)
     .filter((name) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
     .sort((a, b) => Number(a.match(/\d+/)?.[0] || 0) - Number(b.match(/\d+/)?.[0] || 0));
   if (!slidePaths.length) throw new Error('No slides were found in this PPTX file.');
+  let slideWidth = DEFAULT_SLIDE_WIDTH_EMU;
+  let slideHeight = DEFAULT_SLIDE_HEIGHT_EMU;
+  const presentation = zip.file('ppt/presentation.xml');
+  if (presentation) {
+    const size = /<p:sldSz cx="(\d+)" cy="(\d+)"/.exec(await presentation.async('string'));
+    if (size) {
+      slideWidth = Number(size[1]) || slideWidth;
+      slideHeight = Number(size[2]) || slideHeight;
+    }
+  }
   const deck: SlideDeck = { title: 'Imported presentation', theme: 'folio', slides: [] };
   for (let i = 0; i < slidePaths.length; i += 1) {
     const xml = await zip.file(slidePaths[i])!.async('string');
-    const doc = new DOMParser().parseFromString(xml, 'application/xml');
-    const paragraphs = Array.from(doc.getElementsByTagName('a:p'))
-      .map((p) =>
-        Array.from(p.getElementsByTagName('a:t'))
-          .map((t) => t.textContent || '')
-          .join('')
-          .trim(),
-      )
-      .filter(Boolean);
+    const paragraphs = pptxParagraphs(xml);
     let title = paragraphs[0] || `Slide ${i + 1}`;
     let body = paragraphs.slice(1).join('\n');
     let notes = '';
     const notesFile = zip.file(`ppt/notesSlides/notesSlide${i + 1}.xml`);
     if (notesFile) {
-      const noteXml = await notesFile.async('string');
-      const noteDoc = new DOMParser().parseFromString(noteXml, 'application/xml');
-      notes = Array.from(noteDoc.getElementsByTagName('a:p'))
-        .map((p) => Array.from(p.getElementsByTagName('a:t')).map((t) => t.textContent || '').join('').trim())
+      notes = pptxParagraphs(await notesFile.async('string'))
         .filter((line) => line && !/^\d+$/.test(line))
         .slice(0, 3)
         .join('\n');
@@ -935,6 +1036,8 @@ export async function importPptx(bytes: Uint8Array): Promise<SlideDeck> {
     slide.title = title;
     slide.body = body;
     slide.notes = notes;
+    const importedShapes = pptxShapes(xml, slideWidth, slideHeight, slide.accent, '#2a251e');
+    if (importedShapes.length) slide.shapes = importedShapes;
     deck.slides.push(slide);
   }
   return deck;

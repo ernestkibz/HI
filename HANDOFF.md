@@ -1,5 +1,35 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 continuation: PPTX export → reopen round-trip (OF-19 slice; PARTIAL)
+
+**Branch:** `freepi/s6-completion`.
+
+### Outcome
+
+- Rewrote `importPptx` as a DOM-free XML parser, so the HI round-trip also runs in the
+  Node test runner (previously it depended on `DOMParser`).
+- Reopening a PPTX in HI now restores slide text, speaker notes and drawing shapes:
+  preset kind (including line/arrow/bentConnector3), position and size from the
+  slide dimensions, solid or gradient fill, outline colour and width, and drop
+  shadow. Text boxes and placeholders are skipped so their text is not duplicated as
+  shapes.
+- Covered by a new round-trip test: HI export → HI import preserves the title,
+  notes, rectangle gradient and shadow, elbow connector and ellipse geometry.
+
+### Verification
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: **143 passed, 0 failed**.
+
+### Roadmap acceptance status
+
+S6 acceptance items are now all present end-to-end except the native Windows
+evidence: PPTX export and reopen in HI (this slice), presenter view, PDF search,
+page labels, outline, annotations (including ink), form fill and flatten,
+`.hidiagram` round-trip and SVG/PNG/PDF export, iCalendar import/export.
+
+---
+
 ## Session 2026-12-28 — S6 continuation: PDF zoom controls (OF-22 slice; PARTIAL)
 
 **Branch:** `freepi/s6-completion`.

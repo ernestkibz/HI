@@ -249,7 +249,7 @@ highlighting across pages in the reader, verified in the native Tauri window.
 OF-22 remains PARTIAL.
 
 Presentation transitions and animations are partially implemented at
-`PENDING-MOTION`: `.hislides` decks store per-slide transitions and targeted animations
+`cb9c831`: `.hislides` decks store per-slide transitions and targeted animations
 with timing and trigger grouping; the Motion inspector previews them and the presenter
 advances animation steps and supports automatic slide advance, verified in the native
 Tauri window. OF-20 remains PARTIAL.

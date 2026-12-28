@@ -3,7 +3,7 @@
 ## Session 2026-12-28 — S6 HI presentation transitions and animations (IMPLEMENTED; OF-20 now PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `9eda0d5`.
-**Commit:** `PENDING-MOTION` -- Add native HI slide transitions and animations.
+**Commit:** `cb9c831` -- Add native HI slide transitions and animations.
 
 ### Outcome
 

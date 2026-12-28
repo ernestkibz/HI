@@ -1,5 +1,63 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 calendar and tasks slice (IMPLEMENTED; OF-30/OF-31 remain PARTIAL)
+
+**Branch:** `freepi/s6-presentations`, continuing the S6 presentation slice on top of
+`94783d9`.
+**Commit:** `86b86c7` -- Implement Office calendar and task management.
+No changes were made to `main`, and no force-push was used.
+
+### Outcome
+
+- Added a native HI calendar in the Office workspace. It stores `.hicalendar` files,
+  supports month/week/day/agenda views, multiple colour-coded calendars, visible/
+  hidden calendars, event create/edit/delete, daily/weekly/monthly/yearly recurrence
+  with interval, weekday, count and until controls, editing or deleting one occurrence
+  or the whole series, and `.ics` import/export.
+- Added a native HI task manager. It stores `.hitasks` files and supports list and
+  kanban board views, search, status/priority/tag filters, sorting, title, due date
+  and time, priority, status, description, assignee, tags, subtasks, recurrence rule
+  fields, drag-and-drop status changes, and `.ics` VTODO import/export.
+- Fixed iCalendar interoperability for edited occurrences: overrides are exported with
+  the series `UID` and a `RECURRENCE-ID`, then re-imported as per-occurrence overrides
+  rather than as unrelated extra events. Local UIDs retain their HI-defined IDs across
+  export/import round trips.
+- Updated `OF-30` and `OF-31` to PARTIAL with factual evidence. The capability manifest
+  is now 153 capabilities: 0 implemented, 66 partial, 66 planned, 15 unavailable,
+  6 withdrawn.
+
+### Verification (Windows browser development target)
+
+- `node --test tests/office-planning.test.ts`: **8 passed**.
+- `npm test` (from `app`): **103 passed, 0 failed**.
+- `npx tsc --noEmit`: passed.
+- `npm run build` (from `app`): passed (Vite 6.4.6, 610 modules).
+- Browser verification through Vite at `http://127.0.0.1:5173/`: created a weekly
+  Monday meeting with three occurrences, edited only the second occurrence to
+  "Hiring sync", saved and reloaded; created tasks with priority/tags/subtasks,
+  switched list and board views, dragged "Prepare release notes" from In progress to
+  Done, saved, exported `Tasks.ics`, and reloaded without losing data.
+- Screenshots: `docs/screenshots/s6/office-calendar-month.png`,
+  `office-calendar-agenda.png`, `office-tasks-list.png`, `office-tasks-board.png`, and
+  `office-tasks-board-drag.png`.
+
+### Remaining for S6
+
+- PDF text search, rendering, outline, annotations, form fill and flatten.
+- HI diagram engine (`.hidiagram`, shapes/connectors, SVG/PNG/PDF export).
+- 5-day week mode, CalDAV/Nextcloud sync, and shared-calendar identity for OF-30.
+- Recurring-task occurrence generation, local-account assignee selection and an
+  assignee/tag-filter combination for OF-31.
+- Presentation masters, shapes, animations, transitions, presenter timer/blank
+  screen/notes-only print, and non-16:9 page sizes.
+- Native Windows/Tauri acceptance and a Thunderbird import check for the exported
+  calendar/task `.ics` files remain outstanding. The browser pass and round-trip unit
+  tests are not native release acceptance.
+
+Next execution point: continue S6 with the remaining PDF and diagram engines, then
+finish the remaining calendar/task and presentation gaps before returning to Wave 1
+closure and the later programme waves.
+
 ## Session 2026-12-28 — S6 presentations slice (IMPLEMENTED; OF-18 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, based on the integration baseline

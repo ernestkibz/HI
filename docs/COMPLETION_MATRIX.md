@@ -349,3 +349,25 @@ A first real S6 slice is implemented on `freepi/s6-presentations` at commit
   and non-16:9 page sizes.
 - **Status:** OF-18, OF-19 and OF-21 are PARTIAL; the S6 sprint remains open.
   Native Windows acceptance is still outstanding.
+## S6 calendar and tasks addendum (2026-12-28)
+
+Calendar and task management are implemented on `freepi/s6-presentations` at commit
+`86b86c7`. This is still not a complete S6.
+
+- **Calendar (OF-30, PARTIAL):** `.hicalendar` persistence; month, week, day and
+  agenda views; multiple colour calendars with visibility; event create/edit/delete;
+  daily/weekly/monthly/yearly recurrence with interval/count/until; single-occurrence
+  and series edit/delete; `.ics` import/export with `RECURRENCE-ID` overrides.
+- **Tasks (OF-31, PARTIAL):** `.hitasks` persistence; list and board views; search;
+  status/priority/tag filters; sorting; due date/time, priority, status, description,
+  assignee, tags and subtasks; drag-and-drop status changes; recurrence rule fields;
+  `.ics` VTODO import/export.
+- **Verification:** `npm test` 103 passed; `npx tsc --noEmit` passed;
+  `npm run build` passed; browser checks covered recurrence editing, persistence,
+  board drag/drop and task ICS export.
+- **Remaining:** CalDAV/Nextcloud sync, 5-day week mode, recurring-task occurrence
+  generation, local-account assignee selection, native Windows acceptance and an
+  external Thunderbird import check.
+- **Status:** OF-30 and OF-31 are PARTIAL; the S6 sprint remains open. Manifest:
+  153 capabilities (0 implemented, 66 partial, 66 planned, 15 unavailable,
+  6 withdrawn).

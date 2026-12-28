@@ -211,9 +211,15 @@ release verification are still outstanding. No new sprint was started. See
 `freepi/s6-presentations` implements the first Office presentation slice at commit
 `94783d9`: a native HI presentation editor with `.hislides` persistence, PPTX
 import/export, themes, slide operations, notes, presenter view, and hardened
-import parsing. OF-18, OF-19 and OF-21 remain PARTIAL. PDF, diagrams, calendar,
-tasks, masters, shapes, animations, and non-16:9 sizes are still outstanding, so
-S6 is not complete. See `docs/COMPLETION_MATRIX.md` and `HANDOFF.md`.
+import parsing.
+
+Calendar and tasks are implemented at commit `86b86c7`: `.hicalendar` and `.hitasks`
+persistence, month/week/day/agenda and list/board views, recurrence with per-occurrence
+overrides, drag-and-drop status changes, and `.ics` VEVENT/VTODO import/export with
+`RECURRENCE-ID` round trips. OF-30 and OF-31 remain PARTIAL. OF-18, OF-19 and OF-21
+remain PARTIAL. PDF, diagrams, masters, shapes, animations, CalDAV sync, non-16:9
+sizes, and native Windows acceptance are still outstanding, so S6 is not complete.
+See `docs/COMPLETION_MATRIX.md` and `HANDOFF.md`.
 
 ## Gate record
 

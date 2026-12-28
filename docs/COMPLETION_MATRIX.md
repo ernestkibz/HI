@@ -330,3 +330,22 @@ main or rewriting any source branch.
 - **Status:** S4 and S5 remain PARTIAL. Native Windows acceptance and the interactive
   installer/recovery verification are still required. No new sprint was started.
 - **Details:** docs/INTEGRATION_S5_UI01.md
+
+## S6 presentation addendum (2026-12-28)
+
+A first real S6 slice is implemented on `freepi/s6-presentations` at commit
+`94783d9`, based on the S5/UI-01 integration baseline. It is not a complete S6.
+
+- **Implemented in HI:** native presentation editor, `.hislides` persistence,
+  PPTX import/export, deck themes, slide add/duplicate/delete/reorder, image and
+  speaker notes, history restore, command-palette entry, and presenter view.
+- **Security hardening:** imported slide JSON rejects mistyped text and unsafe
+  colors or image URLs before rendering.
+- **Verification:** 8 presentation tests, 95 frontend tests, production build,
+  and a Chromium browser workflow covering creation, editing, theme switching,
+  save, presenter view, PPTX export, and PPTX reopen with notes.
+- **Remaining:** PDF engine, diagram engine, calendar, tasks, slide masters,
+  shapes, animations/transitions, presenter timer/blank screen/notes-only print,
+  and non-16:9 page sizes.
+- **Status:** OF-18, OF-19 and OF-21 are PARTIAL; the S6 sprint remains open.
+  Native Windows acceptance is still outstanding.

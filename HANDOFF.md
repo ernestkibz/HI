@@ -1,5 +1,56 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 presentations slice (IMPLEMENTED; OF-18 remains PARTIAL)
+
+**Branch:** `freepi/s6-presentations`, based on the integration baseline
+`296a228b843e46a1629358479a41ee5860785a0d`.
+**Commit:** `94783d9` -- Implement native HI presentations for Office.
+No changes were made to `main`, and no force-push was used.
+
+### Outcome
+
+- Added a native HI-owned presentation editor in the Office workspace. It supports
+  new/open, PPTX import, `.hislides` native persistence, slide add/duplicate/delete/
+  reorder, editable layouts/title/body/colors/image/caption/notes, deck themes,
+  history restore, PPTX export, and presenter view with notes, next-slide preview,
+  and keyboard navigation.
+- Added presentation commands to the command palette and a matching sidebar icon.
+- Hardened imported `.hislides` data so malformed title/body/notes fields cannot
+  crash the interface, background/accent values must be hex colors, and embedded
+  images must be PNG/JPEG/GIF/WebP data URLs (no remote tracking URLs).
+- Updated `OF-18` to describe the real presentation slice while keeping masters,
+  shapes, animations, transitions and 4:3/custom-size support explicitly missing.
+  `OF-19` and `OF-21` are PARTIAL because placeholder editing and presenter notes
+  now work but their remaining shape and presenter features do not.
+- Capability manifest remains 153 capabilities: 0 implemented, 64 partial, 68
+  planned, 15 unavailable, 6 withdrawn.
+
+### Verification (Windows browser development target)
+
+- `node --test tests/office-slides.test.ts`: **8 passed**.
+- `npm test` (from `app`): **95 passed, 0 failed**.
+- `npm run build` (from `app`): passed (`tsc --noEmit` and Vite 6.4.6).
+- Browser verification at 1440x1000 through Vite: created a presentation, added and
+  edited a slide, switched to Dusk Copper, saved, opened presenter view, and
+  exported `Presentation.pptx`. Reopening that PPTX in HI restored all three slides
+  and the speaker notes.
+- Screenshots: `docs/screenshots/s6/presentation-editor-1440x1000.png`,
+  `presentation-editor-dusk-1440x1000.png`, and
+  `presentation-presenter-1440x1000.png`.
+
+### Remaining for S6
+
+- PDF text search, rendering, outline, annotations, form fill and flatten.
+- HI diagram engine (`.hidiagram`, shapes/connectors, SVG/PNG/PDF export).
+- Calendar and tasks, including iCalendar import/export and recurrence.
+- Presentation masters, shapes, animations, transitions, presenter timer/blank
+  screen/notes-only print, and non-16:9 page sizes.
+- Native Windows/Tauri acceptance for the new editor has not been run; the browser
+  pass is UI evidence, not native release acceptance.
+
+Next execution point: continue the S6 Office slice with PDF/diagrams/calendar/tasks,
+then return to Wave 1 closure items and the remaining programme waves.
+
 ## Session 2026-12-28 — S5 security + UI-01 integration baseline (IMPLEMENTED; S4/S5 remain PARTIAL)
 
 **Branch:** `freepi/integrated-s5-ui01-baseline`, created from

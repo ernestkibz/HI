@@ -206,6 +206,15 @@ S5 remain **PARTIAL** because native Windows acceptance and the required interac
 release verification are still outstanding. No new sprint was started. See
 [`INTEGRATION_S5_UI01.md`](INTEGRATION_S5_UI01.md).
 
+## S6 checkpoint (2026-12-28)
+
+`freepi/s6-presentations` implements the first Office presentation slice at commit
+`94783d9`: a native HI presentation editor with `.hislides` persistence, PPTX
+import/export, themes, slide operations, notes, presenter view, and hardened
+import parsing. OF-18, OF-19 and OF-21 remain PARTIAL. PDF, diagrams, calendar,
+tasks, masters, shapes, animations, and non-16:9 sizes are still outstanding, so
+S6 is not complete. See `docs/COMPLETION_MATRIX.md` and `HANDOFF.md`.
+
 ## Gate record
 
 The roadmap does not authorize PHI. The Uganda PHI release gate in REQ 23 applies after S16–S17 technical work and before any release that may store real patient data. Until then, Clinical ships synthetic-only.

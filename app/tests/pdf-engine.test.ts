@@ -84,6 +84,19 @@ test('searches extracted text with page hits and snippets', async () => {
   assert.deepEqual(searchPdfDocument(model.pages, 'not-present'), []);
 });
 
+test('supports case-sensitive and whole-word PDF search', async () => {
+  const model = await readPdfDocument(await samplePdf());
+  assert.equal(searchPdfDocument(model.pages, 'REVENUE', { caseSensitive: true }).length, 0);
+  assert.equal(searchPdfDocument(model.pages, 'Revenue', { caseSensitive: true }).length, 1);
+  assert.equal(searchPdfDocument(model.pages, 'Rev', { wholeWord: true }).length, 0);
+  assert.equal(searchPdfDocument(model.pages, 'Rev').length, 1);
+  assert.equal(searchPdfDocument(model.pages, 'Revenue', { wholeWord: true }).length, 1);
+  const hits = searchPdfDocument(model.pages, 'quarter');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].count, 2);
+  assert.equal(hits[0].starts.length, 2);
+});
+
 test('tokenises content-stream arrays, escapes and operators', () => {
   const tokens = tokenisePdfContent('BT /F1 12 Tf 40 100 Td [(Hel) 120 (lo \\(pdf\\))] TJ 0 -12 Td (next) Tj ET');
   const operators = tokens.filter((token) => token.type === 'operator').map((token) => token.type === 'operator' && token.value);

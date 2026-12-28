@@ -70,6 +70,12 @@ export interface PdfSearchHit {
   page: number;
   count: number;
   snippets: string[];
+  starts: number[];
+}
+
+export interface PdfSearchOptions {
+  caseSensitive?: boolean;
+  wholeWord?: boolean;
 }
 
 /* ------------------------------- tokeniser ------------------------------- */
@@ -1020,27 +1026,46 @@ export async function readPdfDocument(base64: string): Promise<PdfDocumentModel>
 
 /* --------------------------------- search -------------------------------- */
 
-export function searchPdfDocument(pages: PdfPageText[], query: string): PdfSearchHit[] {
-  const needle = query.trim().toLowerCase();
+function isPdfWordCharacter(value: string | undefined): boolean {
+  return value !== undefined && /[\p{L}\p{N}_]/u.test(value);
+}
+
+export function findPdfMatches(text: string, query: string, options: PdfSearchOptions = {}): number[] {
+  const needle = query.trim();
+  if (!needle) return [];
+  const haystack = options.caseSensitive ? text : text.toLowerCase();
+  const search = options.caseSensitive ? needle : needle.toLowerCase();
+  const starts: number[] = [];
+  let from = 0;
+  while (starts.length < 500) {
+    const index = haystack.indexOf(search, from);
+    if (index < 0) break;
+    const accepted =
+      !options.wholeWord ||
+      (!isPdfWordCharacter(text[index - 1]) && !isPdfWordCharacter(text[index + needle.length]));
+    if (accepted) starts.push(index);
+    from = index + Math.max(1, needle.length);
+  }
+  return starts;
+}
+
+export function searchPdfDocument(
+  pages: PdfPageText[],
+  query: string,
+  options: PdfSearchOptions = {},
+): PdfSearchHit[] {
+  const needle = query.trim();
   if (!needle) return [];
   const hits: PdfSearchHit[] = [];
   for (const page of pages) {
-    const haystack = page.text.toLowerCase();
-    let from = 0;
-    let count = 0;
-    const snippets: string[] = [];
-    while (count < 500) {
-      const index = haystack.indexOf(needle, from);
-      if (index < 0) break;
-      count += 1;
-      if (snippets.length < 3) {
-        const start = Math.max(0, index - 40);
-        const end = Math.min(page.text.length, index + needle.length + 60);
-        snippets.push(`${start > 0 ? '…' : ''}${page.text.slice(start, end).replace(/\s+/g, ' ')}${end < page.text.length ? '…' : ''}`);
-      }
-      from = index + Math.max(1, needle.length);
-    }
-    if (count > 0) hits.push({ page: page.index, count, snippets });
+    const starts = findPdfMatches(page.text, needle, options);
+    if (starts.length === 0) continue;
+    const snippets = starts.slice(0, 3).map((index) => {
+      const start = Math.max(0, index - 40);
+      const end = Math.min(page.text.length, index + needle.length + 60);
+      return `${start > 0 ? '…' : ''}${page.text.slice(start, end).replace(/\s+/g, ' ')}${end < page.text.length ? '…' : ''}`;
+    });
+    hits.push({ page: page.index, count: starts.length, snippets, starts });
   }
   return hits;
 }

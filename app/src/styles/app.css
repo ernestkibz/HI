@@ -1487,6 +1487,12 @@ kbd {
   color: #111;
   padding: 0 1px;
 }
+
+.pdf-page-text mark.is-active {
+  background: #ffc94d;
+  outline: 2px solid #b58b00;
+  outline-offset: 1px;
+}
 .pdf-view-toggle {
   display: flex;
   gap: 4px;

@@ -1,5 +1,48 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 HI PDF search filters and match navigation (IMPLEMENTED; OF-22 remains PARTIAL)
+
+**Branch:** `freepi/s6-presentations`, continuing on top of `c7bd9f2`.
+**Commit:** `PENDING` -- Add HI PDF search filters and occurrence navigation.
+
+### Outcome
+
+- `findPdfMatches` and `searchPdfDocument` accept `{caseSensitive, wholeWord}`;
+  search hits now include match offsets. Whole-word matching checks Unicode
+  letters, digits and underscore at both ends.
+- `PdfViewer` has **Aa** and **Whole word** toggles, an `N of M` occurrence counter
+  with previous/next controls, page-hit chips that select the first occurrence on
+  that page, and active-match highlighting plus scroll-into-view in Text view.
+  Navigation wraps across pages and switches to Text view when needed.
+- Added a unit test for case-sensitive and whole-word matching and match offsets.
+  The OF-22 description now records search filtering and occurrence navigation;
+  manifest counts remain 0 implemented, 71 partial, 66 planned, 10 unavailable,
+  6 withdrawn.
+
+### Verification (native Windows Tauri dev app)
+
+- `npx tsc --noEmit`: passed.
+- `node --test tests/*.test.ts`: **124 passed, 0 failed**.
+- `npm run build`: passed.
+- `python scripts/generate_capability_manifest.py` and
+  `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- With the 2-page `s6-pdf-search-verification.pdf`:
+  - `revenue` with default options: `1 of 5`; page 1 showed 3 matches and page 2
+    showed 2.
+  - **Aa** enabled: `revenue` gave `1 of 3`.
+  - **Whole word** enabled: `Rev` gave `1 of 1`, versus `1 of 7` with the option
+    off.
+  - **Aa** enabled with `Revenue`: `1 of 2` across pages; **Next match** moved to
+    Page 2 with `2 of 2`, and **Previous match** returned to Page 1 with `1 of 2`.
+  - Text view marked all matches and gave the active match a distinct outline.
+- Screenshot: `docs/screenshots/s6/pdf-search-options.png`. The verification PDF
+  was removed from the Office workspace afterwards.
+
+### Remaining for OF-22
+
+- Image and image-XObject rendering, embedded-font metrics/encoding fidelity,
+  page rotation and clipping, zoom/fit, text selection and copy, and thumbnails.
+
 ## Session 2026-12-28 — S6 HI PDF page labels slice (IMPLEMENTED; OF-22 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `6017cb3`.

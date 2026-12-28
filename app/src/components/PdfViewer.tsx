@@ -3,12 +3,19 @@
  *
  * Uses the HI PDF document model (pdf-engine): page geometry, metadata,
  * outline, our own content-stream text layer, and in-document search.
- * Visual page rendering (paints, images and vector graphics) is the next PDF
- * milestone; this slice displays the text layer of each page.
+ * Search supports case-sensitive and whole-word filters plus occurrence
+ * navigation. Visual page rendering (paints, images and vector graphics) is the
+ * next PDF milestone; this slice displays the text layer of each page.
  */
 import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Icon } from './Icon';
-import { readPdfDocument, searchPdfDocument, type PdfDocumentModel } from '../lib/pdf-engine';
+import {
+  findPdfMatches,
+  readPdfDocument,
+  searchPdfDocument,
+  type PdfDocumentModel,
+  type PdfSearchOptions,
+} from '../lib/pdf-engine';
 import type { PdfAnnotation, PdfRect } from '../lib/pdf-annotate';
 import {
   fillPdfFormFields,
@@ -28,22 +35,35 @@ interface Props {
   onAddHighlight?: (page: number, rect: PdfRect, note: string) => void;
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function highlighted(text: string, query: string): ReactNode {
-  const needle = query.trim();
-  if (!needle) return text;
-  const parts = text.split(new RegExp(`(${escapeRegExp(needle)})`, 'gi'));
-  const lower = needle.toLowerCase();
-  return parts.map((part, index) =>
-    part.toLowerCase() === lower ? (
-      <mark key={index}>{part}</mark>
-    ) : (
-      <span key={index}>{part}</span>
-    ),
-  );
+function highlighted(
+  text: string,
+  query: string,
+  options: PdfSearchOptions,
+  activeOffset?: number,
+): ReactNode {
+  const starts = findPdfMatches(text, query, options);
+  if (starts.length === 0) return text;
+  const needleLength = query.trim().length;
+  const nodes: ReactNode[] = [];
+  let cursor = 0;
+  starts.forEach((start, index) => {
+    if (start > cursor) {
+      nodes.push(<span key={`text-${cursor}`}>{text.slice(cursor, start)}</span>);
+    }
+    nodes.push(
+      <mark
+        key={`match-${start}-${index}`}
+        className={start === activeOffset ? 'is-active' : undefined}
+      >
+        {text.slice(start, start + needleLength)}
+      </mark>,
+    );
+    cursor = start + needleLength;
+  });
+  if (cursor < text.length) {
+    nodes.push(<span key={`text-${cursor}`}>{text.slice(cursor)}</span>);
+  }
+  return nodes;
 }
 
 export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, annotations = [], onAddHighlight }: Props) {
@@ -52,6 +72,9 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
   const [loading, setLoading] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
   const [query, setQuery] = useState('');
+  const [caseSensitive, setCaseSensitive] = useState(false);
+  const [wholeWord, setWholeWord] = useState(false);
+  const [activeMatch, setActiveMatch] = useState(0);
   const [viewMode, setViewMode] = useState<'visual' | 'text'>('visual');
   const [fields, setFields] = useState<PdfFormField[]>([]);
   const [formValues, setFormValues] = useState<PdfFormValues>({});
@@ -115,7 +138,25 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageIndex, model]);
 
-  const hits = useMemo(() => searchPdfDocument(model?.pages ?? [], query), [model, query]);
+  const hits = useMemo(
+    () => searchPdfDocument(model?.pages ?? [], query, { caseSensitive, wholeWord }),
+    [model, query, caseSensitive, wholeWord],
+  );
+  const matches = useMemo(
+    () => hits.flatMap((hit) => hit.starts.map((start) => ({ page: hit.page, start }))),
+    [hits],
+  );
+  const activeIndex = matches.length > 0 ? Math.min(activeMatch, matches.length - 1) : 0;
+  const active = matches[activeIndex] ?? null;
+
+  useEffect(() => {
+    setActiveMatch(0);
+  }, [query, caseSensitive, wholeWord, model]);
+
+  useEffect(() => {
+    if (!query.trim()) return;
+    document.querySelector('.pdf-page-text mark.is-active')?.scrollIntoView({ block: 'center' });
+  }, [activeIndex, pageIndex, viewMode, query, caseSensitive, wholeWord]);
 
   const setFormValue = (name: string, value: string | boolean | string[]) => {
     setFormValues((current) => ({ ...current, [name]: value }));
@@ -187,6 +228,16 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
     onAddHighlight(pendingHighlight.page, pendingHighlight.rect, highlightNote.trim());
     setPendingHighlight(null);
     setHighlightNote('');
+  };
+
+  const jumpToMatch = (target: number) => {
+    if (matches.length === 0) return;
+    const index = (target + matches.length) % matches.length;
+    const match = matches[index];
+    if (!match) return;
+    setActiveMatch(index);
+    if (viewMode !== 'text') setViewMode('text');
+    if (match.page !== pageIndex + 1) setPageIndex(match.page - 1);
   };
 
   if (loading) {
@@ -301,6 +352,22 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
             onChange={(event) => setQuery(event.target.value)}
             aria-label="Search text in document"
           />
+          <button
+            className={`btn small ${caseSensitive ? 'primary' : 'ghost'}`}
+            onClick={() => setCaseSensitive((value) => !value)}
+            aria-pressed={caseSensitive}
+            title="Match case"
+          >
+            Aa
+          </button>
+          <button
+            className={`btn small ${wholeWord ? 'primary' : 'ghost'}`}
+            onClick={() => setWholeWord((value) => !value)}
+            aria-pressed={wholeWord}
+            title="Match whole word"
+          >
+            Whole word
+          </button>
         </div>
         {fields.length > 0 && (
           <button
@@ -343,6 +410,29 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
       )}
       {query.trim() && (
         <div className="pdf-search-results">
+          {matches.length > 0 && (
+            <>
+              <button
+                className="btn ghost small"
+                onClick={() => jumpToMatch(activeIndex - 1)}
+                aria-label="Previous match"
+                title="Previous match"
+              >
+                <Icon name="chevron-left" size={13} />
+              </button>
+              <span className="muted small-text">
+                {activeIndex + 1} of {matches.length}
+              </span>
+              <button
+                className="btn ghost small"
+                onClick={() => jumpToMatch(activeIndex + 1)}
+                aria-label="Next match"
+                title="Next match"
+              >
+                <Icon name="chevron-right" size={13} />
+              </button>
+            </>
+          )}
           {hits.length === 0 && (
             <span className="muted small-text">No matches for “{query.trim()}”.</span>
           )}
@@ -350,7 +440,10 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
             <button
               key={hit.page}
               className="pdf-hit"
-              onClick={() => setPageIndex(hit.page - 1)}
+              onClick={() => {
+                const first = matches.findIndex((match) => match.page === hit.page);
+                if (first >= 0) jumpToMatch(first);
+              }}
               title={hit.snippets.join(' … ')}
             >
               Page {model.pages[hit.page - 1]?.label ?? hit.page} · {hit.count}{' '}
@@ -476,7 +569,14 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
                 </div>
               )
             ) : page.hasText ? (
-              <div className="pdf-page-text">{highlighted(page.text, query)}</div>
+              <div className="pdf-page-text">
+                {highlighted(
+                  page.text,
+                  query,
+                  { caseSensitive, wholeWord },
+                  active?.page === page.index ? active.start : undefined,
+                )}
+              </div>
             ) : (
               <div className="pdf-message">
                 This page has no extractable text layer. Scanned pages and embedded-font

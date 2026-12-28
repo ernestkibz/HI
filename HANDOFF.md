@@ -1,5 +1,44 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 HI PDF page labels slice (IMPLEMENTED; OF-22 remains PARTIAL)
+
+**Branch:** `freepi/s6-presentations`, continuing on top of `6017cb3`.
+**Commit:** `PENDING` -- Add HI PDF page labels.
+
+### Outcome
+
+- `app/src/lib/pdf-engine.ts` resolves the PDF catalog `/PageLabels` number tree
+  (`/Nums` and `/Kids`), supporting decimal, uppercase/lowercase Roman and
+  alphabetic styles, prefixes and explicit start values. Every `PdfPageText`
+  now carries a `label`, defaulting to its 1-based page number.
+- `PdfViewer` shows page labels in the page selector and page meta, and uses them
+  in search result headers. Visual/Text navigation and page-space coordinates are
+  unchanged.
+- Added a unit test for Roman, alphabetic and prefixed labels; the page-geometry
+  test now asserts the default numeric labels. The OF-22 manifest description
+  records page labels; manifest counts remain 0 implemented, 71 partial,
+  66 planned, 10 unavailable, 6 withdrawn.
+
+### Verification (native Windows Tauri dev app)
+
+- `npx tsc --noEmit`: passed.
+- `node --test tests/*.test.ts`: **123 passed, 0 failed**.
+- `npm run build`: passed.
+- `python scripts/generate_capability_manifest.py` and
+  `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- Native desktop verification with the 3-page
+  `s6-pdf-labels-verification.pdf`, whose `/PageLabels` numbers the sheets
+  `Cover`, `i`, `ii`: the page selector showed those three labels; switching to
+  sheet 2 showed meta `Page i`; searching `Front` showed `Page i · 1 match`.
+- Screenshot: `docs/screenshots/s6/pdf-page-labels.png`. The verification PDF
+  was removed from the Office workspace afterwards.
+
+### Remaining for OF-22
+
+- Image and image-XObject rendering, embedded-font metrics/encoding fidelity,
+  page rotation and clipping, zoom/fit, text selection and copy, thumbnails,
+  previous/next match and case-sensitive/whole-word search.
+
 ## Session 2026-12-28 — S6 HI PDF annotation surfaces slice (IMPLEMENTED; OF-23 now PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `018dcee`.

@@ -248,7 +248,7 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
           >
             {model.pages.map((item) => (
               <option key={item.index} value={item.index - 1}>
-                {item.index}
+                {item.label}
               </option>
             ))}
           </select>
@@ -353,7 +353,8 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
               onClick={() => setPageIndex(hit.page - 1)}
               title={hit.snippets.join(' … ')}
             >
-              Page {hit.page} · {hit.count} {hit.count === 1 ? 'match' : 'matches'}
+              Page {model.pages[hit.page - 1]?.label ?? hit.page} · {hit.count}{' '}
+              {hit.count === 1 ? 'match' : 'matches'}
             </button>
           ))}
         </div>
@@ -382,7 +383,7 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
         <div className="pdf-scroll">
           <article className="pdf-text-page">
             <div className="pdf-page-meta">
-              <strong>Page {page.index}</strong>
+              <strong>Page {page.label}</strong>
               <span className="muted small-text">
                 {Math.round(page.width)} × {Math.round(page.height)} pt
                 {page.rotation ? ` · rotated ${page.rotation}°` : ''}

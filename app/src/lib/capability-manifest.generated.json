@@ -193,7 +193,7 @@
       "title": "PDF Tool — Viewing",
       "environment": "office",
       "status": "partial",
-      "evidence": "HI-owned PDF document model reads page count, page sizes/rotation, metadata and the outline tree, extracts a content-stream text layer with ToUnicode decoding, searches with hit counts, snippets and highlighting, and navigates pages. A basic visual renderer draws filled/stroked vector paths (rectangles, lines, curves, colours, transforms) and positioned text in an SVG page view with a Visual/Text toggle; verified in the native desktop app and covered by unit tests. Missing: images and image XObjects, embedded-font metrics/encoding fidelity, rotation and clipping, zoom/fit, text selection and copy, page labels, thumbnails, previous/next match and case-sensitive/whole-word search.",
+      "evidence": "HI-owned PDF document model reads page count, page sizes/rotation, metadata and the outline tree, extracts a content-stream text layer with ToUnicode decoding, searches with hit counts, snippets and highlighting, and navigates pages. It resolves the catalog /PageLabels number-tree styles (decimal, Roman and alphabetic with prefixes) and shows labels in the page selector, page meta and search hits. A basic visual renderer draws filled/stroked vector paths (rectangles, lines, curves, colours, transforms) and positioned text in an SVG page view with a Visual/Text toggle; verified in the native desktop app and covered by unit tests. Missing: images and image XObjects, embedded-font metrics/encoding fidelity, rotation and clipping, zoom/fit, text selection and copy, thumbnails, previous/next match and case-sensitive/whole-word search.",
       "kind": "capability"
     },
     {

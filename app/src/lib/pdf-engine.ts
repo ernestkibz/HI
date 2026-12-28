@@ -5,7 +5,9 @@
  * content-stream tokeniser, text layer, outline walk and search on top of it.
  * No PDF.js / pdfjs-dist code is used.
  */
-import { PDFDocument, PDFName, PDFDict, PDFArray, PDFRawStream, PDFRef, PDFString, PDFHexString, decodePDFRawStream } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFNumber, PDFDict, PDFArray, PDFRawStream, PDFRef, PDFString, PDFHexString, decodePDFRawStream } from 'pdf-lib';
+
+// Page labels are resolved from the catalog's /PageLabels number tree for the reader navigation.
 
 function base64ToBytes(base64: string): Uint8Array {
   const binary = atob(base64);
@@ -37,6 +39,7 @@ export interface PdfPageGraphics {
 
 export interface PdfPageText {
   index: number;
+  label: string;
   width: number;
   height: number;
   rotation: number;
@@ -849,6 +852,107 @@ function pageIndexFromDestination(doc: PDFDocument, destination: unknown, pageRe
   return null;
 }
 
+type PdfPageLabelStyle = '' | 'D' | 'R' | 'r' | 'A' | 'a';
+
+interface PdfPageLabelDefinition {
+  style: PdfPageLabelStyle;
+  prefix: string;
+  start: number;
+}
+
+function romanLabel(value: number, upper: boolean): string {
+  const numerals: [number, string][] = [
+    [1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'],
+    [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i'],
+  ];
+  let remaining = Math.max(1, Math.floor(value));
+  let result = '';
+  for (const [amount, numeral] of numerals) {
+    while (remaining >= amount) {
+      result += numeral;
+      remaining -= amount;
+    }
+  }
+  return upper ? result.toUpperCase() : result;
+}
+
+function alphabeticLabel(value: number, upper: boolean): string {
+  let remaining = Math.max(1, Math.floor(value));
+  let result = '';
+  while (remaining > 0) {
+    remaining -= 1;
+    result = String.fromCharCode(97 + (remaining % 26)) + result;
+    remaining = Math.floor(remaining / 26);
+  }
+  return upper ? result.toUpperCase() : result;
+}
+
+function readPageLabelDefinitions(doc: PDFDocument): Map<number, PdfPageLabelDefinition> {
+  const definitions = new Map<number, PdfPageLabelDefinition>();
+  const root = doc.catalog.lookupMaybe(PDFName.of('PageLabels'), PDFDict);
+  if (!root) return definitions;
+  let guard = 0;
+
+  const visit = (node: unknown): void => {
+    if (guard >= 200) return;
+    guard += 1;
+    const dict = resolveObject(doc, node);
+    if (!(dict instanceof PDFDict)) return;
+    const nums = resolveObject(doc, dict.get(PDFName.of('Nums')));
+    if (nums instanceof PDFArray) {
+      for (let i = 0; i + 1 < nums.size(); i += 2) {
+        const key = resolveObject(doc, nums.get(i));
+        const value = resolveObject(doc, nums.get(i + 1));
+        if (!(key instanceof PDFNumber) || !(value instanceof PDFDict)) continue;
+        const styleValue = resolveObject(doc, value.get(PDFName.of('S')));
+        const prefixValue = resolveObject(doc, value.get(PDFName.of('P')));
+        const startValue = resolveObject(doc, value.get(PDFName.of('St')));
+        let style: PdfPageLabelStyle = '';
+        if (styleValue instanceof PDFName) {
+          const name = styleValue.decodeText();
+          if (name === 'D' || name === 'R' || name === 'r' || name === 'A' || name === 'a') style = name;
+        }
+        definitions.set(Math.max(0, Math.floor(key.asNumber())), {
+          style,
+          prefix: readableTitle(prefixValue),
+          start: startValue instanceof PDFNumber ? Math.max(0, Math.floor(startValue.asNumber())) : 1,
+        });
+      }
+    }
+    const kids = resolveObject(doc, dict.get(PDFName.of('Kids')));
+    if (kids instanceof PDFArray) kids.asArray().forEach((kid) => visit(kid));
+  };
+
+  visit(root);
+  return definitions;
+}
+
+function buildPageLabels(definitions: Map<number, PdfPageLabelDefinition>, pageCount: number): string[] {
+  const labels: string[] = [];
+  let current: PdfPageLabelDefinition = { style: 'D', prefix: '', start: 1 };
+  let runStart = 0;
+  for (let index = 0; index < pageCount; index += 1) {
+    const override = definitions.get(index);
+    if (override) {
+      current = override;
+      runStart = index;
+    }
+    const value = Math.max(0, current.start + (index - runStart));
+    let numeric = '';
+    if (current.style === 'D') numeric = String(value);
+    else if (current.style === 'R') numeric = romanLabel(value, true);
+    else if (current.style === 'r') numeric = romanLabel(value, false);
+    else if (current.style === 'A') numeric = alphabeticLabel(value, true);
+    else if (current.style === 'a') numeric = alphabeticLabel(value, false);
+    labels.push(`${current.prefix}${numeric}`);
+  }
+  return labels;
+}
+
+function readPageLabels(doc: PDFDocument, pageCount: number): string[] {
+  return buildPageLabels(readPageLabelDefinitions(doc), pageCount);
+}
+
 function readOutline(doc: PDFDocument, pageRefs: string[]): PdfOutlineEntry[] {
   const entries: PdfOutlineEntry[] = [];
   const outlines = doc.catalog.lookupMaybe(PDFName.of('Outlines'), PDFDict);
@@ -880,6 +984,7 @@ export async function readPdfDocument(base64: string): Promise<PdfDocumentModel>
   const bytes = base64ToBytes(base64);
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
   const pageRefs = doc.getPages().map((page) => String(page.ref));
+  const pageLabels = readPageLabels(doc, doc.getPageCount());
   const pages: PdfPageText[] = doc.getPages().map((page, index) => {
     const { width, height } = page.getSize();
     const resources = page.node.Resources();
@@ -891,6 +996,7 @@ export async function readPdfDocument(base64: string): Promise<PdfDocumentModel>
       : { shapes: [], texts: [] };
     return {
       index: index + 1,
+      label: pageLabels[index] ?? String(index + 1),
       width,
       height,
       rotation: page.getRotation().angle,

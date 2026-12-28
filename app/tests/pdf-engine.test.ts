@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFString, StandardFonts, rgb } from 'pdf-lib';
 import { readPdfDocument, searchPdfDocument, tokenisePdfContent } from '../src/lib/pdf-engine.ts';
 
 function asBase64(bytes: Uint8Array): string {
@@ -31,6 +31,37 @@ test('reads PDF metadata and page geometry', async () => {
   assert.equal(model.pages[0].width, 420);
   assert.equal(model.pages[0].height, 595);
   assert.equal(model.pages[1].index, 2);
+  assert.deepEqual(
+    model.pages.map((page) => page.label),
+    ['1', '2'],
+  );
+});
+
+test('reads a page-label number tree with styles and prefixes', async () => {
+  const pdf = await PDFDocument.create();
+  for (let i = 0; i < 8; i += 1) pdf.addPage([300, 400]);
+  pdf.catalog.set(
+    PDFName.of('PageLabels'),
+    pdf.context.obj({
+      Nums: [
+        0,
+        pdf.context.obj({ S: PDFName.of('r') }),
+        2,
+        pdf.context.obj({ S: PDFName.of('R'), St: 4 }),
+        4,
+        pdf.context.obj({ S: PDFName.of('A'), P: PDFString.of('A-') }),
+        5,
+        pdf.context.obj({ S: PDFName.of('a'), St: 27 }),
+        6,
+        pdf.context.obj({ S: PDFName.of('D'), St: 10, P: PDFString.of('App-') }),
+      ],
+    }),
+  );
+  const model = await readPdfDocument(asBase64(await pdf.save()));
+  assert.deepEqual(
+    model.pages.map((page) => page.label),
+    ['i', 'ii', 'IV', 'V', 'A-A', 'aa', 'App-10', 'App-11'],
+  );
 });
 
 test('extracts the text layer of each page', async () => {

@@ -224,7 +224,7 @@ library, connectors, selection/move, inspector, undo/redo, multi-page, Draw.io X
 and Mermaid flowchart import, and SVG/PNG/JPEG/PDF export, verified in the native
 Tauri dev window. OF-25 and OF-26 remain PARTIAL.
 
-The HI PDF reader slice is implemented at commit `PENDING`: an HI-owned PDF document
+The HI PDF reader slice is implemented at commit `7ee6a9c`: an HI-owned PDF document
 model with page geometry, metadata, an outline tree, a content-stream text layer with
 ToUnicode decoding, in-document search with hit counts and highlighting, and page
 navigation, verified in the native Tauri dev window. OF-22 remains PARTIAL; OF-23 and

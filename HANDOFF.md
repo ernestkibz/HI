@@ -3,7 +3,7 @@
 ## Session 2026-12-28 — S6 HI PDF reader slice (IMPLEMENTED; OF-22 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `62a8495`.
-**Commit:** `PENDING` -- Implement HI PDF document reader.
+**Commit:** `7ee6a9c` -- Implement HI PDF document reader.
 
 ### Outcome
 

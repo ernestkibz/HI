@@ -1,5 +1,66 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — UI-02 full workspace interface alignment (IMPLEMENTED; UI shell complete)
+
+**Branch:** `freepi/ui-02-workspace-interface-alignment`, created from
+`freepi/ui-01-reference-aligned-workspace-experience` (`f19cba6`).
+
+**Implementation commit:** see the follow-up commit that records the SHA in this file.
+
+`main` was not modified and no force-push was used. UI-02 is a cross-cutting UI sprint
+and does not renumber S0–S20. It changes no capability status: the manifest is still
+`0 implemented / 62 partial / 70 planned / 15 unavailable / 6 withdrawn` (153 total).
+
+### Delivered
+
+- Reconciled the product model to **six professional workspaces** (Office, Code,
+  Design, Architecture Drawing, Research, Clinical). `shared-infrastructure` is no
+  longer a `WorkspaceId` or a topbar destination; it is a `ServiceScope` opened from a
+  new **Shared services** topbar control as the platform-administration overlay.
+- Added a capability-driven module registry (`app/src/lib/workspaceModules.ts`) and a
+  shared `WorkspaceModuleBar` / `ModulePlaceholder` frame. Every workspace now has its
+  own navigable hierarchy of discipline-specific modules: 8 Office, 11 Code, 8 Design,
+  6 Architecture Drawing, 7 Research, 7 Clinical.
+- Root module bars replace ad-hoc tool tabs. Existing working surfaces are preserved
+  (documents, sheets, data, code editor, terminal, Git, design assets and 3D studio,
+  architecture model list, research references/PDF/writing, clinical chart/notes/audit).
+- Modules without an HI-owned interface show an honest **Not available in this build**
+  panel carrying the capability record from the generated manifest — no simulated
+  records or controls.
+- Corrected seven-workspace wording in help, home, settings and the shared stylesheet,
+  and updated the governing docs (`MASTER_PRODUCT_PLAN`, `STRATEGY`,
+  `UX_AND_INTERFACE_PLAN`, `SPRINT_ROADMAP`, `DOCUMENT_SCOPE_AND_OWNERSHIP`).
+- Added `app/tests/workspace-modules.test.ts` (6 cases) and
+  `docs/UI-02_WORKSPACE_INTERFACE_ALIGNMENT.md` with the full record.
+
+### Verification (Windows, 2026-12-28)
+
+- `npx tsc --noEmit`: pass.
+- `npm test`: **93 passed, 0 failed** (was 87; +6 UI-02 module tests).
+- `npm run build`: **passed**, 606 modules.
+- `cargo test`: **63 passed, 0 failed** (Rust untouched by UI-02).
+- `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- `python scripts/generate_capability_manifest.py`: 153 IDs; statuses unchanged.
+- Browser-preview screenshots (1600×1000): `docs/screenshots/ui-02/` — home, all six
+  workspaces, two placeholders, the Clinical gate and the Shared services overlay.
+- esbuild and the Rust harness needed a workspace-local `TEMP`/`TMP` on this machine;
+  this was environmental and required no source change.
+
+### Limitations and next steps
+
+- UI-02 adds navigation and honest empty states, not engines. The planned module
+  capabilities remain planned/partial in the inventory.
+- Command palette entries for individual modules are not added yet.
+- Screenshots were taken from the browser build of the production bundle; a packaged
+  Tauri window pass is still recommended at release hardening.
+- **Next:** return to the dependency-ordered roadmap. Inspect the remaining S6
+  acceptance criteria (S6 work exists on `freepi/s6-presentations` /
+  `freepi/hi-system-completion` at `aaa259b`) and finish them before S7.
+
+Full record: [`docs/UI-02_WORKSPACE_INTERFACE_ALIGNMENT.md`](docs/UI-02_WORKSPACE_INTERFACE_ALIGNMENT.md).
+
+---
+
 ## Session 2026-12-28 — UI-01 reference-aligned workspace foundation (IMPLEMENTED; native acceptance pending)
 
 **Branch:** `freepi/ui-01-reference-aligned-workspace-experience`, created after the

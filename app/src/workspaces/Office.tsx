@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileExplorer } from '../components/FileExplorer';
-import { PdfViewer } from '../components/PdfViewer';
 import { DocumentEditor } from '../components/DocumentEditor';
 import { SpreadsheetEditor } from '../components/SpreadsheetEditor';
 import { RelationalDataTool } from '../components/RelationalDataTool';
 import { HistoryMenu } from '../components/HistoryMenu';
+import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
+import { WORKSPACE_MODULES, moduleIdForTool } from '../lib/workspaceModules';
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
 import { backend, base64ToBytes, bytesToBase64, fileExt } from '../lib/backend';
@@ -23,13 +24,8 @@ import '../styles/office.css';
 
 type OfficeTool = 'documents' | 'sheets' | 'pdf' | 'data' | 'diagrams';
 
-const TOOL_LIST: { id: OfficeTool; label: string; icon: 'file' | 'table' | 'pdf' | 'database' | 'diagram'; hint: string }[] = [
-  { id: 'documents', label: 'Documents', icon: 'file', hint: 'Markdown, text, DOCX and ODT documents' },
-  { id: 'sheets', label: 'Sheets', icon: 'table', hint: 'XLSX, ODS and CSV workbooks with formulas, charts, pivots and print' },
-  { id: 'pdf', label: 'PDF', icon: 'pdf', hint: 'Read PDF files with PDF.js' },
-  { id: 'data', label: 'Data', icon: 'database', hint: 'Relational tables, forms, views, reports and access rules' },
-  { id: 'diagrams', label: 'Diagrams', icon: 'diagram', hint: 'draw.io diagrams saved in this workspace' },
-];
+/** Office modules that currently have a working HI interface. */
+const WORKING_TOOLS: OfficeTool[] = ['documents', 'sheets', 'data'];
 
 function toolForPath(path: string): OfficeTool {
   const ext = fileExt(path);
@@ -50,8 +46,12 @@ function uniqueName(files: FileEntry[], base: string, ext: string): string {
 }
 
 export default function Office() {
-  const { filesByWorkspace, refreshWorkspaceFiles, openRequest, consumeOpenRequest, notify, openFile, setWorkspace } = useApp();
-  const [tool, setTool] = useState<OfficeTool>('documents');
+  const { filesByWorkspace, refreshWorkspaceFiles, openRequest, consumeOpenRequest, notify, openFile, openOverlay } = useApp();
+  const [moduleId, setModuleId] = useWorkspaceModule('office', 'documents');
+  const activeModule = resolveModule('office', moduleId);
+  // `tool` is the active module when it maps to an implemented Office surface.
+  const tool: OfficeTool | null = WORKING_TOOLS.includes(moduleId as OfficeTool) ? (moduleId as OfficeTool) : null;
+  const setTool = (id: OfficeTool) => setModuleId(id);
   const [docPath, setDocPath] = useState<string | null>(null);
   const [sheetPath, setSheetPath] = useState<string | null>(null);
   const [pdfPath, setPdfPath] = useState<string | null>(null);
@@ -59,16 +59,13 @@ export default function Office() {
   const [diagramPath, setDiagramPath] = useState<string | null>(null);
 
   const files = filesByWorkspace.office || [];
-  const pdfs = useMemo(() => files.filter((f) => !f.isDir && fileExt(f.path) === 'pdf'), [files]);
-  const diagrams = useMemo(
-    () => files.filter((f) => !f.isDir && ['drawio', 'xml'].includes(fileExt(f.path))),
-    [files],
-  );
 
   const openPath = useCallback(
     (path: string, forcedTool?: string) => {
       const nextTool = (forcedTool as OfficeTool | undefined) || toolForPath(path);
-      const resolved: OfficeTool = TOOL_LIST.some((t) => t.id === nextTool) ? nextTool : toolForPath(path);
+      const resolved: OfficeTool = ['documents', 'sheets', 'pdf', 'data', 'diagrams'].includes(nextTool)
+        ? nextTool
+        : toolForPath(path);
       setTool(resolved);
       if (resolved === 'documents') setDocPath(path);
       if (resolved === 'sheets') setSheetPath(path);
@@ -82,7 +79,7 @@ export default function Office() {
   useEffect(() => {
     if (openRequest && openRequest.workspace === 'office') {
       if (openRequest.path) openPath(openRequest.path, openRequest.tool);
-      else if (openRequest.tool && TOOL_LIST.some((t) => t.id === openRequest.tool)) setTool(openRequest.tool as OfficeTool);
+      else if (openRequest.tool && moduleIdForTool('office', openRequest.tool)) setModuleId(openRequest.tool);
       consumeOpenRequest();
     }
   }, [openRequest, openPath, consumeOpenRequest]);
@@ -105,26 +102,20 @@ export default function Office() {
         <FileExplorer workspace="office" onOpen={(path) => openPath(path)} activePath={activePath(tool, { docPath, sheetPath, pdfPath, dataPath, diagramPath })} />
         <div className="ws-sidebar-note">
           <div className="eyebrow">Connected services</div>
-          <p>Collaboration, data, mail and calendar services can be connected from Shared Infrastructure.</p>
-          <button className="btn ghost small" onClick={() => setWorkspace('shared-infrastructure')}>
-            Check services <Icon name="chevron-right" size={12} />
+          <p>Collaboration, data, mail and calendar services are configured in Shared Infrastructure.</p>
+          <button className="btn ghost small" onClick={() => openOverlay('services')}>
+            Open shared services <Icon name="chevron-right" size={12} />
           </button>
         </div>
       </div>
       <div className="ws-main">
-        <div className="tool-tabs">
-          {TOOL_LIST.map((item) => (
-            <button
-              key={item.id}
-              className={`tool-tab ${tool === item.id ? 'active' : ''}`}
-              onClick={() => setTool(item.id)}
-              title={item.hint}
-            >
-              <Icon name={item.icon} size={15} />
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <WorkspaceModuleBar
+          workspace="office"
+          modules={WORKSPACE_MODULES.office}
+          active={moduleId}
+          onSelect={setModuleId}
+          meta={<span className="tool-tabs-info">{files.length} file{files.length === 1 ? '' : 's'} in workspace</span>}
+        />
         <div className="tool-surface">
           {tool === 'documents' && (
             docPath && ['docx', 'odt'].includes(fileExt(docPath)) ? (
@@ -146,20 +137,10 @@ export default function Office() {
           {tool === 'sheets' && (
             <SpreadsheetEditor workspace="office" files={files} path={sheetPath} onPick={setSheetPath} />
           )}
-          {tool === 'pdf' && (
-            <PdfTool workspace="office" pdfs={pdfs} path={pdfPath} onPick={setPdfPath} />
-          )}
           {tool === 'data' && (
             <RelationalDataTool workspace="office" files={files} path={dataPath} onPick={setDataPath} />
           )}
-          {tool === 'diagrams' && (
-            <DiagramsTool
-              workspace="office"
-              diagrams={diagrams}
-              path={diagramPath}
-              onPick={setDiagramPath}
-            />
-          )}
+          {!tool && <ModulePlaceholder workspace="office" module={activeModule} />}
         </div>
       </div>
     </div>
@@ -167,9 +148,10 @@ export default function Office() {
 }
 
 function activePath(
-  tool: OfficeTool,
+  tool: OfficeTool | null,
   paths: { docPath: string | null; sheetPath: string | null; pdfPath: string | null; dataPath: string | null; diagramPath: string | null },
 ): string | null {
+  if (!tool) return null;
   if (tool === 'documents') return paths.docPath;
   if (tool === 'sheets') return paths.sheetPath;
   if (tool === 'pdf') return paths.pdfPath;
@@ -344,7 +326,7 @@ function DocumentsTool({
             <span>Template for DOCX / ODT</span>
             <select value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
               {listBuiltinTemplates().map((template) => (
-                <option key={template.id} value={template.id}>{template.name} — {template.description}</option>
+                <option key={template.id} value={template.id}>{template.name} â€” {template.description}</option>
               ))}
             </select>
           </label>
@@ -389,7 +371,7 @@ function DocumentsTool({
             Export copy
           </button>
           <button className="btn primary small" onClick={save} disabled={!dirty || saving}>
-            <Icon name="save" size={14} /> {saving ? 'Saving…' : 'Save'}
+            <Icon name="save" size={14} /> {saving ? 'Savingâ€¦' : 'Save'}
           </button>
         </div>
       </div>
@@ -400,14 +382,14 @@ function DocumentsTool({
           <button className="rich-format-button" aria-label="Underline" title="Underline" onMouseDown={(event) => event.preventDefault()} onClick={() => applyFormat('underline')}><u>U</u></button>
           <span className="rich-format-divider" />
           <button className="rich-format-button" aria-label="Heading" title="Heading" onMouseDown={(event) => event.preventDefault()} onClick={() => applyFormat('formatBlock', '<h2>')}>H</button>
-          <button className="rich-format-button" aria-label="Bulleted list" title="Bulleted list" onMouseDown={(event) => event.preventDefault()} onClick={() => applyFormat('insertUnorderedList')}>• List</button>
+          <button className="rich-format-button" aria-label="Bulleted list" title="Bulleted list" onMouseDown={(event) => event.preventDefault()} onClick={() => applyFormat('insertUnorderedList')}>â€¢ List</button>
           <button className="rich-format-button" aria-label="Numbered list" title="Numbered list" onMouseDown={(event) => event.preventDefault()} onClick={() => applyFormat('insertOrderedList')}>1. List</button>
           <span className="rich-format-help">Formatting is converted into an editable document; page layout and advanced objects can change.</span>
         </div>
       )}
       <div className={richFormat ? 'doc-body rich-doc-body' : `doc-body mode-${view}`}>
         {loading ? (
-          <div className="pane-message">Opening document…</div>
+          <div className="pane-message">Opening documentâ€¦</div>
         ) : (
           <>
             {richFormat ? (
@@ -430,7 +412,7 @@ function DocumentsTool({
                 spellCheck={false}
                 value={content}
                 onChange={(event) => setContent(event.target.value)}
-                placeholder="Write in Markdown…"
+                placeholder="Write in Markdownâ€¦"
               />
             )}
             {!richFormat && (view === 'preview' || view === 'split') && (
@@ -442,8 +424,8 @@ function DocumentsTool({
       <div className="editor-status">
         <span>{words} words</span>
         <span>{visibleText.length} characters</span>
-        <span>{richFormat ? `${richFormat.toUpperCase()} · saved in HI Office` : 'Markdown · saved versions kept in history'}</span>
-        {conversionNotes > 0 && <span>{conversionNotes} import note{conversionNotes === 1 ? '' : 's'} · check complex formatting after import</span>}
+        <span>{richFormat ? `${richFormat.toUpperCase()} Â· saved in HI Office` : 'Markdown Â· saved versions kept in history'}</span>
+        {conversionNotes > 0 && <span>{conversionNotes} import note{conversionNotes === 1 ? '' : 's'} Â· check complex formatting after import</span>}
       </div>
     </div>
   );
@@ -454,14 +436,14 @@ function DocumentsTool({
 const MAX_VISIBLE_SHEETS = 8;
 
 /**
- * SheetsTool — multi-sheet spreadsheet editor for HI Office.
+ * SheetsTool â€” multi-sheet spreadsheet editor for HI Office.
  *
  * Formats supported for open/import: .csv, .tsv, .xlsx, .ods
  * Formats supported for save/export: .csv (native), .xlsx (via SheetJS)
  *
  * Formula engine notice: HI evaluates formulas with its own engine
  * (SUM, AVERAGE, MIN, MAX, COUNT, ROUND, ABS, PRODUCT, and more).
- * XLSX formula round-trip is NOT guaranteed — cells containing
+ * XLSX formula round-trip is NOT guaranteed â€” cells containing
  * formulas are stored as formula strings in the XLSX output;
  * whether the receiving application evaluates them depends on that
  * application's own engine. HI does not embed Excel or any
@@ -507,7 +489,7 @@ function SheetsTool({
         const text = await workspaceStore.readText(workspace, path);
         wb = await readWorkbookFromBytes(path, new Uint8Array(), text);
       } else {
-        // xlsx / ods — read as binary
+        // xlsx / ods â€” read as binary
         const b64 = await workspaceStore.readBinary(workspace, path);
         const bytes = base64ToBytes(b64);
         wb = await readWorkbookFromBytes(path, bytes);
@@ -570,7 +552,7 @@ function SheetsTool({
         const padded = rows.map((row) => Array.from({ length: width }, (_, c) => row[c] ?? ''));
         await workspaceStore.writeText(workspace, path, toCSV(padded), true);
       } else {
-        // XLSX / ODS — write full workbook via SheetJS.
+        // XLSX / ODS â€” write full workbook via SheetJS.
         const saveFormat = ext === 'ods' ? 'ods' : 'xlsx';
         const bytes = await writeWorkbookBytes(workbook, saveFormat);
         await workspaceStore.writeBinary(workspace, path, bytesToBase64(bytes), true);
@@ -632,7 +614,7 @@ function SheetsTool({
       }
       await refreshWorkspaceFiles(workspace);
       onPick(name);
-      notify('success', 'Workbook imported', `${wb.sheets.length} sheet(s) — ${name}`);
+      notify('success', 'Workbook imported', `${wb.sheets.length} sheet(s) â€” ${name}`);
     } catch (err) {
       notify('error', 'Import failed', String(err));
     }
@@ -714,7 +696,7 @@ function SheetsTool({
       {isXlsxLike && (
         <div className="banner info sheet-formula-notice">
           <div>
-            XLSX formula round-trip not guaranteed — HI uses its own formula engine. Formulas are stored as formula strings in the XLSX output; the receiving application evaluates them with its own engine.
+            XLSX formula round-trip not guaranteed â€” HI uses its own formula engine. Formulas are stored as formula strings in the XLSX output; the receiving application evaluates them with its own engine.
           </div>
         </div>
       )}
@@ -760,7 +742,7 @@ function SheetsTool({
           placeholder="Value, text or formula (for example =SUM(B2:B5))"
           spellCheck={false}
         />
-        <span className="cell-result">= {evaluateCell(rows, active.r, active.c) || '—'}</span>
+        <span className="cell-result">= {evaluateCell(rows, active.r, active.c) || 'â€”'}</span>
       </div>
       <div className="sheet-scroll">
         <table className="sheet-grid">
@@ -778,7 +760,7 @@ function SheetsTool({
             {loading ? (
               <tr>
                 <td colSpan={colCount + 1} className="pane-message">
-                  Opening sheet…
+                  Opening sheetâ€¦
                 </td>
               </tr>
             ) : (
@@ -815,165 +797,6 @@ function SheetsTool({
         <span>Formulas: SUM, AVERAGE, MIN, MAX, COUNT, ROUND, ABS, PRODUCT and more</span>
         <span>Click a cell, then edit in the formula bar. Press Enter to move down.</span>
       </div>
-    </div>
-  );
-}
-
-/* -------------------------------- PDF -------------------------------- */
-
-function PdfTool({
-  workspace,
-  pdfs,
-  path,
-  onPick,
-}: {
-  workspace: string;
-  pdfs: FileEntry[];
-  path: string | null;
-  onPick: (path: string | null) => void;
-}) {
-  const { notify } = useApp();
-  const [base64, setBase64] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-
-  useEffect(() => {
-    if (!path && pdfs.length) onPick(pdfs[0].path);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pdfs, path]);
-
-  useEffect(() => {
-    if (!path) {
-      setBase64('');
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    backend
-      .readWorkspaceBinary(workspace, path)
-      .then((data) => {
-        if (!cancelled) setBase64(data);
-      })
-      .catch((err) => {
-        if (!cancelled) notify('error', 'Could not open PDF', String(err));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [workspace, path, reloadKey, notify]);
-
-  if (!path) {
-    return (
-      <EmptyState icon="pdf" title="No PDF selected" text="Import a PDF with the upload button in the file list, then select it here." />
-    );
-  }
-
-  return (
-    <div className="pdf-tool">
-      <div className="doc-title pdf-title">
-        <Icon name="pdf" size={15} />
-        <strong>{path}</strong>
-        {pdfs.length > 1 && (
-          <select className="select small" value={path} onChange={(event) => onPick(event.target.value)}>
-            {pdfs.map((file) => (
-              <option key={file.path} value={file.path}>
-                {file.name}
-              </option>
-            ))}
-          </select>
-        )}
-        <button className="btn ghost small" onClick={() => setReloadKey((k) => k + 1)}>
-          <Icon name="refresh" size={13} /> Reload
-        </button>
-      </div>
-      {loading && <div className="pane-message">Loading PDF…</div>}
-      {!loading && base64 && <PdfViewer base64={base64} fileKey={`${path}-${reloadKey}`} />}
-    </div>
-  );
-}
-
-/* ------------------------------ Diagrams ----------------------------- */
-
-function DiagramsTool({
-  workspace,
-  diagrams,
-  path,
-  onPick,
-}: {
-  workspace: string;
-  diagrams: FileEntry[];
-  path: string | null;
-  onPick: (path: string | null) => void;
-}) {
-  if (!path) {
-    return (
-      <EmptyState icon="diagram" title="Diagrams" text="Diagram editing is not yet available in HI. The HI-owned diagram engine (OF-25/OF-26) is planned for Sprint S6.">
-        {diagrams.length > 0 && (
-          <div className="chip-row">
-            {diagrams.slice(0, 6).map((file) => (
-              <button key={file.path} className="chip" onClick={() => onPick(file.path)}>
-                {file.name}
-              </button>
-            ))}
-          </div>
-        )}
-      </EmptyState>
-    );
-  }
-  return (
-    <div className="diagram-tool">
-      <div className="editor-toolbar">
-        <div className="doc-title">
-          <Icon name="diagram" size={15} />
-          <strong>{path}</strong>
-        </div>
-        <div className="toolbar-group">
-          {diagrams.length > 1 && (
-            <select className="select small" value={path} onChange={(event) => onPick(event.target.value)}>
-              {diagrams.map((file) => (
-                <option key={file.path} value={file.path}>
-                  {file.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-      </div>
-      <DiagramUnavailable workspace={workspace} path={path} />
-    </div>
-  );
-}
-
-function DiagramUnavailable({ workspace, path }: { workspace: string; path: string }) {
-  const [xml, setXml] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    workspaceStore.readText(workspace, path).then((text) => {
-      if (!cancelled) setXml(text);
-    }).catch(() => {
-      if (!cancelled) setXml(null);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [workspace, path]);
-  return (
-    <div className="engine-unavailable">
-      <strong>Diagram editor — not yet available</strong>
-      <p>
-        The HI-owned diagram engine (OF-25/OF-26) is planned for Sprint S6. The
-        embedded draw.io editor was a prohibited reference-project integration
-        and has been removed in Sprint S0.
-      </p>
-      {xml !== null && (
-        <details>
-          <summary>Diagram XML source (read-only)</summary>
-          <pre className="code-block">{xml}</pre>
-        </details>
-      )}
     </div>
   );
 }

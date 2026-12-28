@@ -10,7 +10,7 @@ import { THEMES, WORKSPACES, type CapabilityStatus, type ThemeId, type Workspace
 import { Icon, WORKSPACE_ICONS, type IconName } from './Icon';
 import { StatusPill } from './Common';
 
-function Modal({
+export function Modal({
   children,
   onClose,
   wide,
@@ -360,7 +360,7 @@ export function SettingsPanel() {
 
       <section className="settings-section">
         <h3>Appearance</h3>
-        <p className="muted">Use one visual system across all seven workspaces. HI Folio keeps a white-to-cream paper foundation through the day.</p>
+        <p className="muted">Use one visual system across all six workspaces. HI Folio keeps a white-to-cream paper foundation through the day, and Obsidian for the reference dark desk.</p>
         <div className="theme-grid">
           {THEMES.map((theme) => (
             <button

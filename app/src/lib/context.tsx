@@ -48,7 +48,7 @@ export interface SearchHit {
   snippet: string;
 }
 
-export type OverlayName = 'palette' | 'help' | 'settings' | 'engines' | null;
+export type OverlayName = 'palette' | 'help' | 'settings' | 'engines' | 'services' | null;
 
 export interface GlobalSearchHit extends SearchHit {
   workspace: WorkspaceId;

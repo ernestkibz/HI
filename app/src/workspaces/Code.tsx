@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CodeEditor, DiffEditor, languageFromPath } from '../components/CodeEditor';
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
+import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
+import { WORKSPACE_MODULES } from '../lib/workspaceModules';
 import { backend } from '../lib/backend';
 import { engineAdapter } from '../lib/platform';
 import { useApp } from '../lib/context';
@@ -22,13 +24,15 @@ function baseName(path: string): string {
 
 export default function Code() {
   const { paths, prefs, notify, addRecent, engines } = useApp();
+  const [moduleId, setModuleId] = useWorkspaceModule('code', 'editor');
+  const activeModule = resolveModule('code', moduleId);
   const [projectPath, setProjectPath] = useState<string>('');
   const [tabs, setTabs] = useState<OpenTab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
-  const [dock, setDock] = useState<'terminal' | 'git' | null>(null);
   const [reloadTree, setReloadTree] = useState(0);
   const dark = prefs.theme === 'obsidian' || prefs.theme === 'evening' || prefs.theme === 'night';
   const activeTab = tabs.find((tab) => tab.path === activePath) || null;
+  const editorSurface = moduleId === 'editor' || moduleId === 'project' || moduleId === 'dotnet';
 
   useEffect(() => {
     if (projectPath) return;
@@ -152,6 +156,13 @@ export default function Code() {
         </div>
       </div>
       <div className="ws-main code-main">
+        <WorkspaceModuleBar
+          workspace="code"
+          modules={WORKSPACE_MODULES.code}
+          active={moduleId}
+          onSelect={setModuleId}
+          meta={<span className="tool-tabs-info">{projectPath || 'No folder opened'}</span>}
+        />
         <div className="code-toolbar">
           <div className="toolbar-group">
             {tabs.map((tab) => (
@@ -183,15 +194,15 @@ export default function Code() {
           </div>
           <div className="toolbar-group">
             <button
-              className={`btn ghost small ${dock === 'terminal' ? 'active' : ''}`}
-              onClick={() => setDock(dock === 'terminal' ? null : 'terminal')}
+              className={`btn ghost small ${moduleId === 'terminal' ? 'active' : ''}`}
+              onClick={() => setModuleId(moduleId === 'terminal' ? 'editor' : 'terminal')}
               title="Integrated terminal"
             >
               <Icon name="terminal" size={14} /> Terminal
             </button>
             <button
-              className={`btn ghost small ${dock === 'git' ? 'active' : ''}`}
-              onClick={() => setDock(dock === 'git' ? null : 'git')}
+              className={`btn ghost small ${moduleId === 'git' ? 'active' : ''}`}
+              onClick={() => setModuleId(moduleId === 'git' ? 'editor' : 'git')}
               title="Git status and history"
             >
               <Icon name="git" size={14} /> Source control
@@ -207,7 +218,36 @@ export default function Code() {
           </div>
         </div>
         <div className="code-editor-area">
-          {!activeTab && (
+          {moduleId === 'terminal' && (
+            <div className="module-dock">
+              <TerminalPanel cwd={projectPath} />
+            </div>
+          )}
+          {moduleId === 'git' && (
+            <div className="module-dock">
+              <GitPanel path={projectPath} />
+            </div>
+          )}
+          {!editorSurface && moduleId !== 'terminal' && moduleId !== 'git' && (
+            <ModulePlaceholder workspace="code" module={activeModule} />
+          )}
+          {editorSurface && moduleId === 'dotnet' && (
+            <div className="module-note-panel">
+              <div className="eyebrow">.NET SDK integration · partial</div>
+              <h3>{dotnet ? dotnet.name : '.NET SDK'}</h3>
+              <p>
+                {dotnet
+                  ? dotnet.available
+                    ? `Detected on this device${dotnet.version ? `: ${dotnet.version}` : ''}. Run build and test commands in the terminal module; the task and test explorer interfaces arrive with the task-runner work.`
+                    : 'Not detected on this device. Install the .NET SDK, then refresh Engine readiness.'
+                  : 'Engine readiness has not reported the .NET SDK yet.'}
+              </p>
+              <p className="muted small-text">
+                The SDK is a local developer toolchain. HI does not bundle it and does not call a hosted build service.
+              </p>
+            </div>
+          )}
+          {editorSurface && moduleId !== 'dotnet' && !activeTab && (
             <EmptyState
               icon="code"
               title="Open a file to edit"
@@ -219,14 +259,16 @@ export default function Code() {
               </div>
             </EmptyState>
           )}
-          {activeTab && activeTab.loading && <div className="pane-message">Opening {activeTab.name}…</div>}
-          {activeTab && !activeTab.loading && activeTab.error && (
+          {editorSurface && moduleId !== 'dotnet' && activeTab && activeTab.loading && (
+            <div className="pane-message">Opening {activeTab.name}…</div>
+          )}
+          {editorSurface && moduleId !== 'dotnet' && activeTab && !activeTab.loading && activeTab.error && (
             <div className="error-card">
               <strong>Could not open {activeTab.name}</strong>
               <p>{activeTab.error}</p>
             </div>
           )}
-          {activeTab && !activeTab.loading && !activeTab.error && (
+          {editorSurface && moduleId !== 'dotnet' && activeTab && !activeTab.loading && !activeTab.error && (
             <CodeEditor
               value={activeTab.content}
               language={languageFromPath(activeTab.path)}
@@ -239,8 +281,6 @@ export default function Code() {
             />
           )}
         </div>
-        {dock === 'terminal' && <TerminalPanel cwd={projectPath} />}
-        {dock === 'git' && <GitPanel path={projectPath} />}
         <div className="editor-status">
           <span>{activeTab ? activeTab.path : 'No open file'}</span>
           <span>{projectPath}</span>

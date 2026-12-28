@@ -1,0 +1,354 @@
+/* UI-02 — workspace module navigation, honest module states and services layer */
+
+.module-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 12px 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  flex-shrink: 0;
+  min-height: 50px;
+}
+
+.module-tabs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  padding-bottom: 1px;
+}
+
+.module-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.module-tab:hover {
+  color: var(--ink);
+  background: var(--panel);
+}
+
+.module-tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.module-tab.active {
+  color: var(--ink);
+  background: var(--accent-soft);
+  border-color: var(--line-strong);
+  font-weight: 600;
+}
+
+.module-tab.surface-none {
+  color: var(--muted);
+}
+
+.module-tab.surface-none.active {
+  color: var(--ink);
+}
+
+.module-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.module-dot.ok {
+  background: var(--ok);
+}
+
+.module-dot.part {
+  background: var(--warn);
+}
+
+.module-dot.none {
+  background: transparent;
+  border: 1px solid var(--muted);
+  opacity: 0.8;
+}
+
+.module-bar-meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.module-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.module-legend .module-dot {
+  margin-left: 6px;
+}
+
+.module-legend .module-dot:first-child {
+  margin-left: 0;
+}
+
+.module-placeholder {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px 26px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.module-placeholder-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.module-placeholder-head h2 {
+  margin: 2px 0 6px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.module-placeholder-head p {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.module-placeholder-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  flex-shrink: 0;
+}
+
+.module-status-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.module-status-badge.surface-none {
+  color: var(--muted);
+  background: var(--panel);
+}
+
+.module-status-badge.surface-partial {
+  color: var(--ink);
+  background: var(--accent-soft);
+}
+
+.module-status-badge.surface-available {
+  color: var(--ok);
+}
+
+.module-placeholder-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 26px;
+  align-items: start;
+}
+
+.module-placeholder-grid h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.module-capability-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.module-capability-table th,
+.module-capability-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.module-capability-table th {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.capability-chip {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  border: 1px solid var(--line-strong);
+  white-space: nowrap;
+}
+
+.capability-chip.status-implemented {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.capability-chip.status-partial {
+  color: var(--ink);
+  background: var(--accent-soft);
+}
+
+.capability-chip.status-planned {
+  color: var(--muted);
+}
+
+.capability-chip.status-unavailable {
+  color: var(--err);
+  border-color: var(--err);
+}
+
+.capability-chip.status-withdrawn {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.module-placeholder-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.module-placeholder-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.meta-list.compact dd {
+  font-size: 11.5px;
+}
+
+.module-note-panel {
+  margin: 22px 26px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.module-note-panel h3 {
+  margin: 4px 0 8px;
+  font-size: 16px;
+}
+
+.module-note-panel p {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.module-dock {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Shared Infrastructure is an overlay, not a workspace route. */
+
+.services-modal {
+  width: min(1240px, 94vw);
+  height: min(88vh, 940px);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.services-head {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.services-head p {
+  margin: 4px 0 0;
+  max-width: 80ch;
+  font-size: 12.5px;
+}
+
+.services-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.services-body .workspace {
+  height: 100%;
+  min-height: 0;
+}
+
+@media (max-width: 1180px) {
+  .module-legend {
+    display: none;
+  }
+  .module-placeholder-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .module-bar {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .module-bar-meta {
+    display: none;
+  }
+}

@@ -3,13 +3,13 @@
 **Status:** Derived UX plan; it must conform to `requirements.md` Requirements 4, 5, 6, 11, 12 and `docs/PLATFORM_ARCHITECTURE_PLAN.md`.  
 **Owner:** HI lead engineering agent. **Approval:** Product owner. **Scope:** Folio interaction system and per-environment interface targets. **Acceptance criteria:** `docs/DOCUMENT_SCOPE_AND_OWNERSHIP.md`.
 
-HI uses Folio as one consistent product identity while giving each profession a surface that suits its work. The goal is not one generic screen with seven labels: each workspace gets its own navigation hierarchy, working canvas, tools and inspector, with shared shell behavior around it.
+HI uses Folio as one consistent product identity while giving each profession a surface that suits its work. The goal is not one generic screen with six labels: each workspace gets its own navigation hierarchy, working canvas, tools and inspector, with shared shell behavior around it. Shared Infrastructure is the platform-services and administration layer beneath every workspace and is not a seventh workspace.
 
 ## Folio interaction system
 
 ### Shared shell
 
-- **Global topbar (UI-01):** HI wordmark, Home and seven workspace destinations, visible active state, keyboard navigation, search, engine status and theme controls. Individual workspaces keep their own navigation hierarchy beneath it.
+- **Global topbar (UI-01, reconciled in UI-02):** HI wordmark, Home and the six workspace destinations, visible active state, keyboard navigation, search, engine status, a separate Shared services control, and theme controls. Shared Infrastructure is not a topbar workspace destination. Individual workspaces keep their own navigation hierarchy beneath it.
 - **Workspace header:** current workspace and project, primary actions, save/sync/engine status and contextual help.
 - **Command palette:** discoverable workspace commands, files, project actions and settings. It must filter results by current user's permissions.
 - **Project and file layer:** recent projects, pinned locations, file open/create/import/export, history and explicit external-service status (opened only in the system browser and labelled external).
@@ -35,8 +35,30 @@ HI uses Folio as one consistent product identity while giving each profession a 
 | **Design** | Projects, Assets, Raster, Paint, Vector, Layout, UI Prototype and 3D | Image/illustration/vector/layout/prototype/model canvas selected by task | Layers, tool options, colors, assets, components, timeline and inspector |
 | **Architecture Drawing** | Projects, Drawings, Models, BIM/IFC, Compute and Quantities | 2D drafting canvas, 3D viewport or IFC model viewer according to artifact | Layers, object properties, feature tree, model hierarchy, measurements, validation and issue list |
 | **Research** | Library, Collections, PDFs, Notes, Writing, Data and Publishing | Reference detail, PDF reader, note workspace or writing editor | Citation metadata, annotation list, tags, collections, source links and render diagnostics |
-| **Clinical** | Patients, Schedule, Encounters, Orders, Laboratory, Imaging, Reports and Admin (role limited) | Patient-context clinical work surface with clear identity and encounter state | Patient summary, allergies/medications, observation history, order/result status, note review and audit context |
+| **Clinical** | Patients, Chart, Notes, Orders, Imaging, Reports and Audit (synthetic-data only until the PHI gate) | Patient-context clinical work surface with clear identity and encounter state | Patient summary, allergies/medications, observation history, order/result status, note review and audit context |
+
+### Shared Infrastructure — platform services layer
+
+Shared Infrastructure is opened from the shell's Shared services control, from Settings, and from workspace service notes. It is not a workspace destination in the topbar. It holds the shared platform services that every workspace uses; it has no professional editing surface.
+
+| Layer | Primary navigation | Main working surface | Contextual tools and panels |
+| --- | --- | --- | --- |
 | **Shared Infrastructure** | Files, Projects, Search, Accounts, Backups, Services, Automation and Diagnostics | The selected resource list, detail view or configuration form | Provider status, access policy, backup/restore progress, engine/service capabilities and safe error diagnostics |
+
+## Implemented module navigation (UI-02)
+
+Each workspace's primary navigation is the module bar declared in `app/src/lib/workspaceModules.ts` and rendered by `WorkspaceModuleBar` in `app/src/components/WorkspaceFrame.tsx`. A module carries capability IDs from the generated manifest, and its dot shows whether an HI-owned interface for it exists in this build (available, partial, or not built). Selecting a module with no interface shows a capability record from the manifest instead of placeholder controls.
+
+| Workspace | Modules in the module bar |
+| --- | --- |
+| Office | Documents, Spreadsheets, Presentations, PDF, Diagrams, Relational data, Calendar, Tasks |
+| Code | Editor, Project, Terminal, Git, Language, Debug, Runner, Tests, .NET, HTTP, Notebooks |
+| Design | Assets, Raster, Paint, Vector, Layout, Interface, Animation, 3D modeling |
+| Architecture Drawing | Models, 2D CAD, IFC/BIM, Coordination, Parametric, Documentation |
+| Research | Library, PDF reader, Writing, Citations, Publishing, Literature review, Data analysis |
+| Clinical | Patients, Chart, Notes, Orders, Imaging, Reports, Audit |
+
+The module bar is a presentational and navigational layer only. It does not mark a capability implemented; capability status still comes from `.kiro/specs/hi-unified-ecosystem/FEATURE_INVENTORY.md` through the generated manifest.
 
 ### Office
 

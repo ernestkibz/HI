@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileExplorer, formatSize } from '../components/FileExplorer';
 import { EmptyState, StatusPill } from '../components/Common';
 import { Icon } from '../components/Icon';
+import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
+import { WORKSPACE_MODULES } from '../lib/workspaceModules';
 import { backend, fileExt, isTauri } from '../lib/backend';
 import { workspaceStore } from '../lib/platform';
 import { useApp } from '../lib/context';
@@ -59,7 +61,12 @@ function extractPalette(img: HTMLImageElement): string[] {
 
 export default function Design() {
   const { filesByWorkspace, openRequest, consumeOpenRequest, notify, refreshWorkspaceFiles } = useApp();
-  const [tab, setTab] = useState<'assets' | 'studio'>('assets');
+  const [moduleId, setModuleId] = useWorkspaceModule('design', 'assets');
+  const activeModule = resolveModule('design', moduleId);
+  // 'assets' and the 3D studio are the only Design surfaces HI currently has.
+  const tab: 'assets' | 'studio' | 'none' =
+    moduleId === 'modeling' ? 'studio' : moduleId === 'assets' ? 'assets' : 'none';
+  const setTab = (id: 'assets' | 'studio') => setModuleId(id === 'studio' ? 'modeling' : 'assets');
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedScript, setSelectedScript] = useState<string | null>(null);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
@@ -199,21 +206,27 @@ export default function Design() {
         </div>
       </div>
       <div className="ws-main">
-        <div className="tool-tabs">
-          <button className={`tool-tab ${tab === 'assets' ? 'active' : ''}`} onClick={() => setTab('assets')}>
-            <Icon name="palette" size={15} /> Asset library
-          </button>
-          <button className={`tool-tab ${tab === 'studio' ? 'active' : ''}`} onClick={() => setTab('studio')}>
-            <Icon name="cube" size={15} /> 3D studio
-          </button>
-          <div className="tool-tabs-info">
-            {tab === 'assets'
-              ? `${assets.length} visual assets · preview and palette`
-              : `${scripts.length} model script${scripts.length === 1 ? '' : 's'} · 3D studio`}
-          </div>
-        </div>
+        <WorkspaceModuleBar
+          workspace="design"
+          modules={WORKSPACE_MODULES.design}
+          active={moduleId}
+          onSelect={setModuleId}
+          meta={
+            <span className="tool-tabs-info">
+              {tab === 'assets'
+                ? `${assets.length} visual assets`
+                : tab === 'studio'
+                  ? `${scripts.length} model script${scripts.length === 1 ? '' : 's'}`
+                  : `${assets.length} assets · ${scripts.length} scripts`}
+            </span>
+          }
+        />
 
-        {tab === 'studio' ? (
+        {tab === 'none' ? (
+          <div className="tool-surface">
+            <ModulePlaceholder workspace="design" module={activeModule} />
+          </div>
+        ) : tab === 'studio' ? (
           <div className="tool-surface studio-surface">
             <ModelStudio scripts={scripts} active={selectedScript} onActive={setSelectedScript} />
           </div>

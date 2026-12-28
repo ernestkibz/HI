@@ -10,7 +10,7 @@ import Design from '../workspaces/Design';
 import Architecture from '../workspaces/Architecture';
 import Research from '../workspaces/Research';
 import Clinical from '../workspaces/Clinical';
-import Infrastructure from '../workspaces/Infrastructure';
+import { ServicesPanel } from './ServicesPanel';
 
 const THEME_ORDER: ThemeId[] = ['obsidian', 'morning', 'afternoon', 'evening', 'night'];
 
@@ -22,7 +22,6 @@ const NAV_LABELS: Record<string, string> = {
   'architecture-drawing': 'Architecture',
   research: 'Research',
   clinical: 'Clinical',
-  'shared-infrastructure': 'Infrastructure',
 };
 
 export function AppShell() {
@@ -136,6 +135,15 @@ export function AppShell() {
           </button>
           <button
             type="button"
+            className="icon-btn hi-services"
+            title="Shared services — platform administration"
+            aria-label="Shared services and administration"
+            onClick={() => openOverlay('services')}
+          >
+            <Icon name="infra" size={17} />
+          </button>
+          <button
+            type="button"
             className="icon-btn"
             title="Help (F1)"
             aria-label="Help (F1)"
@@ -164,7 +172,6 @@ export function AppShell() {
           {workspace === 'architecture-drawing' && <Architecture />}
           {workspace === 'research' && <Research />}
           {workspace === 'clinical' && <Clinical />}
-          {workspace === 'shared-infrastructure' && <Infrastructure />}
         </main>
 
         {prefs.showStatusBar && (
@@ -191,6 +198,7 @@ export function AppShell() {
       {overlay === 'help' && <HelpPanel />}
       {overlay === 'settings' && <SettingsPanel />}
       {overlay === 'engines' && <EnginePanel />}
+      {overlay === 'services' && <ServicesPanel />}
     </div>
   );
 }

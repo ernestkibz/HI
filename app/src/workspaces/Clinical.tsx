@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
+import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
+import { WORKSPACE_MODULES } from '../lib/workspaceModules';
 import { useApp } from '../lib/context';
 import { parseCSV } from '../lib/csv';
 import { workspaceStore } from '../lib/platform';
@@ -221,6 +223,8 @@ const CHART_TABS: { id: ChartTab; label: string }[] = [
 
 export default function Clinical() {
   const { prefs, updatePrefs, notify, refreshWorkspaceFiles } = useApp();
+  const [moduleId, setModuleId] = useWorkspaceModule('clinical', 'patients');
+  const activeModule = resolveModule('clinical', moduleId);
   const [cohort, setCohort] = useState<Cohort | null>(null);
   const [cohortLoading, setCohortLoading] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -430,7 +434,32 @@ export default function Clinical() {
           </button>
         </div>
 
-        {!cohort && !cohortLoading && (
+        <WorkspaceModuleBar
+          workspace="clinical"
+          modules={WORKSPACE_MODULES.clinical}
+          active={moduleId}
+          onSelect={(id) => {
+            setModuleId(id);
+            if (id === 'patients') {
+              setChartTab('overview');
+              setShowAudit(false);
+            } else if (id === 'chart') {
+              setShowAudit(false);
+            } else if (id === 'notes') {
+              setChartTab('notes');
+              setShowAudit(false);
+            } else if (id === 'audit') {
+              setShowAudit(true);
+            }
+          }}
+          meta={
+            <span className="tool-tabs-info">
+              {cohort ? `${cohort.patients.length} synthetic patients` : 'No cohort loaded'} · {audit.length} audit entries
+            </span>
+          }
+        />
+
+        {!cohort && !cohortLoading && moduleId !== 'audit' && (
           <EmptyState
             icon="clinical"
             title="Synthetic cohort"
@@ -438,11 +467,49 @@ export default function Clinical() {
           />
         )}
 
-        {cohort && !patient && (
+        {(moduleId === 'orders' || moduleId === 'imaging' || moduleId === 'reports') && (
+          <div className="tool-surface">
+            <ModulePlaceholder
+              workspace="clinical"
+              module={activeModule}
+              note={
+                <p className="muted small-text">
+                  Clinical remains synthetic-data-only until the Uganda PHI release gate passes. No imaging,
+                  laboratory or report records are created by this build.
+                </p>
+              }
+            />
+          </div>
+        )}
+
+        {moduleId === 'audit' && (
+          <div className="tool-surface">
+            <div className="module-note-panel">
+              <div className="eyebrow">Local audit trail · {AUDIT_FILE}</div>
+              <h3>Recorded activity ({audit.length})</h3>
+              <p className="muted small-text">
+                Every chart open, note save and training acknowledgement in this workspace is appended here on
+                this device.
+              </p>
+              <div className="audit-list">
+                {audit.length === 0 && <div className="muted small-text">No audit entries yet.</div>}
+                {[...audit].reverse().slice(0, 80).map((entry, index) => (
+                  <div key={`${entry.at}-${index}`} className="audit-row">
+                    <span className="muted small-text">{new Date(entry.at).toLocaleString()}</span>
+                    <span className="audit-action">{entry.action}</span>
+                    <span>{entry.detail}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {(moduleId === 'patients' || moduleId === 'chart' || moduleId === 'notes') && cohort && !patient && (
           <EmptyState icon="clinical" title="Select a synthetic patient" text="Choose a patient from the cohort list." />
         )}
 
-        {cohort && patient && (
+        {(moduleId === 'patients' || moduleId === 'chart' || moduleId === 'notes') && cohort && patient && (
           <div className="chart">
             <div className="chart-head">
               <div className="patient-avatar large">{(patient.first[0] || '?')}{(patient.last[0] || '')}</div>

@@ -46,7 +46,16 @@ export type IconName =
   | 'globe'
   | 'palette'
   | 'cube'
-  | 'shield';
+  | 'shield'
+  | 'presentation'
+  | 'calendar'
+  | 'tasks'
+  | 'bug'
+  | 'flask'
+  | 'layout'
+  | 'brush'
+  | 'vector'
+  | 'notebook';
 
 const PATHS: Record<IconName, string> = {
   home: 'M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M9.5 19.5V14h5v5.5',
@@ -95,6 +104,15 @@ const PATHS: Record<IconName, string> = {
   palette: 'M12 3.5a8.5 8.5 0 1 0 0 17c1.3 0 1.9-.8 1.9-1.7 0-1.6-1.2-1.8-1.2-3 0-.8.7-1.4 1.6-1.4h1.8a4.4 4.4 0 0 0 4.4-4.4c0-3.6-3.8-6.5-8.5-6.5ZM7.5 11.5h.01M10 8h.01M14.5 8h.01M17 11h.01',
   cube: 'm12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
   shield: 'M12 3.5 19 6v5.5c0 4.2-3 7.3-7 9-4-1.7-7-4.8-7-9V6zM9 12l2.2 2.2L15 10.5',
+  presentation: 'M4 4.5h16v11H4zM12 15.5v4M8 19.5h8M8 8h8M8 11h5',
+  calendar: 'M4.5 6.5h15v13h-15zM4.5 10.5h15M8 4v3M16 4v3M8.5 14h2M13.5 14h2M8.5 16.5h2',
+  tasks: 'M5 6.5h14M5 12h14M5 17.5h9M3 6.5h.01M3 12h.01M3 17.5h.01',
+  bug: 'M8.5 8.5h7v6a3.5 3.5 0 0 1-7 0zM12 8.5V6M9 4.5 10.5 6M15 4.5 13.5 6M6.5 11H4M20 11h-2.5M6.5 15 4 16M20 15l-2.5 1M8.5 18.5 7 20M15.5 18.5 17 20',
+  flask: 'M9 3.5h6M10.5 3.5v5L5 18.5a1.5 1.5 0 0 0 1.3 2.2h11.4a1.5 1.5 0 0 0 1.3-2.2L13.5 8.5v-5M7.5 15h9',
+  layout: 'M4 4.5h16v15H4zM4 9h16M10 9v10.5',
+  brush: 'M14.5 4.5 19.5 9.5 10 19H5v-5zM12 7l5 5',
+  vector: 'M5 5h4v4H5zM15 15h4v4h-4zM9 7h4a4 4 0 0 1 4 4v4M7 9v4a4 4 0 0 0 4 4h4',
+  notebook: 'M5.5 4h13v16h-13zM8.5 4v16M11 9h5M11 12.5h5M11 16h3',
 };
 
 interface IconProps extends SVGProps<SVGSVGElement> {

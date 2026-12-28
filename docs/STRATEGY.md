@@ -8,7 +8,7 @@
 
 ## Direction
 
-HI is **one independently engineered desktop ecosystem** with seven professional environments: Office, Code, Design, Architecture Drawing, Research, Clinical, and Shared Infrastructure.
+HI is **one independently engineered desktop ecosystem** with six professional workspaces: Office, Code, Design, Architecture Drawing, Research, and Clinical. Shared Infrastructure is the platform-services and administration layer those workspaces share, not a seventh workspace.
 
 The previous strategy of combining upstream applications, embedding upstream editors, and using sidecars or services to deliver capabilities is **withdrawn**. It contradicts the product requirement that HI own its frontend, backend, editing engines, processing engines, data models, and workflows.
 

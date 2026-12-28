@@ -1,5 +1,26 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-29 — S7 fifth slice: terminal cancel/kill (CD-6 slice; PARTIAL)
+
+**Branch:** `freepi/s7-code-workspace`.
+
+### Outcome
+
+- The Terminal panel now creates a validated operation id for each command and sends
+  it with `engineAdapter.runCommand`, so the Rust runner tracks the child process.
+- A **Stop** button appears while a command is running and calls
+  `engineAdapter.cancel(operationId)`; the runner terminates the child and returns a
+  cancelled error, which the terminal prints.
+- New `app/src/lib/terminal.ts` with `newTerminalOperationId` (matches the Rust
+  `validate_operation_id` pattern) and `terminalErrorMessage`.
+
+### Verification
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: **152 passed, 0 failed** (new `terminal.test.ts`).
+
+---
+
 ## Session 2026-12-28 — S7 fourth slice: merge, rebase and abort (CD-7 slice; PARTIAL)
 
 **Branch:** `freepi/s7-code-workspace`.

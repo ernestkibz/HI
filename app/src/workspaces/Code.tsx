@@ -7,6 +7,7 @@ import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModul
 import { WORKSPACE_MODULES } from '../lib/workspaceModules';
 import { backend } from '../lib/backend';
 import { hunkPatch, parseUnifiedDiff, type DiffHunk, type FileDiff } from '../lib/git-diff';
+import { newTerminalOperationId, terminalErrorMessage } from '../lib/terminal';
 import { engineAdapter } from '../lib/platform';
 import { useApp } from '../lib/context';
 import type { AbsEntry, GitInfo, GitStashEntry } from '../lib/types';
@@ -379,6 +380,8 @@ function TerminalPanel({ cwd }: { cwd: string }) {
   const [lines, setLines] = useState<{ kind: 'cmd' | 'out' | 'err'; text: string }[]>([]);
   const [command, setCommand] = useState('');
   const [running, setRunning] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const operationRef = useRef<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -389,21 +392,42 @@ function TerminalPanel({ cwd }: { cwd: string }) {
   const run = async () => {
     const cmd = command.trim();
     if (!cmd || running) return;
+    const operationId = newTerminalOperationId();
+    operationRef.current = operationId;
     setCommand('');
     setLines((current) => [...current, { kind: 'cmd', text: `$ ${cmd}` }]);
     setRunning(true);
+    setStopping(false);
     try {
-      const result = await engineAdapter.runCommand(cwd, cmd);
+      const result = await engineAdapter.runCommand(cwd, cmd, { operationId });
       const next: { kind: 'cmd' | 'out' | 'err'; text: string }[] = [];
       if (result.stdout) next.push({ kind: 'out', text: result.stdout.replace(/\s+$/, '') });
       if (result.stderr) next.push({ kind: 'err', text: result.stderr.replace(/\s+$/, '') });
       next.push({ kind: result.exitCode === 0 ? 'out' : 'err', text: `[exit ${result.exitCode} · ${result.durationMs} ms]` });
       setLines((current) => [...current, ...next]);
     } catch (err) {
-      setLines((current) => [...current, { kind: 'err', text: String(err) }]);
+      setLines((current) => [...current, { kind: 'err', text: terminalErrorMessage(err) }]);
     } finally {
+      operationRef.current = null;
       setRunning(false);
+      setStopping(false);
       inputRef.current?.focus();
+    }
+  };
+
+  const stop = async () => {
+    const operationId = operationRef.current;
+    if (!operationId || stopping) return;
+    setStopping(true);
+    try {
+      const requested = await engineAdapter.cancel(operationId);
+      setLines((current) => [
+        ...current,
+        { kind: 'err', text: requested ? '[cancellation requested]' : '[nothing was running]' },
+      ]);
+    } catch (err) {
+      setLines((current) => [...current, { kind: 'err', text: terminalErrorMessage(err) }]);
+      setStopping(false);
     }
   };
 
@@ -438,6 +462,11 @@ function TerminalPanel({ cwd }: { cwd: string }) {
           disabled={running || !cwd}
           spellCheck={false}
         />
+        {running && (
+          <button className="btn small ghost" onClick={stop} disabled={stopping}>
+            {stopping ? 'Stopping…' : 'Stop'}
+          </button>
+        )}
         <button className="btn small primary" onClick={run} disabled={running || !command.trim() || !cwd}>
           Run
         </button>

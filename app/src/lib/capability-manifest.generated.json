@@ -345,7 +345,7 @@
       "title": "Integrated Terminal",
       "environment": "code",
       "status": "partial",
-      "evidence": "Integrated terminal runs real shell commands through EngineAdapter; no PTY, sessions or environment management.",
+      "evidence": "Integrated terminal runs real shell commands through EngineAdapter with operation ids and a Stop control that cancels the child process; no PTY, sessions or environment management.",
       "kind": "capability"
     },
     {

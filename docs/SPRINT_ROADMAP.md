@@ -254,7 +254,7 @@ with timing and trigger grouping; the Motion inspector previews them and the pre
 advances animation steps and supports automatic slide advance, verified in the native
 Tauri window. OF-20 remains PARTIAL.
 
-Presenter-view improvements are implemented at `PENDING-PRESENTER`: the presenter
+Presenter-view improvements are implemented at `d251f84`: the presenter
 shows an elapsed timer, clickable slide navigator, blank-screen toggle and
 timed notes-page preview, with a notes-only print stylesheet and print action, verified
 in the native Tauri window. OF-21 remains PARTIAL pending rich-text speaker notes.

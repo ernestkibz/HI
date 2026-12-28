@@ -3,7 +3,7 @@
 ## Session 2026-12-28 — S6 HI presenter timer, navigator, blank screen and notes pages (IMPLEMENTED; OF-21 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `b4f6ab8`.
-**Commit:** `PENDING-PRESENTER` -- Extend the HI presenter view.
+**Commit:** `d251f84` -- Extend the HI presenter view.
 
 ### Outcome
 

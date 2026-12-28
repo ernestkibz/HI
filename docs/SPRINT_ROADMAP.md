@@ -243,7 +243,7 @@ supports drag-to-highlight regions and page notes persisted in `annotations.json
 annotation list with jump and delete, and flattened export to a new `-annotated.pdf`
 copy, verified in the native Tauri window. OF-23 is now PARTIAL.
 
-PDF page labels are implemented at `PENDING`: the HI PDF reader resolves the
+PDF page labels are implemented at `03b65c3`: the HI PDF reader resolves the
 catalog `/PageLabels` number tree (decimal, Roman and alphabetic styles with
 prefixes and start values) and surfaces labels in page navigation, page meta and
 search hits, verified in the native Tauri window. OF-22 remains PARTIAL.

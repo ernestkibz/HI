@@ -3,7 +3,7 @@
 ## Session 2026-12-28 — S6 HI PDF page labels slice (IMPLEMENTED; OF-22 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `6017cb3`.
-**Commit:** `PENDING` -- Add HI PDF page labels.
+**Commit:** `03b65c3` -- Add HI PDF page labels.
 
 ### Outcome
 

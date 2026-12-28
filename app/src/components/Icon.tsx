@@ -38,6 +38,7 @@ export type IconName =
   | 'lock'
   | 'eye'
   | 'table'
+  | 'slides'
   | 'image'
   | 'pdf'
   | 'diagram'
@@ -86,6 +87,7 @@ const PATHS: Record<IconName, string> = {
   lock: 'M6.5 10.5h11v9h-11zM8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3M12 14v2.5',
   eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   table: 'M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14M15 5v14',
+  slides: 'M3.5 4.5h17v11h-17zM8 20h8M12 15.5V20M7.5 8.5h9M7.5 11.5h5',
   image: 'M4 5h16v14H4zM4 16l4.5-4.5 3 3L15 11l5 5M8.5 9h.01',
   pdf: 'M6 3.5h8l4 4v13H6zM14 3.5v4h4M8.5 16.5c2-3 3.5-5 4-7 .4 1.6 1.2 4.5 2.5 7M9 15h6',
   diagram: 'M3.5 5h6v4h-6zM14.5 5h6v4h-6zM9 15h6v4H9zM6.5 9v3h11V9M12 12v3',

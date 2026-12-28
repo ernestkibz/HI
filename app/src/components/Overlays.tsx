@@ -109,6 +109,8 @@ export function CommandPalette() {
     const toolShortcuts: { ws: WorkspaceId; tool: string; label: string; icon: IconName }[] = [
       { ws: 'office', tool: 'documents', label: 'Office · Documents', icon: 'file' },
       { ws: 'office', tool: 'sheets', label: 'Office · Sheets', icon: 'table' },
+      { ws: 'office', tool: 'slides', label: 'Office · Presentations', icon: 'slides' },
+      { ws: 'office', tool: 'data', label: 'Office · Data', icon: 'database' },
       { ws: 'office', tool: 'pdf', label: 'Office · PDF reader', icon: 'pdf' },
       { ws: 'office', tool: 'diagrams', label: 'Office · Diagrams', icon: 'diagram' },
       { ws: 'research', tool: 'references', label: 'Research · References', icon: 'book' },

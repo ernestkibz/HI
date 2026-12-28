@@ -3,6 +3,7 @@ import { FileExplorer } from '../components/FileExplorer';
 import { PdfViewer } from '../components/PdfViewer';
 import { DocumentEditor } from '../components/DocumentEditor';
 import { SpreadsheetEditor } from '../components/SpreadsheetEditor';
+import { PresentationEditor } from '../components/PresentationEditor';
 import { RelationalDataTool } from '../components/RelationalDataTool';
 import { HistoryMenu } from '../components/HistoryMenu';
 import { EmptyState } from '../components/Common';
@@ -21,20 +22,22 @@ import type { WorkbookData, SheetData } from '../lib/office-sheets';
 import type { FileEntry } from '../lib/types';
 import '../styles/office.css';
 
-type OfficeTool = 'documents' | 'sheets' | 'pdf' | 'data' | 'diagrams';
+type OfficeTool = 'documents' | 'sheets' | 'slides' | 'pdf' | 'data' | 'diagrams';
 
-const TOOL_LIST: { id: OfficeTool; label: string; icon: 'file' | 'table' | 'pdf' | 'database' | 'diagram'; hint: string }[] = [
+const TOOL_LIST: { id: OfficeTool; label: string; icon: 'file' | 'table' | 'slides' | 'pdf' | 'database' | 'diagram'; hint: string }[] = [
   { id: 'documents', label: 'Documents', icon: 'file', hint: 'Markdown, text, DOCX and ODT documents' },
   { id: 'sheets', label: 'Sheets', icon: 'table', hint: 'XLSX, ODS and CSV workbooks with formulas, charts, pivots and print' },
-  { id: 'pdf', label: 'PDF', icon: 'pdf', hint: 'Read PDF files with PDF.js' },
+  { id: 'slides', label: 'Presentations', icon: 'slides', hint: 'HI decks, speaker notes and PPTX interchange' },
+  { id: 'pdf', label: 'PDF', icon: 'pdf', hint: 'HI-owned PDF workspace support (in progress)' },
   { id: 'data', label: 'Data', icon: 'database', hint: 'Relational tables, forms, views, reports and access rules' },
-  { id: 'diagrams', label: 'Diagrams', icon: 'diagram', hint: 'draw.io diagrams saved in this workspace' },
+  { id: 'diagrams', label: 'Diagrams', icon: 'diagram', hint: 'HI-owned diagram workspace support (in progress)' },
 ];
 
 function toolForPath(path: string): OfficeTool {
   const ext = fileExt(path);
   if (ext === 'pdf') return 'pdf';
   if (['csv', 'tsv', 'xlsx', 'xls', 'ods'].includes(ext)) return 'sheets';
+  if (ext === 'hislides' || ext === 'pptx') return 'slides';
   if (ext === 'hidb') return 'data';
   if (ext === 'drawio' || ext === 'xml') return 'diagrams';
   return 'documents';
@@ -54,6 +57,7 @@ export default function Office() {
   const [tool, setTool] = useState<OfficeTool>('documents');
   const [docPath, setDocPath] = useState<string | null>(null);
   const [sheetPath, setSheetPath] = useState<string | null>(null);
+  const [slidePath, setSlidePath] = useState<string | null>(null);
   const [pdfPath, setPdfPath] = useState<string | null>(null);
   const [dataPath, setDataPath] = useState<string | null>(null);
   const [diagramPath, setDiagramPath] = useState<string | null>(null);
@@ -72,6 +76,7 @@ export default function Office() {
       setTool(resolved);
       if (resolved === 'documents') setDocPath(path);
       if (resolved === 'sheets') setSheetPath(path);
+      if (resolved === 'slides') setSlidePath(path);
       if (resolved === 'pdf') setPdfPath(path);
       if (resolved === 'data') setDataPath(path);
       if (resolved === 'diagrams') setDiagramPath(path);
@@ -102,7 +107,7 @@ export default function Office() {
   return (
     <div className="workspace">
       <div className="ws-sidebar">
-        <FileExplorer workspace="office" onOpen={(path) => openPath(path)} activePath={activePath(tool, { docPath, sheetPath, pdfPath, dataPath, diagramPath })} />
+        <FileExplorer workspace="office" onOpen={(path) => openPath(path)} activePath={activePath(tool, { docPath, sheetPath, slidePath, pdfPath, dataPath, diagramPath })} />
         <div className="ws-sidebar-note">
           <div className="eyebrow">Connected services</div>
           <p>Collaboration, data, mail and calendar services can be connected from Shared Infrastructure.</p>
@@ -146,6 +151,14 @@ export default function Office() {
           {tool === 'sheets' && (
             <SpreadsheetEditor workspace="office" files={files} path={sheetPath} onPick={setSheetPath} />
           )}
+          {tool === 'slides' && (
+            <PresentationEditor
+              workspace="office"
+              files={files}
+              path={slidePath}
+              onPick={setSlidePath}
+            />
+          )}
           {tool === 'pdf' && (
             <PdfTool workspace="office" pdfs={pdfs} path={pdfPath} onPick={setPdfPath} />
           )}
@@ -168,10 +181,11 @@ export default function Office() {
 
 function activePath(
   tool: OfficeTool,
-  paths: { docPath: string | null; sheetPath: string | null; pdfPath: string | null; dataPath: string | null; diagramPath: string | null },
+  paths: { docPath: string | null; sheetPath: string | null; slidePath: string | null; pdfPath: string | null; dataPath: string | null; diagramPath: string | null },
 ): string | null {
   if (tool === 'documents') return paths.docPath;
   if (tool === 'sheets') return paths.sheetPath;
+  if (tool === 'slides') return paths.slidePath;
   if (tool === 'pdf') return paths.pdfPath;
   if (tool === 'data') return paths.dataPath;
   return paths.diagramPath;

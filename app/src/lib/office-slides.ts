@@ -58,30 +58,106 @@ export function createDeck(title = 'Untitled presentation'): SlideDeck {
 }
 
 export function normaliseDeck(raw: unknown): SlideDeck {
-  const value = raw as Partial<SlideDeck> | null;
-  const theme = value?.theme && value.theme in SLIDE_THEMES ? value.theme : 'folio';
-  const slides: Slide[] = Array.isArray(value?.slides)
-    ? value!.slides.map((item) => {
-        const s = item as Partial<Slide>;
-        const base = newSlide((s.layout as Slide['layout']) || 'title-body');
+  const value = raw && typeof raw === 'object' ? (raw as Partial<SlideDeck>) : {};
+  const theme =
+    typeof value.theme === 'string' && value.theme in SLIDE_THEMES
+      ? (value.theme as SlideDeck['theme'])
+      : 'folio';
+  const title = typeof value.title === 'string' && value.title.trim() ? value.title : 'Untitled presentation';
+  const slides: Slide[] = Array.isArray(value.slides)
+    ? value.slides.slice(0, 200).map((item) => {
+        const source = item && typeof item === 'object' ? (item as Partial<Slide>) : {};
+        const layout =
+          typeof source.layout === 'string' && SLIDE_LAYOUTS.some((entry) => entry.id === source.layout)
+            ? (source.layout as Slide['layout'])
+            : 'title-body';
+        const base = newSlide(layout, { title, theme, slides: [] });
+        const image =
+          typeof source.image === 'string' &&
+          /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(source.image)
+            ? source.image
+            : undefined;
         return {
           ...base,
-          ...s,
-          id: s.id || base.id,
-          layout: s.layout && ['title', 'title-body', 'section', 'blank'].includes(s.layout) ? s.layout : 'title-body',
-          title: s.title || '',
-          body: s.body || '',
-          notes: s.notes || '',
-          background: s.background || SLIDE_THEMES[theme].background,
-          accent: s.accent || SLIDE_THEMES[theme].accent,
-        } as Slide;
+          id: typeof source.id === 'string' && source.id ? source.id : base.id,
+          layout,
+          title: typeof source.title === 'string' ? source.title : '',
+          body: typeof source.body === 'string' ? source.body : '',
+          notes: typeof source.notes === 'string' ? source.notes : '',
+          background: safeColor(source.background, base.background),
+          accent: safeColor(source.accent, base.accent),
+          image,
+          imageCaption: image && typeof source.imageCaption === 'string' ? source.imageCaption : undefined,
+        };
       })
     : [];
   return {
-    title: value?.title || 'Untitled presentation',
+    title,
     theme,
-    slides: slides.length ? slides : [newSlide('title', { title: value?.title || 'Untitled presentation', theme, slides: [] })],
+    slides: slides.length ? slides : [newSlide('title', { title, theme, slides: [] })],
   };
+}
+
+function safeColor(value: unknown, fallback: string): string {
+  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+}
+
+export function appendSlide(deck: SlideDeck, layout: Slide['layout'] = 'title-body'): SlideDeck {
+  return { ...deck, slides: [...deck.slides, newSlide(layout, deck)] };
+}
+
+export function duplicateSlide(deck: SlideDeck, index: number): SlideDeck {
+  const source = deck.slides[index];
+  if (!source) return deck;
+  const copy = newSlide(source.layout, deck);
+  Object.assign(copy, source, { id: copy.id });
+  copy.title = source.title ? `${source.title} (copy)` : 'Untitled slide';
+  const slides = [...deck.slides];
+  slides.splice(index + 1, 0, copy);
+  return { ...deck, slides };
+}
+
+export function removeSlide(deck: SlideDeck, index: number): SlideDeck {
+  if (index < 0 || index >= deck.slides.length || deck.slides.length <= 1) return deck;
+  return { ...deck, slides: deck.slides.filter((_, i) => i !== index) };
+}
+
+export function moveSlide(deck: SlideDeck, index: number, delta: number): SlideDeck {
+  const target = index + delta;
+  if (index < 0 || index >= deck.slides.length || target < 0 || target >= deck.slides.length) return deck;
+  const slides = [...deck.slides];
+  [slides[index], slides[target]] = [slides[target], slides[index]];
+  return { ...deck, slides };
+}
+
+/**
+ * Switch the deck theme while keeping deliberate per-slide colour overrides.
+ * A slide keeps its colour unless it still has the previous theme's value.
+ */
+export function applyDeckTheme(deck: SlideDeck, theme: SlideDeck['theme']): SlideDeck {
+  const previous = SLIDE_THEMES[deck.theme] || SLIDE_THEMES.folio;
+  const next = SLIDE_THEMES[theme] || SLIDE_THEMES.folio;
+  return {
+    ...deck,
+    theme,
+    slides: deck.slides.map((slide) => ({
+      ...slide,
+      background: !slide.background || slide.background.toLowerCase() === previous.background.toLowerCase() ? next.background : slide.background,
+      accent: !slide.accent || slide.accent.toLowerCase() === previous.accent.toLowerCase() ? next.accent : slide.accent,
+    })),
+  };
+}
+
+/** Pick a readable ink colour for an arbitrary slide background. */
+export function slideInk(background: string): string {
+  const value = (background || '').replace('#', '').trim();
+  const clean = /^[0-9a-fA-F]{6}$/.test(value) ? value : 'fbf8f2';
+  const channel = (offset: number) => {
+    const value = parseInt(clean.slice(offset, offset + 2), 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+  return luminance < 0.36 ? '#f5efe3' : '#25221c';
 }
 
 function hex(color: string, fallback: string): string {
@@ -121,7 +197,8 @@ export async function exportPptx(deck: SlideDeck): Promise<Uint8Array> {
     const slide = pptx.addSlide();
     const bg = hex(source.background, hex(theme.background, 'FBF8F2'));
     const accent = hex(source.accent, hex(theme.accent, '9A6B2F'));
-    const ink = ['2b2420', '15181d'].includes(bg.toLowerCase()) ? 'F0E3D2' : '2A251E';
+    const ink = slideInk(bg).slice(1);
+    const secondary = ink === 'F5EFE3' ? 'C6B8A5' : '6B6355';
     slide.background = { color: bg };
     const title = pptxSafeText(source.title);
     const body = pptxSafeText(source.body);
@@ -130,14 +207,14 @@ export async function exportPptx(deck: SlideDeck): Promise<Uint8Array> {
         x: 0.7, y: 2.1, w: 11.9, h: 1.5, fontSize: 40, bold: true, color: ink, fontFace: 'Georgia', align: 'left', valign: 'middle',
       });
       slide.addText(body || '', {
-        x: 0.72, y: 3.75, w: 10.8, h: 1.1, fontSize: 18, color: '6B6355', fontFace: 'Calibri', align: 'left',
+        x: 0.72, y: 3.75, w: 10.8, h: 1.1, fontSize: 18, color: secondary, fontFace: 'Calibri', align: 'left',
       });
       slide.addShape('rect', { x: 0.72, y: 2.0, w: 1.1, h: 0.08, fill: { color: accent }, line: { color: accent } });
     } else if (source.layout === 'section') {
       slide.addText(title || 'Section', {
         x: 0.8, y: 2.2, w: 11.7, h: 1.8, fontSize: 42, bold: true, color: ink, fontFace: 'Georgia', align: 'left',
       });
-      slide.addText(body || '', { x: 0.85, y: 4.1, w: 10.5, h: 1.0, fontSize: 16, color: '6B6355', fontFace: 'Calibri' });
+      slide.addText(body || '', { x: 0.85, y: 4.1, w: 10.5, h: 1.0, fontSize: 16, color: secondary, fontFace: 'Calibri' });
     } else if (source.layout === 'blank') {
       if (title || body) {
         slide.addText([title, body].filter(Boolean).join('\n'), {
@@ -151,7 +228,7 @@ export async function exportPptx(deck: SlideDeck): Promise<Uint8Array> {
       slide.addShape('rect', { x: 0.72, y: 1.38, w: 1.4, h: 0.06, fill: { color: accent }, line: { color: accent } });
       const imageStart = source.image ? 4.0 : 1.7;
       slide.addText(body || '', {
-        x: 0.72, y: 1.68, w: source.image ? 5.6 : 11.8, h: imageStart + 1.3, fontSize: 18, color: ink, fontFace: 'Calibri', valign: 'top', bullet: false, breakLine: false,
+        x: 0.72, y: 1.68, w: source.image ? 5.6 : 11.8, h: imageStart + 1.3, fontSize: 18, color: secondary, fontFace: 'Calibri', valign: 'top', bullet: false, breakLine: false,
       });
       if (source.image && source.image.startsWith('data:image/')) {
         slide.addImage({ data: source.image, x: 6.6, y: 1.8, w: 5.8, h: 4.2, sizing: { type: 'contain', w: 5.8, h: 4.2 } });

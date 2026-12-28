@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 0,
-    "partial": 62,
-    "planned": 70,
+    "partial": 64,
+    "planned": 68,
     "unavailable": 15,
     "withdrawn": 6,
     "total": 153
@@ -161,15 +161,15 @@
       "title": "Presentation Editor — Slides and Masters",
       "environment": "office",
       "status": "partial",
-      "evidence": "Slide model and PPTX export/import helpers exist; no presentation UI.",
+      "evidence": "HI-owned presentation editor supports add/delete/duplicate/reorder slides, four slide layouts, deck themes, per-slide backgrounds and accents, workspace images with captions, native .hislides persistence, PPTX import/export and speaker-note fields. Missing: multiple slide masters, logos on a master, 4:3/custom sizes, section grouping and full third-party PPTX fidelity.",
       "kind": "capability"
     },
     {
       "id": "OF-19",
       "title": "Presentation Editor — Content and Shapes",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "Title, body and workspace-image placeholders are editable and stay inside the slide; images have captions. Missing: shapes, gradients, grouping/alignment, z-order, crop/resize handles and SmartArt-style diagrams.",
       "kind": "capability"
     },
     {
@@ -184,8 +184,8 @@
       "id": "OF-21",
       "title": "Presentation Editor — Speaker Notes and Presenter View",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "Per-slide speaker notes and a presenter view with current slide, next-slide preview, notes, navigation and keyboard controls work. Missing: elapsed timer, blank screen, slide navigator and notes-only print.",
       "kind": "capability"
     },
     {

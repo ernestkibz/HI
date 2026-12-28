@@ -234,7 +234,11 @@ dropdown and option-list fields are detected, edited in the reader, saved back t
 workspace PDF and verified in the native Tauri window. OF-24 is PARTIAL; OF-23 remains
 unavailable.
 
-PDF visual rendering, remaining diagram features, masters, shapes, animations,
+Basic PDF visual rendering is implemented at `PENDING`: the HI content-stream
+interpreter draws vector shapes and positioned text with colour into an SVG page view
+with a Visual/Text toggle, verified in the native Tauri window. OF-22 remains PARTIAL.
+
+PDF image/font rendering, remaining diagram features, masters, shapes, animations,
 CalDAV sync, non-16:9 sizes, and native Windows release acceptance are still
 outstanding, so S6 is not complete.
 See `docs/COMPLETION_MATRIX.md` and `HANDOFF.md`.

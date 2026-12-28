@@ -1487,6 +1487,16 @@ kbd {
   color: #111;
   padding: 0 1px;
 }
+.pdf-view-toggle {
+  display: flex;
+  gap: 4px;
+}
+.pdf-page-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #ffffff;
+}
 .pdf-form-panel {
   width: 300px;
   flex-shrink: 0;

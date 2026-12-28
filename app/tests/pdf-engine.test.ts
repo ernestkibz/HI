@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PDFDocument, StandardFonts } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import { readPdfDocument, searchPdfDocument, tokenisePdfContent } from '../src/lib/pdf-engine.ts';
 
 function asBase64(bytes: Uint8Array): string {
@@ -69,4 +69,25 @@ test('tokenises content-stream arrays, escapes and operators', () => {
     const gap = array.items.find((item) => item.type === 'number');
     assert.ok(gap && gap.type === 'number' && gap.value === 120);
   }
+});
+
+test('extracts visual paths and positioned text for page rendering', async () => {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([420, 595]);
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  page.drawRectangle({ x: 30, y: 500, width: 100, height: 40, color: rgb(0.2, 0.4, 0.6) });
+  page.drawLine({ start: { x: 30, y: 470 }, end: { x: 130, y: 470 }, thickness: 2, color: rgb(1, 0, 0) });
+  page.drawText('Visual page', { x: 40, y: 440, size: 14, font });
+  const model = await readPdfDocument(asBase64(await pdf.save()));
+  const graphics = model.pages[0].graphics;
+  assert.ok(graphics.shapes.length >= 2);
+  const filled = graphics.shapes.find((shape) => shape.fill);
+  assert.ok(filled);
+  assert.match(filled.d, /M/);
+  assert.match(filled.d, /Z/);
+  const text = graphics.texts.find((item) => item.text.includes('Visual page'));
+  assert.ok(text);
+  assert.equal(Math.round(text.x), 40);
+  assert.equal(Math.round(text.y), 440);
+  assert.equal(Math.round(text.size), 14);
 });

@@ -1,5 +1,48 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 HI PDF basic visual rendering slice (IMPLEMENTED; OF-22 remains PARTIAL)
+
+**Branch:** `freepi/s6-presentations`, continuing on top of `92b12f9`.
+**Commit:** `PENDING` -- Add basic HI PDF visual page rendering.
+
+### Outcome
+
+- Extended `app/src/lib/pdf-engine.ts` with a visual content-stream interpreter:
+  graphics-state save/restore, CTM transforms, fill/stroke colours (RGB, grey,
+  CMYK), line width, path construction (move, line, cubic/`v`/`y` Béziers,
+  rectangles, close), all paint operators, and positioned text with font size and
+  fill colour. `PdfPageText.graphics` now carries shapes and text items.
+- `PdfViewer` renders a virtual page as SVG: white page, paths in a flipped
+  coordinate group, text at page positions; added a Visual/Text toggle and default
+  Visual view. Badge updated to “HI PDF · text layer + basic render”.
+- Added a visual-extraction test (rectangle, line, text position/size) and CSS for
+  the new SVG page view.
+- OF-22 remains `partial`, now with the basic visual renderer's coverage and its
+  missing areas recorded. Manifest: 0 implemented, 70 partial, 66 planned,
+  11 unavailable, 6 withdrawn.
+
+### Verification (native Windows Tauri dev app)
+
+- `npx tsc --noEmit`: passed.
+- `node --test tests/*.test.ts`: **120 passed, 0 failed**.
+- `npm run build`: passed.
+- `python scripts/generate_capability_manifest.py` and
+  `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- Native desktop verification with `s6-pdf-visual-verification.pdf`: Visual view
+  drew 3 paths and 2 positioned text items; blue rectangle, orange circle, black
+  line, white title and black body text render at the right positions.
+- Text fill colour was corrected after the first check (text now follows the PDF
+  fill colour, so the white title is no longer black).
+- Screenshot: `docs/screenshots/s6/pdf-visual-render.png`.
+
+### Remaining for PDF visual rendering
+
+- Image XObjects, embedded font metrics/widths and encodings, clipping paths,
+  opacity/ExtGState, patterns/shadings, rotation, zoom/fit, annotations and form
+  widget appearances on the page, selection/copy and thumbnails.
+- Search highlighting is available in Text view only; Visual view shows the page
+  itself.
+
 ## Session 2026-12-28 — S6 HI PDF form filling slice (IMPLEMENTED; OF-24 PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `942b747`.

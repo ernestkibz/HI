@@ -49,6 +49,7 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf }
   const [loading, setLoading] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
   const [query, setQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'visual' | 'text'>('visual');
   const [fields, setFields] = useState<PdfFormField[]>([]);
   const [formValues, setFormValues] = useState<PdfFormValues>({});
   const [showForm, setShowForm] = useState(false);
@@ -193,6 +194,20 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf }
             <Icon name="chevron-right" size={13} />
           </button>
         </div>
+        <div className="pdf-view-toggle" role="group" aria-label="PDF view mode">
+          <button
+            className={`btn small ${viewMode === 'visual' ? 'primary' : 'ghost'}`}
+            onClick={() => setViewMode('visual')}
+          >
+            Visual
+          </button>
+          <button
+            className={`btn small ${viewMode === 'text' ? 'primary' : 'ghost'}`}
+            onClick={() => setViewMode('text')}
+          >
+            Text
+          </button>
+        </div>
         <div className="pdf-search">
           <Icon name="search" size={13} />
           <input
@@ -213,9 +228,9 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf }
         )}
         <span
           className="pdf-engine-badge"
-          title="HI-owned PDF parser and text layer. Visual page rendering is the next PDF milestone."
+          title="HI-owned PDF parser, text layer and basic visual page rendering."
         >
-          HI PDF · text layer
+          HI PDF · text layer + basic render
         </span>
       </div>
       {query.trim() && (
@@ -270,7 +285,47 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf }
                 </span>
               )}
             </div>
-            {page.hasText ? (
+            {viewMode === 'visual' ? (
+              page.graphics.shapes.length || page.graphics.texts.length ? (
+                <svg
+                  className="pdf-page-svg"
+                  viewBox={`0 0 ${page.width} ${page.height}`}
+                  role="img"
+                  aria-label={`Page ${page.index} visual rendering`}
+                >
+                  <rect x={0} y={0} width={page.width} height={page.height} fill="#ffffff" />
+                  <g transform={`translate(0 ${page.height}) scale(1 -1)`}>
+                    {page.graphics.shapes.map((shape, index) => (
+                      <path
+                        key={index}
+                        d={shape.d}
+                        fill={shape.fill ?? 'none'}
+                        fillRule={shape.fillRule}
+                        stroke={shape.stroke ?? 'none'}
+                        strokeWidth={shape.lineWidth}
+                      />
+                    ))}
+                  </g>
+                  {page.graphics.texts.map((item, index) => (
+                    <text
+                      key={index}
+                      x={item.x}
+                      y={page.height - item.y}
+                      fontSize={item.size}
+                      fontFamily="Helvetica, Arial, sans-serif"
+                      fill={item.fill}
+                    >
+                      {item.text}
+                    </text>
+                  ))}
+                </svg>
+              ) : (
+                <div className="pdf-message">
+                  This page has no renderable vector shapes or positioned text yet. Use Text view
+                  to see its extracted text layer.
+                </div>
+              )
+            ) : page.hasText ? (
               <div className="pdf-page-text">{highlighted(page.text, query)}</div>
             ) : (
               <div className="pdf-message">

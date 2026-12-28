@@ -14,6 +14,27 @@ function base64ToBytes(base64: string): Uint8Array {
   return bytes;
 }
 
+export interface PdfGraphicShape {
+  d: string;
+  fill: string | null;
+  stroke: string | null;
+  lineWidth: number;
+  fillRule: 'nonzero' | 'evenodd';
+}
+
+export interface PdfGraphicText {
+  x: number;
+  y: number;
+  size: number;
+  text: string;
+  fill: string;
+}
+
+export interface PdfPageGraphics {
+  shapes: PdfGraphicShape[];
+  texts: PdfGraphicText[];
+}
+
 export interface PdfPageText {
   index: number;
   width: number;
@@ -21,6 +42,7 @@ export interface PdfPageText {
   rotation: number;
   text: string;
   hasText: boolean;
+  graphics: PdfPageGraphics;
 }
 
 export interface PdfOutlineEntry {
@@ -521,6 +543,246 @@ function extractTextChunks(doc: PDFDocument, contentsSource: string, resources: 
   return chunks;
 }
 
+/* ----------------------------- visual graphics --------------------------- */
+
+type Matrix = [number, number, number, number, number, number];
+
+function multiplyMatrix(left: Matrix, right: Matrix): Matrix {
+  const [a, b, c, d, e, f] = left;
+  const [a2, b2, c2, d2, e2, f2] = right;
+  return [
+    a * a2 + c * b2,
+    b * a2 + d * b2,
+    a * c2 + c * d2,
+    b * c2 + d * d2,
+    a * e2 + c * f2 + e,
+    b * e2 + d * f2 + f,
+  ];
+}
+
+function applyMatrix(matrix: Matrix, x: number, y: number): [number, number] {
+  return [matrix[0] * x + matrix[2] * y + matrix[4], matrix[1] * x + matrix[3] * y + matrix[5]];
+}
+
+function matrixScale(matrix: Matrix): number {
+  const determinant = Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2]);
+  return Math.sqrt(determinant) || 1;
+}
+
+function clampChannel(value: number): string {
+  return Math.round(Math.max(0, Math.min(1, value)) * 255)
+    .toString(16)
+    .padStart(2, '0');
+}
+
+function colourFromOperands(nums: number[], op: string): string {
+  if (op === 'g' || op === 'G') {
+    const grey = clampChannel(nums[0] ?? 0);
+    return `#${grey}${grey}${grey}`;
+  }
+  if (op === 'k' || op === 'K') {
+    const [c = 0, m = 0, y = 0, k = 0] = nums;
+    return `#${clampChannel((1 - c) * (1 - k))}${clampChannel((1 - m) * (1 - k))}${clampChannel((1 - y) * (1 - k))}`;
+  }
+  const [r = 0, g = 0, b = 0] = nums;
+  return `#${clampChannel(r)}${clampChannel(g)}${clampChannel(b)}`;
+}
+
+function formatNumber(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(2);
+}
+
+function extractPageGraphics(doc: PDFDocument, contentsSource: string, resources: PDFDict | undefined): PdfPageGraphics {
+  const decoders = fontDecoders(doc, resources);
+  const tokens = tokenisePdfContent(contentsSource);
+  const shapes: PdfGraphicShape[] = [];
+  const texts: PdfGraphicText[] = [];
+
+  interface GraphicsState {
+    fill: string | null;
+    stroke: string | null;
+    lineWidth: number;
+    ctm: Matrix;
+  }
+  let state: GraphicsState = { fill: '#000000', stroke: '#000000', lineWidth: 1, ctm: [1, 0, 0, 1, 0, 0] };
+  const stack: GraphicsState[] = [];
+
+  let pathParts: string[] = [];
+  let currentX = 0;
+  let currentY = 0;
+  let startX = 0;
+  let startY = 0;
+
+  let fontKey = '';
+  let fontSize = 12;
+  let leading = 0;
+  let textX = 0;
+  let textY = 0;
+
+  let operands: PdfToken[] = [];
+
+  const pushText = (text: string) => {
+    if (!text) return;
+    const [x, y] = applyMatrix(state.ctm, textX, textY);
+    texts.push({ x, y, size: fontSize * matrixScale(state.ctm), text, fill: state.fill ?? '#000000' });
+    textX += text.length * fontSize * 0.5;
+  };
+
+  const addPoint = (x: number, y: number): string => {
+    const [px, py] = applyMatrix(state.ctm, x, y);
+    return `${formatNumber(px)} ${formatNumber(py)}`;
+  };
+
+  const paint = (fill: boolean, stroke: boolean, evenOdd = false) => {
+    if (pathParts.length && (fill || stroke)) {
+      shapes.push({
+        d: pathParts.join(' '),
+        fill: fill ? state.fill : null,
+        stroke: stroke ? state.stroke : null,
+        lineWidth: state.lineWidth * matrixScale(state.ctm),
+        fillRule: evenOdd ? 'evenodd' : 'nonzero',
+      });
+    }
+    pathParts = [];
+  };
+
+  for (const token of tokens) {
+    if (token.type !== 'operator') {
+      operands.push(token);
+      continue;
+    }
+    const op = token.value;
+    const nums = numbersOf(operands);
+
+    if (op === 'q') {
+      stack.push({ ...state });
+    } else if (op === 'Q') {
+      state = stack.pop() ?? state;
+    } else if (op === 'cm' && nums.length >= 6) {
+      state.ctm = multiplyMatrix(
+        [nums[0], nums[1], nums[2], nums[3], nums[4], nums[5]],
+        state.ctm,
+      );
+    } else if (op === 'rg' || op === 'RG' || op === 'g' || op === 'G' || op === 'k' || op === 'K') {
+      const colour = colourFromOperands(nums, op);
+      if (op === 'RG' || op === 'G' || op === 'K') state.stroke = colour;
+      else state.fill = colour;
+    } else if (op === 'w') {
+      state.lineWidth = nums[0] ?? 1;
+    } else if (op === 'm') {
+      currentX = nums[0] ?? 0;
+      currentY = nums[1] ?? 0;
+      startX = currentX;
+      startY = currentY;
+      pathParts.push(`M ${addPoint(currentX, currentY)}`);
+    } else if (op === 'l') {
+      currentX = nums[0] ?? 0;
+      currentY = nums[1] ?? 0;
+      pathParts.push(`L ${addPoint(currentX, currentY)}`);
+    } else if (op === 'c') {
+      const [x1 = 0, y1 = 0, x2 = 0, y2 = 0, x3 = 0, y3 = 0] = nums;
+      pathParts.push(`C ${addPoint(x1, y1)} ${addPoint(x2, y2)} ${addPoint(x3, y3)}`);
+      currentX = x3;
+      currentY = y3;
+    } else if (op === 'v') {
+      const [x2 = 0, y2 = 0, x3 = 0, y3 = 0] = nums;
+      pathParts.push(`C ${addPoint(currentX, currentY)} ${addPoint(x2, y2)} ${addPoint(x3, y3)}`);
+      currentX = x3;
+      currentY = y3;
+    } else if (op === 'y') {
+      const [x1 = 0, y1 = 0, x3 = 0, y3 = 0] = nums;
+      pathParts.push(`C ${addPoint(x1, y1)} ${addPoint(x3, y3)} ${addPoint(x3, y3)}`);
+      currentX = x3;
+      currentY = y3;
+    } else if (op === 'h') {
+      pathParts.push('Z');
+      currentX = startX;
+      currentY = startY;
+    } else if (op === 're') {
+      const [x = 0, y = 0, w = 0, h = 0] = nums;
+      pathParts.push(
+        `M ${addPoint(x, y)} L ${addPoint(x + w, y)} L ${addPoint(x + w, y + h)} L ${addPoint(x, y + h)} Z`,
+      );
+      currentX = x;
+      currentY = y;
+      startX = x;
+      startY = y;
+    } else if (op === 'S') {
+      paint(false, true);
+    } else if (op === 's') {
+      pathParts.push('Z');
+      paint(false, true);
+    } else if (op === 'f' || op === 'F') {
+      paint(true, false);
+    } else if (op === 'f*') {
+      paint(true, false, true);
+    } else if (op === 'B') {
+      paint(true, true);
+    } else if (op === 'B*') {
+      paint(true, true, true);
+    } else if (op === 'b') {
+      pathParts.push('Z');
+      paint(true, true);
+    } else if (op === 'b*') {
+      pathParts.push('Z');
+      paint(true, true, true);
+    } else if (op === 'n') {
+      pathParts = [];
+    } else if (op === 'Tf') {
+      const name = operands.find((item) => item.type === 'name');
+      if (name && name.type === 'name') fontKey = name.value;
+      if (nums.length) fontSize = nums[nums.length - 1];
+    } else if (op === 'Td') {
+      textX += nums[0] ?? 0;
+      textY += nums[1] ?? 0;
+    } else if (op === 'TD') {
+      textX += nums[0] ?? 0;
+      textY += nums[1] ?? 0;
+      leading = -(nums[1] ?? 0);
+    } else if (op === 'Tm') {
+      if (nums.length >= 6) {
+        textX = nums[4];
+        textY = nums[5];
+      }
+    } else if (op === 'TL') {
+      leading = nums[0] ?? 0;
+    } else if (op === 'T*') {
+      textY -= leading;
+    } else if (op === 'Tj') {
+      const bytes = stringOf(operands);
+      if (bytes) pushText(decodeFontBytes(bytes, decoders.get(fontKey)));
+    } else if (op === 'TJ') {
+      const array = operands.find((item) => item.type === 'array');
+      if (array && array.type === 'array') {
+        let text = '';
+        for (const item of array.items) {
+          if (item.type === 'string') text += decodeFontBytes(item.bytes, decoders.get(fontKey));
+          else if (item.type === 'number' && item.value <= -120) text += ' ';
+        }
+        pushText(text);
+      }
+    } else if (op === "'") {
+      textY -= leading;
+      textX = 0;
+      const bytes = stringOf(operands);
+      if (bytes) pushText(decodeFontBytes(bytes, decoders.get(fontKey)));
+    } else if (op === '"') {
+      textY -= leading;
+      textX = 0;
+      const strings = operands.filter((item) => item.type === 'string');
+      const last = strings[strings.length - 1];
+      if (last && last.type === 'string') pushText(decodeFontBytes(last.bytes, decoders.get(fontKey)));
+    } else if (op === 'BT') {
+      textX = 0;
+      textY = 0;
+    }
+
+    operands = [];
+  }
+
+  return { shapes, texts };
+}
+
 function chunksToText(chunks: TextChunk[]): string {
   if (!chunks.length) return '';
   const lines: { y: number; parts: TextChunk[] }[] = [];
@@ -620,7 +882,13 @@ export async function readPdfDocument(base64: string): Promise<PdfDocumentModel>
   const pageRefs = doc.getPages().map((page) => String(page.ref));
   const pages: PdfPageText[] = doc.getPages().map((page, index) => {
     const { width, height } = page.getSize();
-    const text = extractPdfPageText(doc, index);
+    const resources = page.node.Resources();
+    const pageStreams = contentBytes(doc, page);
+    const source = pageStreams.length ? pageStreams.map(bytesToLatin1).join('\n') : '';
+    const text = source ? chunksToText(extractTextChunks(doc, source, resources)) : '';
+    const graphics: PdfPageGraphics = source
+      ? extractPageGraphics(doc, source, resources)
+      : { shapes: [], texts: [] };
     return {
       index: index + 1,
       width,
@@ -628,6 +896,7 @@ export async function readPdfDocument(base64: string): Promise<PdfDocumentModel>
       rotation: page.getRotation().angle,
       text,
       hasText: text.trim().length > 0,
+      graphics,
     };
   });
   return {

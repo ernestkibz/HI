@@ -1,5 +1,55 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 HI presentation transitions and animations (IMPLEMENTED; OF-20 now PARTIAL)
+
+**Branch:** `freepi/s6-presentations`, continuing on top of `9eda0d5`.
+**Commit:** `PENDING-MOTION` -- Add native HI slide transitions and animations.
+
+### Outcome
+
+- Added HI-owned, per-slide motion to `.hislides` without adding a third-party
+  presentation runtime. Transitions cover fade, push and wipe in all four directions,
+  split, cover, uncover, zoom, dissolve and random, with duration and on-click or
+  after-delay triggers.
+- Animations target title, content, image and caption elements. Effects cover
+  entrance (appear, fade, eight-direction fly, zoom, bounce, float), exit and emphasis
+  (pulse, colour change, spin, grow/shrink), with duration, delay and on-click,
+  with-previous or after-previous grouping.
+- The Motion inspector lets editors change transition settings, add, remove, reorder
+  and preview animations. Presenter view advances animation steps before slide changes,
+  responds to arrow/space/back keyboard navigation, shows a Motion step counter and
+  supports automatic slide advance. Inputs and imported values are clamped and
+  malformed effects are dropped.
+- Added unit tests for normalization, grouping, playback state and duplicate isolation.
+  Updated OF-20 to partial with the remaining gaps recorded below.
+- Manifest counts: 0 implemented, 72 partial, 65 planned, 10 unavailable, 6 withdrawn.
+
+### Verification (native Windows Tauri dev app)
+
+- `npx tsc --noEmit`: passed.
+- `node --test tests/*.test.ts`: **129 passed, 0 failed**.
+- `npm run build`: passed.
+- `python scripts/generate_capability_manifest.py` and
+  `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- With the 3-slide `s6-motion-verification.hislides` deck:
+  - The Motion inspector loaded transition `fade`, 500 ms, On click and the two
+    configured animation rows.
+  - Preview applied the Fade in and Fly in classes to the title and content.
+  - Presenter opened at `Motion 0 / 1` with both targets hidden. Next played the
+    combined step (`Motion 1 / 1`), Next advanced to slide 2, and the push-left
+    transition ran (`hiSlideTransitionPushLeft`). Arrow-left returned to `Motion 0 / 1`
+    and Arrow-right advanced through the animated second slide to slide 3.
+  - Switching slide 2's advance to After delay (800 ms) caused automatic advance to
+    slide 3 after its animation completed.
+- Screenshots: [presentation-motion-editor.png](docs/screenshots/s6/presentation-motion-editor.png)
+  and [presentation-motion-presenter.png](docs/screenshots/s6/presentation-motion-presenter.png).
+  The verification deck was removed from the Office workspace afterwards.
+
+### Remaining for OF-20
+
+- Shape or arbitrary-element animation, click-anywhere slideshow playback, an
+  in-editor draggable timeline, and PPTX import/export of transitions and animations.
+
 ## Session 2026-12-28 — S6 HI PDF search filters and match navigation (IMPLEMENTED; OF-22 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `c7bd9f2`.

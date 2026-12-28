@@ -216,8 +216,8 @@ import parsing.
 Calendar and tasks are implemented at commit `86b86c7`: `.hicalendar` and `.hitasks`
 persistence, month/week/day/agenda and list/board views, recurrence with per-occurrence
 overrides, drag-and-drop status changes, and `.ics` VEVENT/VTODO import/export with
-`RECURRENCE-ID` round trips. OF-30 and OF-31 remain PARTIAL. OF-18, OF-19 and OF-21
-remain PARTIAL.
+`RECURRENCE-ID` round trips. OF-30 and OF-31 remain PARTIAL. OF-18, OF-19, OF-20 and
+OF-21 remain PARTIAL.
 
 The HI diagram editor is implemented at commit `5196b31`: `.hidiagram` files, shape
 library, connectors, selection/move, inspector, undo/redo, multi-page, Draw.io XML
@@ -248,14 +248,20 @@ filters, occurrence-level previous/next navigation, and active-match
 highlighting across pages in the reader, verified in the native Tauri window.
 OF-22 remains PARTIAL.
 
+Presentation transitions and animations are partially implemented at
+`PENDING-MOTION`: `.hislides` decks store per-slide transitions and targeted animations
+with timing and trigger grouping; the Motion inspector previews them and the presenter
+advances animation steps and supports automatic slide advance, verified in the native
+Tauri window. OF-20 remains PARTIAL.
+
 PDF page labels are implemented at `03b65c3`: the HI PDF reader resolves the
 catalog `/PageLabels` number tree (decimal, Roman and alphabetic styles with
 prefixes and start values) and surfaces labels in page navigation, page meta and
 search hits, verified in the native Tauri window. OF-22 remains PARTIAL.
 
-PDF image/font rendering, remaining diagram features, masters, shapes, animations,
-CalDAV sync, non-16:9 sizes, and native Windows release acceptance are still
-outstanding, so S6 is not complete.
+PDF image/font rendering, remaining diagram features, masters, shapes, per-shape
+animation, PPTX motion import/export, CalDAV sync, non-16:9 sizes, and native Windows
+release acceptance are still outstanding, so S6 is not complete.
 See `docs/COMPLETION_MATRIX.md` and `HANDOFF.md`.
 
 ## Gate record

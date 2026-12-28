@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import {
+  animationSteps,
   appendSlide,
   applyDeckTheme,
   createDeck,
@@ -10,6 +11,7 @@ import {
   moveSlide,
   normaliseDeck,
   removeSlide,
+  slideAnimationView,
   slideInk,
 } from '../src/lib/office-slides.ts';
 
@@ -110,4 +112,106 @@ test('exportPptx produces a valid package containing every slide', async () => {
   assert.equal(slideEntries.length, 2);
   assert.ok(zip.file('ppt/presentation.xml'));
   assert.ok(zip.file('ppt/theme/theme1.xml'));
+});
+
+test('normaliseDeck preserves slide transitions and animation timing', () => {
+  const deck = normaliseDeck({
+    slides: [
+      {
+        title: 'Motion',
+        transition: { kind: 'push-left', duration: 800, trigger: 'after', after: 4500 },
+        animations: [
+          { id: 'a1', target: 'title', effect: 'fade-in', trigger: 'on-click', duration: 600, delay: 100 },
+          { id: 'a2', target: 'body', effect: 'fly-in', trigger: 'with-previous', duration: 700, delay: 0 },
+          { id: 'a3', target: 'image', effect: 'fly-out', trigger: 'after-previous', duration: 500, delay: 0, direction: 'top' },
+          { id: 'bad', target: 'title', effect: 'explode', trigger: 'on-click', duration: 500, delay: 0 },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(deck.slides[0].transition, {
+    kind: 'push-left',
+    duration: 800,
+    trigger: 'after',
+    after: 4500,
+  });
+  assert.equal(deck.slides[0].animations?.length, 3);
+  assert.equal(deck.slides[0].animations?.[0].id, 'a1');
+  assert.equal(deck.slides[0].animations?.[1].direction, 'left');
+  assert.equal(deck.slides[0].animations?.[2].direction, 'top');
+});
+
+test('normaliseDeck clamps hostile motion timing and drops unknown effects', () => {
+  const deck = normaliseDeck({
+    slides: [
+      {
+        transition: { kind: 'explode', duration: 999999, trigger: 'after', after: -200 },
+        animations: [
+          { target: 'body', effect: 'fade-in', trigger: 'bogus', duration: -50, delay: 999999, direction: 'north' },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(deck.slides[0].transition, {
+    kind: 'none',
+    duration: 10000,
+    trigger: 'after',
+    after: 0,
+  });
+  const animation = deck.slides[0].animations?.[0];
+  assert.equal(animation?.trigger, 'on-click');
+  assert.equal(animation?.duration, 0);
+  assert.equal(animation?.delay, 10000);
+  assert.equal(animation?.direction, undefined);
+});
+
+test('animationSteps groups click cues and resolves with/after-previous timing', () => {
+  const slide = createDeck().slides[0];
+  slide.animations = [
+    { id: 'a1', target: 'title', effect: 'fade-in', trigger: 'on-click', duration: 500, delay: 100 },
+    { id: 'a2', target: 'body', effect: 'fly-in', trigger: 'with-previous', duration: 600, delay: 50, direction: 'left' },
+    { id: 'a3', target: 'image', effect: 'fade-out', trigger: 'after-previous', duration: 400, delay: 0 },
+    { id: 'a4', target: 'title', effect: 'pulse', trigger: 'on-click', duration: 300, delay: 0 },
+  ];
+  const steps = animationSteps(slide);
+  assert.equal(steps.length, 2);
+  assert.deepEqual(steps[0].cues.map((cue) => cue.startDelay), [100, 150, 750]);
+  assert.equal(steps[0].duration, 1150);
+  assert.equal(steps[1].cues.length, 1);
+  assert.equal(steps[1].duration, 300);
+});
+
+test('slideAnimationView hides pending entrances and activates played cues', () => {
+  const slide = createDeck().slides[0];
+  slide.animations = [
+    { id: 'a1', target: 'title', effect: 'fade-in', trigger: 'on-click', duration: 500, delay: 100 },
+    { id: 'a2', target: 'body', effect: 'fly-in', trigger: 'with-previous', duration: 600, delay: 50, direction: 'left' },
+    { id: 'a3', target: 'image', effect: 'fade-out', trigger: 'after-previous', duration: 400, delay: 0 },
+    { id: 'a4', target: 'title', effect: 'pulse', trigger: 'on-click', duration: 300, delay: 0 },
+  ];
+  const before = slideAnimationView(slide, 0);
+  assert.deepEqual([...before.hidden].sort(), ['body', 'title']);
+  assert.equal(Object.keys(before.active).length, 0);
+  const afterOne = slideAnimationView(slide, 1);
+  assert.equal(afterOne.hidden.length, 0);
+  assert.equal(afterOne.active.title?.animation.effect, 'fade-in');
+  assert.equal(afterOne.active.body?.startDelay, 150);
+  assert.equal(afterOne.active.image?.animation.effect, 'fade-out');
+  const afterTwo = slideAnimationView(slide, 2);
+  assert.equal(afterTwo.active.title?.animation.effect, 'pulse');
+});
+
+test('duplicating a slide copies its motion with fresh animation ids', () => {
+  const deck = createDeck('Motion');
+  const source = deck.slides[1];
+  source.transition = { kind: 'zoom', duration: 900, trigger: 'after', after: 2500 };
+  source.animations = [
+    { id: 'a-src', target: 'title', effect: 'fade-in', trigger: 'on-click', duration: 500, delay: 0 },
+  ];
+  const next = duplicateSlide(deck, 1);
+  const copy = next.slides[2];
+  assert.deepEqual(copy.transition, source.transition);
+  assert.notEqual(copy.transition, source.transition);
+  assert.equal(copy.animations?.length, 1);
+  assert.notEqual(copy.animations?.[0].id, 'a-src');
 });

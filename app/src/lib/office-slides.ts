@@ -1,6 +1,147 @@
 /** Presentation helpers: native HI slide deck JSON, PPTX export and PPTX text import. */
 import JSZip from 'jszip';
 
+export type SlideTransitionKind =
+  | 'none'
+  | 'fade'
+  | 'push-left'
+  | 'push-right'
+  | 'push-up'
+  | 'push-down'
+  | 'wipe-left'
+  | 'wipe-right'
+  | 'wipe-up'
+  | 'wipe-down'
+  | 'split'
+  | 'cover'
+  | 'uncover'
+  | 'zoom'
+  | 'dissolve'
+  | 'random';
+
+export interface SlideTransition {
+  kind: SlideTransitionKind;
+  duration: number;
+  trigger: 'on-click' | 'after';
+  after: number;
+}
+
+export const SLIDE_TRANSITIONS: { id: SlideTransitionKind; label: string }[] = [
+  { id: 'none', label: 'None' },
+  { id: 'fade', label: 'Fade' },
+  { id: 'push-left', label: 'Push left' },
+  { id: 'push-right', label: 'Push right' },
+  { id: 'push-up', label: 'Push up' },
+  { id: 'push-down', label: 'Push down' },
+  { id: 'wipe-left', label: 'Wipe left' },
+  { id: 'wipe-right', label: 'Wipe right' },
+  { id: 'wipe-up', label: 'Wipe up' },
+  { id: 'wipe-down', label: 'Wipe down' },
+  { id: 'split', label: 'Split' },
+  { id: 'cover', label: 'Cover' },
+  { id: 'uncover', label: 'Uncover' },
+  { id: 'zoom', label: 'Zoom' },
+  { id: 'dissolve', label: 'Dissolve' },
+  { id: 'random', label: 'Random' },
+];
+
+export type SlideAnimationTarget = 'title' | 'body' | 'image' | 'caption';
+
+export const SLIDE_ANIMATION_TARGETS: { id: SlideAnimationTarget; label: string }[] = [
+  { id: 'title', label: 'Title' },
+  { id: 'body', label: 'Content' },
+  { id: 'image', label: 'Image' },
+  { id: 'caption', label: 'Caption' },
+];
+
+export type SlideAnimationEffect =
+  | 'appear'
+  | 'fade-in'
+  | 'fly-in'
+  | 'zoom-in'
+  | 'bounce'
+  | 'float-in'
+  | 'disappear'
+  | 'fade-out'
+  | 'fly-out'
+  | 'zoom-out'
+  | 'pulse'
+  | 'color-change'
+  | 'spin'
+  | 'grow-shrink';
+
+export type SlideAnimationPhase = 'entrance' | 'exit' | 'emphasis';
+
+export const SLIDE_ANIMATION_EFFECTS: { id: SlideAnimationEffect; label: string; phase: SlideAnimationPhase }[] = [
+  { id: 'appear', label: 'Appear', phase: 'entrance' },
+  { id: 'fade-in', label: 'Fade in', phase: 'entrance' },
+  { id: 'fly-in', label: 'Fly in', phase: 'entrance' },
+  { id: 'zoom-in', label: 'Zoom in', phase: 'entrance' },
+  { id: 'bounce', label: 'Bounce', phase: 'entrance' },
+  { id: 'float-in', label: 'Float in', phase: 'entrance' },
+  { id: 'disappear', label: 'Disappear', phase: 'exit' },
+  { id: 'fade-out', label: 'Fade out', phase: 'exit' },
+  { id: 'fly-out', label: 'Fly out', phase: 'exit' },
+  { id: 'zoom-out', label: 'Zoom out', phase: 'exit' },
+  { id: 'pulse', label: 'Pulse', phase: 'emphasis' },
+  { id: 'color-change', label: 'Colour change', phase: 'emphasis' },
+  { id: 'spin', label: 'Spin', phase: 'emphasis' },
+  { id: 'grow-shrink', label: 'Grow / shrink', phase: 'emphasis' },
+];
+
+export type SlideAnimationTrigger = 'on-click' | 'with-previous' | 'after-previous';
+export type SlideAnimationDirection =
+  | 'left'
+  | 'right'
+  | 'top'
+  | 'bottom'
+  | 'top-left'
+  | 'top-right'
+  | 'bottom-left'
+  | 'bottom-right';
+
+export const SLIDE_ANIMATION_TRIGGERS: { id: SlideAnimationTrigger; label: string }[] = [
+  { id: 'on-click', label: 'On click' },
+  { id: 'with-previous', label: 'With previous' },
+  { id: 'after-previous', label: 'After previous' },
+];
+
+export const SLIDE_ANIMATION_DIRECTIONS: { id: SlideAnimationDirection; label: string }[] = [
+  { id: 'left', label: 'From left' },
+  { id: 'right', label: 'From right' },
+  { id: 'top', label: 'From top' },
+  { id: 'bottom', label: 'From bottom' },
+  { id: 'top-left', label: 'From top left' },
+  { id: 'top-right', label: 'From top right' },
+  { id: 'bottom-left', label: 'From bottom left' },
+  { id: 'bottom-right', label: 'From bottom right' },
+];
+
+export interface SlideAnimation {
+  id: string;
+  target: SlideAnimationTarget;
+  effect: SlideAnimationEffect;
+  trigger: SlideAnimationTrigger;
+  duration: number;
+  delay: number;
+  direction?: SlideAnimationDirection;
+}
+
+export interface SlideAnimationCue {
+  animation: SlideAnimation;
+  startDelay: number;
+}
+
+export interface SlideAnimationStep {
+  cues: SlideAnimationCue[];
+  duration: number;
+}
+
+export interface SlideAnimationPlayback {
+  hidden: SlideAnimationTarget[];
+  active: Partial<Record<SlideAnimationTarget, SlideAnimationCue>>;
+}
+
 export interface Slide {
   id: string;
   layout: 'title' | 'title-body' | 'section' | 'blank';
@@ -11,6 +152,8 @@ export interface Slide {
   accent: string;
   image?: string;
   imageCaption?: string;
+  transition?: SlideTransition;
+  animations?: SlideAnimation[];
 }
 
 export interface SlideDeck {
@@ -33,6 +176,28 @@ export const SLIDE_LAYOUTS: { id: Slide['layout']; label: string; hint: string }
   { id: 'blank', label: 'Blank', hint: 'Empty canvas for one text box' },
 ];
 
+function defaultSlideTransition(): SlideTransition {
+  return { kind: 'none', duration: 500, trigger: 'on-click', after: 3000 };
+}
+
+let animationSeq = 0;
+export function newSlideAnimation(
+  target: SlideAnimationTarget = 'title',
+  effect: SlideAnimationEffect = 'fade-in',
+  trigger: SlideAnimationTrigger = 'on-click',
+): SlideAnimation {
+  animationSeq += 1;
+  return {
+    id: `a-${Date.now()}-${animationSeq}`,
+    target,
+    effect,
+    trigger,
+    duration: 500,
+    delay: 0,
+    ...(effect === 'fly-in' || effect === 'fly-out' ? { direction: 'left' as const } : {}),
+  };
+}
+
 let slideSeq = 0;
 export function newSlide(layout: Slide['layout'] = 'title-body', deck?: SlideDeck): Slide {
   const theme = SLIDE_THEMES[deck?.theme || 'folio'];
@@ -45,6 +210,8 @@ export function newSlide(layout: Slide['layout'] = 'title-body', deck?: SlideDec
     notes: '',
     background: theme.background,
     accent: theme.accent,
+    transition: defaultSlideTransition(),
+    animations: [],
   };
 }
 
@@ -55,6 +222,52 @@ export function createDeck(title = 'Untitled presentation'): SlideDeck {
     { ...newSlide('title-body', deck), title: 'Agenda', body: '• First topic\n• Second topic\n• Third topic' },
   ];
   return deck;
+}
+
+function boundedNumber(value: unknown, fallback: number, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function normaliseTransition(raw: unknown): SlideTransition {
+  const source = raw && typeof raw === 'object' ? (raw as Partial<SlideTransition>) : {};
+  const kind =
+    typeof source.kind === 'string' && SLIDE_TRANSITIONS.some((entry) => entry.id === source.kind)
+      ? (source.kind as SlideTransitionKind)
+      : 'none';
+  return {
+    kind,
+    duration: boundedNumber(source.duration, 500, 0, 10000),
+    trigger: source.trigger === 'after' ? 'after' : 'on-click',
+    after: boundedNumber(source.after, 3000, 0, 120000),
+  };
+}
+
+function normaliseAnimations(raw: unknown): SlideAnimation[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 50).flatMap((item) => {
+    const source = item && typeof item === 'object' ? (item as Partial<SlideAnimation>) : {};
+    const target = SLIDE_ANIMATION_TARGETS.find((entry) => entry.id === source.target);
+    const effect = SLIDE_ANIMATION_EFFECTS.find((entry) => entry.id === source.effect);
+    if (!target || !effect) return [];
+    const trigger = SLIDE_ANIMATION_TRIGGERS.some((entry) => entry.id === source.trigger)
+      ? (source.trigger as SlideAnimationTrigger)
+      : 'on-click';
+    const direction =
+      effect.id === 'fly-in' || effect.id === 'fly-out'
+        ? SLIDE_ANIMATION_DIRECTIONS.find((entry) => entry.id === source.direction)?.id ?? 'left'
+        : undefined;
+    const base = newSlideAnimation(target.id, effect.id, trigger);
+    return [
+      {
+        ...base,
+        id: typeof source.id === 'string' && source.id ? source.id.slice(0, 80) : base.id,
+        duration: boundedNumber(source.duration, 500, 0, 10000),
+        delay: boundedNumber(source.delay, 0, 0, 10000),
+        direction,
+      },
+    ];
+  });
 }
 
 export function normaliseDeck(raw: unknown): SlideDeck {
@@ -88,6 +301,8 @@ export function normaliseDeck(raw: unknown): SlideDeck {
           accent: safeColor(source.accent, base.accent),
           image,
           imageCaption: image && typeof source.imageCaption === 'string' ? source.imageCaption : undefined,
+          transition: normaliseTransition(source.transition),
+          animations: normaliseAnimations(source.animations),
         };
       })
     : [];
@@ -102,6 +317,49 @@ function safeColor(value: unknown, fallback: string): string {
   return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
 }
 
+function animationPhase(effect: SlideAnimationEffect): SlideAnimationPhase {
+  return SLIDE_ANIMATION_EFFECTS.find((entry) => entry.id === effect)?.phase ?? 'entrance';
+}
+
+/** Group animations into click steps and resolve with/after-previous start offsets. */
+export function animationSteps(slide: Slide): SlideAnimationStep[] {
+  const groups: SlideAnimation[][] = [];
+  for (const animation of slide.animations ?? []) {
+    if (groups.length === 0 || animation.trigger === 'on-click') groups.push([animation]);
+    else groups[groups.length - 1].push(animation);
+  }
+  return groups.map((group) => {
+    let previousStart = 0;
+    let previousEnd = 0;
+    const cues = group.map((animation, index) => {
+      const base = index === 0 ? 0 : animation.trigger === 'with-previous' ? previousStart : previousEnd;
+      const startDelay = base + Math.max(0, animation.delay);
+      previousStart = startDelay;
+      previousEnd = startDelay + Math.max(0, animation.duration);
+      return { animation, startDelay };
+    });
+    return { cues, duration: previousEnd };
+  });
+}
+
+/** Resolve which slide targets are visible and which animation should play at a step. */
+export function slideAnimationView(slide: Slide, playedSteps: number): SlideAnimationPlayback {
+  const steps = animationSteps(slide);
+  const safeSteps = Math.max(0, Math.min(steps.length, Math.floor(playedSteps)));
+  const played = steps.slice(0, safeSteps).flatMap((step) => step.cues);
+  const active: Partial<Record<SlideAnimationTarget, SlideAnimationCue>> = {};
+  for (const cue of played) active[cue.animation.target] = cue;
+  const hidden: SlideAnimationTarget[] = [];
+  const seen = new Set<SlideAnimationTarget>();
+  for (const cue of steps.flatMap((step) => step.cues)) {
+    const target = cue.animation.target;
+    if (seen.has(target)) continue;
+    seen.add(target);
+    if (animationPhase(cue.animation.effect) === 'entrance' && !active[target]) hidden.push(target);
+  }
+  return { hidden, active };
+}
+
 export function appendSlide(deck: SlideDeck, layout: Slide['layout'] = 'title-body'): SlideDeck {
   return { ...deck, slides: [...deck.slides, newSlide(layout, deck)] };
 }
@@ -112,6 +370,11 @@ export function duplicateSlide(deck: SlideDeck, index: number): SlideDeck {
   const copy = newSlide(source.layout, deck);
   Object.assign(copy, source, { id: copy.id });
   copy.title = source.title ? `${source.title} (copy)` : 'Untitled slide';
+  copy.transition = { ...(source.transition ?? defaultSlideTransition()) };
+  copy.animations = (source.animations ?? []).map((animation) => ({
+    ...animation,
+    id: newSlideAnimation(animation.target, animation.effect, animation.trigger).id,
+  }));
   const slides = [...deck.slides];
   slides.splice(index + 1, 0, copy);
   return { ...deck, slides };

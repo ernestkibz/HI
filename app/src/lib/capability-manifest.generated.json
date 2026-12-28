@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 0,
-    "partial": 71,
-    "planned": 66,
+    "partial": 72,
+    "planned": 65,
     "unavailable": 10,
     "withdrawn": 6,
     "total": 153
@@ -176,8 +176,8 @@
       "id": "OF-20",
       "title": "Presentation Editor — Animations and Transitions",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "Per-slide transitions (fade, push/wipe in four directions, split, cover, uncover, zoom, dissolve, random) and animations for title/content/image/caption persist in .hislides. Transitions carry duration and on-click/after-delay triggers; animations carry entrance, exit and emphasis effects, eight fly origin directions, duration, delay and on-click/with-previous/after-previous grouping. The Motion inspector adds/removes/reorders and previews animations, and the presenter steps motion with mouse/keyboard plus automatic slide advance. Missing: shape/arbitrary-element animation, click-anywhere show playback, an in-editor draggable timeline and PPTX motion import/export.",
       "kind": "capability"
     },
     {

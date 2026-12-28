@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, CSSProperties } from 'react';
 import { useApp } from '../lib/context';
 import { workspaceStore } from '../lib/platform';
 import { base64ToBytes, bytesToBase64, fileBaseName, fileExt } from '../lib/backend';
 import {
   SLIDE_LAYOUTS,
+  SLIDE_ANIMATION_DIRECTIONS,
+  SLIDE_ANIMATION_EFFECTS,
+  SLIDE_ANIMATION_TARGETS,
+  SLIDE_ANIMATION_TRIGGERS,
   SLIDE_THEMES,
+  SLIDE_TRANSITIONS,
+  animationSteps,
   appendSlide,
   applyDeckTheme,
   createDeck,
@@ -13,11 +19,24 @@ import {
   exportPptx,
   importPptx,
   moveSlide,
+  newSlideAnimation,
   normaliseDeck,
   removeSlide,
+  slideAnimationView,
   slideInk,
 } from '../lib/office-slides';
-import type { Slide, SlideDeck } from '../lib/office-slides';
+import type {
+  Slide,
+  SlideAnimation,
+  SlideAnimationDirection,
+  SlideAnimationEffect,
+  SlideAnimationPlayback,
+  SlideAnimationTarget,
+  SlideAnimationTrigger,
+  SlideDeck,
+  SlideTransition,
+  SlideTransitionKind,
+} from '../lib/office-slides';
 import type { FileEntry } from '../lib/types';
 import { EmptyState } from './Common';
 import { HistoryMenu } from './HistoryMenu';
@@ -50,8 +69,88 @@ function mimeFor(ext: string): string {
   return 'application/octet-stream';
 }
 
-function SlideCanvas({ slide, compact = false }: { slide: Slide; compact?: boolean }) {
+const RANDOM_TRANSITIONS: SlideTransitionKind[] = [
+  'fade',
+  'push-left',
+  'push-right',
+  'push-up',
+  'push-down',
+  'wipe-left',
+  'wipe-right',
+  'wipe-up',
+  'wipe-down',
+  'split',
+  'cover',
+  'uncover',
+  'zoom',
+  'dissolve',
+];
+
+function transitionClassName(kind: SlideTransitionKind | undefined, seed: number): string {
+  if (!kind || kind === 'none') return '';
+  const resolved = kind === 'random' ? RANDOM_TRANSITIONS[Math.abs(seed) % RANDOM_TRANSITIONS.length] : kind;
+  return `slide-transition-${resolved}`;
+}
+
+function clampMotionNumber(value: string, fallback: number, max: number): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.min(max, Math.max(0, Math.round(parsed))) : fallback;
+}
+
+function directionVector(direction?: SlideAnimationDirection): { x: string; y: string } {
+  switch (direction) {
+    case 'left':
+      return { x: '-120%', y: '0%' };
+    case 'right':
+      return { x: '120%', y: '0%' };
+    case 'top':
+      return { x: '0%', y: '-120%' };
+    case 'bottom':
+      return { x: '0%', y: '120%' };
+    case 'top-left':
+      return { x: '-120%', y: '-120%' };
+    case 'top-right':
+      return { x: '120%', y: '-120%' };
+    case 'bottom-left':
+      return { x: '-120%', y: '120%' };
+    case 'bottom-right':
+      return { x: '120%', y: '120%' };
+    default:
+      return { x: '0%', y: '0%' };
+  }
+}
+
+function SlideCanvas({
+  slide,
+  compact = false,
+  playback,
+}: {
+  slide: Slide;
+  compact?: boolean;
+  playback?: SlideAnimationPlayback;
+}) {
   const ink = slideInk(slide.background);
+  const targetStyle = (target: SlideAnimationTarget): { className: string; style?: CSSProperties } => {
+    if (!playback) return { className: '' };
+    const active = playback.active[target];
+    if (active) {
+      const effect = active.animation.effect;
+      const vector = directionVector(active.animation.direction);
+      const style = {
+        animationDuration: `${active.animation.duration}ms`,
+        animationDelay: `${active.startDelay}ms`,
+        ...(effect === 'fly-in' ? { '--hi-from-x': vector.x, '--hi-from-y': vector.y } : {}),
+        ...(effect === 'fly-out' ? { '--hi-to-x': vector.x, '--hi-to-y': vector.y } : {}),
+      } as CSSProperties;
+      return { className: `slide-anim slide-anim-${effect}`, style };
+    }
+    if (playback.hidden.includes(target)) return { className: 'slide-anim slide-anim-hidden' };
+    return { className: '' };
+  };
+  const titleState = targetStyle('title');
+  const bodyState = targetStyle('body');
+  const imageState = targetStyle('image');
+  const captionState = targetStyle('caption');
   return (
     <div
       className={`slide-canvas slide-layout-${slide.layout}${slide.image ? ' has-image' : ''}${compact ? ' compact' : ''}`}
@@ -60,16 +159,40 @@ function SlideCanvas({ slide, compact = false }: { slide: Slide; compact?: boole
       <span className="slide-canvas-accent" style={{ background: slide.accent }} aria-hidden="true" />
       {slide.image && (
         <img
-          className="slide-canvas-image"
+          className={`slide-canvas-image${imageState.className ? ` ${imageState.className}` : ''}`}
+          style={imageState.style}
+          data-motion-target="image"
           src={slide.image}
           alt={slide.imageCaption || slide.title || 'Slide image'}
         />
       )}
       <div className="slide-canvas-copy">
-        <div className="slide-canvas-title">{slide.title || 'Untitled slide'}</div>
-        {slide.body && <div className="slide-canvas-body">{slide.body}</div>}
+        <div
+          className={`slide-canvas-title${titleState.className ? ` ${titleState.className}` : ''}`}
+          style={titleState.style}
+          data-motion-target="title"
+        >
+          {slide.title || 'Untitled slide'}
+        </div>
+        {slide.body && (
+          <div
+            className={`slide-canvas-body${bodyState.className ? ` ${bodyState.className}` : ''}`}
+            style={bodyState.style}
+            data-motion-target="body"
+          >
+            {slide.body}
+          </div>
+        )}
       </div>
-      {slide.imageCaption && <div className="slide-canvas-caption">{slide.imageCaption}</div>}
+      {slide.imageCaption && (
+        <div
+          className={`slide-canvas-caption${captionState.className ? ` ${captionState.className}` : ''}`}
+          style={captionState.style}
+          data-motion-target="caption"
+        >
+          {slide.imageCaption}
+        </div>
+      )}
     </div>
   );
 }
@@ -94,9 +217,15 @@ export function PresentationEditor({
   const [busy, setBusy] = useState(false);
   const [presenting, setPresenting] = useState(false);
   const [presentIndex, setPresentIndex] = useState(0);
+  const [presentStep, setPresentStep] = useState(0);
+  const [previewStep, setPreviewStep] = useState<number | null>(null);
+  const [newTarget, setNewTarget] = useState<SlideAnimationTarget>('title');
+  const [newEffect, setNewEffect] = useState<SlideAnimationEffect>('fade-in');
+  const [newTrigger, setNewTrigger] = useState<SlideAnimationTrigger>('on-click');
   const [refreshTick, setRefreshTick] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const presentRef = useRef<HTMLDivElement>(null);
+  const previewTimers = useRef<number[]>([]);
 
   const presentations = useMemo(
     () => files.filter((f) => !f.isDir && ['hislides', 'pptx'].includes(fileExt(f.path))).sort((a, b) => a.path.localeCompare(b.path)),
@@ -108,6 +237,22 @@ export function PresentationEditor({
   );
   const slides = deck?.slides || [];
   const current = slides[selected];
+  const currentSteps = current ? animationSteps(current) : [];
+  const currentMotion = current?.animations ?? [];
+  const currentTransition: SlideTransition = current?.transition ?? {
+    kind: 'none',
+    duration: 500,
+    trigger: 'on-click',
+    after: 3000,
+  };
+  const presentSlide = presenting ? slides[presentIndex] : undefined;
+  const presentSteps = presentSlide ? animationSteps(presentSlide) : [];
+
+  useEffect(() => {
+    previewTimers.current.forEach((timer) => window.clearTimeout(timer));
+    previewTimers.current = [];
+    setPreviewStep(null);
+  }, [selected]);
 
   useEffect(() => {
     let cancelled = false;
@@ -293,9 +438,83 @@ export function PresentationEditor({
     setSelected((index) => Math.min(index, deck.slides.length - 2));
   };
 
+  const updateAnimation = (id: string, patch: Partial<SlideAnimation>) => {
+    if (!current) return;
+    patchSlide(selected, {
+      animations: (current.animations ?? []).map((animation) =>
+        animation.id === id ? { ...animation, ...patch } : animation,
+      ),
+    });
+  };
+
+  const removeAnimation = (id: string) => {
+    if (!current) return;
+    patchSlide(selected, {
+      animations: (current.animations ?? []).filter((animation) => animation.id !== id),
+    });
+  };
+
+  const moveAnimation = (index: number, delta: number) => {
+    if (!current) return;
+    const animations = [...(current.animations ?? [])];
+    const target = index + delta;
+    if (target < 0 || target >= animations.length) return;
+    [animations[index], animations[target]] = [animations[target], animations[index]];
+    patchSlide(selected, { animations });
+  };
+
+  const previewCurrentMotion = () => {
+    if (!current) return;
+    previewTimers.current.forEach((timer) => window.clearTimeout(timer));
+    previewTimers.current = [];
+    if (currentSteps.length === 0) {
+      notify('info', 'No animations to preview');
+      return;
+    }
+    setPreviewStep(0);
+    let elapsed = 250;
+    currentSteps.forEach((step, index) => {
+      const timer = window.setTimeout(() => setPreviewStep(index + 1), elapsed);
+      previewTimers.current.push(timer);
+      elapsed += Math.max(400, step.duration);
+    });
+    const reset = window.setTimeout(() => {
+      setPreviewStep(null);
+      previewTimers.current = [];
+    }, elapsed + 600);
+    previewTimers.current.push(reset);
+  };
+
+  const advancePresent = useCallback(() => {
+    const slide = slides[presentIndex];
+    if (!slide) return;
+    const steps = animationSteps(slide).length;
+    if (presentStep < steps) {
+      setPresentStep(presentStep + 1);
+      return;
+    }
+    if (presentIndex < slides.length - 1) {
+      setPresentIndex(presentIndex + 1);
+      setPresentStep(0);
+    }
+  }, [slides, presentIndex, presentStep]);
+
+  const retreatPresent = useCallback(() => {
+    if (presentStep > 0) {
+      setPresentStep(presentStep - 1);
+      return;
+    }
+    if (presentIndex > 0) {
+      const previous = slides[presentIndex - 1];
+      setPresentIndex(presentIndex - 1);
+      setPresentStep(previous ? animationSteps(previous).length : 0);
+    }
+  }, [slides, presentIndex, presentStep]);
+
   const openPresent = () => {
     if (!deck) return;
     setPresentIndex(selected);
+    setPresentStep(0);
     setPresenting(true);
   };
 
@@ -306,16 +525,30 @@ export function PresentationEditor({
         setPresenting(false);
       } else if (event.key === 'ArrowRight' || event.key === ' ' || event.key === 'PageDown') {
         event.preventDefault();
-        setPresentIndex((index) => Math.min(index + 1, slides.length - 1));
+        advancePresent();
       } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
         event.preventDefault();
-        setPresentIndex((index) => Math.max(index - 1, 0));
+        retreatPresent();
       }
     };
     window.addEventListener('keydown', onKey);
     presentRef.current?.focus();
     return () => window.removeEventListener('keydown', onKey);
-  }, [presenting, slides.length]);
+  }, [presenting, advancePresent, retreatPresent]);
+
+  useEffect(() => {
+    if (!presenting) return;
+    const slide = slides[presentIndex];
+    const transition = slide?.transition;
+    if (!transition || transition.trigger !== 'after' || presentIndex >= slides.length - 1) return;
+    const steps = animationSteps(slide).length;
+    if (presentStep < steps) return;
+    const timer = window.setTimeout(() => {
+      setPresentIndex((index) => Math.min(index + 1, slides.length - 1));
+      setPresentStep(0);
+    }, Math.max(0, transition.after));
+    return () => window.clearTimeout(timer);
+  }, [presenting, presentIndex, presentStep, slides]);
 
   if (loading) {
     return (
@@ -441,7 +674,10 @@ export function PresentationEditor({
 
         <section className="presentation-stage-column" aria-label="Slide canvas">
           <div className="presentation-stage">
-            <SlideCanvas slide={current} />
+            <SlideCanvas
+              slide={current}
+              playback={previewStep === null ? undefined : slideAnimationView(current, previewStep)}
+            />
           </div>
           <div className="presentation-stage-actions">
             <button
@@ -481,7 +717,7 @@ export function PresentationEditor({
             </button>
           </div>
           <div className="presentation-tip">
-            Use <kbd>Present</kbd> for a full-screen slideshow. Arrow keys move between slides; Esc exits.
+            Use <kbd>Present</kbd> for a full-screen slideshow. Arrow keys advance animations and slides; Esc exits.
           </div>
         </section>
 
@@ -596,9 +832,264 @@ export function PresentationEditor({
               onChange={(event) => patchSlide(selected, { notes: event.target.value })}
             />
           </div>
+          <div className="presentation-inspector-section">
+            <div className="presentation-inspector-title">Motion</div>
+            <label className="field-label" htmlFor="presentation-transition">Slide transition</label>
+            <select
+              id="presentation-transition"
+              value={currentTransition.kind}
+              onChange={(event) =>
+                patchSlide(selected, {
+                  transition: { ...currentTransition, kind: event.target.value as SlideTransitionKind },
+                })
+              }
+            >
+              {SLIDE_TRANSITIONS.map((entry) => (
+                <option key={entry.id} value={entry.id}>{entry.label}</option>
+              ))}
+            </select>
+            <div className="presentation-motion-timing">
+              <label htmlFor="presentation-transition-duration">
+                Duration (ms)
+                <input
+                  id="presentation-transition-duration"
+                  type="number"
+                  min={0}
+                  max={10000}
+                  step={50}
+                  value={currentTransition.duration}
+                  onChange={(event) =>
+                    patchSlide(selected, {
+                      transition: {
+                        ...currentTransition,
+                        duration: clampMotionNumber(event.target.value, currentTransition.duration, 10000),
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label htmlFor="presentation-transition-trigger">
+                Advance
+                <select
+                  id="presentation-transition-trigger"
+                  value={currentTransition.trigger}
+                  onChange={(event) =>
+                    patchSlide(selected, {
+                      transition: { ...currentTransition, trigger: event.target.value as SlideTransition['trigger'] },
+                    })
+                  }
+                >
+                  <option value="on-click">On click</option>
+                  <option value="after">After delay</option>
+                </select>
+              </label>
+              {currentTransition.trigger === 'after' && (
+                <label htmlFor="presentation-transition-after">
+                  Wait (ms)
+                  <input
+                    id="presentation-transition-after"
+                    type="number"
+                    min={0}
+                    max={120000}
+                    step={250}
+                    value={currentTransition.after}
+                    onChange={(event) =>
+                      patchSlide(selected, {
+                        transition: {
+                          ...currentTransition,
+                          after: clampMotionNumber(event.target.value, currentTransition.after, 120000),
+                        },
+                      })
+                    }
+                  />
+                </label>
+              )}
+            </div>
+            <div className="presentation-motion-head">
+              <span>Animations</span>
+              <button
+                className="btn ghost small"
+                onClick={previewCurrentMotion}
+                disabled={currentMotion.length === 0}
+              >
+                Preview
+              </button>
+            </div>
+            <div className="presentation-motion-add">
+              <select
+                aria-label="New animation target"
+                value={newTarget}
+                onChange={(event) => setNewTarget(event.target.value as SlideAnimationTarget)}
+              >
+                {SLIDE_ANIMATION_TARGETS.map((entry) => (
+                  <option key={entry.id} value={entry.id}>{entry.label}</option>
+                ))}
+              </select>
+              <select
+                aria-label="New animation effect"
+                value={newEffect}
+                onChange={(event) => setNewEffect(event.target.value as SlideAnimationEffect)}
+              >
+                {SLIDE_ANIMATION_EFFECTS.map((entry) => (
+                  <option key={entry.id} value={entry.id}>{entry.label}</option>
+                ))}
+              </select>
+              <select
+                aria-label="New animation trigger"
+                value={newTrigger}
+                onChange={(event) => setNewTrigger(event.target.value as SlideAnimationTrigger)}
+              >
+                {SLIDE_ANIMATION_TRIGGERS.map((entry) => (
+                  <option key={entry.id} value={entry.id}>{entry.label}</option>
+                ))}
+              </select>
+              <button
+                className="btn small"
+                onClick={() =>
+                  patchSlide(selected, {
+                    animations: [...currentMotion, newSlideAnimation(newTarget, newEffect, newTrigger)],
+                  })
+                }
+              >
+                Add
+              </button>
+            </div>
+            {currentMotion.length === 0 ? (
+              <div className="muted small">No animations on this slide.</div>
+            ) : (
+              <div className="presentation-motion-list">
+                {currentMotion.map((animation, index) => {
+                  const meta = SLIDE_ANIMATION_EFFECTS.find((entry) => entry.id === animation.effect);
+                  return (
+                    <div className="presentation-motion-row" key={animation.id}>
+                      <span className={`presentation-motion-phase phase-${meta?.phase ?? 'entrance'}`}>
+                        {meta?.phase ?? 'motion'}
+                      </span>
+                      <div className="presentation-motion-fields">
+                        <select
+                          aria-label={`Animation ${index + 1} target`}
+                          value={animation.target}
+                          onChange={(event) =>
+                            updateAnimation(animation.id, { target: event.target.value as SlideAnimationTarget })
+                          }
+                        >
+                          {SLIDE_ANIMATION_TARGETS.map((entry) => (
+                            <option key={entry.id} value={entry.id}>{entry.label}</option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label={`Animation ${index + 1} effect`}
+                          value={animation.effect}
+                          onChange={(event) => {
+                            const effect = event.target.value as SlideAnimationEffect;
+                            updateAnimation(animation.id, {
+                              effect,
+                              ...(effect === 'fly-in' || effect === 'fly-out'
+                                ? { direction: animation.direction ?? 'left' }
+                                : {}),
+                            });
+                          }}
+                        >
+                          {SLIDE_ANIMATION_EFFECTS.map((entry) => (
+                            <option key={entry.id} value={entry.id}>{entry.label}</option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label={`Animation ${index + 1} trigger`}
+                          value={animation.trigger}
+                          onChange={(event) =>
+                            updateAnimation(animation.id, { trigger: event.target.value as SlideAnimationTrigger })
+                          }
+                        >
+                          {SLIDE_ANIMATION_TRIGGERS.map((entry) => (
+                            <option key={entry.id} value={entry.id}>{entry.label}</option>
+                          ))}
+                        </select>
+                        {(animation.effect === 'fly-in' || animation.effect === 'fly-out') && (
+                          <select
+                            aria-label={`Animation ${index + 1} direction`}
+                            value={animation.direction ?? 'left'}
+                            onChange={(event) =>
+                              updateAnimation(animation.id, {
+                                direction: event.target.value as SlideAnimationDirection,
+                              })
+                            }
+                          >
+                            {SLIDE_ANIMATION_DIRECTIONS.map((entry) => (
+                              <option key={entry.id} value={entry.id}>{entry.label}</option>
+                            ))}
+                          </select>
+                        )}
+                        <label>
+                          Duration
+                          <input
+                            aria-label={`Animation ${index + 1} duration`}
+                            type="number"
+                            min={0}
+                            max={10000}
+                            step={50}
+                            value={animation.duration}
+                            onChange={(event) =>
+                              updateAnimation(animation.id, {
+                                duration: clampMotionNumber(event.target.value, animation.duration, 10000),
+                              })
+                            }
+                          />
+                        </label>
+                        <label>
+                          Delay
+                          <input
+                            aria-label={`Animation ${index + 1} delay`}
+                            type="number"
+                            min={0}
+                            max={10000}
+                            step={50}
+                            value={animation.delay}
+                            onChange={(event) =>
+                              updateAnimation(animation.id, {
+                                delay: clampMotionNumber(event.target.value, animation.delay, 10000),
+                              })
+                            }
+                          />
+                        </label>
+                      </div>
+                      <div className="presentation-motion-actions">
+                        <button
+                          className="btn ghost small"
+                          aria-label={`Move animation ${index + 1} up`}
+                          title="Move animation up"
+                          onClick={() => moveAnimation(index, -1)}
+                          disabled={index === 0}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          className="btn ghost small"
+                          aria-label={`Move animation ${index + 1} down`}
+                          title="Move animation down"
+                          onClick={() => moveAnimation(index, 1)}
+                          disabled={index === currentMotion.length - 1}
+                        >
+                          ↓
+                        </button>
+                        <button
+                          className="btn ghost small danger"
+                          aria-label={`Remove animation ${index + 1}`}
+                          title="Remove animation"
+                          onClick={() => removeAnimation(animation.id)}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           <div className="presentation-limits">
-            HI presentations keep text, images, themes and notes natively. PPTX import reconstructs
-            slide text; complex shapes, animations and transitions are not yet reconstructed.
+            HI presentations keep text, images, themes, notes, transitions and animations natively.
+            PPTX import reconstructs slide text; shapes and motion are not yet imported or exported.
           </div>
         </aside>
       </div>
@@ -621,22 +1112,35 @@ export function PresentationEditor({
           tabIndex={-1}
         >
           <div className="presentation-overlay-main">
-            <div className="presentation-overlay-canvas">
-              <SlideCanvas slide={slides[presentIndex]} />
+            <div
+              key={presentIndex}
+              className={`presentation-overlay-canvas ${transitionClassName(presentSlide?.transition?.kind, presentIndex)}`}
+              style={
+                presentSlide?.transition
+                  ? ({ '--hi-transition-ms': `${presentSlide.transition.duration}ms` } as CSSProperties)
+                  : undefined
+              }
+            >
+              <SlideCanvas slide={slides[presentIndex]} playback={slideAnimationView(slides[presentIndex], presentStep)} />
             </div>
             <div className="presentation-overlay-controls">
               <button
                 className="btn ghost small"
-                onClick={() => setPresentIndex((index) => Math.max(0, index - 1))}
-                disabled={presentIndex === 0}
+                onClick={retreatPresent}
+                disabled={presentIndex === 0 && presentStep === 0}
               >
                 Previous
               </button>
               <span>{presentIndex + 1} / {slides.length}</span>
+              {presentSteps.length > 0 && (
+                <span className="presentation-overlay-step">
+                  Motion {Math.min(presentStep, presentSteps.length)} / {presentSteps.length}
+                </span>
+              )}
               <button
                 className="btn ghost small"
-                onClick={() => setPresentIndex((index) => Math.min(slides.length - 1, index + 1))}
-                disabled={presentIndex === slides.length - 1}
+                onClick={advancePresent}
+                disabled={presentIndex === slides.length - 1 && presentStep >= presentSteps.length}
               >
                 Next
               </button>

@@ -293,6 +293,40 @@ sprint acceptance. S6 is complete against its acceptance criteria; S7 is unblock
 the roadmap critical path (`S0 → S1 → S2 → S7`).
 See `docs/COMPLETION_MATRIX.md` and `HANDOFF.md`.
 
+## S7 checkpoint (2026-12-29)
+
+Branch `freepi/s7-code-workspace` (from `freepi/s6-completion`) adds the code-workspace
+slices on top of the merged UI-02 shell:
+
+- `a9f5dff` notebook viewer (read-only `.ipynb`, sanitised HTML outputs, Markdown export).
+- `c7f2a71` per-hunk working-tree revert through `git apply --reverse` on a single-hunk patch.
+- `7ab9abd` git stash push/list/apply/pop/drop with `stash@{N}` validation.
+- `724bfdd` git merge, non-interactive rebase and abort-merge/abort-rebase recovery
+  (`GIT_EDITOR=true` so no editor blocks the desktop command).
+- `cfd5522` terminal operation ids and a Stop control that cancels the child process.
+- `494dd3a` HI-owned code editor (token-highlight overlay, in-file find/replace, Tab
+  snippet expansion) and a real LCS line-diff editor; CD-1/CD-4 moved from unavailable
+  to partial.
+- `1e61bc3` notebook code-cell highlighting, `hasUnmergedChanges` helper and
+  multi-language tokeniser fixtures.
+- `a0856fc` real terminal sessions: Rust session registry with `terminal_open/write/read/close`,
+  shell profiles (cmd, Windows PowerShell, PowerShell 7), tabs, live output polling and
+  session kill; Rust tests drive a real `echo` round-trip.
+
+**Automated evidence:** `npx tsc --noEmit`, `npm test` (160 passed), `npm run build`,
+`cargo fmt`/`cargo test` (71 passed), `python scripts/generate_capability_manifest.py`,
+`python scripts/verify_specs.py` (all structural checks passed).
+
+**S7 acceptance status:** every listed acceptance item has an implementation and
+automated evidence — edit/save/reopen of real projects (existing file store + editor),
+diff with per-hunk revert, stage/commit/branch/stash/merge/rebase with conflict recovery,
+terminal sessions with kill/cancel, and read-only notebook display with malformed-file
+handling. Capabilities CD-1, CD-4, CD-6, CD-7, CD-13, CD-14 remain **PARTIAL**: no
+language services/LSP, no multi-cursor, split view, minimap, folding, diagnostics,
+debugging, project-wide replace, PTY, task/test runners, conflict editor, or notebook
+execution. Those stay tracked in the capability inventory. S7 is complete against its
+acceptance criteria; S8 is the next sprint in dependency order.
+
 ## Gate record
 
 The roadmap does not authorize PHI. The Uganda PHI release gate in REQ 23 applies after S16–S17 technical work and before any release that may store real patient data. Until then, Clinical ships synthetic-only.

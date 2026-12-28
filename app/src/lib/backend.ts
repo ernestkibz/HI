@@ -16,6 +16,7 @@ import type {
   EnginePreflightResponse,
   FileEntry,
   GitInfo,
+  GitStashEntry,
   HistorySnapshot,
   HttpResult,
   ProbeResult,
@@ -500,6 +501,31 @@ export const backend = {
   async gitApplyPatch(path: string, patch: string, reverse: boolean): Promise<void> {
     if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
     await invoke<WorkspaceAckResponse>('git_apply_patch', { request: { path, patch, reverse } });
+  },
+
+  async gitStashPush(path: string, message: string): Promise<void> {
+    if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
+    await invoke<WorkspaceAckResponse>('git_stash_push', { request: { path, message } });
+  },
+
+  async gitStashList(path: string): Promise<GitStashEntry[]> {
+    if (!isTauri) return [];
+    return invoke<GitStashEntry[]>('git_stash_list', { request: { path } });
+  },
+
+  async gitStashApply(path: string, reference: string): Promise<void> {
+    if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
+    await invoke<WorkspaceAckResponse>('git_stash_apply', { request: { path, reference } });
+  },
+
+  async gitStashPop(path: string, reference: string): Promise<void> {
+    if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
+    await invoke<WorkspaceAckResponse>('git_stash_pop', { request: { path, reference } });
+  },
+
+  async gitStashDrop(path: string, reference: string): Promise<void> {
+    if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
+    await invoke<WorkspaceAckResponse>('git_stash_drop', { request: { path, reference } });
   },
 
   async gitCreateBranch(path: string, name: string): Promise<string> {

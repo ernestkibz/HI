@@ -118,6 +118,11 @@ export interface GitInfo {
   commits: { hash: string; subject: string; date: string }[];
 }
 
+export interface GitStashEntry {
+  reference: string;
+  message: string;
+}
+
 export interface CommandResult {
   exitCode: number;
   stdout: string;

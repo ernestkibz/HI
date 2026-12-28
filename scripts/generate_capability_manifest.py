@@ -99,7 +99,7 @@ OVERRIDES: dict[str, tuple[str, str]] = {
     "CD-4": ("unavailable", "Monaco diff editor removed in S0; pre/post text panes only. HI-owned diff/merge is planned for S7."),
     "CD-5": ("partial", "Code workspace has a real folder tree and tabs for an opened folder; full project/solution model is missing."),
     "CD-6": ("partial", "Integrated terminal runs real shell commands through EngineAdapter; no PTY, sessions or environment management."),
-    "CD-7": ("partial", "Real git branch, status, commit, branch switch/create, diff and per-hunk working-tree revert operations; merge, rebase, stash, tag and remotes missing."),
+    "CD-7": ("partial", "Real git branch, status, commit, branch switch/create, diff, per-hunk working-tree revert, and stash push/list/apply/pop/drop; merge, rebase, tag, remotes and blame/history missing."),
     "CD-11": ("partial", ".NET SDK detection only; build/test wizard and diagnostics are missing."),
     "CD-12": ("partial", "Rust http_request backend exists; no HTTP client UI."),
     "CD-13": ("partial", "HI notebook viewer parses .ipynb and renders read-only Markdown, code listings and static outputs (text, image, HTML, error) with a Markdown export; syntax highlighting and a command-palette export entry are missing."),

@@ -9,7 +9,7 @@ import { backend } from '../lib/backend';
 import { hunkPatch, parseUnifiedDiff, type DiffHunk, type FileDiff } from '../lib/git-diff';
 import { engineAdapter } from '../lib/platform';
 import { useApp } from '../lib/context';
-import type { AbsEntry, GitInfo } from '../lib/types';
+import type { AbsEntry, GitInfo, GitStashEntry } from '../lib/types';
 
 interface OpenTab {
   path: string;
@@ -457,6 +457,8 @@ function GitPanel({ path }: { path: string }) {
   const [message, setMessage] = useState('');
   const [branches, setBranches] = useState<string[]>([]);
   const [newBranch, setNewBranch] = useState('');
+  const [stashes, setStashes] = useState<GitStashEntry[]>([]);
+  const [stashMessage, setStashMessage] = useState('');
   const [diff, setDiff] = useState<{ title: string; text: string; staged: boolean } | null>(null);
   const [diffLoading, setDiffLoading] = useState(false);
   const [diffError, setDiffError] = useState('');
@@ -470,12 +472,14 @@ function GitPanel({ path }: { path: string }) {
     setLoading(true);
     setError('');
     try {
-      const [nextInfo, nextBranches] = await Promise.all([
+      const [nextInfo, nextBranches, nextStashes] = await Promise.all([
         backend.gitInfo(path),
         backend.gitBranches(path).catch(() => [] as string[]),
+        backend.gitStashList(path).catch(() => [] as GitStashEntry[]),
       ]);
       setInfo(nextInfo);
       setBranches(nextBranches);
+      setStashes(nextStashes);
     } catch (err) {
       setError(String(err));
     } finally {
@@ -582,6 +586,37 @@ function GitPanel({ path }: { path: string }) {
     }
   };
 
+  const pushStash = () =>
+    runAction(
+      'stash',
+      async () => {
+        await backend.gitStashPush(path, stashMessage);
+        setStashMessage('');
+        setDiff(null);
+        return 'Working changes stashed.';
+      },
+      async (result) => {
+        await load();
+        notify('success', 'Stashed', result);
+      },
+    );
+
+  const stashAction = (reference: string, kind: 'apply' | 'pop' | 'drop') =>
+    runAction(
+      `stash-${kind}`,
+      async () => {
+        if (kind === 'apply') await backend.gitStashApply(path, reference);
+        else if (kind === 'pop') await backend.gitStashPop(path, reference);
+        else await backend.gitStashDrop(path, reference);
+        return `Stash ${reference} ${kind === 'drop' ? 'dropped' : kind === 'apply' ? 'applied' : 'popped'}.`;
+      },
+      async (result) => {
+        setDiff(null);
+        await load();
+        notify('success', 'Stash updated', result);
+      },
+    );
+
   const revertHunk = (file: FileDiff, hunk: DiffHunk) =>
     runAction(
       'revert',
@@ -675,6 +710,60 @@ function GitPanel({ path }: { path: string }) {
                 Staged diff
               </button>
             </div>
+            <div className="git-stash-row">
+              <input
+                value={stashMessage}
+                onChange={(event) => setStashMessage(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') pushStash();
+                }}
+                placeholder="Stash message (optional)"
+                aria-label="Stash message"
+              />
+              <button
+                className="btn ghost small"
+                onClick={pushStash}
+                disabled={!!busy || info.changes.length === 0}
+              >
+                {busy === 'stash' ? 'Stashing…' : 'Stash changes'}
+              </button>
+            </div>
+            {stashes.length > 0 && (
+              <div className="git-stashes">
+                <div className="eyebrow">Stashes <span className="muted">({stashes.length})</span></div>
+                <ul className="git-list">
+                  {stashes.map((entry) => (
+                    <li key={entry.reference}>
+                      <span className="git-hash">{entry.reference}</span>
+                      <span className="git-subject">{entry.message}</span>
+                      <span className="toolbar-group">
+                        <button
+                          className="btn ghost small"
+                          onClick={() => stashAction(entry.reference, 'apply')}
+                          disabled={!!busy}
+                        >
+                          Apply
+                        </button>
+                        <button
+                          className="btn ghost small"
+                          onClick={() => stashAction(entry.reference, 'pop')}
+                          disabled={!!busy}
+                        >
+                          Pop
+                        </button>
+                        <button
+                          className="btn ghost small"
+                          onClick={() => stashAction(entry.reference, 'drop')}
+                          disabled={!!busy}
+                        >
+                          Drop
+                        </button>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="git-columns">
               <div>
                 <div className="eyebrow">Working changes <span className="muted">({info.changes.length})</span></div>

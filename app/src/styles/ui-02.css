@@ -369,3 +369,8 @@
 .git-hunks { display: flex; flex-direction: column; gap: 4px; padding: 8px 0 0; border-top: 1px solid var(--border, #2a2a2a); }
 .git-hunk-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .git-hunk-title { font-size: 11px; color: var(--muted, #888); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Source control stash row (S7 CD-7) */
+.git-stash-row { display: flex; gap: 8px; align-items: center; }
+.git-stash-row input { flex: 1; min-width: 0; }
+.git-stashes { padding: 4px 0 8px; }

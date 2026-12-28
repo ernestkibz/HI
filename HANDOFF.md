@@ -1,5 +1,29 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S7 third slice: Git stash (CD-7 slice; PARTIAL)
+
+**Branch:** `freepi/s7-code-workspace`.
+
+### Outcome
+
+- Rust: `git_stash_push` (optional message), `git_stash_list` (references + subject),
+  and `git_stash_apply` / `git_stash_pop` / `git_stash_drop`. Stash references are
+  validated against `stash@{N}` before being passed to git, so unreviewed strings
+  never reach the command line. Registered in the invoke handler.
+- Frontend: `backend.gitStashPush/List/Apply/Pop/Drop`; the Source Control panel has
+  a stash message field with **Stash changes**, and a stash list with per-entry
+  Apply / Pop / Drop. Status and diff refresh after each action.
+- `GitStashEntry` type added in `app/src/lib/types.ts`.
+
+### Verification
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: **150 passed, 0 failed**.
+- `cargo fmt` / `cargo test`: **69 passed, 0 failed** (new Rust test for stash
+  reference validation).
+
+---
+
 ## Session 2026-12-28 — S7 second slice: per-hunk revert (CD-7 slice; PARTIAL)
 
 **Branch:** `freepi/s7-code-workspace`.

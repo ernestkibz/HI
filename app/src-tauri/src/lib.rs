@@ -414,6 +414,27 @@ struct GitPatchRequest {
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
+struct GitStashPushRequest {
+    path: String,
+    message: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+struct GitStashRefRequest {
+    path: String,
+    reference: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+struct GitStashEntry {
+    reference: String,
+    message: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
 struct GitChange {
     status: String,
     path: String,
@@ -609,6 +630,81 @@ fn git_apply_patch(request: GitPatchRequest) -> Result<WorkspaceAckResponse, HiE
     let result = git_run(&request.path, &args);
     let _ = std::fs::remove_file(&patch_path);
     result?;
+    Ok(WorkspaceAckResponse { ok: true })
+}
+
+fn validate_stash_reference(reference: &str) -> Result<String, HiError> {
+    let trimmed = reference.trim();
+    let valid = trimmed.starts_with("stash@{")
+        && trimmed.ends_with('}')
+        && trimmed.len() > 8
+        && trimmed[7..trimmed.len() - 1]
+            .chars()
+            .all(|c| c.is_ascii_digit());
+    if !valid {
+        return Err(HiError::malformed_input(
+            "git.stash",
+            "Choose a stash entry from the list.",
+        ));
+    }
+    Ok(trimmed.to_string())
+}
+
+#[tauri::command]
+fn git_stash_push(request: GitStashPushRequest) -> Result<WorkspaceAckResponse, HiError> {
+    ensure_git_folder(&request.path)?;
+    let message = request.message.trim();
+    if message.is_empty() {
+        git_run(&request.path, &["stash", "push"])?;
+    } else {
+        git_run(&request.path, &["stash", "push", "-m", message])?;
+    }
+    Ok(WorkspaceAckResponse { ok: true })
+}
+
+#[tauri::command]
+fn git_stash_list(request: GitPathRequest) -> Result<Vec<GitStashEntry>, HiError> {
+    ensure_git_folder(&request.path)?;
+    let out = git_output(
+        &request.path,
+        &["stash", "list", "--pretty=format:%gd%x1f%s"],
+    )
+    .unwrap_or_default();
+    Ok(out
+        .lines()
+        .filter_map(|line| {
+            let mut parts = line.splitn(2, '\u{1f}');
+            let reference = parts.next().unwrap_or("").trim().to_string();
+            if reference.is_empty() {
+                return None;
+            }
+            let message = parts.next().unwrap_or("").to_string();
+            Some(GitStashEntry { reference, message })
+        })
+        .collect())
+}
+
+#[tauri::command]
+fn git_stash_apply(request: GitStashRefRequest) -> Result<WorkspaceAckResponse, HiError> {
+    ensure_git_folder(&request.path)?;
+    let reference = validate_stash_reference(&request.reference)?;
+    git_run(&request.path, &["stash", "apply", &reference])?;
+    Ok(WorkspaceAckResponse { ok: true })
+}
+
+#[tauri::command]
+fn git_stash_pop(request: GitStashRefRequest) -> Result<WorkspaceAckResponse, HiError> {
+    ensure_git_folder(&request.path)?;
+    let reference = validate_stash_reference(&request.reference)?;
+    git_run(&request.path, &["stash", "pop", &reference])?;
+    Ok(WorkspaceAckResponse { ok: true })
+}
+
+#[tauri::command]
+fn git_stash_drop(request: GitStashRefRequest) -> Result<WorkspaceAckResponse, HiError> {
+    ensure_git_folder(&request.path)?;
+    let reference = validate_stash_reference(&request.reference)?;
+    git_run(&request.path, &["stash", "drop", &reference])?;
     Ok(WorkspaceAckResponse { ok: true })
 }
 
@@ -2101,6 +2197,11 @@ pub fn run() {
             git_commit,
             git_diff,
             git_apply_patch,
+            git_stash_push,
+            git_stash_list,
+            git_stash_apply,
+            git_stash_pop,
+            git_stash_drop,
             git_branches,
             git_create_branch,
             git_switch_branch,
@@ -2597,5 +2698,15 @@ mod tests {
             "pre-restore safety snapshot must preserve the previous content"
         );
         let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn stash_reference_must_be_an_index() {
+        assert!(validate_stash_reference("stash@{0}").is_ok());
+        assert!(validate_stash_reference("stash@{12}").is_ok());
+        assert!(validate_stash_reference("--include-untracked").is_err());
+        assert!(validate_stash_reference("stash@{x}").is_err());
+        assert!(validate_stash_reference("stash@{}").is_err());
+        assert!(validate_stash_reference("").is_err());
     }
 }

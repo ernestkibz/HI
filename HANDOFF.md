@@ -1,5 +1,24 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 continuation: PDF zoom controls (OF-22 slice; PARTIAL)
+
+**Branch:** `freepi/s6-completion`.
+
+### Outcome
+
+- Added a zoom control to the PDF viewer toolbar (zoom out / zoom in buttons and a
+  50%, 75%, 100%, 125%, 150%, 200%, 300%, 400% selector, plus the current level).
+  Zoom scales the visual page SVG and the text view; the level is clamped to
+  50%–400% and held for the session.
+- Added the missing `minus` icon used by the toolbar.
+
+### Verification
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: **142 passed, 0 failed**.
+
+---
+
 ## Session 2026-12-28 — S6 continuation: PDF freehand ink annotation (OF-23 slice; PARTIAL)
 
 **Branch:** `freepi/s6-completion`.

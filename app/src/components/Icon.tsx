@@ -15,6 +15,7 @@ export type IconName =
   | 'bell'
   | 'sun'
   | 'plus'
+  | 'minus'
   | 'folder'
   | 'folder-open'
   | 'file'
@@ -75,6 +76,7 @@ const PATHS: Record<IconName, string> = {
   bell: 'M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4',
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   folder: 'M3.5 6.5h6l2 2h9v10.5h-17z',
   'folder-open': 'M3.5 6.5h6l2 2h9M3.5 19V6.5M4 19l2-7.5h15L19 19z',
   file: 'M6 3.5h8l4 4v13H6zM14 3.5v4h4M9 12h6M9 15.5h6',

@@ -90,6 +90,12 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
   const [highlightNote, setHighlightNote] = useState('');
   const [inkMode, setInkMode] = useState(false);
   const [inkStroke, setInkStroke] = useState<PdfInkPoint[] | null>(null);
+  const [zoom, setZoom] = useState(1);
+
+  const changeZoom = (value: number) => {
+    const bounded = Math.min(4, Math.max(0.5, value));
+    setZoom(Math.round(bounded * 100) / 100);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -364,6 +370,40 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
             Text
           </button>
         </div>
+        <div className="pdf-zoom" role="group" aria-label="Zoom">
+          <button
+            className="btn ghost small"
+            onClick={() => changeZoom(zoom - 0.25)}
+            disabled={zoom <= 0.5}
+            aria-label="Zoom out"
+            title="Zoom out"
+          >
+            <Icon name="minus" size={13} />
+          </button>
+          <select
+            className="select small"
+            value={String(zoom)}
+            onChange={(event) => changeZoom(Number(event.target.value))}
+            aria-label="Zoom level"
+          >
+            {Array.from(new Set([0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, zoom]))
+              .sort((a, b) => a - b)
+              .map((level) => (
+                <option key={level} value={String(level)}>
+                  {Math.round(level * 100)}%
+                </option>
+              ))}
+          </select>
+          <button
+            className="btn ghost small"
+            onClick={() => changeZoom(zoom + 0.25)}
+            disabled={zoom >= 4}
+            aria-label="Zoom in"
+            title="Zoom in"
+          >
+            <Icon name="plus" size={13} />
+          </button>
+        </div>
         {onAddHighlight && (
           <button
             className={`btn small ${highlightMode ? 'primary' : 'ghost'}`}
@@ -540,6 +580,7 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
               page.graphics.shapes.length || page.graphics.texts.length ? (
                 <svg
                   className={`pdf-page-svg${highlightMode || inkMode ? ' is-annotating' : ''}`}
+                  style={{ width: `${zoom * 100}%` }}
                   viewBox={`0 0 ${page.width} ${page.height}`}
                   role="img"
                   aria-label={`Page ${page.index} visual rendering`}
@@ -651,7 +692,7 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
                 </div>
               )
             ) : page.hasText ? (
-              <div className="pdf-page-text">
+              <div className="pdf-page-text" style={{ fontSize: `${zoom}em` }}>
                 {highlighted(
                   page.text,
                   query,

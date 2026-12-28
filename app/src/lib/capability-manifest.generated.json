@@ -353,7 +353,7 @@
       "title": "Source Control — Git Operations",
       "environment": "code",
       "status": "partial",
-      "evidence": "Real git branch, status, commit, branch switch/create and diff operations; merge, rebase, stash, tag and remotes missing.",
+      "evidence": "Real git branch, status, commit, branch switch/create, diff and per-hunk working-tree revert operations; merge, rebase, stash, tag and remotes missing.",
       "kind": "capability"
     },
     {

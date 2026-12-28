@@ -6,6 +6,7 @@ import { Icon } from '../components/Icon';
 import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
 import { WORKSPACE_MODULES } from '../lib/workspaceModules';
 import { backend } from '../lib/backend';
+import { hunkPatch, parseUnifiedDiff, type DiffHunk, type FileDiff } from '../lib/git-diff';
 import { engineAdapter } from '../lib/platform';
 import { useApp } from '../lib/context';
 import type { AbsEntry, GitInfo } from '../lib/types';
@@ -445,61 +446,7 @@ function TerminalPanel({ cwd }: { cwd: string }) {
   );
 }
 
-interface FileDiff {
-  name: string;
-  original: string;
-  modified: string;
-}
-
-/** Rebuild before/after text from a unified diff so the HI diff editor can show it. */
-function parseUnifiedDiff(diff: string): FileDiff[] {
-  const files: FileDiff[] = [];
-  let current: { name: string; original: string[]; modified: string[] } | null = null;
-  const flush = () => {
-    if (current) {
-      files.push({
-        name: current.name,
-        original: current.original.join('\n'),
-        modified: current.modified.join('\n'),
-      });
-      current = null;
-    }
-  };
-  for (const raw of diff.split('\n')) {
-    if (raw.startsWith('diff --git ')) {
-      flush();
-      const match = raw.match(/ b\/(.+)$/);
-      current = { name: match ? match[1] : raw.slice(11).trim(), original: [], modified: [] };
-      continue;
-    }
-    if (!current) continue;
-    if (
-      raw.startsWith('--- ') ||
-      raw.startsWith('+++ ') ||
-      raw.startsWith('@@') ||
-      raw.startsWith('index ') ||
-      raw.startsWith('new file mode') ||
-      raw.startsWith('deleted file mode') ||
-      raw.startsWith('similarity index') ||
-      raw.startsWith('rename from') ||
-      raw.startsWith('rename to') ||
-      raw.startsWith('old mode') ||
-      raw.startsWith('new mode') ||
-      raw.startsWith('\\') ||
-      raw === ''
-    ) {
-      continue;
-    }
-    if (raw.startsWith('+')) current.modified.push(raw.slice(1));
-    else if (raw.startsWith('-')) current.original.push(raw.slice(1));
-    else if (raw.startsWith(' ')) {
-      current.original.push(raw.slice(1));
-      current.modified.push(raw.slice(1));
-    }
-  }
-  flush();
-  return files;
-}
+/* Unified-diff parsing lives in lib/git-diff.ts so it can be unit-tested. */
 
 function GitPanel({ path }: { path: string }) {
   const { prefs, notify } = useApp();
@@ -634,6 +581,24 @@ function GitPanel({ path }: { path: string }) {
       setDiffLoading(false);
     }
   };
+
+  const revertHunk = (file: FileDiff, hunk: DiffHunk) =>
+    runAction(
+      'revert',
+      async () => {
+        await backend.gitApplyPatch(path, hunkPatch(file, hunk), true);
+        const text = await backend.gitDiff(path, false);
+        setDiff({
+          title: 'Working tree changes',
+          text,
+          staged: false,
+        });
+        const nextInfo = await backend.gitInfo(path);
+        setInfo(nextInfo);
+        return 'Hunk reverted in the working tree.';
+      },
+      (result) => notify('success', 'Hunk reverted', result),
+    );
 
   return (
     <div className="dock-panel git-panel">
@@ -777,6 +742,22 @@ function GitPanel({ path }: { path: string }) {
                       dark={dark}
                       fontSize={prefs.fontSize}
                     />
+                  </div>
+                )}
+                {shownDiff && diff && !diff.staged && shownDiff.hunks.length > 0 && (
+                  <div className="git-hunks">
+                    {shownDiff.hunks.map((hunk, index) => (
+                      <div className="git-hunk-row" key={`${hunk.header}-${index}`}>
+                        <code className="git-hunk-title">{hunk.header}</code>
+                        <button
+                          className="btn ghost small"
+                          onClick={() => revertHunk(shownDiff, hunk)}
+                          disabled={!!busy}
+                        >
+                          {busy === 'revert' ? 'Reverting…' : 'Revert hunk'}
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

@@ -497,6 +497,11 @@ export const backend = {
     return invoke<string[]>('git_branches', { request: { path } });
   },
 
+  async gitApplyPatch(path: string, patch: string, reverse: boolean): Promise<void> {
+    if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
+    await invoke<WorkspaceAckResponse>('git_apply_patch', { request: { path, patch, reverse } });
+  },
+
   async gitCreateBranch(path: string, name: string): Promise<string> {
     if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
     return invoke<string>('git_create_branch', { request: { path, name } });

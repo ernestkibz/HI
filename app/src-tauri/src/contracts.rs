@@ -1899,9 +1899,16 @@ mod tests {
             .filter(|entry| entry.status == CapabilityStatus::Partial)
             .count() as u32;
         assert_eq!(manifest.counts.partial, partial);
+        let implemented: Vec<&str> = manifest
+            .capabilities
+            .iter()
+            .filter(|entry| entry.status == CapabilityStatus::Implemented)
+            .map(|entry| entry.id.as_str())
+            .collect();
         assert_eq!(
-            manifest.counts.implemented, 0,
-            "no capability is verified end-to-end on Windows desktop yet"
+            implemented,
+            vec!["OF-21"],
+            "only capabilities verified end-to-end on Windows desktop may be marked implemented"
         );
     }
 

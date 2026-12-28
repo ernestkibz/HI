@@ -406,6 +406,14 @@ struct GitBranchRequest {
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
+struct GitPatchRequest {
+    path: String,
+    patch: String,
+    reverse: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
 struct GitChange {
     status: String,
     path: String,
@@ -569,6 +577,39 @@ fn git_diff(request: GitDiffRequest) -> Result<String, HiError> {
     }
     let diff = git_run(&request.path, &args)?;
     Ok(clip(&diff, 120_000))
+}
+
+#[tauri::command]
+fn git_apply_patch(request: GitPatchRequest) -> Result<WorkspaceAckResponse, HiError> {
+    ensure_git_folder(&request.path)?;
+    if request.patch.trim().is_empty() {
+        return Err(HiError::malformed_input("git.patch", "Nothing to apply."));
+    }
+    if request.patch.len() > 400_000 {
+        return Err(HiError::malformed_input(
+            "git.patch",
+            "This patch is too large to apply from the diff view.",
+        ));
+    }
+    let patch_path = std::env::temp_dir().join(format!("hi-git-{}.patch", std::process::id()));
+    std::fs::write(&patch_path, request.patch.as_bytes()).map_err(|e| {
+        HiError::from_io_code(
+            ErrorCode::BackendFailure,
+            "git.patch",
+            "Could not stage the patch file",
+            &e,
+        )
+    })?;
+    let patch_arg = patch_path.to_string_lossy().to_string();
+    let mut args = vec!["apply", "--whitespace=nowarn"];
+    if request.reverse {
+        args.push("--reverse");
+    }
+    args.push(patch_arg.as_str());
+    let result = git_run(&request.path, &args);
+    let _ = std::fs::remove_file(&patch_path);
+    result?;
+    Ok(WorkspaceAckResponse { ok: true })
 }
 
 #[tauri::command]
@@ -2059,6 +2100,7 @@ pub fn run() {
             git_stage_all,
             git_commit,
             git_diff,
+            git_apply_patch,
             git_branches,
             git_create_branch,
             git_switch_branch,

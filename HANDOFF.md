@@ -1,5 +1,32 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S7 second slice: per-hunk revert (CD-7 slice; PARTIAL)
+
+**Branch:** `freepi/s7-code-workspace`.
+
+### Outcome
+
+- Rust: new `git_apply_patch` command (`GitPatchRequest { path, patch, reverse }`)
+  validates the request, writes the patch to a temp file, runs
+  `git apply [--reverse] --whitespace=nowarn`, and deletes the temp file.
+  Registered in the Tauri invoke handler; frontend wrapper `backend.gitApplyPatch`.
+- Frontend: unified-diff parsing moved to `app/src/lib/git-diff.ts`
+  (`parseUnifiedDiff`, `hunkPatch`) so it is unit-testable. The Source Control diff
+  view lists each hunk with a **Revert hunk** button for the working-tree diff; the
+  action reverse-applies only that hunk, then refreshes diff and status.
+- Rust: fixed a stale contract test that hard-coded zero implemented capabilities;
+  it now asserts the exact verified allowlist `["OF-21"]`.
+
+### Verification
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: **150 passed, 0 failed** (new `git-diff.test.ts`: hunk parsing, patch
+  construction, and a real `git init` repo where reverting one hunk leaves the other
+  change in place).
+- `cargo fmt` / `cargo test`: **68 passed, 0 failed**.
+
+---
+
 ## Session 2026-12-28 — S7 first slice: read-only notebook viewer (CD-13; PARTIAL)
 
 **Branch:** `freepi/s7-code-workspace` (created from `freepi/s6-completion` at `434e574`).

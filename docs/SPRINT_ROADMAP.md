@@ -229,7 +229,7 @@ model with page geometry, metadata, an outline tree, a content-stream text layer
 ToUnicode decoding, in-document search with hit counts and highlighting, and page
 navigation, verified in the native Tauri dev window. OF-22 remains PARTIAL.
 
-HI PDF form filling is implemented at `PENDING`: AcroForm text, checkbox, radio,
+HI PDF form filling is implemented at `1c7cb4b`: AcroForm text, checkbox, radio,
 dropdown and option-list fields are detected, edited in the reader, saved back to the
 workspace PDF and verified in the native Tauri window. OF-24 is PARTIAL; OF-23 remains
 unavailable.

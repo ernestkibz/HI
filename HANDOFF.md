@@ -3,7 +3,7 @@
 ## Session 2026-12-28 — S6 HI PDF form filling slice (IMPLEMENTED; OF-24 PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `942b747`.
-**Commit:** `PENDING` -- Add HI PDF AcroForm reading, filling and save.
+**Commit:** `1c7cb4b` -- Add HI PDF AcroForm reading, filling and save.
 
 ### Outcome
 

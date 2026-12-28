@@ -1,12 +1,12 @@
 /**
- * CodeEditor — unavailable state.
- *
- * monaco-editor is a prohibited reference-project dependency
- * (VS Code / microsoft/vscode). It has been removed in Sprint S0.
- * The HI-owned code editor is planned for Sprint S7.
- *
- * Both named exports are kept so existing imports compile without change.
+ * HI-owned code editor (S7 CD-1) and line diff editor (S7 CD-4).
+ * Uses a plain textarea over a highlighted overlay — no external editor engine.
  */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { highlightCode } from '../lib/code-highlight';
+import { findAllMatches, replaceAllMatches, replaceMatchAt } from '../lib/code-search';
+import { expandSnippet } from '../lib/code-snippets';
+import { diffSummary, lineDiff } from '../lib/line-diff';
 
 export function languageFromPath(path: string): string {
   const ext = path.split('.').pop()?.toLowerCase() || '';
@@ -32,27 +32,163 @@ interface EditorProps {
   readOnly?: boolean;
 }
 
-export function CodeEditor({ value, onChange, onSave }: EditorProps) {
+export function CodeEditor({ value, language, dark, fontSize, onChange, onSave, readOnly }: EditorProps) {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const preRef = useRef<HTMLPreElement>(null);
+  const queryRef = useRef<HTMLInputElement>(null);
+  const [findOpen, setFindOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [replacement, setReplacement] = useState('');
+  const [matchCase, setMatchCase] = useState(false);
+  const [matchIndex, setMatchIndex] = useState(0);
+
+  const html = useMemo(() => highlightCode(value, language), [value, language]);
+  const matches = useMemo(() => findAllMatches(value, query, { matchCase }), [value, query, matchCase]);
+
+  useEffect(() => {
+    setMatchIndex(0);
+  }, [query, matchCase]);
+
+  const selectMatch = (index: number) => {
+    const textarea = textareaRef.current;
+    if (!textarea || matches.length === 0) return;
+    const safe = ((index % matches.length) + matches.length) % matches.length;
+    setMatchIndex(safe);
+    const start = matches[safe];
+    textarea.focus();
+    textarea.setSelectionRange(start, start + query.length);
+    const line = value.slice(0, start).split('\n').length - 1;
+    const lineHeight = Math.max(14, fontSize * 1.6);
+    textarea.scrollTop = Math.max(0, line * lineHeight - textarea.clientHeight / 2);
+    if (preRef.current) preRef.current.scrollTop = textarea.scrollTop;
+  };
+
+  const syncScroll = () => {
+    if (preRef.current && textareaRef.current) {
+      preRef.current.scrollTop = textareaRef.current.scrollTop;
+      preRef.current.scrollLeft = textareaRef.current.scrollLeft;
+    }
+  };
+
+  const replaceCurrent = () => {
+    if (!matches.length) return;
+    const offset = matches[Math.min(matchIndex, matches.length - 1)];
+    const result = replaceMatchAt(value, query, replacement, offset, { matchCase });
+    if (result.replaced) onChange(result.text);
+  };
+
+  const replaceEvery = () => {
+    const result = replaceAllMatches(value, query, replacement, { matchCase });
+    if (result.replaced) onChange(result.text);
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+      event.preventDefault();
+      setFindOpen(true);
+      requestAnimationFrame(() => queryRef.current?.focus());
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      onSave?.();
+      return;
+    }
+    if (event.key === 'Escape') {
+      setFindOpen(false);
+      return;
+    }
+    if (event.key === 'Tab' && !readOnly && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      event.preventDefault();
+      const start = textarea.selectionStart;
+      const expansion = expandSnippet(value, start, language);
+      if (expansion.expanded) {
+        onChange(expansion.value);
+        requestAnimationFrame(() => {
+          textarea.setSelectionRange(expansion.caret, expansion.caret);
+        });
+      } else {
+        const next = `${value.slice(0, start)}  ${value.slice(textarea.selectionEnd)}`;
+        onChange(next);
+        requestAnimationFrame(() => {
+          textarea.setSelectionRange(start + 2, start + 2);
+        });
+      }
+    }
+  };
+
   return (
-    <div className="engine-unavailable">
-      <strong>Code editor — not yet available</strong>
-      <p>
-        The HI-owned code editor is planned for Sprint S7. <code>monaco-editor</code>{' '}
-        (VS Code / microsoft/vscode) is a prohibited reference-project dependency and
-        has been removed in Sprint S0.
-      </p>
-      <textarea
-        className="doc-textarea"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => {
-          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-            e.preventDefault();
-            onSave?.();
-          }
-        }}
-        spellCheck={false}
-      />
+    <div className={`code-editor${dark ? ' is-dark' : ''}`}>
+      {findOpen && (
+        <div className="code-find-bar">
+          <input
+            ref={queryRef}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                selectMatch(event.shiftKey ? matchIndex - 1 : matchIndex + 1);
+              } else if (event.key === 'Escape') {
+                setFindOpen(false);
+                textareaRef.current?.focus();
+              }
+            }}
+            placeholder="Find"
+            aria-label="Find in file"
+            spellCheck={false}
+          />
+          <span className="muted small-text" aria-live="polite">
+            {matches.length === 0 ? 'No matches' : `${matchIndex + 1} of ${matches.length}`}
+          </span>
+          <button className="btn ghost small" type="button" onClick={() => selectMatch(matchIndex - 1)} disabled={matches.length === 0}>
+            Prev
+          </button>
+          <button className="btn ghost small" type="button" onClick={() => selectMatch(matchIndex + 1)} disabled={matches.length === 0}>
+            Next
+          </button>
+          <label className="small-text">
+            <input type="checkbox" checked={matchCase} onChange={(event) => setMatchCase(event.target.checked)} /> Aa
+          </label>
+          <input
+            value={replacement}
+            onChange={(event) => setReplacement(event.target.value)}
+            placeholder="Replace"
+            aria-label="Replace with"
+            spellCheck={false}
+          />
+          <button className="btn ghost small" type="button" onClick={replaceCurrent} disabled={matches.length === 0}>
+            Replace
+          </button>
+          <button className="btn ghost small" type="button" onClick={replaceEvery} disabled={matches.length === 0}>
+            All
+          </button>
+          <button className="btn ghost small" type="button" onClick={() => setFindOpen(false)}>
+            Close
+          </button>
+        </div>
+      )}
+      <div className="code-editor-surface" style={{ fontSize }}>
+        <pre
+          ref={preRef}
+          className="code-highlight"
+          aria-hidden="true"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+        <textarea
+          ref={textareaRef}
+          className="code-input"
+          value={value}
+          readOnly={readOnly}
+          spellCheck={false}
+          autoCapitalize="off"
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={onKeyDown}
+          onScroll={syncScroll}
+        />
+      </div>
     </div>
   );
 }
@@ -65,18 +201,24 @@ interface DiffProps {
   fontSize: number;
 }
 
-export function DiffEditor({ original, modified }: DiffProps) {
+export function DiffEditor({ original, modified, fontSize }: DiffProps) {
+  const rows = useMemo(() => lineDiff(original, modified), [original, modified]);
+  const summary = useMemo(() => diffSummary(rows), [rows]);
   return (
-    <div className="engine-unavailable">
-      <strong>Diff editor — not yet available</strong>
-      <p>
-        The HI-owned code editor (including diff view) is planned for Sprint S7.
-        <code>monaco-editor</code> is a prohibited reference-project dependency and
-        has been removed in Sprint S0.
-      </p>
-      <div className="diff-unavailable-columns">
-        <pre className="diff-pane original">{original}</pre>
-        <pre className="diff-pane modified">{modified}</pre>
+    <div className="line-diff" style={{ fontSize }}>
+      <div className="line-diff-head">
+        <span className="tok-string">+{summary.added}</span>
+        <span className="tok-keyword">−{summary.removed}</span>
+      </div>
+      <div className="line-diff-body">
+        {rows.map((row, index) => (
+          <div key={index} className={`line-diff-row is-${row.kind}`}>
+            <span className="line-diff-no">{row.oldLine ?? ''}</span>
+            <span className="line-diff-no">{row.newLine ?? ''}</span>
+            <span className="line-diff-sign">{row.kind === 'add' ? '+' : row.kind === 'del' ? '−' : ' '}</span>
+            <code>{row.text || ' '}</code>
+          </div>
+        ))}
       </div>
     </div>
   );

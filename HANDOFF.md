@@ -1,5 +1,37 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-30 — S7 sixth slice: HI-owned code editor and diff editor (CD-1, CD-4; both PARTIAL)
+
+**Branch:** `freepi/s7-code-workspace`.
+
+### Outcome
+
+- `app/src/lib/code-highlight.ts` — tokeniser (keywords, literals, types, numbers,
+  strings, line comments, C-style block comments across lines) for the JS/TS,
+  Python, Rust, C#, Go, Java, C/C++, SQL and shell families; HTML-escaped output,
+  documents over 6000 lines fall back to plain text.
+- `app/src/lib/code-search.ts` — `findAllMatches`, `replaceAllMatches`,
+  `replaceMatchAt` with match-case and whole-word options.
+- `app/src/lib/code-snippets.ts` — snippet library per language with `$0` caret
+  marker and `expandSnippet` at a word boundary.
+- `app/src/lib/line-diff.ts` — LCS line diff with numbering and add/remove summary
+  (falls back to replace-all above 4M cells).
+- `app/src/components/CodeEditor.tsx` rewritten: the textarea now sits over a
+  highlighted `<pre>` with scroll sync, Ctrl+F opens an in-file find/replace bar
+  (case toggle, prev/next, replace one/all), Tab expands snippets or inserts two
+  spaces, Ctrl+S saves, Escape closes the find bar. `DiffEditor` renders the real
+  line diff with old/new line numbers and added/removed rows.
+- CD-1 and CD-4 moved from `unavailable` to `partial`; manifest regenerated
+  (153 IDs, still 1 implemented / 72 partial).
+
+### Verification
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: **158 passed, 0 failed** (new `code-editor-libs.test.ts`).
+- `python scripts/verify_specs.py`: ALL STRUCTURAL CHECKS PASSED.
+
+---
+
 ## Session 2026-12-29 — S7 fifth slice: terminal cancel/kill (CD-6 slice; PARTIAL)
 
 **Branch:** `freepi/s7-code-workspace`.

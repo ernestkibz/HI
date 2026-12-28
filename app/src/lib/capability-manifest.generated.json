@@ -13,9 +13,9 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 72,
+    "partial": 74,
     "planned": 64,
-    "unavailable": 10,
+    "unavailable": 8,
     "withdrawn": 6,
     "total": 153
   },
@@ -304,8 +304,8 @@
       "id": "CD-1",
       "title": "Code Editor — Core Editing",
       "environment": "code",
-      "status": "unavailable",
-      "evidence": "Monaco dependency removed in S0; plain textarea fallback only. HI-owned code editor is planned for S7.",
+      "status": "partial",
+      "evidence": "HI-owned textarea editor with token highlight overlay (keywords, literals, types, strings, numbers, comments), in-file find/replace with case option, Tab snippet expansion and Ctrl+S; grammars, folding, multi-cursor, minimap, project-wide replace and settings remain.",
       "kind": "capability"
     },
     {
@@ -313,7 +313,7 @@
       "title": "Code Editor — Navigation and Symbols",
       "environment": "code",
       "status": "unavailable",
-      "evidence": "Monaco language services removed in S0; navigation and symbol tools are unavailable.",
+      "evidence": "No language services; navigation and symbol tools are unavailable.",
       "kind": "capability"
     },
     {
@@ -328,8 +328,8 @@
       "id": "CD-4",
       "title": "Code Editor — Diff and Merge",
       "environment": "code",
-      "status": "unavailable",
-      "evidence": "Monaco diff editor removed in S0; pre/post text panes only. HI-owned diff/merge is planned for S7.",
+      "status": "partial",
+      "evidence": "HI-owned line diff editor with line numbers and added/removed rows plus per-hunk working-tree revert; three-way merge editor, word-level diff and arbitrary-file diff remain.",
       "kind": "capability"
     },
     {

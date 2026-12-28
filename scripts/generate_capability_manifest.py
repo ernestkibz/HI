@@ -94,9 +94,9 @@ OVERRIDES: dict[str, tuple[str, str]] = {
     "OF-33": ("partial", "Optional Grist service entry and HTTP probe exist; API exchange and external-browser link are missing."),
     "OF-34": ("partial", "Optional Nextcloud service entry and HTTP probe exist; CalDAV/CardDAV exchange is missing."),
     # Code
-    "CD-1": ("unavailable", "Monaco dependency removed in S0; plain textarea fallback only. HI-owned code editor is planned for S7."),
-    "CD-2": ("unavailable", "Monaco language services removed in S0; navigation and symbol tools are unavailable."),
-    "CD-4": ("unavailable", "Monaco diff editor removed in S0; pre/post text panes only. HI-owned diff/merge is planned for S7."),
+    "CD-1": ("partial", "HI-owned textarea editor with token highlight overlay (keywords, literals, types, strings, numbers, comments), in-file find/replace with case option, Tab snippet expansion and Ctrl+S; grammars, folding, multi-cursor, minimap, project-wide replace and settings remain."),
+    "CD-2": ("unavailable", "No language services; navigation and symbol tools are unavailable."),
+    "CD-4": ("partial", "HI-owned line diff editor with line numbers and added/removed rows plus per-hunk working-tree revert; three-way merge editor, word-level diff and arbitrary-file diff remain."),
     "CD-5": ("partial", "Code workspace has a real folder tree and tabs for an opened folder; full project/solution model is missing."),
     "CD-6": ("partial", "Integrated terminal runs real shell commands through EngineAdapter with operation ids and a Stop control that cancels the child process; no PTY, sessions or environment management."),
     "CD-7": ("partial", "Real git branch, status, commit, branch switch/create, diff, per-hunk working-tree revert, stash push/list/apply/pop/drop, merge and non-interactive rebase with abort; conflict editor, tags, remotes and blame/history missing."),

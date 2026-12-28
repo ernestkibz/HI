@@ -374,3 +374,37 @@
 .git-stash-row { display: flex; gap: 8px; align-items: center; }
 .git-stash-row input { flex: 1; min-width: 0; }
 .git-stashes { padding: 4px 0 8px; }
+
+/* HI code editor (S7 CD-1) */
+.code-editor { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.code-editor-surface { position: relative; flex: 1; min-height: 240px; overflow: hidden; border-radius: 8px; }
+.code-highlight, .code-input {
+  position: absolute; inset: 0; margin: 0; padding: 12px 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: inherit; line-height: 1.6; tab-size: 2; white-space: pre;
+  overflow-wrap: normal; overflow: auto; border: none; box-sizing: border-box;
+}
+.code-highlight { overflow: hidden; color: #c9d1d9; background: #0d1017; }
+.code-input { background: transparent; color: transparent; caret-color: #e6edf3; resize: none; outline: none; }
+.code-input::selection { background: rgba(86, 156, 255, 0.35); }
+.tok-keyword { color: #c792ea; }
+.tok-string { color: #a5d6a7; }
+.tok-comment { color: #6b7785; font-style: italic; }
+.tok-number { color: #f2a65a; }
+.tok-literal { color: #7fb3ff; }
+.tok-type { color: #e6d37a; }
+.code-find-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; background: var(--surface-2, #15181f); border-bottom: 1px solid var(--border, #2a2a2a); }
+.code-find-bar input[type='text'], .code-find-bar input:not([type]) { min-width: 120px; padding: 4px 6px; }
+
+/* HI line diff editor (S7 CD-4) */
+.line-diff { display: flex; flex-direction: column; min-height: 0; flex: 1; overflow: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55; }
+.line-diff-head { display: flex; gap: 12px; padding: 4px 10px; color: var(--muted, #888); }
+.line-diff-body { display: flex; flex-direction: column; }
+.line-diff-row { display: grid; grid-template-columns: 40px 40px 16px 1fr; gap: 6px; padding: 0 10px; white-space: pre; }
+.line-diff-row.is-add { background: rgba(63, 185, 80, 0.14); }
+.line-diff-row.is-del { background: rgba(248, 81, 73, 0.14); }
+.line-diff-no { color: var(--muted, #777); text-align: right; user-select: none; }
+.line-diff-sign { color: var(--muted, #888); user-select: none; }
+.line-diff-row.is-add .line-diff-sign { color: #3fb950; }
+.line-diff-row.is-del .line-diff-sign { color: #f85149; }
+.line-diff-row code { white-space: pre; }

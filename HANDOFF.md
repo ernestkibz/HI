@@ -1,5 +1,28 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S7 fourth slice: merge, rebase and abort (CD-7 slice; PARTIAL)
+
+**Branch:** `freepi/s7-code-workspace`.
+
+### Outcome
+
+- Rust: `git_merge`, `git_rebase` (branch names validated via `check-ref-format
+  --branch`), `git_merge_abort`, `git_rebase_abort`. All git invocations now run with
+  `GIT_EDITOR=true` so no editor can block the desktop command.
+- Frontend: an **Integrate** row in Source Control with a branch picker,
+  **Merge into current** and **Rebase onto** buttons, plus **Abort merge** /
+  **Abort rebase** shown when conflicted entries (UU/AA/DD/DU/UD/AU/UA) exist.
+  Conflicts surface as the git error message and the panel refreshes.
+- `backend.gitMerge/gitRebase/gitMergeAbort/gitRebaseAbort` wrappers.
+
+### Verification
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: **150 passed, 0 failed**.
+- `cargo fmt` / `cargo test`: **69 passed, 0 failed**.
+
+---
+
 ## Session 2026-12-28 — S7 third slice: Git stash (CD-7 slice; PARTIAL)
 
 **Branch:** `freepi/s7-code-workspace`.

@@ -528,6 +528,26 @@ export const backend = {
     await invoke<WorkspaceAckResponse>('git_stash_drop', { request: { path, reference } });
   },
 
+  async gitMerge(path: string, name: string): Promise<string> {
+    if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
+    return invoke<string>('git_merge', { request: { path, name } });
+  },
+
+  async gitRebase(path: string, name: string): Promise<string> {
+    if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
+    return invoke<string>('git_rebase', { request: { path, name } });
+  },
+
+  async gitMergeAbort(path: string): Promise<void> {
+    if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
+    await invoke<WorkspaceAckResponse>('git_merge_abort', { request: { path } });
+  },
+
+  async gitRebaseAbort(path: string): Promise<void> {
+    if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
+    await invoke<WorkspaceAckResponse>('git_rebase_abort', { request: { path } });
+  },
+
   async gitCreateBranch(path: string, name: string): Promise<string> {
     if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
     return invoke<string>('git_create_branch', { request: { path, name } });

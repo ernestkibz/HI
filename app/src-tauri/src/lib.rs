@@ -490,6 +490,7 @@ fn git_run(dir: &str, args: &[&str]) -> Result<String, HiError> {
         .args(args)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GCM_INTERACTIVE", "never")
+        .env("GIT_EDITOR", "true")
         .output()
         .map_err(|e| {
             HiError::from_io_code(ErrorCode::BackendFailure, "git", "Could not run git", &e)
@@ -648,6 +649,39 @@ fn validate_stash_reference(reference: &str) -> Result<String, HiError> {
         ));
     }
     Ok(trimmed.to_string())
+}
+
+#[tauri::command]
+fn git_merge(request: GitBranchRequest) -> Result<String, HiError> {
+    ensure_git_folder(&request.path)?;
+    let name = validate_branch_name(&request.path, &request.name)?;
+    git_run(&request.path, &["merge", "--no-edit", &name])?;
+    Ok(git_run(&request.path, &["log", "-1", "--oneline"])
+        .unwrap_or_else(|_| format!("Merged {name}"))
+        .trim()
+        .to_string())
+}
+
+#[tauri::command]
+fn git_rebase(request: GitBranchRequest) -> Result<String, HiError> {
+    ensure_git_folder(&request.path)?;
+    let name = validate_branch_name(&request.path, &request.name)?;
+    let out = git_run(&request.path, &["rebase", &name])?;
+    Ok(out.trim().to_string())
+}
+
+#[tauri::command]
+fn git_merge_abort(request: GitPathRequest) -> Result<WorkspaceAckResponse, HiError> {
+    ensure_git_folder(&request.path)?;
+    git_run(&request.path, &["merge", "--abort"])?;
+    Ok(WorkspaceAckResponse { ok: true })
+}
+
+#[tauri::command]
+fn git_rebase_abort(request: GitPathRequest) -> Result<WorkspaceAckResponse, HiError> {
+    ensure_git_folder(&request.path)?;
+    git_run(&request.path, &["rebase", "--abort"])?;
+    Ok(WorkspaceAckResponse { ok: true })
 }
 
 #[tauri::command]
@@ -2202,6 +2236,10 @@ pub fn run() {
             git_stash_apply,
             git_stash_pop,
             git_stash_drop,
+            git_merge,
+            git_rebase,
+            git_merge_abort,
+            git_rebase_abort,
             git_branches,
             git_create_branch,
             git_switch_branch,

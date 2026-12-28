@@ -459,6 +459,7 @@ function GitPanel({ path }: { path: string }) {
   const [newBranch, setNewBranch] = useState('');
   const [stashes, setStashes] = useState<GitStashEntry[]>([]);
   const [stashMessage, setStashMessage] = useState('');
+  const [mergeTarget, setMergeTarget] = useState('');
   const [diff, setDiff] = useState<{ title: string; text: string; staged: boolean } | null>(null);
   const [diffLoading, setDiffLoading] = useState(false);
   const [diffError, setDiffError] = useState('');
@@ -466,6 +467,9 @@ function GitPanel({ path }: { path: string }) {
   const dark = prefs.theme === 'obsidian' || prefs.theme === 'evening' || prefs.theme === 'night';
   const diffFiles = useMemo(() => parseUnifiedDiff(diff?.text || ''), [diff]);
   const shownDiff = diffFiles[Math.min(diffIndex, Math.max(0, diffFiles.length - 1))] || null;
+  const hasConflicts = (info?.changes ?? []).some((change) =>
+    /^(UU|AA|DD|DU|UD|AU|UA)$/.test(change.status),
+  );
 
   const load = useCallback(async () => {
     if (!path) return;
@@ -586,6 +590,38 @@ function GitPanel({ path }: { path: string }) {
     }
   };
 
+  const runMerge = (kind: 'merge' | 'rebase') =>
+    runAction(
+      kind,
+      async () => {
+        if (!mergeTarget) throw new Error('Choose a branch first.');
+        const result =
+          kind === 'merge'
+            ? await backend.gitMerge(path, mergeTarget)
+            : await backend.gitRebase(path, mergeTarget);
+        return `${kind === 'merge' ? 'Merged' : 'Rebased onto'} ${mergeTarget}${result ? ` — ${result}` : ''}`;
+      },
+      async (result) => {
+        setDiff(null);
+        await load();
+        notify('success', kind === 'merge' ? 'Merge finished' : 'Rebase finished', result);
+      },
+    );
+
+  const abortIntegration = (kind: 'merge' | 'rebase') =>
+    runAction(
+      `abort-${kind}`,
+      async () => {
+        if (kind === 'merge') await backend.gitMergeAbort(path);
+        else await backend.gitRebaseAbort(path);
+        return kind === 'merge' ? 'Merge aborted.' : 'Rebase aborted.';
+      },
+      async (result) => {
+        await load();
+        notify('success', 'Recovered', result);
+      },
+    );
+
   const pushStash = () =>
     runAction(
       'stash',
@@ -685,6 +721,56 @@ function GitPanel({ path }: { path: string }) {
               <button className="btn ghost small" onClick={createBranch} disabled={!!busy || !newBranch.trim()}>
                 {busy === 'branch' ? 'Working…' : 'New branch'}
               </button>
+            </div>
+            <div className="git-branch-row">
+              <label className="eyebrow" htmlFor="hi-git-target">Integrate</label>
+              <select
+                id="hi-git-target"
+                value={mergeTarget}
+                onChange={(event) => setMergeTarget(event.target.value)}
+                disabled={!!busy || backend.isDesktop === false}
+              >
+                <option value="">Choose branch…</option>
+                {branches
+                  .filter((name) => name !== info.branch)
+                  .map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+              </select>
+              <button
+                className="btn ghost small"
+                onClick={() => runMerge('merge')}
+                disabled={!!busy || !mergeTarget}
+              >
+                {busy === 'merge' ? 'Merging…' : 'Merge into current'}
+              </button>
+              <button
+                className="btn ghost small"
+                onClick={() => runMerge('rebase')}
+                disabled={!!busy || !mergeTarget}
+              >
+                {busy === 'rebase' ? 'Rebasing…' : 'Rebase onto'}
+              </button>
+              {hasConflicts && (
+                <>
+                  <button
+                    className="btn ghost small"
+                    onClick={() => abortIntegration('merge')}
+                    disabled={!!busy}
+                  >
+                    Abort merge
+                  </button>
+                  <button
+                    className="btn ghost small"
+                    onClick={() => abortIntegration('rebase')}
+                    disabled={!!busy}
+                  >
+                    Abort rebase
+                  </button>
+                </>
+              )}
             </div>
             <div className="git-toolbar">
               <input

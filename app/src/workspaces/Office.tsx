@@ -7,6 +7,7 @@ import { PresentationEditor } from '../components/PresentationEditor';
 import { CalendarPanel } from '../components/CalendarPanel';
 import { TaskPanel } from '../components/TaskPanel';
 import { RelationalDataTool } from '../components/RelationalDataTool';
+import { DiagramPanel } from '../components/DiagramPanel';
 import { HistoryMenu } from '../components/HistoryMenu';
 import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
@@ -24,6 +25,7 @@ import type { WorkbookData, SheetData } from '../lib/office-sheets';
 import type { FileEntry } from '../lib/types';
 import '../styles/office.css';
 import '../styles/planning.css';
+import '../styles/diagram.css';
 
 type OfficeTool = 'documents' | 'sheets' | 'slides' | 'calendar' | 'tasks' | 'pdf' | 'data' | 'diagrams';
 
@@ -40,7 +42,7 @@ const TOOL_LIST: {
   { id: 'tasks', label: 'Tasks', icon: 'check', hint: 'HI tasks with subtasks, priority, tags, recurrence and list/board views' },
   { id: 'pdf', label: 'PDF', icon: 'pdf', hint: 'HI-owned PDF workspace support (in progress)' },
   { id: 'data', label: 'Data', icon: 'database', hint: 'Relational tables, forms, views, reports and access rules' },
-  { id: 'diagrams', label: 'Diagrams', icon: 'diagram', hint: 'HI-owned diagram workspace support (in progress)' },
+  { id: 'diagrams', label: 'Diagrams', icon: 'diagram', hint: 'Flowcharts, BPMN, UML and network diagrams in .hidiagram' },
 ];
 
 function toolForPath(path: string): OfficeTool {
@@ -51,7 +53,7 @@ function toolForPath(path: string): OfficeTool {
   if (ext === 'hicalendar' || ext === 'ics') return 'calendar';
   if (ext === 'hitasks') return 'tasks';
   if (ext === 'hidb') return 'data';
-  if (ext === 'drawio' || ext === 'xml') return 'diagrams';
+  if (ext === 'hidiagram' || ext === 'drawio' || ext === 'xml') return 'diagrams';
   return 'documents';
 }
 
@@ -78,10 +80,6 @@ export default function Office() {
 
   const files = filesByWorkspace.office || [];
   const pdfs = useMemo(() => files.filter((f) => !f.isDir && fileExt(f.path) === 'pdf'), [files]);
-  const diagrams = useMemo(
-    () => files.filter((f) => !f.isDir && ['drawio', 'xml'].includes(fileExt(f.path))),
-    [files],
-  );
 
   const openPath = useCallback(
     (path: string, forcedTool?: string) => {
@@ -188,9 +186,9 @@ export default function Office() {
             <RelationalDataTool workspace="office" files={files} path={dataPath} onPick={setDataPath} />
           )}
           {tool === 'diagrams' && (
-            <DiagramsTool
+            <DiagramPanel
               workspace="office"
-              diagrams={diagrams}
+              files={files}
               path={diagramPath}
               onPick={setDiagramPath}
             />
@@ -943,84 +941,3 @@ function PdfTool({
 }
 
 /* ------------------------------ Diagrams ----------------------------- */
-
-function DiagramsTool({
-  workspace,
-  diagrams,
-  path,
-  onPick,
-}: {
-  workspace: string;
-  diagrams: FileEntry[];
-  path: string | null;
-  onPick: (path: string | null) => void;
-}) {
-  if (!path) {
-    return (
-      <EmptyState icon="diagram" title="Diagrams" text="Diagram editing is not yet available in HI. The HI-owned diagram engine (OF-25/OF-26) is planned for Sprint S6.">
-        {diagrams.length > 0 && (
-          <div className="chip-row">
-            {diagrams.slice(0, 6).map((file) => (
-              <button key={file.path} className="chip" onClick={() => onPick(file.path)}>
-                {file.name}
-              </button>
-            ))}
-          </div>
-        )}
-      </EmptyState>
-    );
-  }
-  return (
-    <div className="diagram-tool">
-      <div className="editor-toolbar">
-        <div className="doc-title">
-          <Icon name="diagram" size={15} />
-          <strong>{path}</strong>
-        </div>
-        <div className="toolbar-group">
-          {diagrams.length > 1 && (
-            <select className="select small" value={path} onChange={(event) => onPick(event.target.value)}>
-              {diagrams.map((file) => (
-                <option key={file.path} value={file.path}>
-                  {file.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-      </div>
-      <DiagramUnavailable workspace={workspace} path={path} />
-    </div>
-  );
-}
-
-function DiagramUnavailable({ workspace, path }: { workspace: string; path: string }) {
-  const [xml, setXml] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    workspaceStore.readText(workspace, path).then((text) => {
-      if (!cancelled) setXml(text);
-    }).catch(() => {
-      if (!cancelled) setXml(null);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [workspace, path]);
-  return (
-    <div className="engine-unavailable">
-      <strong>Diagram editor — not yet available</strong>
-      <p>
-        The HI-owned diagram engine (OF-25/OF-26) is planned for Sprint S6. The
-        embedded draw.io editor was a prohibited reference-project integration
-        and has been removed in Sprint S0.
-      </p>
-      {xml !== null && (
-        <details>
-          <summary>Diagram XML source (read-only)</summary>
-          <pre className="code-block">{xml}</pre>
-        </details>
-      )}
-    </div>
-  );
-}

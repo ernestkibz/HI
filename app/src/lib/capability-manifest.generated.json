@@ -13,9 +13,9 @@
   ],
   "counts": {
     "implemented": 0,
-    "partial": 66,
+    "partial": 68,
     "planned": 66,
-    "unavailable": 15,
+    "unavailable": 13,
     "withdrawn": 6,
     "total": 153
   },
@@ -216,16 +216,16 @@
       "id": "OF-25",
       "title": "Diagram Editor — Canvas, Shapes, and Connectors",
       "environment": "office",
-      "status": "unavailable",
-      "evidence": "Embedded diagram editor removed in S0; HI-owned diagram engine is planned for S6.",
+      "status": "partial",
+      "evidence": "HI-owned diagram engine and editor support .hidiagram pages, a built-in shape library, shape/connector selection, drag-move, connect mode, orthogonal/curved/straight connectors with arrowheads, inspector editing, undo/redo, zoom/pan, grid/snap, autosave and multi-page navigation; verified in the native desktop app. Missing: swimlanes/pools, groups, layers, ruler guides, alignment/distribute, ordering, duplicate, find/replace, tags and auto-layout.",
       "kind": "capability"
     },
     {
       "id": "OF-26",
       "title": "Diagram Editor — Import/Export and Text-to-Diagram",
       "environment": "office",
-      "status": "unavailable",
-      "evidence": "Embedded diagram editor removed in S0; .hidiagram import/export is not implemented.",
+      "status": "partial",
+      "evidence": "Diagrams import Draw.io XML and Mermaid flowcharts, and export .hidiagram JSON, clean SVG, PNG, JPEG and PDF; round-trip unit tests and native desktop checks pass. Missing: full Mermaid sequence/class/ER/Gantt, CSV import, PlantUML parsing and waypoint drag rerouting.",
       "kind": "capability"
     },
     {

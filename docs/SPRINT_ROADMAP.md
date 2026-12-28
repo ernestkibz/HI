@@ -217,8 +217,14 @@ Calendar and tasks are implemented at commit `86b86c7`: `.hicalendar` and `.hita
 persistence, month/week/day/agenda and list/board views, recurrence with per-occurrence
 overrides, drag-and-drop status changes, and `.ics` VEVENT/VTODO import/export with
 `RECURRENCE-ID` round trips. OF-30 and OF-31 remain PARTIAL. OF-18, OF-19 and OF-21
-remain PARTIAL. PDF, diagrams, masters, shapes, animations, CalDAV sync, non-16:9
-sizes, and native Windows acceptance are still outstanding, so S6 is not complete.
+remain PARTIAL.
+
+The HI diagram editor is implemented at commit `PENDING`: `.hidiagram` files, shape
+library, connectors, selection/move, inspector, undo/redo, multi-page, Draw.io XML
+and Mermaid flowchart import, and SVG/PNG/JPEG/PDF export, verified in the native
+Tauri dev window. OF-25 and OF-26 remain PARTIAL. PDF, remaining diagram features,
+masters, shapes, animations, CalDAV sync, non-16:9 sizes, and native Windows release
+acceptance are still outstanding, so S6 is not complete.
 See `docs/COMPLETION_MATRIX.md` and `HANDOFF.md`.
 
 ## Gate record

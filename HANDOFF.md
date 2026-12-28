@@ -1,5 +1,66 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 HI diagram editor slice (IMPLEMENTED; OF-25/OF-26 remain PARTIAL)
+
+**Branch:** `freepi/s6-presentations`, continuing on top of `41ed162`.
+**Commit:** `PENDING` -- Implement native HI diagram editor for Office.
+
+### Outcome
+
+- Added the HI-owned diagram engine (`app/src/lib/office-diagrams.ts`): `.hidiagram`
+  JSON round-trip, shape library/factory, page model, connector routing
+  (straight/orthogonal/curved), arrowheads, SVG export, Draw.io XML import and
+  Mermaid flowchart import, plus PDF export.
+- Added the Office Diagrams editor (`app/src/components/DiagramPanel.tsx`): create/open,
+  shape palette, select/pan/connect tools, drag-move with grid snap, inspector
+  (label, shape, geometry, font, fill, stroke, text colour, connector routing/arrows),
+  undo/redo, zoom/fit, grid toggle, multi-page add/delete/select, SVG/PNG/JPEG/PDF
+  export, import/export, autosave every 30 s, and version history through the
+  existing WorkspaceStore.
+- Routed `.hidiagram` files to the Diagrams tool in Office and wired the diagram
+  stylesheet into the workspace.
+- Fixed new-shape placement so nodes are placed in non-overlapping grid slots instead
+  of overlapping at the same origin.
+- Updated `OF-25` and `OF-26` in the capability generator to PARTIAL with the actual
+  delivered scope. The manifest is now 153 capabilities: 0 implemented, 68 partial,
+  66 planned, 13 unavailable, 6 withdrawn.
+
+### Verification (native Windows Tauri dev app)
+
+- `npx tsc --noEmit` (from `app`): passed.
+- `node --test tests/*.test.ts` (from `app`): **111 passed, 0 failed**.
+- `npm run build` (from `app`): passed (Vite 6.4.6, 613 modules).
+- `python scripts/generate_capability_manifest.py` and
+  `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- Native desktop verification in the Tauri 2 dev window (WebView2, Windows):
+  launched the app, opened Office → Diagrams, created `Diagram-3.hidiagram`, added
+  Process, Decision and Task shapes, renamed them `Start`, `Approve?` and `Ship`,
+  connected `Start → Approve?` with an orthogonal arrow, dragged `Ship` in Select
+  mode, saved, reloaded the app, reopened the file from the workspace file list and
+  confirmed the file routes to Diagrams with all three nodes, the connector, labels
+  and moved position intact. Also opened the existing `diagram.drawio`, which routed
+  to Diagrams and imported as an empty `Imported` diagram (the file has no shapes).
+- Inspected the saved workspace JSON on disk: nodes, positions, edge and page are
+  correct.
+- Screenshots: `docs/screenshots/s6/diagram-desktop-editor.png`,
+  `diagram-desktop-connect.png`, `diagram-desktop-reopened.png`.
+
+### Remaining for S6
+
+- PDF text search, rendering, outline, annotations, form fill and flatten.
+- Diagram gaps: swimlanes/pools, groups, layers, ruler guides, alignment/distribute,
+  z-order, duplicate, find/replace, tags/filter, auto-layout, waypoint drag rerouting,
+  full Mermaid diagram types, CSV and PlantUML import.
+- 5-day week mode, CalDAV/Nextcloud sync, shared-calendar identity, recurring-task
+  occurrence generation, assignee selection and combined filters.
+- Presentation masters, shapes, animations, transitions, presenter timer/blank
+  screen/notes-only print, and non-16:9 page sizes.
+- Native Windows/Tauri release acceptance and a Thunderbird import check for calendar
+  and task `.ics` exports.
+
+Next execution point: continue S6 with the remaining PDF engine and the diagram gaps,
+then finish the remaining calendar/task and presentation gaps before Wave 1 closure.
+
 ## Session 2026-12-28 — S6 calendar and tasks slice (IMPLEMENTED; OF-30/OF-31 remain PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing the S6 presentation slice on top of

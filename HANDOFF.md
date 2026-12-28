@@ -3,7 +3,7 @@
 ## Session 2026-12-28 — S6 HI PDF annotation surfaces slice (IMPLEMENTED; OF-23 now PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `018dcee`.
-**Commit:** `PENDING` -- Add HI PDF highlight and note annotation workflow.
+**Commit:** `b5c1834` -- Add HI PDF highlight and note workflow.
 
 ### Outcome
 

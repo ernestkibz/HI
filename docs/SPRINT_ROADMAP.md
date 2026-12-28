@@ -238,7 +238,7 @@ Basic PDF visual rendering is implemented at `906a906`: the HI content-stream
 interpreter draws vector shapes and positioned text with colour into an SVG page view
 with a Visual/Text toggle, verified in the native Tauri window. OF-22 remains PARTIAL.
 
-PDF annotation surfaces are partially implemented at `PENDING`: the Office PDF tool
+PDF annotation surfaces are partially implemented at `b5c1834`: the Office PDF tool
 supports drag-to-highlight regions and page notes persisted in `annotations.json`, an
 annotation list with jump and delete, and flattened export to a new `-annotated.pdf`
 copy, verified in the native Tauri window. OF-23 is now PARTIAL.

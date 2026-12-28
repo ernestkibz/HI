@@ -13,9 +13,9 @@
   ],
   "counts": {
     "implemented": 0,
-    "partial": 68,
+    "partial": 69,
     "planned": 66,
-    "unavailable": 13,
+    "unavailable": 12,
     "withdrawn": 6,
     "total": 153
   },
@@ -192,8 +192,8 @@
       "id": "OF-22",
       "title": "PDF Tool — Viewing",
       "environment": "office",
-      "status": "unavailable",
-      "evidence": "PDF.js dependency removed in S0; HI-owned PDF engine is planned for S6. Honest unavailable state shown.",
+      "status": "partial",
+      "evidence": "HI-owned PDF document model reads page count, page sizes/rotation, metadata and the outline tree, extracts a content-stream text layer with ToUnicode decoding, searches the document with hit counts, snippets and highlighting, and navigates pages; verified in the native desktop app and covered by unit tests. Missing: visual page rendering (vector graphics, images, embedded fonts), zoom/fit/rotation, text selection and copy, page labels, thumbnails, previous/next match and case-sensitive/whole-word search.",
       "kind": "capability"
     },
     {
@@ -201,7 +201,7 @@
       "title": "PDF Tool — Annotation",
       "environment": "office",
       "status": "unavailable",
-      "evidence": "PDF viewer is unavailable after S0; annotation helper exists but has no working surface.",
+      "evidence": "PDF annotation surfaces are not implemented yet; a pdf-lib flatten/metadata helper exists but is not wired to any UI.",
       "kind": "capability"
     },
     {
@@ -209,7 +209,7 @@
       "title": "PDF Tool — Form Filling",
       "environment": "office",
       "status": "unavailable",
-      "evidence": "PDF form filling is not available; HI-owned PDF engine is planned for S6.",
+      "evidence": "PDF form detection and filling are not available; no AcroForm surface exists yet.",
       "kind": "capability"
     },
     {

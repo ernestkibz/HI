@@ -222,9 +222,17 @@ remain PARTIAL.
 The HI diagram editor is implemented at commit `5196b31`: `.hidiagram` files, shape
 library, connectors, selection/move, inspector, undo/redo, multi-page, Draw.io XML
 and Mermaid flowchart import, and SVG/PNG/JPEG/PDF export, verified in the native
-Tauri dev window. OF-25 and OF-26 remain PARTIAL. PDF, remaining diagram features,
-masters, shapes, animations, CalDAV sync, non-16:9 sizes, and native Windows release
-acceptance are still outstanding, so S6 is not complete.
+Tauri dev window. OF-25 and OF-26 remain PARTIAL.
+
+The HI PDF reader slice is implemented at commit `PENDING`: an HI-owned PDF document
+model with page geometry, metadata, an outline tree, a content-stream text layer with
+ToUnicode decoding, in-document search with hit counts and highlighting, and page
+navigation, verified in the native Tauri dev window. OF-22 remains PARTIAL; OF-23 and
+OF-24 remain unavailable.
+
+PDF visual rendering, remaining diagram features, masters, shapes, animations,
+CalDAV sync, non-16:9 sizes, and native Windows release acceptance are still
+outstanding, so S6 is not complete.
 See `docs/COMPLETION_MATRIX.md` and `HANDOFF.md`.
 
 ## Gate record

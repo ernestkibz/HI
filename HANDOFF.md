@@ -1,5 +1,52 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 HI PDF reader slice (IMPLEMENTED; OF-22 remains PARTIAL)
+
+**Branch:** `freepi/s6-presentations`, continuing on top of `62a8495`.
+**Commit:** `PENDING` -- Implement HI PDF document reader.
+
+### Outcome
+
+- Added the HI-owned PDF document model (`app/src/lib/pdf-engine.ts`): pdf-lib
+  low-level object parsing with HI's own content-stream tokeniser, text layer with
+  ToUnicode CMap decoding, metadata, page geometry/rotation, outline tree, and
+  in-document search with hit counts and snippets.
+- Replaced the unavailable PDF viewer state with a working HI reader
+  (`app/src/components/PdfViewer.tsx`) used by Office PDFs and Research: page
+  navigation, page selector, search box with hit chips and highlighted matches,
+  outline sidebar, page metadata, and text-layer pages.
+- Added PDF reader styles in `app/src/styles/app.css`.
+- Added `app/tests/pdf-engine.test.ts` covering metadata/page geometry, text
+  extraction, search and content-stream tokenisation.
+- Moved OF-22 from `unavailable` to `partial`; corrected OF-23/OF-24 descriptions.
+  Manifest: 0 implemented, 69 partial, 66 planned, 12 unavailable, 6 withdrawn.
+
+### Verification (native Windows Tauri dev app)
+
+- `npx tsc --noEmit` (from `app`): passed.
+- `node --test tests/*.test.ts` (from `app`): **115 passed, 0 failed**.
+- `npm run build` (from `app`): passed (Vite 6.4.6).
+- `python scripts/generate_capability_manifest.py` and
+  `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- Native desktop verification with a generated two-page PDF
+  (`s6-pdf-reader-verification.pdf`): Office → PDF lists the file; opening it
+  shows the page 1 text layer, metadata (420 × 595 pt, 79 characters extracted),
+  search for “revenue” returns `Page 1 · 1 match` with the match highlighted and
+  the hit jumps to page 1, next-page navigation shows page 2 text and metadata,
+  and the reader survives reload and file switching.
+- Screenshot: `docs/screenshots/s6/pdf-reader-text-layer.png`.
+
+### Remaining for S6 PDF
+
+- Visual page rendering (vector paths, images, embedded fonts), zoom/fit/rotation,
+  text selection/copy, page labels, thumbnails, previous/next match and
+  case-sensitive/whole-word search.
+- Annotation surfaces (highlight/underline/note/ink/stamps, annotation list),
+  AcroForm detection/fill/save, XFDF and flatten export; the pdf-lib helper exists
+  but is not wired to a UI.
+- Search is text-layer only; pages without an extractable text layer are visibly
+  flagged.
+
 ## Session 2026-12-28 — S6 HI diagram editor slice (IMPLEMENTED; OF-25/OF-26 remain PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `41ed162`.

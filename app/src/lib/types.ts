@@ -270,6 +270,17 @@ export interface EngineCancelResponse {
   requested: boolean;
 }
 
+export interface TerminalSessionInfo {
+  id: string;
+  shell: string;
+  cwd: string;
+}
+
+export interface TerminalReadResponse {
+  output: string;
+  running: boolean;
+}
+
 export interface AbsReadResponse {
   content: string;
 }

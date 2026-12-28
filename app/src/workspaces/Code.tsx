@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CodeEditor, DiffEditor, languageFromPath } from '../components/CodeEditor';
 import { NotebookViewer } from '../components/NotebookViewer';
 import { EmptyState } from '../components/Common';
@@ -190,7 +190,7 @@ export default function Code() {
                     if (event.key === 'Enter') closeTab(tab.path);
                   }}
                 >
-                  ×
+                  Ã—
                 </span>
               </button>
             ))}
@@ -236,7 +236,7 @@ export default function Code() {
           )}
           {editorSurface && moduleId === 'dotnet' && (
             <div className="module-note-panel">
-              <div className="eyebrow">.NET SDK integration · partial</div>
+              <div className="eyebrow">.NET SDK integration Â· partial</div>
               <h3>{dotnet ? dotnet.name : '.NET SDK'}</h3>
               <p>
                 {dotnet
@@ -257,13 +257,13 @@ export default function Code() {
               text="Choose a file from the project tree. The HI code editor component is planned for Sprint S7; the current surface saves plain-text edits back to the file on this device."
             >
               <div className="chip-row">
-                <span className="chip static">Project: {projectPath || '—'}</span>
+                <span className="chip static">Project: {projectPath || 'â€”'}</span>
                 {dotnet && <span className="chip static">.NET SDK: {dotnet.available ? dotnet.version || 'detected' : 'not detected'}</span>}
               </div>
             </EmptyState>
           )}
           {editorSurface && moduleId !== 'dotnet' && activeTab && activeTab.loading && (
-            <div className="pane-message">Opening {activeTab.name}…</div>
+            <div className="pane-message">Opening {activeTab.name}â€¦</div>
           )}
           {editorSurface && moduleId !== 'dotnet' && activeTab && !activeTab.loading && activeTab.error && (
             <div className="error-card">
@@ -290,7 +290,7 @@ export default function Code() {
         <div className="editor-status">
           <span>{activeTab ? activeTab.path : 'No open file'}</span>
           <span>{projectPath}</span>
-          <span>HI code editor (planned, Sprint S7) · terminal and git run locally in the desktop app</span>
+          <span>HI code editor (planned, Sprint S7) Â· terminal and git run locally in the desktop app</span>
         </div>
       </div>
     </div>
@@ -361,7 +361,7 @@ function TreeNode({
       </button>
       {expanded && (
         <div>
-          {loading && <div className="tree-message" style={{ paddingLeft: 22 + depth * 14 }}>Loading…</div>}
+          {loading && <div className="tree-message" style={{ paddingLeft: 22 + depth * 14 }}>Loadingâ€¦</div>}
           {error && <div className="tree-message error" style={{ paddingLeft: 22 + depth * 14 }}>{error}</div>}
           {children && children.length === 0 && (
             <div className="tree-message" style={{ paddingLeft: 22 + depth * 14 }}>Empty folder</div>
@@ -376,59 +376,159 @@ function TreeNode({
   );
 }
 
+interface TerminalTab {
+  key: string;
+  sessionId: string | null;
+  title: string;
+  shell: string;
+  text: string;
+  input: string;
+  running: boolean;
+  error: string | null;
+}
+
+const TERMINAL_SHELLS = [
+  { id: 'cmd', label: 'Command Prompt' },
+  { id: 'powershell', label: 'Windows PowerShell' },
+  { id: 'pwsh', label: 'PowerShell 7' },
+];
+
 function TerminalPanel({ cwd }: { cwd: string }) {
-  const [lines, setLines] = useState<{ kind: 'cmd' | 'out' | 'err'; text: string }[]>([]);
-  const [command, setCommand] = useState('');
-  const [running, setRunning] = useState(false);
-  const [stopping, setStopping] = useState(false);
-  const operationRef = useRef<string | null>(null);
+  const [tabs, setTabs] = useState<TerminalTab[]>([]);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [shell, setShell] = useState('cmd');
+  const tabsRef = useRef<TerminalTab[]>([]);
+  const sessionIds = useRef<Set<string>>(new Set());
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  tabsRef.current = tabs;
+
+  const openTab = useCallback(
+    async (shellId: string) => {
+      const key = `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const label = TERMINAL_SHELLS.find((item) => item.id === shellId)?.label ?? shellId;
+      setTabs((current) => [
+        ...current,
+        {
+          key,
+          sessionId: null,
+          title: label,
+          shell: shellId,
+          text: `Starting ${label}â€¦\n`,
+          input: '',
+          running: true,
+          error: null,
+        },
+      ]);
+      setActiveKey(key);
+      try {
+        const info = await backend.terminalOpen(cwd || null, shellId);
+        sessionIds.current.add(info.id);
+        setTabs((current) =>
+          current.map((tab) =>
+            tab.key === key
+              ? {
+                  ...tab,
+                  sessionId: info.id,
+                  title: `${label} Â· ${info.id.slice(-4)}`,
+                  text: `${tab.text}${info.cwd}\n`,
+                }
+              : tab,
+          ),
+        );
+      } catch (err) {
+        setTabs((current) =>
+          current.map((tab) =>
+            tab.key === key
+              ? { ...tab, running: false, error: terminalErrorMessage(err) }
+              : tab,
+          ),
+        );
+      }
+    },
+    [cwd],
+  );
+
+  // One fresh session per working folder; sessions are closed when the panel leaves.
+  useEffect(() => {
+    if (backend.isDesktop === false) return;
+    void openTab('cmd');
+    return () => {
+      for (const id of sessionIds.current) {
+        void backend.terminalClose(id).catch(() => undefined);
+      }
+      sessionIds.current.clear();
+    };
+  }, [cwd, openTab]);
+
+  // Poll open sessions for new output.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      for (const tab of tabsRef.current) {
+        if (!tab.sessionId) continue;
+        void backend
+          .terminalRead(tab.sessionId)
+          .then((response) => {
+            if (response.output || !response.running) {
+              setTabs((current) =>
+                current.map((item) =>
+                  item.key === tab.key
+                    ? {
+                        ...item,
+                        text: (item.text + response.output).slice(-200_000),
+                        running: response.running,
+                      }
+                    : item,
+                ),
+              );
+            }
+          })
+          .catch(() => undefined);
+      }
+    }, 320);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [lines]);
+  }, [tabs, activeKey]);
 
-  const run = async () => {
-    const cmd = command.trim();
-    if (!cmd || running) return;
-    const operationId = newTerminalOperationId();
-    operationRef.current = operationId;
-    setCommand('');
-    setLines((current) => [...current, { kind: 'cmd', text: `$ ${cmd}` }]);
-    setRunning(true);
-    setStopping(false);
+  const active = tabs.find((tab) => tab.key === activeKey) ?? null;
+
+  const send = async () => {
+    const tab = active;
+    if (!tab || !tab.sessionId) return;
+    const command = tab.input;
+    if (!command.trim()) return;
+    setTabs((current) =>
+      current.map((item) =>
+        item.key === tab.key
+          ? { ...item, input: '', text: `${item.text}$ ${command}\n` }
+          : item,
+      ),
+    );
     try {
-      const result = await engineAdapter.runCommand(cwd, cmd, { operationId });
-      const next: { kind: 'cmd' | 'out' | 'err'; text: string }[] = [];
-      if (result.stdout) next.push({ kind: 'out', text: result.stdout.replace(/\s+$/, '') });
-      if (result.stderr) next.push({ kind: 'err', text: result.stderr.replace(/\s+$/, '') });
-      next.push({ kind: result.exitCode === 0 ? 'out' : 'err', text: `[exit ${result.exitCode} · ${result.durationMs} ms]` });
-      setLines((current) => [...current, ...next]);
+      await backend.terminalWrite(tab.sessionId, `${command}\n`);
     } catch (err) {
-      setLines((current) => [...current, { kind: 'err', text: terminalErrorMessage(err) }]);
-    } finally {
-      operationRef.current = null;
-      setRunning(false);
-      setStopping(false);
-      inputRef.current?.focus();
+      setTabs((current) =>
+        current.map((item) =>
+          item.key === tab.key ? { ...item, error: terminalErrorMessage(err) } : item,
+        ),
+      );
     }
+    inputRef.current?.focus();
   };
 
-  const stop = async () => {
-    const operationId = operationRef.current;
-    if (!operationId || stopping) return;
-    setStopping(true);
-    try {
-      const requested = await engineAdapter.cancel(operationId);
-      setLines((current) => [
-        ...current,
-        { kind: 'err', text: requested ? '[cancellation requested]' : '[nothing was running]' },
-      ]);
-    } catch (err) {
-      setLines((current) => [...current, { kind: 'err', text: terminalErrorMessage(err) }]);
-      setStopping(false);
+  const closeTab = async (tab: TerminalTab) => {
+    if (tab.sessionId) {
+      sessionIds.current.delete(tab.sessionId);
+      void backend.terminalClose(tab.sessionId).catch(() => undefined);
     }
+    setTabs((current) => {
+      const next = current.filter((item) => item.key !== tab.key);
+      if (activeKey === tab.key) setActiveKey(next[next.length - 1]?.key ?? null);
+      return next;
+    });
   };
 
   return (
@@ -440,35 +540,101 @@ function TerminalPanel({ cwd }: { cwd: string }) {
           <span className="muted small-text">{cwd}</span>
         </div>
         <div className="toolbar-group">
-          <button className="btn ghost small" onClick={() => setLines([])}>Clear</button>
+          <select
+            aria-label="Shell profile"
+            value={shell}
+            onChange={(event) => setShell(event.target.value)}
+            disabled={backend.isDesktop === false}
+          >
+            {TERMINAL_SHELLS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+          <button
+            className="btn ghost small"
+            onClick={() => void openTab(shell)}
+            disabled={backend.isDesktop === false || tabs.length >= 8}
+          >
+            New session
+          </button>
         </div>
       </div>
-      <div className="terminal-output" ref={scrollRef}>
-        {lines.length === 0 && <div className="muted small-text">Commands run in {cwd || 'the project folder'}. Try: git status</div>}
-        {lines.map((line, index) => (
-          <pre key={index} className={`terminal-line ${line.kind}`}>{line.text}</pre>
+      <div className="terminal-tabs" role="tablist" aria-label="Terminal sessions">
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            role="tab"
+            aria-selected={tab.key === activeKey}
+            className={`terminal-tab${tab.key === activeKey ? ' is-active' : ''}${tab.running ? '' : ' is-ended'}`}
+            onClick={() => setActiveKey(tab.key)}
+          >
+            {tab.title}
+            <span
+              role="button"
+              aria-label={`Close ${tab.title}`}
+              className="terminal-tab-close"
+              onClick={(event) => {
+                event.stopPropagation();
+                void closeTab(tab);
+              }}
+            >
+              Ã—
+            </span>
+          </button>
         ))}
+      </div>
+      <div className="terminal-output" ref={scrollRef}>
+        {!active && (
+          <div className="muted small-text">
+            {backend.isDesktop === false
+              ? 'Terminal sessions are available in the HI desktop app.'
+              : 'No session open. Choose a shell and press New session.'}
+          </div>
+        )}
+        {active && <pre className="terminal-line out">{active.text}</pre>}
+        {active?.error && <pre className="terminal-line err">{active.error}</pre>}
       </div>
       <div className="terminal-input-row">
         <span className="terminal-prompt">$</span>
         <input
           ref={inputRef}
-          value={command}
-          onChange={(event) => setCommand(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') run();
+          value={active?.input ?? ''}
+          onChange={(event) => {
+            const value = event.target.value;
+            setTabs((current) =>
+              current.map((item) =>
+                item.key === activeKey ? { ...item, input: value } : item,
+              ),
+            );
           }}
-          placeholder={running ? 'Running…' : 'Enter a command and press Enter'}
-          disabled={running || !cwd}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') void send();
+          }}
+          placeholder={
+            !active
+              ? 'No session open'
+              : active.running
+                ? 'Enter a command and press Enter'
+                : 'This session has ended'
+          }
+          disabled={!active?.sessionId || !active.running}
           spellCheck={false}
         />
-        {running && (
-          <button className="btn small ghost" onClick={stop} disabled={stopping}>
-            {stopping ? 'Stopping…' : 'Stop'}
-          </button>
-        )}
-        <button className="btn small primary" onClick={run} disabled={running || !command.trim() || !cwd}>
+        <button
+          className="btn small primary"
+          onClick={() => void send()}
+          disabled={!active?.sessionId || !active.running || !active.input.trim()}
+        >
           Run
+        </button>
+        <button
+          className="btn small ghost"
+          onClick={() => active && void closeTab(active)}
+          disabled={!active}
+        >
+          End session
         </button>
       </div>
     </div>
@@ -626,7 +792,7 @@ function GitPanel({ path }: { path: string }) {
           kind === 'merge'
             ? await backend.gitMerge(path, mergeTarget)
             : await backend.gitRebase(path, mergeTarget);
-        return `${kind === 'merge' ? 'Merged' : 'Rebased onto'} ${mergeTarget}${result ? ` — ${result}` : ''}`;
+        return `${kind === 'merge' ? 'Merged' : 'Rebased onto'} ${mergeTarget}${result ? ` â€” ${result}` : ''}`;
       },
       async (result) => {
         setDiff(null);
@@ -712,12 +878,12 @@ function GitPanel({ path }: { path: string }) {
           )}
         </div>
         <button className="btn ghost small" onClick={load} disabled={loading || !!busy}>
-          <Icon name="refresh" size={13} /> {loading ? 'Reading…' : 'Refresh'}
+          <Icon name="refresh" size={13} /> {loading ? 'Readingâ€¦' : 'Refresh'}
         </button>
       </div>
       <div className="git-body">
         {error && <div className="error-card small">{error}</div>}
-        {loading && !info && <div className="pane-message">Reading git status…</div>}
+        {loading && !info && <div className="pane-message">Reading git statusâ€¦</div>}
         {info && !info.isRepo && <div className="pane-message">This folder is not a Git repository.</div>}
         {info && info.isRepo && (
           <>
@@ -746,7 +912,7 @@ function GitPanel({ path }: { path: string }) {
                 spellCheck={false}
               />
               <button className="btn ghost small" onClick={createBranch} disabled={!!busy || !newBranch.trim()}>
-                {busy === 'branch' ? 'Working…' : 'New branch'}
+                {busy === 'branch' ? 'Workingâ€¦' : 'New branch'}
               </button>
             </div>
             <div className="git-branch-row">
@@ -757,7 +923,7 @@ function GitPanel({ path }: { path: string }) {
                 onChange={(event) => setMergeTarget(event.target.value)}
                 disabled={!!busy || backend.isDesktop === false}
               >
-                <option value="">Choose branch…</option>
+                <option value="">Choose branchâ€¦</option>
                 {branches
                   .filter((name) => name !== info.branch)
                   .map((name) => (
@@ -771,14 +937,14 @@ function GitPanel({ path }: { path: string }) {
                 onClick={() => runMerge('merge')}
                 disabled={!!busy || !mergeTarget}
               >
-                {busy === 'merge' ? 'Merging…' : 'Merge into current'}
+                {busy === 'merge' ? 'Mergingâ€¦' : 'Merge into current'}
               </button>
               <button
                 className="btn ghost small"
                 onClick={() => runMerge('rebase')}
                 disabled={!!busy || !mergeTarget}
               >
-                {busy === 'rebase' ? 'Rebasing…' : 'Rebase onto'}
+                {busy === 'rebase' ? 'Rebasingâ€¦' : 'Rebase onto'}
               </button>
               {hasConflicts && (
                 <>
@@ -811,10 +977,10 @@ function GitPanel({ path }: { path: string }) {
                 aria-label="Commit message"
               />
               <button className="btn ghost small" onClick={stageAll} disabled={!!busy || info.changes.length === 0}>
-                {busy === 'stage' ? 'Staging…' : 'Stage all'}
+                {busy === 'stage' ? 'Stagingâ€¦' : 'Stage all'}
               </button>
               <button className="btn primary small" onClick={commit} disabled={!!busy || !message.trim()}>
-                {busy === 'commit' ? 'Committing…' : 'Commit'}
+                {busy === 'commit' ? 'Committingâ€¦' : 'Commit'}
               </button>
               <button className="btn ghost small" onClick={() => showDiff(false)} disabled={diffLoading || info.changes.length === 0}>
                 Working diff
@@ -838,7 +1004,7 @@ function GitPanel({ path }: { path: string }) {
                 onClick={pushStash}
                 disabled={!!busy || info.changes.length === 0}
               >
-                {busy === 'stash' ? 'Stashing…' : 'Stash changes'}
+                {busy === 'stash' ? 'Stashingâ€¦' : 'Stash changes'}
               </button>
             </div>
             {stashes.length > 0 && (
@@ -910,8 +1076,8 @@ function GitPanel({ path }: { path: string }) {
               <div className="git-diff">
                 <div className="git-diff-head">
                   <span className="eyebrow">
-                    {diffLoading ? 'Loading diff…' : diff?.title || 'Diff'}
-                    {diffFiles.length > 1 ? ` · ${diffFiles.length} files` : ''}
+                    {diffLoading ? 'Loading diffâ€¦' : diff?.title || 'Diff'}
+                    {diffFiles.length > 1 ? ` Â· ${diffFiles.length} files` : ''}
                   </span>
                   <div className="toolbar-group">
                     {diffFiles.length > 1 && (
@@ -956,7 +1122,7 @@ function GitPanel({ path }: { path: string }) {
                           onClick={() => revertHunk(shownDiff, hunk)}
                           disabled={!!busy}
                         >
-                          {busy === 'revert' ? 'Reverting…' : 'Revert hunk'}
+                          {busy === 'revert' ? 'Revertingâ€¦' : 'Revert hunk'}
                         </button>
                       </div>
                     ))}

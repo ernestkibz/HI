@@ -11,6 +11,8 @@ import type {
   CommandResult,
   CommandRunOptions,
   EngineCancelResponse,
+  TerminalReadResponse,
+  TerminalSessionInfo,
   EngineDiscoveryResponse,
   EngineInfo,
   EnginePreflightResponse,
@@ -633,6 +635,27 @@ export const backend = {
     }
     const response = await invoke<EngineCancelResponse>('cancel_operation', { request: { operationId } });
     return response.requested;
+  },
+
+  /* Terminal sessions (S7 CD-6). Each session is a live shell process. */
+  async terminalOpen(cwd: string | null, shell: string): Promise<TerminalSessionInfo> {
+    if (!isTauri) throw new Error('Terminal sessions run in the HI desktop app.');
+    return invoke<TerminalSessionInfo>('terminal_open', { request: { cwd, shell } });
+  },
+
+  async terminalWrite(id: string, data: string): Promise<void> {
+    if (!isTauri) throw new Error('Terminal sessions run in the HI desktop app.');
+    await invoke<void>('terminal_write', { request: { id, data } });
+  },
+
+  async terminalRead(id: string): Promise<TerminalReadResponse> {
+    if (!isTauri) throw new Error('Terminal sessions run in the HI desktop app.');
+    return invoke<TerminalReadResponse>('terminal_read', { request: { id } });
+  },
+
+  async terminalClose(id: string): Promise<void> {
+    if (!isTauri) throw new Error('Terminal sessions run in the HI desktop app.');
+    await invoke<void>('terminal_close', { request: { id } });
   },
 
   async enginePreflight(engineId: string, capability?: string): Promise<EnginePreflightResponse> {

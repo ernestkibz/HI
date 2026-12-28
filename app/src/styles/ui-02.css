@@ -408,3 +408,12 @@
 .line-diff-row.is-add .line-diff-sign { color: #3fb950; }
 .line-diff-row.is-del .line-diff-sign { color: #f85149; }
 .line-diff-row code { white-space: pre; }
+
+/* Terminal sessions (S7 CD-6) */
+.terminal-tabs { display: flex; gap: 4px; flex-wrap: wrap; padding: 4px 8px 0; }
+.terminal-tab { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--border, #2a2a2a); border-bottom: none; border-radius: 6px 6px 0 0; background: var(--surface-2, #15181f); color: inherit; font-size: 12px; cursor: pointer; }
+.terminal-tab.is-active { background: var(--surface-1, #0d1017); font-weight: 600; }
+.terminal-tab.is-ended { opacity: 0.6; }
+.terminal-tab-close { padding: 0 2px; opacity: 0.7; }
+.terminal-tab-close:hover { opacity: 1; }
+.terminal-output .terminal-line.out { white-space: pre-wrap; }

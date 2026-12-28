@@ -8,9 +8,9 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{Manager, State};
 use vault::{
@@ -826,6 +826,226 @@ fn cancel_operation(request: EngineCancelRequest) -> Result<EngineCancelResponse
         operation_id: request.operation_id,
         requested,
     })
+}
+
+/* -------------------------------------------------------------------------- */
+/* Terminal sessions (S7 CD-6)                                                */
+/* -------------------------------------------------------------------------- */
+
+struct TerminalSession {
+    child: Child,
+    stdin: ChildStdin,
+    output: Arc<Mutex<Vec<u8>>>,
+}
+
+static TERMINAL_SESSIONS: OnceLock<Mutex<HashMap<String, TerminalSession>>> = OnceLock::new();
+static TERMINAL_COUNTER: AtomicU64 = AtomicU64::new(0);
+const TERMINAL_MAX_SESSIONS: usize = 8;
+const TERMINAL_MAX_OUTPUT: usize = 200_000;
+
+fn terminal_sessions() -> &'static Mutex<HashMap<String, TerminalSession>> {
+    TERMINAL_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn terminal_lock(
+) -> Result<std::sync::MutexGuard<'static, HashMap<String, TerminalSession>>, HiError> {
+    terminal_sessions()
+        .lock()
+        .map_err(|_| HiError::backend_failure("terminal", "Terminal sessions are locked."))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TerminalOpenRequest {
+    cwd: Option<String>,
+    shell: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TerminalSessionInfo {
+    id: String,
+    shell: String,
+    cwd: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TerminalWriteRequest {
+    id: String,
+    data: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TerminalSessionRequest {
+    id: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TerminalReadResponse {
+    output: String,
+    running: bool,
+}
+
+fn terminal_shell_command(shell: &str) -> (String, Vec<&'static str>) {
+    match shell {
+        "powershell" => (
+            "powershell.exe".into(),
+            vec!["-NoLogo", "-NoProfile", "-Command", "-"],
+        ),
+        "pwsh" => (
+            "pwsh.exe".into(),
+            vec!["-NoLogo", "-NoProfile", "-Command", "-"],
+        ),
+        _ => ("cmd.exe".into(), vec!["/Q"]),
+    }
+}
+
+/// Drain a child pipe into the shared output buffer, keeping the newest bytes.
+fn terminal_reader<R: Read + Send + 'static>(mut reader: R, sink: Arc<Mutex<Vec<u8>>>) {
+    std::thread::spawn(move || {
+        let mut buffer = [0u8; 4096];
+        loop {
+            match reader.read(&mut buffer) {
+                Ok(0) | Err(_) => break,
+                Ok(count) => {
+                    if let Ok(mut guard) = sink.lock() {
+                        if guard.len() + count > TERMINAL_MAX_OUTPUT {
+                            let overflow =
+                                (guard.len() + count - TERMINAL_MAX_OUTPUT).min(guard.len());
+                            guard.drain(..overflow);
+                        }
+                        guard.extend_from_slice(&buffer[..count]);
+                    }
+                }
+            }
+        }
+    });
+}
+
+#[tauri::command]
+fn terminal_open(request: TerminalOpenRequest) -> Result<TerminalSessionInfo, HiError> {
+    let cwd = match request.cwd.as_deref() {
+        Some(value) if !value.trim().is_empty() => PathBuf::from(value),
+        _ => std::env::current_dir().map_err(|e| {
+            HiError::backend_failure(
+                "terminal.open",
+                format!("Could not resolve the working folder: {e}"),
+            )
+        })?,
+    };
+    if !cwd.is_dir() {
+        return Err(HiError::not_found(
+            "terminal.open",
+            "Working folder not found.",
+        ));
+    }
+    let requested_shell = request.shell.unwrap_or_else(|| "cmd".into());
+    let (program, args) = terminal_shell_command(&requested_shell);
+    let mut map = terminal_lock()?;
+    if map.len() >= TERMINAL_MAX_SESSIONS {
+        return Err(HiError::conflict(
+            "terminal.open",
+            format!("Close a terminal before opening more than {TERMINAL_MAX_SESSIONS}."),
+        ));
+    }
+    let mut command = Command::new(&program);
+    command
+        .args(&args)
+        .current_dir(&cwd)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
+    let mut child = command.spawn().map_err(|e| {
+        HiError::backend_failure("terminal.open", format!("Could not start {program}: {e}"))
+    })?;
+    let stdin = child.stdin.take().ok_or_else(|| {
+        HiError::backend_failure("terminal.open", "The shell did not provide a stdin pipe.")
+    })?;
+    let output = Arc::new(Mutex::new(Vec::new()));
+    if let Some(pipe) = child.stdout.take() {
+        terminal_reader(pipe, output.clone());
+    }
+    if let Some(pipe) = child.stderr.take() {
+        terminal_reader(pipe, output.clone());
+    }
+    let id = format!(
+        "term-{}-{}",
+        now_ms(),
+        TERMINAL_COUNTER.fetch_add(1, Ordering::SeqCst)
+    );
+    map.insert(
+        id.clone(),
+        TerminalSession {
+            child,
+            stdin,
+            output,
+        },
+    );
+    Ok(TerminalSessionInfo {
+        id,
+        shell: program,
+        cwd: cwd.display().to_string(),
+    })
+}
+
+#[tauri::command]
+fn terminal_write(request: TerminalWriteRequest) -> Result<(), HiError> {
+    if request.data.len() > 8192 {
+        return Err(HiError::malformed_input(
+            "terminal.write",
+            "Terminal input is limited to 8192 characters.",
+        ));
+    }
+    let mut map = terminal_lock()?;
+    let session = map
+        .get_mut(&request.id)
+        .ok_or_else(|| HiError::not_found("terminal.write", "This terminal session has ended."))?;
+    session
+        .stdin
+        .write_all(request.data.as_bytes())
+        .and_then(|_| session.stdin.flush())
+        .map_err(|e| {
+            HiError::backend_failure(
+                "terminal.write",
+                format!("Could not write to the shell: {e}"),
+            )
+        })
+}
+
+#[tauri::command]
+fn terminal_read(request: TerminalSessionRequest) -> Result<TerminalReadResponse, HiError> {
+    let mut map = terminal_lock()?;
+    let session = map
+        .get_mut(&request.id)
+        .ok_or_else(|| HiError::not_found("terminal.read", "This terminal session has ended."))?;
+    let output = session
+        .output
+        .lock()
+        .map(|mut guard| std::mem::take(&mut *guard))
+        .unwrap_or_default();
+    let running = matches!(session.child.try_wait(), Ok(None));
+    Ok(TerminalReadResponse {
+        output: String::from_utf8_lossy(&output).to_string(),
+        running,
+    })
+}
+
+#[tauri::command]
+fn terminal_close(request: TerminalSessionRequest) -> Result<(), HiError> {
+    let mut map = terminal_lock()?;
+    if let Some(mut session) = map.remove(&request.id) {
+        let _ = session.child.kill();
+        let _ = session.child.wait();
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -2240,6 +2460,10 @@ pub fn run() {
             git_rebase,
             git_merge_abort,
             git_rebase_abort,
+            terminal_open,
+            terminal_write,
+            terminal_read,
+            terminal_close,
             git_branches,
             git_create_branch,
             git_switch_branch,
@@ -2746,5 +2970,58 @@ mod tests {
         assert!(validate_stash_reference("stash@{x}").is_err());
         assert!(validate_stash_reference("stash@{}").is_err());
         assert!(validate_stash_reference("").is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn terminal_session_runs_commands_and_closes() {
+        let dir = std::env::temp_dir();
+        let info = terminal_open(TerminalOpenRequest {
+            cwd: Some(dir.display().to_string()),
+            shell: Some("cmd".into()),
+        })
+        .expect("open terminal session");
+        assert!(info.id.starts_with("term-"));
+        assert_eq!(info.shell, "cmd.exe");
+
+        terminal_write(TerminalWriteRequest {
+            id: info.id.clone(),
+            data: "echo hi-terminal\r\n".into(),
+        })
+        .expect("write command");
+
+        let mut collected = String::new();
+        let deadline = Instant::now() + Duration::from_secs(15);
+        while Instant::now() < deadline && !collected.contains("hi-terminal") {
+            std::thread::sleep(Duration::from_millis(60));
+            let response = terminal_read(TerminalSessionRequest {
+                id: info.id.clone(),
+            })
+            .expect("read terminal output");
+            collected.push_str(&response.output);
+        }
+        assert!(
+            collected.contains("hi-terminal"),
+            "expected command output, got: {collected:?}"
+        );
+
+        terminal_close(TerminalSessionRequest {
+            id: info.id.clone(),
+        })
+        .expect("close session");
+        assert!(
+            terminal_read(TerminalSessionRequest { id: info.id }).is_err(),
+            "closed sessions are rejected"
+        );
+    }
+
+    #[test]
+    fn terminal_accepts_oversized_input_rejected() {
+        let long = "x".repeat(9000);
+        let result = terminal_write(TerminalWriteRequest {
+            id: "term-missing".into(),
+            data: long,
+        });
+        assert!(result.is_err());
     }
 }

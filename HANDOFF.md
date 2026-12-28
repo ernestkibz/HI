@@ -1,5 +1,28 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-29 — S7 eighth slice: real terminal sessions (CD-6 slice; PARTIAL)
+
+### Outcome
+
+- Rust: terminal session registry (`TERMINAL_SESSIONS`, max 8) with
+  `terminal_open` (cmd.exe, powershell.exe, pwsh.exe; CREATE_NO_WINDOW), `terminal_write`
+  (8192-char limit), `terminal_read` (drained output + running flag) and
+  `terminal_close` (kills and reaps the shell). Reader threads fill a 200 KB ring
+  buffer per session.
+- Frontend: Terminal panel rewritten around tabs — shell profile selector,
+  **New session**, per-tab close, polling every 320 ms, `End session` to kill the
+  shell, and an ended-session state.
+- Rust tests: `terminal_session_runs_commands_and_closes` (real `echo` round-trip
+  and closed-session rejection) and `terminal_accepts_oversized_input_rejected`.
+
+### Verification
+
+- `npx tsc --noEmit`: passed.
+- `cargo test terminal`: 2 passed.
+- `npm test`: 160 passed, 0 failed.
+
+---
+
 ## Session 2026-12-31 — S7 seventh slice: notebook highlighting and multi-language fixtures (CD-13 slice)
 
 ### Outcome

@@ -98,7 +98,7 @@ OVERRIDES: dict[str, tuple[str, str]] = {
     "CD-2": ("unavailable", "No language services; navigation and symbol tools are unavailable."),
     "CD-4": ("partial", "HI-owned line diff editor with line numbers and added/removed rows plus per-hunk working-tree revert; three-way merge editor, word-level diff and arbitrary-file diff remain."),
     "CD-5": ("partial", "Code workspace has a real folder tree and tabs for an opened folder; full project/solution model is missing."),
-    "CD-6": ("partial", "Integrated terminal runs real shell commands through EngineAdapter with operation ids and a Stop control that cancels the child process; no PTY, sessions or environment management."),
+    "CD-6": ("partial", "Integrated terminal opens real shell sessions (cmd, Windows PowerShell, PowerShell 7) with tabs, live output polling and session kill, plus one-shot commands with operation-id cancel; no PTY, shell integration, search or environment overrides."),
     "CD-7": ("partial", "Real git branch, status, commit, branch switch/create, diff, per-hunk working-tree revert, stash push/list/apply/pop/drop, merge and non-interactive rebase with abort; conflict editor, tags, remotes and blame/history missing."),
     "CD-11": ("partial", ".NET SDK detection only; build/test wizard and diagnostics are missing."),
     "CD-12": ("partial", "Rust http_request backend exists; no HTTP client UI."),

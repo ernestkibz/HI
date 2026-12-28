@@ -345,7 +345,7 @@
       "title": "Integrated Terminal",
       "environment": "code",
       "status": "partial",
-      "evidence": "Integrated terminal runs real shell commands through EngineAdapter with operation ids and a Stop control that cancels the child process; no PTY, sessions or environment management.",
+      "evidence": "Integrated terminal opens real shell sessions (cmd, Windows PowerShell, PowerShell 7) with tabs, live output polling and session kill, plus one-shot commands with operation-id cancel; no PTY, shell integration, search or environment overrides.",
       "kind": "capability"
     },
     {

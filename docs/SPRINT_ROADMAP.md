@@ -262,14 +262,21 @@ and bullets with toolbar/shortcut controls, a live preview, formatted presenter
 and Notes pages rendering, and plain-text PPTX export. Verified in the native
 Tauri window. OF-21 is IMPLEMENTED.
 
+Presentation shape editing is partially implemented at `f7701a1`: `.hislides`
+decks persist twelve basic shape kinds with solid/no fill and outline settings,
+the editor adds, selects, drags, styles and deletes shapes and manages
+front/back order, and shapes render in presenter view and export to PPTX.
+Verified in the native Tauri window. OF-19 remains PARTIAL.
+
 PDF page labels are implemented at `03b65c3`: the HI PDF reader resolves the
 catalog `/PageLabels` number tree (decimal, Roman and alphabetic styles with
 prefixes and start values) and surfaces labels in page navigation, page meta and
 search hits, verified in the native Tauri window. OF-22 remains PARTIAL.
 
-PDF image/font rendering, remaining diagram features, masters, shapes, per-shape
-animation, PPTX motion import/export, CalDAV sync, non-16:9 sizes, and native
-Windows release acceptance are still outstanding, so S6 is not complete.
+PDF image/font rendering, remaining diagram features, masters, advanced shape
+fills/effects and connectors, per-shape animation, PPTX motion import/export,
+CalDAV sync, non-16:9 sizes, and native Windows release acceptance are still
+outstanding, so S6 is not complete.
 See `docs/COMPLETION_MATRIX.md` and `HANDOFF.md`.
 
 ## Gate record

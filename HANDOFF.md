@@ -1,5 +1,59 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S6 HI presentation shapes (OF-19 slice; PARTIAL)
+
+**Branch:** `freepi/s6-presentations`, continuing on top of `471cd1c`.
+**Commit:** `f7701a1` -- Add presentation shape editing.
+
+### Outcome
+
+- `.hislides` decks now persist shapes with percentage geometry for twelve
+  basic kinds: rectangle, rounded rectangle, ellipse, triangle, diamond,
+  parallelogram, trapezoid, pentagon, hexagon, five-point star, line and arrow.
+  Shape data is bounded and sanitised on load; existing decks remain compatible.
+- The presentation editor adds shapes, selects them on the canvas or from a
+  shape list, drags them, edits X/Y/width/height numerically, sets solid or no
+  fill and outline colour/width, deletes them and moves shapes backward or
+  forward through the layer order. Drawing overlays remain non-interactive in
+  presenter view.
+- Shapes render in the editor and presenter and export to PPTX with geometry,
+  fill and outline; the arrow kind gets a triangle arrow end.
+- Updated the OF-19 description. Manifest counts remain 1 implemented,
+  71 partial, 65 planned, 10 unavailable, 6 withdrawn.
+
+### Verification (native Windows Tauri dev app)
+
+- `npx tsc --noEmit`: passed.
+- `node --test tests/*.test.ts`: **134 passed, 0 failed** (new tests cover
+  shape defaults, normalisation and PPTX shape serialisation).
+- `npm run build`: passed.
+- `python scripts/generate_capability_manifest.py` and
+  `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- In a new 2-slide deck, inserted a rectangle and dragged it; its percentage
+  position changed from 34/30 to 39.95/36.35. Added an ellipse and used Back;
+  the shape list changed from Rectangle/Ellipse to Ellipse/Rectangle.
+- Applied an ellipse fill of `#2f6f8f`, outline `#22313a` and outline width
+  2.5; changed the rectangle to `#e6b85e` with a `#4a3a17` outline at
+  x=62, y=20, width 26, height 24.
+- Clicking the canvas cleared the selection, clicking a shape selected it, and
+  adding then deleting a triangle returned the slide to 2 shapes.
+- Presenter mode rendered both shapes without selection handles. Save persisted
+  both shapes to `Presentation.hislides`. Temporary test decks were removed
+  after verification.
+- Screenshots: [presentation-shapes-editor.png](docs/screenshots/s6/presentation-shapes-editor.png)
+  and [presentation-shapes-present.png](docs/screenshots/s6/presentation-shapes-present.png).
+
+### Remaining for OF-19
+
+- Connectors (straight, elbow, curved), callouts, remaining star sizes and
+  shape kinds.
+- Gradient, pattern and picture fills; dashed outlines and advanced arrow
+  ends; shadow, reflection, glow and soft-edge effects.
+- Grouping, align/distribute, on-canvas resize handles, image crop/resize
+  handles, SmartArt-style diagrams and shape import from PPTX.
+- The capability acceptance test still requires an elbow connector, a gradient
+  fill and a drop shadow in an exported PPTX, so OF-19 stays PARTIAL.
+
 ## Session 2026-12-28 — S6 HI rich-text speaker notes complete OF-21 (IMPLEMENTED)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `a73c488`.

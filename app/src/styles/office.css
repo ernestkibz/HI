@@ -1658,6 +1658,88 @@
   white-space: pre-wrap;
 }
 
+.slide-notes-editor {
+  display: grid;
+  gap: 6px;
+}
+
+.slide-notes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.slide-notes-head .field-label {
+  margin: 0;
+}
+
+.slide-notes-format {
+  display: flex;
+  gap: 4px;
+}
+
+.slide-notes-format .btn {
+  width: 26px;
+  min-width: 26px;
+  height: 24px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.slide-notes-preview {
+  max-height: 104px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg-soft, transparent);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.rich-notes {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.rich-notes p {
+  margin: 0 0 0.55em;
+}
+
+.rich-notes p:last-child,
+.rich-notes ul:last-child {
+  margin-bottom: 0;
+}
+
+.rich-notes ul {
+  margin: 0;
+  padding-left: 1.25em;
+  list-style: disc;
+}
+
+.rich-notes li {
+  margin: 0;
+}
+
+.rich-notes-empty {
+  opacity: 0.65;
+  font-style: italic;
+}
+
+.rich-note-bold {
+  font-weight: 700;
+}
+
+.rich-note-italic {
+  font-style: italic;
+}
+
+.rich-note-underline {
+  text-decoration: underline;
+}
+
 @media (max-width: 1080px) {
   .presentation-grid {
     grid-template-columns: 132px minmax(0, 1fr);

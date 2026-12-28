@@ -1,6 +1,43 @@
 # HI Handoff — Unified Professional Workspace Integration
 
-## Session 2026-12-28 — S6 HI presenter timer, navigator, blank screen and notes pages (IMPLEMENTED; OF-21 remains PARTIAL)
+## Session 2026-12-28 — S6 HI rich-text speaker notes complete OF-21 (IMPLEMENTED)
+
+**Branch:** `freepi/s6-presentations`, continuing on top of `a73c488`.
+**Commit:** `PENDING-RICHTEXT` -- Add rich-text speaker notes.
+
+### Outcome
+
+- Speaker notes now support `**bold**`, `*italic*`, `__underline__` and `- `
+  bullet lists through a small, safe markup subset in the existing notes
+  field. Existing plain-text notes remain compatible.
+- The notes editor has B/I/U and bullet toolbar buttons, Ctrl/Cmd+B/I/U
+  shortcuts, and a live formatted preview. Markers stay visible in the
+  textarea so they remain editable.
+- Presenter view and Notes pages render formatted notes using React text nodes;
+  unclosed markers remain literal and note content is never injected as HTML.
+  PPTX export strips the note markers to plain text.
+- Updated the OF-21 description and marked the capability implemented. Manifest
+  counts are now 1 implemented, 71 partial, 65 planned, 10 unavailable, 6
+  withdrawn.
+
+### Verification (native Windows Tauri dev app)
+
+- `npx tsc --noEmit`: passed.
+- `node --test tests/*.test.ts`: **132 passed, 0 failed** (new tests cover note
+  parsing, formatting and plain-text export).
+- `npm run build`: passed.
+- `python scripts/generate_capability_manifest.py` and
+  `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- In a fresh 2-slide deck, selecting `back` and choosing Bold produced
+  `Welcome **back**` and a bold run in the live preview.
+- Multiline notes with bold, italic, underline and two bullet lines rendered 1
+  bold run, 1 italic run, 1 underline run and 2 bullet items in the editor
+  preview, presenter view and Notes pages.
+- Screenshots: [presentation-notes-rich-editor.png](docs/screenshots/s6/presentation-notes-rich-editor.png)
+  and [presentation-rich-notes-presenter.png](docs/screenshots/s6/presentation-rich-notes-presenter.png).
+- The temporary test deck was removed after verification.
+
+## Session 2026-12-28 — S6 HI presenter timer, navigator, blank screen and notes pages (presenter slice; OF-21 later completed above)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `b4f6ab8`.
 **Commit:** `d251f84` -- Extend the HI presenter view.

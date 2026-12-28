@@ -5,11 +5,14 @@ import {
   animationSteps,
   appendSlide,
   applyDeckTheme,
+  applySpeakerNoteFormat,
   createDeck,
   duplicateSlide,
   exportPptx,
   moveSlide,
   normaliseDeck,
+  parseSpeakerNotes,
+  plainSpeakerNotes,
   removeSlide,
   slideAnimationView,
   slideInk,
@@ -214,4 +217,52 @@ test('duplicating a slide copies its motion with fresh animation ids', () => {
   assert.notEqual(copy.transition, source.transition);
   assert.equal(copy.animations?.length, 1);
   assert.notEqual(copy.animations?.[0].id, 'a-src');
+});
+
+test('speaker notes parse rich inline styles and bullet lists without HTML', () => {
+  const blocks = parseSpeakerNotes(
+    'Welcome **back** to *today*.\n- __Important__ point\n\n*italic with **bold** inside*',
+  );
+  assert.equal(blocks.length, 4);
+  assert.equal(blocks[0].type, 'paragraph');
+  assert.deepEqual(blocks[0].runs, [
+    { text: 'Welcome ' },
+    { text: 'back', bold: true },
+    { text: ' to ' },
+    { text: 'today', italic: true },
+    { text: '.' },
+  ]);
+  assert.equal(blocks[1].type, 'bullet');
+  assert.deepEqual(blocks[1].runs, [
+    { text: 'Important', underline: true },
+    { text: ' point' },
+  ]);
+  assert.deepEqual(blocks[2].runs, []);
+  assert.deepEqual(blocks[3].runs, [
+    { text: 'italic with ', italic: true },
+    { text: 'bold', bold: true, italic: true },
+    { text: ' inside', italic: true },
+  ]);
+  assert.deepEqual(parseSpeakerNotes('See *this later')[0].runs, [{ text: 'See *this later' }]);
+});
+
+test('plainSpeakerNotes strips note formatting for plain-text consumers', () => {
+  assert.equal(plainSpeakerNotes('**Hi** there\n- One\n- *Two*'), 'Hi there\n• One\n• Two');
+});
+
+test('speaker note formatting wraps, unwraps and bullet-lists a selection', () => {
+  const bold = applySpeakerNoteFormat('Say hello', 4, 9, 'bold');
+  assert.equal(bold.text, 'Say **hello**');
+  assert.equal(bold.selectionStart, 6);
+  assert.equal(bold.selectionEnd, 11);
+  const unbold = applySpeakerNoteFormat(bold.text, bold.selectionStart, bold.selectionEnd, 'bold');
+  assert.equal(unbold.text, 'Say hello');
+  assert.equal(unbold.selectionStart, 4);
+  assert.equal(unbold.selectionEnd, 9);
+  assert.equal(applySpeakerNoteFormat('Say hello', 4, 9, 'italic').text, 'Say *hello*');
+  assert.equal(applySpeakerNoteFormat('Say hello', 4, 9, 'underline').text, 'Say __hello__');
+  const bullet = applySpeakerNoteFormat('One\nTwo\nThree', 0, 7, 'bullet');
+  assert.equal(bullet.text, '- One\n- Two\nThree');
+  const plain = applySpeakerNoteFormat(bullet.text, bullet.selectionStart, bullet.selectionEnd, 'bullet');
+  assert.equal(plain.text, 'One\nTwo\nThree');
 });

@@ -14,6 +14,7 @@ import {
   animationSteps,
   appendSlide,
   applyDeckTheme,
+  applySpeakerNoteFormat,
   createDeck,
   duplicateSlide,
   exportPptx,
@@ -21,6 +22,7 @@ import {
   moveSlide,
   newSlideAnimation,
   normaliseDeck,
+  parseSpeakerNotes,
   removeSlide,
   slideAnimationView,
   slideInk,
@@ -36,6 +38,7 @@ import type {
   SlideDeck,
   SlideTransition,
   SlideTransitionKind,
+  SpeakerNoteFormat,
 } from '../lib/office-slides';
 import type { FileEntry } from '../lib/types';
 import { EmptyState } from './Common';
@@ -43,6 +46,12 @@ import { HistoryMenu } from './HistoryMenu';
 import { Icon } from './Icon';
 
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
+const NOTE_FORMATS: { id: SpeakerNoteFormat; label: string; title: string }[] = [
+  { id: 'bold', label: 'B', title: 'Bold (Ctrl+B)' },
+  { id: 'italic', label: 'I', title: 'Italic (Ctrl+I)' },
+  { id: 'underline', label: 'U', title: 'Underline (Ctrl+U)' },
+  { id: 'bullet', label: '•', title: 'Toggle bullet list' },
+];
 
 function uniqueName(files: FileEntry[], base: string, ext: string): string {
   const names = new Set(files.map((f) => f.path));
@@ -227,6 +236,7 @@ export function PresentationEditor({
   const [newTrigger, setNewTrigger] = useState<SlideAnimationTrigger>('on-click');
   const [refreshTick, setRefreshTick] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
+  const notesRef = useRef<HTMLTextAreaElement>(null);
   const presentRef = useRef<HTMLDivElement>(null);
   const previewTimers = useRef<number[]>([]);
 
@@ -317,6 +327,24 @@ export function PresentationEditor({
     },
     [mutate],
   );
+
+  const formatSpeakerNotes = (format: SpeakerNoteFormat) => {
+    if (!current) return;
+    const area = notesRef.current;
+    const result = applySpeakerNoteFormat(
+      current.notes,
+      area?.selectionStart ?? current.notes.length,
+      area?.selectionEnd ?? current.notes.length,
+      format,
+    );
+    patchSlide(selected, { notes: result.text });
+    window.requestAnimationFrame(() => {
+      const nextArea = notesRef.current;
+      if (!nextArea) return;
+      nextArea.focus();
+      nextArea.setSelectionRange(result.selectionStart, result.selectionEnd);
+    });
+  };
 
   const confirmDiscard = () =>
     !dirty || window.confirm('This presentation has unsaved changes. Discard them?');
@@ -852,15 +880,51 @@ export function PresentationEditor({
               value={current.imageCaption || ''}
               onChange={(event) => patchSlide(selected, { imageCaption: event.target.value })}
             />
-            <label className="field-label" htmlFor="presentation-notes">Speaker notes</label>
-            <textarea
-              id="presentation-notes"
-              className="text-area"
-              rows={4}
-              value={current.notes}
-              placeholder="Notes appear in the presenter view."
-              onChange={(event) => patchSlide(selected, { notes: event.target.value })}
-            />
+            <div className="slide-notes-editor">
+              <div className="slide-notes-head">
+                <label className="field-label" htmlFor="presentation-notes">Speaker notes</label>
+                <div className="slide-notes-format" role="group" aria-label="Format speaker notes">
+                  {NOTE_FORMATS.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      className="btn ghost small"
+                      title={entry.title}
+                      aria-label={entry.title}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => formatSpeakerNotes(entry.id)}
+                    >
+                      {entry.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <textarea
+                id="presentation-notes"
+                ref={notesRef}
+                className="text-area"
+                rows={4}
+                value={current.notes}
+                placeholder="Notes appear in presenter view. Select text and use B, I, U or the bullet button."
+                onChange={(event) => patchSlide(selected, { notes: event.target.value })}
+                onKeyDown={(event) => {
+                  if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+                  const shortcut = event.key.toLowerCase();
+                  const format =
+                    shortcut === 'b' ? 'bold' :
+                    shortcut === 'i' ? 'italic' :
+                    shortcut === 'u' ? 'underline' : null;
+                  if (!format) return;
+                  event.preventDefault();
+                  formatSpeakerNotes(format);
+                }}
+              />
+              {current.notes.trim() && (
+                <div className="slide-notes-preview" aria-label="Formatted speaker notes preview">
+                  <SpeakerNotes notes={current.notes} />
+                </div>
+              )}
+            </div>
           </div>
           <div className="presentation-inspector-section">
             <div className="presentation-inspector-title">Motion</div>
@@ -1206,7 +1270,7 @@ export function PresentationEditor({
               </button>
             </div>
             <div className="presentation-overlay-notes">
-              {slides[presentIndex].notes || 'No notes for this slide.'}
+              <SpeakerNotes notes={slides[presentIndex].notes} placeholder="No notes for this slide." />
             </div>
             <div className="presentation-overlay-label">Up next</div>
             {slides[presentIndex + 1] ? (
@@ -1269,7 +1333,7 @@ export function PresentationEditor({
                     </span>
                   </div>
                   <div className="presentation-notes-page-body">
-                    {slide.notes || 'No speaker notes for this slide.'}
+                    <SpeakerNotes notes={slide.notes} placeholder="No speaker notes for this slide." />
                   </div>
                 </section>
               ))}
@@ -1277,6 +1341,35 @@ export function PresentationEditor({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function SpeakerNotes({ notes, placeholder = '' }: { notes: string; placeholder?: string }) {
+  if (!notes.trim()) return <span className="rich-notes-empty">{placeholder}</span>;
+  return (
+    <div className="rich-notes">
+      {parseSpeakerNotes(notes).map((block, blockIndex) => {
+        const runs = block.runs.map((run, runIndex) => {
+          const classes = [
+            run.bold ? 'rich-note-bold' : '',
+            run.italic ? 'rich-note-italic' : '',
+            run.underline ? 'rich-note-underline' : '',
+          ].filter(Boolean).join(' ');
+          return (
+            <span key={runIndex} className={classes || undefined}>
+              {run.text}
+            </span>
+          );
+        });
+        return block.type === 'bullet' ? (
+          <ul key={blockIndex}>
+            <li>{block.runs.length ? runs : '\u00a0'}</li>
+          </ul>
+        ) : (
+          <p key={blockIndex}>{block.runs.length ? runs : '\u00a0'}</p>
+        );
+      })}
     </div>
   );
 }

@@ -176,6 +176,176 @@ export const SLIDE_LAYOUTS: { id: Slide['layout']; label: string; hint: string }
   { id: 'blank', label: 'Blank', hint: 'Empty canvas for one text box' },
 ];
 
+export type SpeakerNoteFormat = 'bold' | 'italic' | 'underline' | 'bullet';
+
+export interface SpeakerNoteRun {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+}
+
+export interface SpeakerNoteBlock {
+  type: 'paragraph' | 'bullet';
+  runs: SpeakerNoteRun[];
+}
+
+export interface SpeakerNoteEdit {
+  text: string;
+  selectionStart: number;
+  selectionEnd: number;
+}
+
+type SpeakerNoteStyle = 'bold' | 'italic' | 'underline';
+
+const SPEAKER_NOTE_MARKERS: { marker: string; style: SpeakerNoteStyle }[] = [
+  { marker: '**', style: 'bold' },
+  { marker: '__', style: 'underline' },
+  { marker: '*', style: 'italic' },
+];
+
+function findSpeakerNoteClose(text: string, from: number, marker: string): number {
+  if (marker !== '*') return text.indexOf(marker, from);
+  for (let index = from; index < text.length; index += 1) {
+    if (text[index] !== '*') continue;
+    if (text[index - 1] === '*' || text[index + 1] === '*') continue;
+    return index;
+  }
+  return -1;
+}
+
+function parseSpeakerNoteRuns(
+  text: string,
+  styles: Partial<Record<SpeakerNoteStyle, boolean>> = {},
+): SpeakerNoteRun[] {
+  const runs: SpeakerNoteRun[] = [];
+  let buffer = '';
+  const pushBuffer = () => {
+    if (!buffer) return;
+    runs.push({ text: buffer, ...styles });
+    buffer = '';
+  };
+  let index = 0;
+  while (index < text.length) {
+    const candidate = SPEAKER_NOTE_MARKERS.find(({ marker }) => text.startsWith(marker, index));
+    if (candidate) {
+      const contentStart = index + candidate.marker.length;
+      const closeIndex = findSpeakerNoteClose(text, contentStart, candidate.marker);
+      if (closeIndex !== -1) {
+        pushBuffer();
+        const inner = text.slice(contentStart, closeIndex);
+        runs.push(...parseSpeakerNoteRuns(inner, { ...styles, [candidate.style]: true }));
+        index = closeIndex + candidate.marker.length;
+        continue;
+      }
+    }
+    buffer += text.charAt(index);
+    index += 1;
+  }
+  pushBuffer();
+  return runs;
+}
+
+/**
+ * Speaker notes are stored in the existing notes string using a deliberately
+ * small Markdown subset: **bold**, *italic*, __underline__ and "- " bullets.
+ * Unclosed markers stay literal text, and nothing is ever interpreted as HTML.
+ */
+export function parseSpeakerNotes(notes: string): SpeakerNoteBlock[] {
+  if (!notes) return [];
+  return notes
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => {
+      const bullet = /^\s*[-*•]\s+/.exec(line);
+      const content = bullet ? line.slice(bullet[0].length) : line;
+      return {
+        type: bullet ? 'bullet' : 'paragraph',
+        runs: parseSpeakerNoteRuns(content),
+      } as SpeakerNoteBlock;
+    });
+}
+
+export function plainSpeakerNotes(notes: string): string {
+  return parseSpeakerNotes(notes)
+    .map((block) => `${block.type === 'bullet' ? '• ' : ''}${block.runs.map((run) => run.text).join('')}`)
+    .join('\n');
+}
+
+function toggleSpeakerNoteBullets(text: string, start: number, end: number): SpeakerNoteEdit {
+  const lineStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+  const lineEndSearch = end > start ? end - 1 : end;
+  const nextBreak = text.indexOf('\n', lineEndSearch);
+  const lineEnd = nextBreak === -1 ? text.length : nextBreak;
+  const bulletPattern = /^(\s*)([-*•]\s+)/;
+  const lines = text.slice(lineStart, lineEnd).split('\n');
+  const nonEmpty = lines.filter((line) => line.trim() !== '');
+  const allBulleted = nonEmpty.length > 0 && nonEmpty.every((line) => bulletPattern.test(line));
+  const updated = lines
+    .map((line) => {
+      if (line.trim() === '') return line;
+      if (allBulleted) return line.replace(bulletPattern, '$1');
+      return bulletPattern.test(line) ? line : `- ${line}`;
+    })
+    .join('\n');
+  return {
+    text: text.slice(0, lineStart) + updated + text.slice(lineEnd),
+    selectionStart: lineStart,
+    selectionEnd: lineStart + updated.length,
+  };
+}
+
+export function applySpeakerNoteFormat(
+  text: string,
+  selectionStart: number,
+  selectionEnd: number,
+  format: SpeakerNoteFormat,
+): SpeakerNoteEdit {
+  const from = Math.max(0, Math.min(selectionStart, selectionEnd, text.length));
+  const to = Math.max(from, Math.min(Math.max(selectionStart, selectionEnd), text.length));
+  if (format === 'bullet') return toggleSpeakerNoteBullets(text, from, to);
+
+  const marker = format === 'bold' ? '**' : format === 'underline' ? '__' : '*';
+  if (from === to) {
+    const before = text.slice(from - marker.length, from);
+    const after = text.slice(to, to + marker.length);
+    if (before === marker && after === marker) {
+      return {
+        text: text.slice(0, from - marker.length) + text.slice(to + marker.length),
+        selectionStart: from - marker.length,
+        selectionEnd: from - marker.length,
+      };
+    }
+    return {
+      text: text.slice(0, from) + marker + marker + text.slice(from),
+      selectionStart: from + marker.length,
+      selectionEnd: from + marker.length,
+    };
+  }
+
+  const selected = text.slice(from, to);
+  if (selected.length >= marker.length * 2 && selected.startsWith(marker) && selected.endsWith(marker)) {
+    const stripped = selected.slice(marker.length, selected.length - marker.length);
+    return {
+      text: text.slice(0, from) + stripped + text.slice(to),
+      selectionStart: from,
+      selectionEnd: from + stripped.length,
+    };
+  }
+  if (text.slice(from - marker.length, from) === marker && text.slice(to, to + marker.length) === marker) {
+    return {
+      text: text.slice(0, from - marker.length) + selected + text.slice(to + marker.length),
+      selectionStart: from - marker.length,
+      selectionEnd: to - marker.length,
+    };
+  }
+  return {
+    text: text.slice(0, from) + marker + selected + marker + text.slice(to),
+    selectionStart: from + marker.length,
+    selectionEnd: to + marker.length,
+  };
+}
+
 function defaultSlideTransition(): SlideTransition {
   return { kind: 'none', duration: 500, trigger: 'on-click', after: 3000 };
 }
@@ -497,7 +667,7 @@ export async function exportPptx(deck: SlideDeck): Promise<Uint8Array> {
         slide.addImage({ data: source.image, x: 6.6, y: 1.8, w: 5.8, h: 4.2, sizing: { type: 'contain', w: 5.8, h: 4.2 } });
       }
     }
-    if (source.notes) slide.addNotes(source.notes);
+    if (source.notes) slide.addNotes(plainSpeakerNotes(source.notes));
   }
   const data = await pptx.write({ outputType: 'arraybuffer' });
   return data instanceof Uint8Array ? data : new Uint8Array(data);

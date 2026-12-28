@@ -12,8 +12,8 @@
     "withdrawn"
   ],
   "counts": {
-    "implemented": 0,
-    "partial": 72,
+    "implemented": 1,
+    "partial": 71,
     "planned": 65,
     "unavailable": 10,
     "withdrawn": 6,
@@ -184,8 +184,8 @@
       "id": "OF-21",
       "title": "Presentation Editor — Speaker Notes and Presenter View",
       "environment": "office",
-      "status": "partial",
-      "evidence": "Per-slide speaker notes and a presenter view with current slide, next-slide preview, notes, navigation and keyboard controls work. Presenter mode shows an elapsed timer, uses the split-screen layout, lists a clickable slide navigator and toggles a blank screen from a button or the B key. A notes-page view renders every slide's notes and invokes printing through a notes-only print layout. Missing: rich-text formatting in speaker notes.",
+      "status": "implemented",
+      "evidence": "Per-slide speaker notes support rich text with bold, italic, underline and bullet lists. Notes use a small safe markup subset with an editor preview, B/I/U and bullet toolbar actions, a bullet-list toggle, and Ctrl/Cmd+B/I/U shortcuts; unclosed markers stay literal and content is never injected as HTML. The notes persist in .hislides, render formatted in presenter view and notes-only print pages, and export to PPTX as plain text. Presenter mode includes current slide, next-slide preview, notes, elapsed timer, total slide count, clickable slide navigator, advance/back controls, keyboard shortcuts, and a blank-screen toggle. It uses a split-screen fallback when no second display is available.",
       "kind": "capability"
     },
     {

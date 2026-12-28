@@ -1,5 +1,25 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-31 — S7 seventh slice: notebook highlighting and multi-language fixtures (CD-13 slice)
+
+### Outcome
+
+- `NotebookViewer` now renders code cells through the HI tokeniser using
+  `languageForNotebook` (python/typescript/javascript/rust/csharp/shell/sql map to
+  highlight ids, unknown kernels stay plain).
+- `hasUnmergedChanges` moved to `app/src/lib/git-diff.ts` and is covered by tests;
+  the Source control panel uses it for the abort-merge/abort-rebase controls.
+- New `app/tests/code-fixtures.test.ts`: multi-language tokenising fixtures
+  (python, rust, sql, shell, javascript, csharp, json, unknown) and unmerged-status
+  detection.
+
+### Verification
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: **160 passed, 0 failed**.
+
+---
+
 ## Session 2026-12-30 — S7 sixth slice: HI-owned code editor and diff editor (CD-1, CD-4; both PARTIAL)
 
 **Branch:** `freepi/s7-code-workspace`.

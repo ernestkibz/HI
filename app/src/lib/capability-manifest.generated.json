@@ -401,7 +401,7 @@
       "title": "Notebooks — Read-Only Display",
       "environment": "code",
       "status": "partial",
-      "evidence": "HI notebook viewer parses .ipynb and renders read-only Markdown, code listings and static outputs (text, image, HTML, error) with a Markdown export; syntax highlighting and a command-palette export entry are missing.",
+      "evidence": "HI notebook viewer parses .ipynb and renders read-only Markdown, highlighted code cells (language mapped from the kernelspec) and static outputs (text, image, HTML, error) with a Markdown export; a command-palette export entry is missing.",
       "kind": "capability"
     },
     {

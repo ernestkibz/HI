@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
 import { WORKSPACE_MODULES } from '../lib/workspaceModules';
 import { backend } from '../lib/backend';
-import { hunkPatch, parseUnifiedDiff, type DiffHunk, type FileDiff } from '../lib/git-diff';
+import { hasUnmergedChanges, hunkPatch, parseUnifiedDiff, type DiffHunk, type FileDiff } from '../lib/git-diff';
 import { newTerminalOperationId, terminalErrorMessage } from '../lib/terminal';
 import { engineAdapter } from '../lib/platform';
 import { useApp } from '../lib/context';
@@ -496,9 +496,7 @@ function GitPanel({ path }: { path: string }) {
   const dark = prefs.theme === 'obsidian' || prefs.theme === 'evening' || prefs.theme === 'night';
   const diffFiles = useMemo(() => parseUnifiedDiff(diff?.text || ''), [diff]);
   const shownDiff = diffFiles[Math.min(diffIndex, Math.max(0, diffFiles.length - 1))] || null;
-  const hasConflicts = (info?.changes ?? []).some((change) =>
-    /^(UU|AA|DD|DU|UD|AU|UA)$/.test(change.status),
-  );
+  const hasConflicts = hasUnmergedChanges(info?.changes ?? []);
 
   const load = useCallback(async () => {
     if (!path) return;

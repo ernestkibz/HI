@@ -102,7 +102,7 @@ OVERRIDES: dict[str, tuple[str, str]] = {
     "CD-7": ("partial", "Real git branch, status, commit, branch switch/create, diff, per-hunk working-tree revert, stash push/list/apply/pop/drop, merge and non-interactive rebase with abort; conflict editor, tags, remotes and blame/history missing."),
     "CD-11": ("partial", ".NET SDK detection only; build/test wizard and diagnostics are missing."),
     "CD-12": ("partial", "Rust http_request backend exists; no HTTP client UI."),
-    "CD-13": ("partial", "HI notebook viewer parses .ipynb and renders read-only Markdown, code listings and static outputs (text, image, HTML, error) with a Markdown export; syntax highlighting and a command-palette export entry are missing."),
+    "CD-13": ("partial", "HI notebook viewer parses .ipynb and renders read-only Markdown, highlighted code cells (language mapped from the kernelspec) and static outputs (text, image, HTML, error) with a Markdown export; a command-palette export entry is missing."),
     "CD-14": ("partial", "Optional Gitea service entry and HTTP probe exist; repository connector UI is missing."),
     # Design
     "DS-14": ("partial", "Dominant-colour extraction with click-to-copy in Design asset preview; palette files and ICC management missing."),

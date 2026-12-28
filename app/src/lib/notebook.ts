@@ -134,6 +134,23 @@ export function parseNotebook(json: string): NotebookDocument {
   return { nbformat, nbformatMinor, language, cells };
 }
 
+/**
+ * Map a notebook's kernelspec language to a highlight language id.
+ * Unknown kernels fall back to plain text so code is never mis-coloured.
+ */
+export function languageForNotebook(language: string): string {
+  const key = language.trim().toLowerCase();
+  if (!key) return 'plaintext';
+  if (key.startsWith('python')) return 'python';
+  if (key === 'typescript' || key === 'ts') return 'typescript';
+  if (key === 'javascript' || key === 'js') return 'javascript';
+  if (key === 'rust') return 'rust';
+  if (key === 'csharp' || key === 'c#' || key === '.net-csharp') return 'csharp';
+  if (key === 'shell' || key === 'bash' || key === 'sh') return 'shell';
+  if (key === 'sql') return 'sql';
+  return 'plaintext';
+}
+
 /** Plain Markdown projection used by the "Export as Markdown" action. */
 export function notebookToMarkdown(document: NotebookDocument): string {
   const parts: string[] = [];

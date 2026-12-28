@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
+import { highlightCode } from '../lib/code-highlight';
 import { renderMarkdown } from '../lib/markdown';
-import { notebookToMarkdown, parseNotebook } from '../lib/notebook';
+import { languageForNotebook, notebookToMarkdown, parseNotebook } from '../lib/notebook';
 
 /** Read-only Jupyter notebook view: rendered Markdown, highlighted code and static outputs. */
 export function NotebookViewer({ source }: { source: string }) {
@@ -59,7 +60,12 @@ export function NotebookViewer({ source }: { source: string }) {
                 {cell.kind === 'code' ? `Code${cell.executionCount !== null ? ` [${cell.executionCount}]` : ''}` : 'Raw cell'}
               </div>
               <pre className="notebook-code">
-                <code>{cell.source}</code>
+                <code
+                  className="tok-code"
+                  dangerouslySetInnerHTML={{
+                    __html: highlightCode(cell.source, cell.kind === 'code' ? languageForNotebook(document.language) : 'plaintext'),
+                  }}
+                />
               </pre>
             </>
           )}

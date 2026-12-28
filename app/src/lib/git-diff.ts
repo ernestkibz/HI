@@ -12,6 +12,19 @@ export interface FileDiff {
   hunks: DiffHunk[];
 }
 
+/** Git status codes that mean a merge or rebase left the file unmerged. */
+export const UNMERGED_STATUS_CODES = ['DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU'];
+
+/**
+ * True when the working tree has an unresolved merge/rebase conflict, so the
+ * panel can offer the abort-merge and abort-rebase recovery actions.
+ */
+export function hasUnmergedChanges(changes: { status: string }[]): boolean {
+  return changes.some((change) =>
+    UNMERGED_STATUS_CODES.includes(change.status.trim().slice(0, 2).toUpperCase()),
+  );
+}
+
 /** Build a single-hunk patch that reverts one change in the working tree. */
 export function hunkPatch(file: FileDiff, hunk: DiffHunk): string {
   return [

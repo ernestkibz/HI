@@ -1317,6 +1317,15 @@ fn validate_workspace_restore_journal(
         None => None,
     };
     journal_safety_parts(&journal.safety)?;
+    // The safety snapshot must live below a real restore-safety directory.
+    // Checking only the final snapshot child would accept a symlinked or
+    // junctioned safety root, which could redirect writes outside app data.
+    vault::ensure_real_directory(
+        &parent.join("restore-safety"),
+        false,
+        "backup.restore",
+        "restore-safety folder",
+    )?;
     let staging = parent.join(staging_name);
     let safety = parent.join(&journal.safety);
 
@@ -1559,13 +1568,12 @@ fn restore_workspace_archive(
         // All archive bytes have now been decoded and validated into staging.
         // Preserve the complete current root before the destructive swap.
         let safety_root = parent.join("restore-safety");
-        fs::create_dir_all(&safety_root).map_err(|e| {
-            HiError::from_io(
-                "backup.restore",
-                "Could not prepare restore-safety folder",
-                &e,
-            )
-        })?;
+        vault::ensure_real_directory(
+            &safety_root,
+            true,
+            "backup.restore",
+            "restore-safety folder",
+        )?;
         let safety = vault::create_unique_child_dir(&safety_root, "workspace", "backup.restore")?;
         let had_root = root.exists();
         if had_root {
@@ -2303,14 +2311,29 @@ mod tests {
         let _ = fs::remove_dir_all(&data);
     }
 
-    fn try_create_dir_symlink(target: &Path, link: &Path) -> bool {
+    fn try_create_dir_link(target: &Path, link: &Path) -> bool {
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(target, link).is_ok()
         }
         #[cfg(windows)]
         {
-            std::os::windows::fs::symlink_dir(target, link).is_ok()
+            if std::os::windows::fs::symlink_dir(target, link).is_ok() {
+                return true;
+            }
+            // Symlink creation can require Windows developer mode or
+            // elevation. An NTFS directory junction is an unprivileged
+            // reparse point that `symlink_metadata` reports as a symlink, so
+            // it still exercises the restore path rejection.
+            std::process::Command::new("cmd")
+                .args(["/C", "mklink", "/J"])
+                .arg(link)
+                .arg(target)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .map(|status| status.success())
+                .unwrap_or(false)
         }
         #[cfg(not(any(unix, windows)))]
         {
@@ -2329,12 +2352,19 @@ mod tests {
         let target = data.join("outside");
         fs::create_dir_all(&target).expect("create outside target");
         let link = data.join(".workspaces-restore-symlink");
-        if !try_create_dir_symlink(&target, &link) {
-            // Symlink creation can require Windows developer mode; the
-            // symlink_metadata check is still exercised by the implementation.
+        if !try_create_dir_link(&target, &link) {
+            // The host could not create either a symlink or a junction; the
+            // implementation check remains, but this test cannot exercise it.
             let _ = fs::remove_dir_all(&data);
             return;
         }
+        assert!(
+            fs::symlink_metadata(&link)
+                .expect("inspect test link")
+                .file_type()
+                .is_symlink(),
+            "the test link must be reported as a symlink"
+        );
         let staging = link
             .file_name()
             .and_then(|name| name.to_str())
@@ -2355,6 +2385,46 @@ mod tests {
             "expected symlink rejection, got: {}",
             error.message
         );
+        let _ = fs::remove_dir(&link);
+        let _ = fs::remove_file(&link);
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn workspace_restore_journal_rejects_symlinked_safety_root() {
+        let data = temp_workspace("workspace-journal-safety-root-link");
+        let root = data.join("workspaces");
+        fs::create_dir_all(&root).expect("create root");
+        let target = data.join("outside-safety");
+        fs::create_dir_all(target.join("workspace-safe")).expect("create outside safety");
+        let link = data.join("restore-safety");
+        if !try_create_dir_link(&target, &link) {
+            let _ = fs::remove_dir_all(&data);
+            return;
+        }
+        assert!(
+            fs::symlink_metadata(&link)
+                .expect("inspect test link")
+                .file_type()
+                .is_symlink(),
+            "the test link must be reported as a symlink"
+        );
+        let journal = WorkspaceRestoreJournal {
+            version: WORKSPACE_RESTORE_JOURNAL_VERSION,
+            root: "workspaces".into(),
+            staging: ".workspaces-restore-crafted".into(),
+            old: None,
+            safety: "restore-safety/workspace-safe".into(),
+        };
+        write_workspace_restore_journal(&data, &journal).expect("write crafted journal");
+        let error = recover_interrupted_workspace_restore(&root)
+            .expect_err("symlinked restore-safety root must be rejected");
+        assert!(
+            error.message.contains("restore-safety folder"),
+            "expected safety-root rejection, got: {}",
+            error.message
+        );
+        let _ = fs::remove_dir(&link);
         let _ = fs::remove_file(&link);
         let _ = fs::remove_dir_all(&data);
     }

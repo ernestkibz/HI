@@ -94,7 +94,7 @@ Withdrawn identifiers OF-35, CD-15, DS-17, DS-18, AR-13, and RS-12 define no pro
 
 ### UI-01 — Reference-aligned unified workspace foundation
 
-- **Status:** Implemented on `freepi/ui-01-reference-aligned-workspace-experience`; verification is tracked in [`UI-01_REFERENCE_ALIGNED_WORKSPACE.md`](UI-01_REFERENCE_ALIGNED_WORKSPACE.md). This is a UI-01 track item and does not renumber S5-S20.
+- **Status:** Implemented on `freepi/ui-01-reference-aligned-workspace-experience` and combined with the latest S5 security hardening on `freepi/integrated-s5-ui01-baseline`; verification is tracked in [`UI-01_REFERENCE_ALIGNED_WORKSPACE.md`](UI-01_REFERENCE_ALIGNED_WORKSPACE.md) and [`INTEGRATION_S5_UI01.md`](INTEGRATION_S5_UI01.md). This is a UI-01 track item and does not renumber S5-S20.
 - **Work:** Obsidian theme and self-hosted typography; topbar shell across all seven environments; reference-aligned home atlas with flip cards and inspector; real recent-work index and system facts; shared shell/overview primitives. Existing workspace canvases and per-workspace navigation are preserved.
 - **Acceptance:** shell navigation reaches every environment; overview actions use real file/workspace state; flip and inspector interactions are keyboard-operable and close cleanly; Obsidian and existing themes render; no regression in command palette, settings, help, engines or status bar.
 - **Verification:** frontend tests and production build; browser interaction pass at 1366x768, 1440x900 and 1920x1080; screenshot evidence; native Windows acceptance remains outstanding.
@@ -195,6 +195,16 @@ Withdrawn identifiers OF-35, CD-15, DS-17, DS-18, AR-13, and RS-12 define no pro
 S0 → S1 → S2 → (S4 → S5 → S6) and (S7 → S8) and (S9 → S10) and (S11 → S12 → S13) and (S14 → S15) and S16 → S17 and S18 → S19 → S20.
 
 S4–S18 can run in parallel only after S1–S2 contracts are stable. S19 requires all environments to exist. No shortcut may replace an original engine with an upstream library or sidecar; if an engine is not ready, the capability stays planned or partial and is recorded in the status matrix.
+
+## Integration checkpoint (2026-12-28)
+
+`freepi/integrated-s5-ui01-baseline` combines UI-01 with the latest S5 security
+hardening and retains the profile-creation recovery already present in UI-01
+ancestry. Automated Rust, frontend, formatting and specification checks pass, and a
+new integration test covers recovery over an existing tampered audit chain. S4 and
+S5 remain **PARTIAL** because native Windows acceptance and the required interactive
+release verification are still outstanding. No new sprint was started. See
+[`INTEGRATION_S5_UI01.md`](INTEGRATION_S5_UI01.md).
 
 ## Gate record
 

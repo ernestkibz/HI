@@ -305,3 +305,28 @@ records.
 - **Relationship to S5:** UI-01 is a separate UI feature branch and commit. It
   does not merge into main and does not alter S5 audit or profile-creation
   authority.
+
+
+---
+
+## S5 + UI-01 integration addendum (2026-12-28)
+
+The security and UI work was integrated on a dedicated branch without modifying
+main or rewriting any source branch.
+
+- **Branch:** freepi/integrated-s5-ui01-baseline
+- **Sources:** UI-01 f19cba6fb890b39154b1aada1c1f7c42465aece4; latest S5 security
+  73ded44742e870dcfb45b0722e056880a3dc3e76. Profile-creation recovery was already
+  an ancestor of UI-01 (fa1b7f38fd67b309b65af3be58b6eee642830b50).
+- **Conflict resolution:** merged lib.rs and vault.rs, preserving profile-creation
+  recovery, UI history, and the newer S5 restore-safety and rollback phases. No
+  functional work was discarded.
+- **Security regression:** a new test confirms an authenticated creation intent
+  cannot finalize over an existing tampered audit chain, and that recovery does not
+  rewrite that chain.
+- **Verification:** cargo test --all-targets: 68 passed; npm test: 87 passed;
+  npm run build: passed; cargo fmt check: clean; Python spec checks: passed.
+  cargo clippy is unavailable on the installed toolchain.
+- **Status:** S4 and S5 remain PARTIAL. Native Windows acceptance and the interactive
+  installer/recovery verification are still required. No new sprint was started.
+- **Details:** docs/INTEGRATION_S5_UI01.md

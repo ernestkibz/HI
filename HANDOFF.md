@@ -1,5 +1,76 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Session 2026-12-28 — S5 security + UI-01 integration baseline (IMPLEMENTED; S4/S5 remain PARTIAL)
+
+**Branch:** `freepi/integrated-s5-ui01-baseline`, created from
+`freepi/ui-01-reference-aligned-workspace-experience` at
+`f19cba6fb890b39154b1aada1c1f7c42465aece4`.
+
+**Merged source:** `freepi/s5-final-security-hardening` at
+`73ded44742e870dcfb45b0722e056880a3dc3e76`.
+
+`main` was not modified, no source branch was rewritten, and no force-push was used.
+Profile-creation recovery was already included through UI-01 ancestry
+(`fa1b7f38fd67b309b65af3be58b6eee642830b50`). This is an integration branch only;
+no new sprint or UI-02 work was started. S4 and S5 remain **PARTIAL** until native
+Windows acceptance and the required interactive release verification are completed.
+
+### Integration outcome
+
+- **Merge, not replacement:** UI-01 and `freepi/s5-final-security-hardening` were
+  combined with a merge so both source histories remain intact. The only content
+  conflicts were in `HANDOFF.md`, `app/src-tauri/src/lib.rs`, and
+  `app/src-tauri/src/vault.rs`.
+- **Conflict resolution:** `lib.rs` keeps the UI/profile-recovery code and adds the
+  S5 restore-safety checks. `vault.rs` takes the S5 safety-root, restore-rollback
+  phase and restore-from-safety logic while preserving the profile-creation intent
+  implementation and all recovery tests. No functional work from either side was
+  discarded.
+- **Combined security behavior:** recovery requires authentication and verifies both
+  the creation-intent MAC and the existing audit chain; public append cannot bootstrap
+  a missing chain; workspace/profile restores remain transactional and reject
+  symlinked or junctioned safety roots; profile rollback has a durable `rolling-back`
+  phase.
+- **New integration regression:**
+  `profile_creation_recovery_rejects_an_existing_tampered_audit_chain` covers the
+  combined profile-recovery and audit-verification boundary.
+- **Preserved deliverables:** UI-01 topbar/navigation, Obsidian and existing themes,
+  self-hosted typography, WorkspaceAtlas and accessible inspector, Home overview with
+  recent work, and all seven destinations; S5 audit/bootstrap hardening, transactional
+  restore/journal recovery, path and link protections, and profile-creation crash
+  recovery.
+
+### Verification (Windows)
+
+- `cargo test --all-targets` (from `app/src-tauri`): **68 passed, 0 failed**.
+- `npm test` (from `app`): **87 passed, 0 failed**.
+- `npm run build` (from `app`): passed (`tsc --noEmit`, Vite 6.4.6, 602 modules).
+- `cargo fmt --all -- --check`: **clean**.
+- `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
+- `cargo clippy`: unavailable on the installed stable toolchain
+  (`cargo-clippy.exe` is not installed).
+- Full Tauri release build: **passed** (`npm run tauri build`), producing the MSI
+  and NSIS installers. Automated build output alone does not constitute native
+  Windows acceptance.
+
+The detailed integration record, security review, retained source tips and
+limitations are in
+[`docs/INTEGRATION_S5_UI01.md`](docs/INTEGRATION_S5_UI01.md).
+
+### Limitations
+
+- Native Windows acceptance, multi-DPI/font checks, interactive restore/recovery
+  checks and installer workflow verification remain outstanding.
+- Creation-intent durability is fsynced at file level; a portable directory-entry
+  fsync after rename is not available, so sudden-power-loss semantics are not proven.
+- Windows link tests use a junction fallback when unprivileged symlink creation is
+  unavailable.
+
+Recommended next step: finish native acceptance for S4, S5 and UI-01 on this branch
+before starting S6. No sprint beyond this integration was started.
+
+---
+
 ## Session 2026-12-28 — UI-01 reference-aligned workspace foundation (IMPLEMENTED; native acceptance pending)
 
 **Branch:** `freepi/ui-01-reference-aligned-workspace-experience`, created after the

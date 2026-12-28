@@ -28,12 +28,14 @@ export type IconName =
   | 'panel-left'
   | 'download'
   | 'upload'
+  | 'chevron-left'
   | 'chevron-right'
   | 'chevron-down'
   | 'external'
   | 'cpu'
   | 'book'
   | 'check'
+  | 'calendar'
   | 'close'
   | 'lock'
   | 'eye'
@@ -77,12 +79,14 @@ const PATHS: Record<IconName, string> = {
   'panel-left': 'M4 4.5h16v15H4zM9.5 4.5v15',
   download: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14',
   upload: 'M12 15.5V4.5M7.5 9 12 4.5 16.5 9M5 19.5h14',
+  'chevron-left': 'm15 5-7 7 7 7',
   'chevron-right': 'm9 5 7 7-7 7',
   'chevron-down': 'm5 9 7 7 7-7',
   external: 'M13 5h6v6M19 5l-8.5 8.5M10 6H5v13h13v-5',
   cpu: 'M7 7h10v10H7zM9.5 3.5V7M14.5 3.5V7M9.5 17v3.5M14.5 17v3.5M3.5 9.5H7M3.5 14.5H7M17 9.5h3.5M17 14.5h3.5',
   book: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H12v16H6.5A2.5 2.5 0 0 0 4 21.5zM20 5.5A2.5 2.5 0 0 0 17.5 3H12v16h5.5a2.5 2.5 0 0 1 2.5 2.5z',
   check: 'm5 12.5 4.5 4.5L19 7',
+  calendar: 'M4.5 6.5h15v13h-15zM4.5 10.5h15M8 4v5M16 4v5M8.5 14h2M13.5 14h2M8.5 17h2',
   close: 'M6 6l12 12M18 6 6 18',
   lock: 'M6.5 10.5h11v9h-11zM8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3M12 14v2.5',
   eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',

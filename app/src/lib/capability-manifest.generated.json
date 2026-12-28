@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 0,
-    "partial": 64,
-    "planned": 68,
+    "partial": 66,
+    "planned": 66,
     "unavailable": 15,
     "withdrawn": 6,
     "total": 153
@@ -256,16 +256,16 @@
       "id": "OF-30",
       "title": "Calendar",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI calendar persists .hicalendar files with month/week/day/agenda views, multiple colour calendars, event create/edit/delete, daily/weekly/monthly/yearly recurrence with interval/count/until, single-occurrence and series editing/deletion, and .ics import/export including RECURRENCE-ID overrides. CalDAV/Nextcloud sync, a 5-day week mode, shared-calendar identity and native Windows desktop verification are missing.",
       "kind": "capability"
     },
     {
       "id": "OF-31",
       "title": "Tasks",
       "environment": "office",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI tasks persist .hitasks files with list and status-board views, search and status/priority/tag filtering, sorting, title/due date/priority/status/description/assignee/tags/subtasks, drag-between-columns status changes, recurrence rule fields, and .ics VTODO import/export. Recurring task occurrence generation, assignee selection from local accounts and native Windows desktop verification are missing.",
       "kind": "capability"
     },
     {

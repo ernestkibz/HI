@@ -4,6 +4,8 @@ import { PdfViewer } from '../components/PdfViewer';
 import { DocumentEditor } from '../components/DocumentEditor';
 import { SpreadsheetEditor } from '../components/SpreadsheetEditor';
 import { PresentationEditor } from '../components/PresentationEditor';
+import { CalendarPanel } from '../components/CalendarPanel';
+import { TaskPanel } from '../components/TaskPanel';
 import { RelationalDataTool } from '../components/RelationalDataTool';
 import { HistoryMenu } from '../components/HistoryMenu';
 import { EmptyState } from '../components/Common';
@@ -21,13 +23,21 @@ import { extOf, readWorkbookFromBytes, writeWorkbookBytes } from '../lib/office-
 import type { WorkbookData, SheetData } from '../lib/office-sheets';
 import type { FileEntry } from '../lib/types';
 import '../styles/office.css';
+import '../styles/planning.css';
 
-type OfficeTool = 'documents' | 'sheets' | 'slides' | 'pdf' | 'data' | 'diagrams';
+type OfficeTool = 'documents' | 'sheets' | 'slides' | 'calendar' | 'tasks' | 'pdf' | 'data' | 'diagrams';
 
-const TOOL_LIST: { id: OfficeTool; label: string; icon: 'file' | 'table' | 'slides' | 'pdf' | 'database' | 'diagram'; hint: string }[] = [
+const TOOL_LIST: {
+  id: OfficeTool;
+  label: string;
+  icon: 'file' | 'table' | 'slides' | 'calendar' | 'check' | 'pdf' | 'database' | 'diagram';
+  hint: string;
+}[] = [
   { id: 'documents', label: 'Documents', icon: 'file', hint: 'Markdown, text, DOCX and ODT documents' },
   { id: 'sheets', label: 'Sheets', icon: 'table', hint: 'XLSX, ODS and CSV workbooks with formulas, charts, pivots and print' },
   { id: 'slides', label: 'Presentations', icon: 'slides', hint: 'HI decks, speaker notes and PPTX interchange' },
+  { id: 'calendar', label: 'Calendar', icon: 'calendar', hint: 'HI calendar with recurrence, multiple calendars and iCalendar interchange' },
+  { id: 'tasks', label: 'Tasks', icon: 'check', hint: 'HI tasks with subtasks, priority, tags, recurrence and list/board views' },
   { id: 'pdf', label: 'PDF', icon: 'pdf', hint: 'HI-owned PDF workspace support (in progress)' },
   { id: 'data', label: 'Data', icon: 'database', hint: 'Relational tables, forms, views, reports and access rules' },
   { id: 'diagrams', label: 'Diagrams', icon: 'diagram', hint: 'HI-owned diagram workspace support (in progress)' },
@@ -38,6 +48,8 @@ function toolForPath(path: string): OfficeTool {
   if (ext === 'pdf') return 'pdf';
   if (['csv', 'tsv', 'xlsx', 'xls', 'ods'].includes(ext)) return 'sheets';
   if (ext === 'hislides' || ext === 'pptx') return 'slides';
+  if (ext === 'hicalendar' || ext === 'ics') return 'calendar';
+  if (ext === 'hitasks') return 'tasks';
   if (ext === 'hidb') return 'data';
   if (ext === 'drawio' || ext === 'xml') return 'diagrams';
   return 'documents';
@@ -58,6 +70,8 @@ export default function Office() {
   const [docPath, setDocPath] = useState<string | null>(null);
   const [sheetPath, setSheetPath] = useState<string | null>(null);
   const [slidePath, setSlidePath] = useState<string | null>(null);
+  const [calendarPath, setCalendarPath] = useState<string | null>(null);
+  const [taskPath, setTaskPath] = useState<string | null>(null);
   const [pdfPath, setPdfPath] = useState<string | null>(null);
   const [dataPath, setDataPath] = useState<string | null>(null);
   const [diagramPath, setDiagramPath] = useState<string | null>(null);
@@ -77,6 +91,8 @@ export default function Office() {
       if (resolved === 'documents') setDocPath(path);
       if (resolved === 'sheets') setSheetPath(path);
       if (resolved === 'slides') setSlidePath(path);
+      if (resolved === 'calendar') setCalendarPath(path);
+      if (resolved === 'tasks') setTaskPath(path);
       if (resolved === 'pdf') setPdfPath(path);
       if (resolved === 'data') setDataPath(path);
       if (resolved === 'diagrams') setDiagramPath(path);
@@ -107,7 +123,7 @@ export default function Office() {
   return (
     <div className="workspace">
       <div className="ws-sidebar">
-        <FileExplorer workspace="office" onOpen={(path) => openPath(path)} activePath={activePath(tool, { docPath, sheetPath, slidePath, pdfPath, dataPath, diagramPath })} />
+        <FileExplorer workspace="office" onOpen={(path) => openPath(path)} activePath={activePath(tool, { docPath, sheetPath, slidePath, calendarPath, taskPath, pdfPath, dataPath, diagramPath })} />
         <div className="ws-sidebar-note">
           <div className="eyebrow">Connected services</div>
           <p>Collaboration, data, mail and calendar services can be connected from Shared Infrastructure.</p>
@@ -159,6 +175,12 @@ export default function Office() {
               onPick={setSlidePath}
             />
           )}
+          {tool === 'calendar' && (
+            <CalendarPanel workspace="office" files={files} path={calendarPath} onPick={setCalendarPath} />
+          )}
+          {tool === 'tasks' && (
+            <TaskPanel workspace="office" files={files} path={taskPath} onPick={setTaskPath} />
+          )}
           {tool === 'pdf' && (
             <PdfTool workspace="office" pdfs={pdfs} path={pdfPath} onPick={setPdfPath} />
           )}
@@ -181,11 +203,22 @@ export default function Office() {
 
 function activePath(
   tool: OfficeTool,
-  paths: { docPath: string | null; sheetPath: string | null; slidePath: string | null; pdfPath: string | null; dataPath: string | null; diagramPath: string | null },
+  paths: {
+    docPath: string | null;
+    sheetPath: string | null;
+    slidePath: string | null;
+    calendarPath: string | null;
+    taskPath: string | null;
+    pdfPath: string | null;
+    dataPath: string | null;
+    diagramPath: string | null;
+  },
 ): string | null {
   if (tool === 'documents') return paths.docPath;
   if (tool === 'sheets') return paths.sheetPath;
   if (tool === 'slides') return paths.slidePath;
+  if (tool === 'calendar') return paths.calendarPath;
+  if (tool === 'tasks') return paths.taskPath;
   if (tool === 'pdf') return paths.pdfPath;
   if (tool === 'data') return paths.dataPath;
   return paths.diagramPath;

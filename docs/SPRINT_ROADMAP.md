@@ -234,7 +234,7 @@ dropdown and option-list fields are detected, edited in the reader, saved back t
 workspace PDF and verified in the native Tauri window. OF-24 is PARTIAL; OF-23 remains
 unavailable.
 
-Basic PDF visual rendering is implemented at `PENDING`: the HI content-stream
+Basic PDF visual rendering is implemented at `906a906`: the HI content-stream
 interpreter draws vector shapes and positioned text with colour into an SVG page view
 with a Visual/Text toggle, verified in the native Tauri window. OF-22 remains PARTIAL.
 

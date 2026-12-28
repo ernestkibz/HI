@@ -3,7 +3,7 @@
 ## Session 2026-12-28 — S6 HI PDF basic visual rendering slice (IMPLEMENTED; OF-22 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `92b12f9`.
-**Commit:** `PENDING` -- Add basic HI PDF visual page rendering.
+**Commit:** `906a906` -- Add basic HI PDF visual page rendering.
 
 ### Outcome
 

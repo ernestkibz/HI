@@ -857,6 +857,34 @@
   font-size: clamp(9px, 1.7vw, 18px);
 }
 
+.slide-shapes {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.slide-shape {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.slide-shapes.is-editable .slide-shape-group {
+  cursor: move;
+  pointer-events: all;
+}
+
+.slide-shapes.is-editable .slide-shape-hit {
+  pointer-events: all;
+}
+
+.slide-shape-selection {
+  stroke: #3f7bd8;
+  stroke-width: 1.5px;
+  stroke-dasharray: 5 3;
+}
+
 .slide-canvas.compact .slide-canvas-body {
   font-size: clamp(6px, 0.9vw, 10px);
 }
@@ -1334,6 +1362,93 @@
   display: flex;
   justify-content: flex-end;
   gap: 3px;
+}
+
+.presentation-shape-insert {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.presentation-shape-insert .btn {
+  justify-content: center;
+}
+
+.presentation-shape-list {
+  display: grid;
+  max-height: 150px;
+  gap: 4px;
+  overflow: auto;
+}
+
+.presentation-shape-item {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 5px;
+  align-items: center;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.presentation-shape-item > span:first-child {
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.presentation-shape-item.active {
+  border-color: var(--accent);
+  background: rgba(154, 107, 47, 0.12);
+}
+
+.slide-shape-editor {
+  display: grid;
+  gap: 7px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+}
+
+.presentation-shape-fields,
+.presentation-shape-paint {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  align-items: end;
+}
+
+.presentation-shape-fields label,
+.presentation-shape-paint label {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.presentation-shape-paint label.slide-shape-check {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-bottom: 5px;
+}
+
+.presentation-shape-paint input[type='color'] {
+  box-sizing: border-box;
+  width: 100%;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--bg);
 }
 
 .presentation-overlay-step {

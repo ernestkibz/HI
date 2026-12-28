@@ -154,6 +154,7 @@ export interface Slide {
   imageCaption?: string;
   transition?: SlideTransition;
   animations?: SlideAnimation[];
+  shapes?: SlideShape[];
 }
 
 export interface SlideDeck {
@@ -175,6 +176,48 @@ export const SLIDE_LAYOUTS: { id: Slide['layout']; label: string; hint: string }
   { id: 'section', label: 'Section break', hint: 'Big section marker' },
   { id: 'blank', label: 'Blank', hint: 'Empty canvas for one text box' },
 ];
+
+export type SlideShapeKind =
+  | 'rect'
+  | 'roundRect'
+  | 'ellipse'
+  | 'triangle'
+  | 'diamond'
+  | 'parallelogram'
+  | 'trapezoid'
+  | 'pentagon'
+  | 'hexagon'
+  | 'star5'
+  | 'line'
+  | 'arrow';
+
+export const SLIDE_SHAPES: { id: SlideShapeKind; label: string }[] = [
+  { id: 'rect', label: 'Rectangle' },
+  { id: 'roundRect', label: 'Rounded rectangle' },
+  { id: 'ellipse', label: 'Ellipse' },
+  { id: 'triangle', label: 'Triangle' },
+  { id: 'diamond', label: 'Diamond' },
+  { id: 'parallelogram', label: 'Parallelogram' },
+  { id: 'trapezoid', label: 'Trapezoid' },
+  { id: 'pentagon', label: 'Pentagon' },
+  { id: 'hexagon', label: 'Hexagon' },
+  { id: 'star5', label: 'Star' },
+  { id: 'line', label: 'Line' },
+  { id: 'arrow', label: 'Arrow' },
+];
+
+/** A shape is positioned in slide percentages so the canvas stays responsive. */
+export interface SlideShape {
+  id: string;
+  kind: SlideShapeKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  fill: string;
+  outline: string;
+  outlineWidth: number;
+}
 
 export type SpeakerNoteFormat = 'bold' | 'italic' | 'underline' | 'bullet';
 
@@ -369,6 +412,7 @@ export function newSlideAnimation(
 }
 
 let slideSeq = 0;
+let slideShapeSeq = 0;
 export function newSlide(layout: Slide['layout'] = 'title-body', deck?: SlideDeck): Slide {
   const theme = SLIDE_THEMES[deck?.theme || 'folio'];
   slideSeq += 1;
@@ -382,6 +426,23 @@ export function newSlide(layout: Slide['layout'] = 'title-body', deck?: SlideDec
     accent: theme.accent,
     transition: defaultSlideTransition(),
     animations: [],
+    shapes: [],
+  };
+}
+
+export function newSlideShape(kind: SlideShapeKind, accent: string, ink = '#2a251e'): SlideShape {
+  slideShapeSeq += 1;
+  const line = kind === 'line' || kind === 'arrow';
+  return {
+    id: `sh-${Date.now()}-${slideShapeSeq}`,
+    kind,
+    x: line ? 22 : 34,
+    y: line ? 48 : 30,
+    w: line ? 42 : 32,
+    h: line ? 3 : 32,
+    fill: line ? 'none' : accent,
+    outline: ink,
+    outlineWidth: line ? 3 : 1.5,
   };
 }
 
@@ -397,6 +458,36 @@ export function createDeck(title = 'Untitled presentation'): SlideDeck {
 function boundedNumber(value: unknown, fallback: number, min: number, max: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function boundedFraction(value: unknown, fallback: number, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
+function normaliseShapes(raw: unknown, accent: string): SlideShape[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 120).flatMap((item) => {
+    const source = item && typeof item === 'object' ? (item as Partial<SlideShape>) : {};
+    const shape = SLIDE_SHAPES.find((entry) => entry.id === source.kind);
+    if (!shape) return [];
+    const base = newSlideShape(shape.id, accent);
+    const w = boundedFraction(source.w, base.w, 1, 100);
+    const h = boundedFraction(source.h, base.h, 1, 100);
+    return [
+      {
+        id: typeof source.id === 'string' && source.id ? source.id.slice(0, 80) : base.id,
+        kind: shape.id,
+        w,
+        h,
+        x: boundedFraction(source.x, base.x, 0, Math.max(0, 100 - w)),
+        y: boundedFraction(source.y, base.y, 0, Math.max(0, 100 - h)),
+        fill: safeShapeColor(source.fill, base.fill),
+        outline: safeShapeColor(source.outline, base.outline),
+        outlineWidth: boundedFraction(source.outlineWidth, base.outlineWidth, 0, 20),
+      },
+    ];
+  });
 }
 
 function normaliseTransition(raw: unknown): SlideTransition {
@@ -460,6 +551,7 @@ export function normaliseDeck(raw: unknown): SlideDeck {
           /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(source.image)
             ? source.image
             : undefined;
+        const accent = safeColor(source.accent, base.accent);
         return {
           ...base,
           id: typeof source.id === 'string' && source.id ? source.id : base.id,
@@ -468,11 +560,12 @@ export function normaliseDeck(raw: unknown): SlideDeck {
           body: typeof source.body === 'string' ? source.body : '',
           notes: typeof source.notes === 'string' ? source.notes : '',
           background: safeColor(source.background, base.background),
-          accent: safeColor(source.accent, base.accent),
+          accent,
           image,
           imageCaption: image && typeof source.imageCaption === 'string' ? source.imageCaption : undefined,
           transition: normaliseTransition(source.transition),
           animations: normaliseAnimations(source.animations),
+          shapes: normaliseShapes(source.shapes, accent),
         };
       })
     : [];
@@ -485,6 +578,12 @@ export function normaliseDeck(raw: unknown): SlideDeck {
 
 function safeColor(value: unknown, fallback: string): string {
   return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+}
+
+function safeShapeColor(value: unknown, fallback: string): string {
+  return typeof value === 'string' && (value === 'none' || /^#[0-9a-fA-F]{6}$/.test(value))
+    ? value
+    : fallback;
 }
 
 function animationPhase(effect: SlideAnimationEffect): SlideAnimationPhase {
@@ -602,6 +701,24 @@ function pptxSafeText(value: string): string {
   return (value || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ');
 }
 
+const PPTX_SHAPE_KINDS: Record<SlideShapeKind, string> = {
+  rect: 'rect',
+  roundRect: 'roundRect',
+  ellipse: 'ellipse',
+  triangle: 'triangle',
+  diamond: 'diamond',
+  parallelogram: 'parallelogram',
+  trapezoid: 'trapezoid',
+  pentagon: 'pentagon',
+  hexagon: 'hexagon',
+  star5: 'star5',
+  line: 'line',
+  arrow: 'line',
+};
+
+const PPTX_SLIDE_WIDTH = 13.333;
+const PPTX_SLIDE_HEIGHT = 7.5;
+
 export async function exportPptx(deck: SlideDeck): Promise<Uint8Array> {
   const mod = await import('pptxgenjs');
   const PptxGenJS = ((mod as unknown as { default?: unknown }).default || mod) as new () => {
@@ -666,6 +783,26 @@ export async function exportPptx(deck: SlideDeck): Promise<Uint8Array> {
       if (source.image && source.image.startsWith('data:image/')) {
         slide.addImage({ data: source.image, x: 6.6, y: 1.8, w: 5.8, h: 4.2, sizing: { type: 'contain', w: 5.8, h: 4.2 } });
       }
+    }
+    for (const shape of source.shapes ?? []) {
+      const x = (shape.x / 100) * PPTX_SLIDE_WIDTH;
+      const y = (shape.y / 100) * PPTX_SLIDE_HEIGHT;
+      const w = (shape.w / 100) * PPTX_SLIDE_WIDTH;
+      const h = (shape.h / 100) * PPTX_SLIDE_HEIGHT;
+      const line = shape.kind === 'line' || shape.kind === 'arrow';
+      const options: Record<string, unknown> = { x, y, w, h };
+      if (line || shape.fill === 'none') options.fill = { color: 'FFFFFF', transparency: 100 };
+      else options.fill = { color: hex(shape.fill, accent) };
+      if (shape.outline !== 'none' && shape.outlineWidth > 0) {
+        options.line = {
+          color: hex(shape.outline, ink),
+          width: shape.outlineWidth,
+          ...(shape.kind === 'arrow' ? { endArrowType: 'triangle' } : {}),
+        };
+      } else {
+        options.line = { color: 'FFFFFF', transparency: 100 };
+      }
+      slide.addShape(PPTX_SHAPE_KINDS[shape.kind], options);
     }
     if (source.notes) slide.addNotes(plainSpeakerNotes(source.notes));
   }

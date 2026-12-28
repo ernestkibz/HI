@@ -10,6 +10,7 @@ import {
   duplicateSlide,
   exportPptx,
   moveSlide,
+  newSlideShape,
   normaliseDeck,
   parseSpeakerNotes,
   plainSpeakerNotes,
@@ -101,6 +102,71 @@ test('slideInk returns opposite-tone text for dark and light backgrounds', () =>
   assert.equal(slideInk('#000000'), '#f5efe3');
   assert.equal(slideInk('#ffffff'), '#25221c');
   assert.equal(slideInk('not-a-colour'), '#25221c');
+});
+
+test('slide shapes have safe defaults and are normalised from JSON', () => {
+  const shape = newSlideShape('rect', '#123456', '#ffffff');
+  assert.equal(shape.kind, 'rect');
+  assert.equal(shape.fill, '#123456');
+  assert.equal(shape.outline, '#ffffff');
+  assert.ok(shape.x >= 0 && shape.y >= 0 && shape.w > 0 && shape.h > 0);
+
+  const deck = normaliseDeck({
+    slides: [
+      {
+        shapes: [
+          { id: 'sh1', kind: 'rect', x: 10, y: 20, w: 30, h: 25, fill: '#123456', outline: '#abcdef', outlineWidth: 2 },
+          { id: 'bad', kind: 'not-a-shape' },
+          { id: 'sh2', kind: 'ellipse', x: 500, y: -20, w: 300, h: 0, fill: 'javascript:alert(1)', outline: 'url(x)', outlineWidth: 50 },
+        ],
+      },
+    ],
+  });
+  const shapes = deck.slides[0].shapes ?? [];
+  assert.equal(shapes.length, 2);
+  assert.deepEqual(shapes[0], {
+    id: 'sh1',
+    kind: 'rect',
+    w: 30,
+    h: 25,
+    x: 10,
+    y: 20,
+    fill: '#123456',
+    outline: '#abcdef',
+    outlineWidth: 2,
+  });
+  assert.equal(shapes[1].id, 'sh2');
+  assert.equal(shapes[1].kind, 'ellipse');
+  assert.equal(shapes[1].w, 100);
+  assert.equal(shapes[1].h, 1);
+  assert.equal(shapes[1].x, 0);
+  assert.equal(shapes[1].y, 0);
+  assert.equal(shapes[1].fill, '#9a6b2f');
+  assert.equal(shapes[1].outline, '#2a251e');
+  assert.equal(shapes[1].outlineWidth, 20);
+});
+
+test('exportPptx serialises slide shapes with fill and outline', async () => {
+  const deck = createDeck('Shape export');
+  deck.slides[0].shapes = [
+    {
+      id: 'sh1',
+      kind: 'ellipse',
+      x: 10,
+      y: 20,
+      w: 30,
+      h: 40,
+      fill: '#123456',
+      outline: '#abcdef',
+      outlineWidth: 2,
+    },
+  ];
+  const bytes = await exportPptx(deck);
+  const zip = await JSZip.loadAsync(bytes);
+  const xml = (await zip.file('ppt/slides/slide1.xml')!.async('string')).toLowerCase();
+  assert.ok(xml.includes('prst="ellipse"'));
+  assert.ok(xml.includes('123456'));
+  assert.ok(xml.includes('abcdef'));
 });
 
 test('exportPptx produces a valid package containing every slide', async () => {

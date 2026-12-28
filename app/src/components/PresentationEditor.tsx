@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, CSSProperties } from 'react';
+import type { ChangeEvent, CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { useApp } from '../lib/context';
 import { workspaceStore } from '../lib/platform';
 import { base64ToBytes, bytesToBase64, fileBaseName, fileExt } from '../lib/backend';
@@ -9,6 +9,7 @@ import {
   SLIDE_ANIMATION_EFFECTS,
   SLIDE_ANIMATION_TARGETS,
   SLIDE_ANIMATION_TRIGGERS,
+  SLIDE_SHAPES,
   SLIDE_THEMES,
   SLIDE_TRANSITIONS,
   animationSteps,
@@ -21,6 +22,7 @@ import {
   importPptx,
   moveSlide,
   newSlideAnimation,
+  newSlideShape,
   normaliseDeck,
   parseSpeakerNotes,
   removeSlide,
@@ -36,6 +38,8 @@ import type {
   SlideAnimationTarget,
   SlideAnimationTrigger,
   SlideDeck,
+  SlideShape,
+  SlideShapeKind,
   SlideTransition,
   SlideTransitionKind,
   SpeakerNoteFormat,
@@ -129,16 +133,120 @@ function directionVector(direction?: SlideAnimationDirection): { x: string; y: s
   }
 }
 
+function clampShapeNumber(value: string, fallback: number, min: number, max: number): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, parsed));
+}
+
+function starPoints(outer: number, inner: number): string {
+  return Array.from({ length: 10 }, (_, index) => {
+    const radius = index % 2 === 0 ? outer : inner;
+    const angle = -Math.PI / 2 + (index * Math.PI) / 5;
+    return `${(50 + Math.cos(angle) * radius).toFixed(1)},${(50 + Math.sin(angle) * radius).toFixed(1)}`;
+  }).join(' ');
+}
+
+function SlideShapeArt({ shape }: { shape: SlideShape }) {
+  const fill = shape.fill === 'none' ? 'none' : shape.fill;
+  const stroke = shape.outline === 'none' || shape.outlineWidth <= 0 ? 'none' : shape.outline;
+  const strokeProps = {
+    stroke,
+    strokeWidth: shape.outlineWidth,
+    vectorEffect: 'non-scaling-stroke' as const,
+    strokeLinejoin: 'round' as const,
+    strokeLinecap: 'round' as const,
+  };
+  switch (shape.kind) {
+    case 'rect':
+    case 'roundRect':
+      return (
+        <rect
+          x={3}
+          y={3}
+          width={94}
+          height={94}
+          rx={shape.kind === 'roundRect' ? 14 : 0}
+          fill={fill}
+          {...strokeProps}
+        />
+      );
+    case 'ellipse':
+      return <ellipse cx={50} cy={50} rx={47} ry={47} fill={fill} {...strokeProps} />;
+    case 'triangle':
+      return <polygon points="50,3 97,97 3,97" fill={fill} {...strokeProps} />;
+    case 'diamond':
+      return <polygon points="50,3 97,50 50,97 3,50" fill={fill} {...strokeProps} />;
+    case 'parallelogram':
+      return <polygon points="21,4 97,4 79,96 3,96" fill={fill} {...strokeProps} />;
+    case 'trapezoid':
+      return <polygon points="23,4 77,4 97,96 3,96" fill={fill} {...strokeProps} />;
+    case 'pentagon':
+      return <polygon points="50,3 96,38 79,97 21,97 4,38" fill={fill} {...strokeProps} />;
+    case 'hexagon':
+      return <polygon points="25,4 75,4 97,50 75,96 25,96 3,50" fill={fill} {...strokeProps} />;
+    case 'star5':
+      return <polygon points={starPoints(46, 20)} fill={fill} {...strokeProps} />;
+    case 'line':
+      return <line x1={3} y1={50} x2={97} y2={50} fill="none" {...strokeProps} />;
+    case 'arrow':
+      return (
+        <>
+          <line x1={3} y1={50} x2={82} y2={50} fill="none" {...strokeProps} />
+          <polygon points="97,50 78,36 78,64" fill={stroke} />
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
 function SlideCanvas({
   slide,
   compact = false,
   playback,
+  shapeEditing = false,
+  selectedShapeId = null,
+  onSelectShape,
+  onUpdateShape,
 }: {
   slide: Slide;
   compact?: boolean;
   playback?: SlideAnimationPlayback;
+  shapeEditing?: boolean;
+  selectedShapeId?: string | null;
+  onSelectShape?: (shapeId: string | null) => void;
+  onUpdateShape?: (shapeId: string, patch: Partial<SlideShape>) => void;
 }) {
   const ink = slideInk(slide.background);
+  const shapes = slide.shapes ?? [];
+  const startShapeDrag = (shape: SlideShape, event: ReactPointerEvent<SVGGElement>) => {
+    if (!shapeEditing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onSelectShape?.(shape.id);
+    if (!onUpdateShape) return;
+    const canvas = event.currentTarget.closest('.slide-canvas');
+    if (!(canvas instanceof HTMLElement)) return;
+    const bounds = canvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const originX = shape.x;
+    const originY = shape.y;
+    const move = (moveEvent: PointerEvent) => {
+      onUpdateShape(shape.id, {
+        x: Math.min(100 - shape.w, Math.max(0, originX + ((moveEvent.clientX - startX) / bounds.width) * 100)),
+        y: Math.min(100 - shape.h, Math.max(0, originY + ((moveEvent.clientY - startY) / bounds.height) * 100)),
+      });
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+  };
   const targetStyle = (target: SlideAnimationTarget): { className: string; style?: CSSProperties } => {
     if (!playback) return { className: '' };
     const active = playback.active[target];
@@ -164,6 +272,7 @@ function SlideCanvas({
     <div
       className={`slide-canvas slide-layout-${slide.layout}${slide.image ? ' has-image' : ''}${compact ? ' compact' : ''}`}
       style={{ background: slide.background, color: ink }}
+      onPointerDown={shapeEditing ? () => onSelectShape?.(null) : undefined}
     >
       <span className="slide-canvas-accent" style={{ background: slide.accent }} aria-hidden="true" />
       {slide.image && (
@@ -202,6 +311,44 @@ function SlideCanvas({
           {slide.imageCaption}
         </div>
       )}
+      {shapes.length > 0 && (
+        <div className={`slide-shapes${shapeEditing ? ' is-editable' : ''}`} aria-hidden="true">
+          {shapes.map((shape) => {
+            const selected = shape.id === selectedShapeId;
+            return (
+              <svg
+                key={shape.id}
+                className={`slide-shape${selected ? ' is-selected' : ''}`}
+                viewBox="0 0 100 100"
+                preserveAspectRatio="none"
+                style={{
+                  left: `${shape.x}%`,
+                  top: `${shape.y}%`,
+                  width: `${shape.w}%`,
+                  height: `${shape.h}%`,
+                  overflow: 'visible',
+                }}
+              >
+                <g className="slide-shape-group" onPointerDown={(event) => startShapeDrag(shape, event)}>
+                  <rect className="slide-shape-hit" x={0} y={0} width={100} height={100} fill="transparent" />
+                  <SlideShapeArt shape={shape} />
+                  {selected && (
+                    <rect
+                      className="slide-shape-selection"
+                      x={-2}
+                      y={-2}
+                      width={104}
+                      height={104}
+                      fill="none"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  )}
+                </g>
+              </svg>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -234,6 +381,8 @@ export function PresentationEditor({
   const [newTarget, setNewTarget] = useState<SlideAnimationTarget>('title');
   const [newEffect, setNewEffect] = useState<SlideAnimationEffect>('fade-in');
   const [newTrigger, setNewTrigger] = useState<SlideAnimationTrigger>('on-click');
+  const [newShapeKind, setNewShapeKind] = useState<SlideShapeKind>('rect');
+  const [selectedShapeId, setSelectedShapeId] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
@@ -252,6 +401,8 @@ export function PresentationEditor({
   const current = slides[selected];
   const currentSteps = current ? animationSteps(current) : [];
   const currentMotion = current?.animations ?? [];
+  const currentShapes = current?.shapes ?? [];
+  const selectedShape = currentShapes.find((shape) => shape.id === selectedShapeId);
   const currentTransition: SlideTransition = current?.transition ?? {
     kind: 'none',
     duration: 500,
@@ -265,7 +416,8 @@ export function PresentationEditor({
     previewTimers.current.forEach((timer) => window.clearTimeout(timer));
     previewTimers.current = [];
     setPreviewStep(null);
-  }, [selected]);
+    setSelectedShapeId(null);
+  }, [selected, path]);
 
   useEffect(() => {
     let cancelled = false;
@@ -327,6 +479,74 @@ export function PresentationEditor({
     },
     [mutate],
   );
+
+  const updateShape = useCallback(
+    (shapeId: string, patch: Partial<SlideShape>) => {
+      mutate((draft) => ({
+        ...draft,
+        slides: draft.slides.map((slide, index) => {
+          if (index !== selected) return slide;
+          return {
+            ...slide,
+            shapes: (slide.shapes ?? []).map((shape) => {
+              if (shape.id !== shapeId) return shape;
+              const merged = { ...shape, ...patch };
+              const w = Math.min(100, Math.max(1, merged.w));
+              const h = Math.min(100, Math.max(1, merged.h));
+              return {
+                ...merged,
+                w,
+                h,
+                x: Math.min(100 - w, Math.max(0, merged.x)),
+                y: Math.min(100 - h, Math.max(0, merged.y)),
+                outlineWidth: Math.min(20, Math.max(0, merged.outlineWidth)),
+              };
+            }),
+          };
+        }),
+      }));
+    },
+    [mutate, selected],
+  );
+
+  const addShape = () => {
+    if (!current || currentShapes.length >= 120) return;
+    const shape = newSlideShape(newShapeKind, current.accent || '#9a6b2f', slideInk(current.background));
+    mutate((draft) => ({
+      ...draft,
+      slides: draft.slides.map((slide, index) =>
+        index === selected ? { ...slide, shapes: [...(slide.shapes ?? []), shape] } : slide,
+      ),
+    }));
+    setSelectedShapeId(shape.id);
+  };
+
+  const removeShape = (shapeId: string) => {
+    mutate((draft) => ({
+      ...draft,
+      slides: draft.slides.map((slide, index) =>
+        index === selected
+          ? { ...slide, shapes: (slide.shapes ?? []).filter((shape) => shape.id !== shapeId) }
+          : slide,
+      ),
+    }));
+    if (selectedShapeId === shapeId) setSelectedShapeId(null);
+  };
+
+  const moveShape = (shapeId: string, direction: -1 | 1) => {
+    mutate((draft) => ({
+      ...draft,
+      slides: draft.slides.map((slide, index) => {
+        if (index !== selected) return slide;
+        const shapes = [...(slide.shapes ?? [])];
+        const at = shapes.findIndex((shape) => shape.id === shapeId);
+        const target = at + direction;
+        if (at < 0 || target < 0 || target >= shapes.length) return slide;
+        [shapes[at], shapes[target]] = [shapes[target], shapes[at]];
+        return { ...slide, shapes };
+      }),
+    }));
+  };
 
   const formatSpeakerNotes = (format: SpeakerNoteFormat) => {
     if (!current) return;
@@ -735,6 +955,10 @@ export function PresentationEditor({
             <SlideCanvas
               slide={current}
               playback={previewStep === null ? undefined : slideAnimationView(current, previewStep)}
+              shapeEditing={previewStep === null}
+              selectedShapeId={previewStep === null ? selectedShapeId : null}
+              onSelectShape={setSelectedShapeId}
+              onUpdateShape={updateShape}
             />
           </div>
           <div className="presentation-stage-actions">
@@ -925,6 +1149,177 @@ export function PresentationEditor({
                 </div>
               )}
             </div>
+          </div>
+          <div className="presentation-inspector-section">
+            <div className="presentation-inspector-title">Shapes</div>
+            <div className="presentation-shape-insert">
+              <select
+                id="presentation-shape-kind"
+                aria-label="Shape to insert"
+                value={newShapeKind}
+                onChange={(event) => setNewShapeKind(event.target.value as SlideShapeKind)}
+              >
+                {SLIDE_SHAPES.map((shape) => (
+                  <option key={shape.id} value={shape.id}>{shape.label}</option>
+                ))}
+              </select>
+              <button className="btn small" type="button" onClick={addShape} disabled={currentShapes.length >= 120}>
+                Add shape
+              </button>
+            </div>
+            {currentShapes.length > 0 ? (
+              <div className="presentation-shape-list" aria-label="Shapes on this slide">
+                {currentShapes.map((shape, index) => (
+                  <button
+                    key={shape.id}
+                    type="button"
+                    className={`presentation-shape-item${selectedShapeId === shape.id ? ' active' : ''}`}
+                    onClick={() => setSelectedShapeId(shape.id)}
+                    aria-pressed={selectedShapeId === shape.id}
+                  >
+                    <span>{index + 1}</span>
+                    <span>{SLIDE_SHAPES.find((entry) => entry.id === shape.kind)?.label ?? 'Shape'}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="muted">No shapes on this slide yet. Add one, then drag it on the canvas.</div>
+            )}
+            {selectedShape && (
+              <div className="slide-shape-editor">
+                <div className="presentation-motion-head">
+                  <span>{SLIDE_SHAPES.find((entry) => entry.id === selectedShape.kind)?.label ?? 'Shape'}</span>
+                  <div className="presentation-motion-actions">
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      onClick={() => moveShape(selectedShape.id, -1)}
+                      disabled={currentShapes.findIndex((shape) => shape.id === selectedShape.id) === 0}
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      onClick={() => moveShape(selectedShape.id, 1)}
+                      disabled={currentShapes.findIndex((shape) => shape.id === selectedShape.id) === currentShapes.length - 1}
+                    >
+                      Front
+                    </button>
+                    <button type="button" className="btn ghost small" onClick={() => removeShape(selectedShape.id)}>
+                      Delete
+                    </button>
+                  </div>
+                </div>
+                <div className="presentation-shape-fields">
+                  <label>
+                    X %
+                    <input
+                      type="number"
+                      min={0}
+                      max={Math.max(0, 100 - selectedShape.w)}
+                      step={0.5}
+                      value={selectedShape.x}
+                      onChange={(event) =>
+                        updateShape(selectedShape.id, {
+                          x: clampShapeNumber(event.target.value, selectedShape.x, 0, 100 - selectedShape.w),
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Y %
+                    <input
+                      type="number"
+                      min={0}
+                      max={Math.max(0, 100 - selectedShape.h)}
+                      step={0.5}
+                      value={selectedShape.y}
+                      onChange={(event) =>
+                        updateShape(selectedShape.id, {
+                          y: clampShapeNumber(event.target.value, selectedShape.y, 0, 100 - selectedShape.h),
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Width %
+                    <input
+                      type="number"
+                      min={1}
+                      max={Math.max(1, 100 - selectedShape.x)}
+                      step={0.5}
+                      value={selectedShape.w}
+                      onChange={(event) =>
+                        updateShape(selectedShape.id, {
+                          w: clampShapeNumber(event.target.value, selectedShape.w, 1, 100 - selectedShape.x),
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Height %
+                    <input
+                      type="number"
+                      min={1}
+                      max={Math.max(1, 100 - selectedShape.y)}
+                      step={0.5}
+                      value={selectedShape.h}
+                      onChange={(event) =>
+                        updateShape(selectedShape.id, {
+                          h: clampShapeNumber(event.target.value, selectedShape.h, 1, 100 - selectedShape.y),
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="presentation-shape-paint">
+                  <label className="slide-shape-check">
+                    <input
+                      type="checkbox"
+                      checked={selectedShape.fill !== 'none'}
+                      disabled={selectedShape.kind === 'line' || selectedShape.kind === 'arrow'}
+                      onChange={(event) =>
+                        updateShape(selectedShape.id, {
+                          fill: event.target.checked ? (current.accent || '#9a6b2f') : 'none',
+                        })
+                      }
+                    />
+                    Fill
+                  </label>
+                  <input
+                    type="color"
+                    aria-label="Shape fill colour"
+                    value={selectedShape.fill === 'none' ? (current.accent || '#9a6b2f') : selectedShape.fill}
+                    disabled={selectedShape.fill === 'none' || selectedShape.kind === 'line' || selectedShape.kind === 'arrow'}
+                    onChange={(event) => updateShape(selectedShape.id, { fill: event.target.value })}
+                  />
+                  <label>
+                    Outline
+                    <input
+                      type="color"
+                      value={selectedShape.outline === 'none' ? slideInk(current.background) : selectedShape.outline}
+                      onChange={(event) => updateShape(selectedShape.id, { outline: event.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Outline width
+                    <input
+                      type="number"
+                      min={0}
+                      max={20}
+                      step={0.5}
+                      value={selectedShape.outlineWidth}
+                      onChange={(event) =>
+                        updateShape(selectedShape.id, {
+                          outlineWidth: clampShapeNumber(event.target.value, selectedShape.outlineWidth, 0, 20),
+                        })
+                      }
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
           </div>
           <div className="presentation-inspector-section">
             <div className="presentation-inspector-title">Motion</div>

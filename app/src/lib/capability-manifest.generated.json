@@ -169,7 +169,7 @@
       "title": "Presentation Editor — Content and Shapes",
       "environment": "office",
       "status": "partial",
-      "evidence": "Title, body and workspace-image placeholders are editable and stay inside the slide; images have captions. Missing: shapes, gradients, grouping/alignment, z-order, crop/resize handles and SmartArt-style diagrams.",
+      "evidence": "Title, body and workspace-image placeholders are editable and stay inside the slide; images have captions. Shapes support twelve basic kinds (rectangle, rounded rectangle, ellipse, triangle, diamond, parallelogram, trapezoid, pentagon, hexagon, five-point star, line and arrow), solid or no fill, outline colour/weight, selection, drag positioning, numeric geometry, delete and front/back ordering. Shapes render in the editor and presenter and export to PPTX. Missing: connectors and callouts, other star and shape kinds, gradient/pattern/picture fills, dashed outlines and advanced arrow ends, shadow/reflection/glow/soft-edge effects, grouping, align/distribute, image crop/resize handles, SmartArt-style diagrams and shape import from PPTX.",
       "kind": "capability"
     },
     {

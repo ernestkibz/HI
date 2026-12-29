@@ -1,0 +1,228 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', 'Open Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', 'Open Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Light Mode: Crisp Studio White + Same Signature Navy Blue */
+    --hi-canvas: #f3f6fb;
+    --hi-surface: #ffffff;
+    --hi-surface-alt: #e6edf7;
+    --hi-panel: #edf2f9;
+    --hi-border: #c9d5e6;
+    --hi-border-strong: #9fb2ce;
+    --hi-text: #081224;
+    --hi-text-muted: #465a78;
+    --hi-navy: #0f2c59;
+    --hi-navy-accent: #1d4ed8;
+    --hi-navy-hover: #1e40af;
+    --hi-navy-soft: rgba(29, 78, 216, 0.12);
+    --hi-hud: #0284c7;
+    --hi-hud-soft: rgba(2, 132, 199, 0.14);
+    --hi-ghost: #64748b;
+  }
+
+  .dark {
+    /* Dark Mode: Deep Obsidian Black + Precision Navy Blue */
+    --hi-canvas: #05080f;
+    --hi-surface: #0a101d;
+    --hi-surface-alt: #0f182b;
+    --hi-panel: #0c1425;
+    --hi-border: #1b2a47;
+    --hi-border-strong: #2c436f;
+    --hi-text: #edf2fa;
+    --hi-text-muted: #8ea4c6;
+    --hi-navy: #0f2c59;
+    --hi-navy-accent: #2563eb;
+    --hi-navy-hover: #3b82f6;
+    --hi-navy-soft: rgba(37, 99, 235, 0.18);
+    --hi-hud: #38bdf8;
+    --hi-hud-soft: rgba(56, 189, 248, 0.14);
+    --hi-ghost: #94a3b8;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: var(--font-sans);
+    background-color: var(--hi-canvas);
+    color: var(--hi-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Precision thin scrollbars matching obsidian-navy desktop suite */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(15, 44, 89, 0.28);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.24);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(29, 78, 216, 0.55);
+}
+
+/* Original precision drafting grid mat for hero & gallery frames */
+.hi-draft-mat {
+  background-color: #dde6f3;
+  background-image:
+    linear-gradient(to right, rgba(15, 44, 89, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 44, 89, 0.08) 1px, transparent 1px),
+    radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.65), rgba(15, 44, 89, 0.06) 100%);
+  background-size: 32px 32px, 32px 32px, 100% 100%;
+}
+
+.dark .hi-draft-mat {
+  background-color: #080f1d;
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+    radial-gradient(circle at 22% 18%, rgba(37, 99, 235, 0.22), rgba(5, 8, 15, 0.85) 100%);
+  background-size: 32px 32px, 32px 32px, 100% 100%;
+}
+
+.hi-card-mat {
+  background-color: #e6edf7;
+  background-image:
+    radial-gradient(rgba(15, 44, 89, 0.14) 0.75px, transparent 0.85px);
+  background-size: 10px 10px;
+}
+
+.dark .hi-card-mat {
+  background-color: #0b1324;
+  background-image:
+    radial-gradient(rgba(56, 189, 248, 0.14) 0.75px, transparent 0.85px);
+  background-size: 10px 10px;
+}
+
+/* Signature navy offset CTA button (original sharp geometry) */
+.hi-highlight-cta {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  isolation: isolate;
+}
+
+.hi-highlight-cta::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--hi-navy-soft);
+  border-bottom: 2px solid var(--hi-navy-accent);
+  z-index: -1;
+  transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hi-highlight-cta:hover::before,
+.hi-highlight-cta:focus-visible::before {
+  background-color: rgba(29, 78, 216, 0.28);
+  border-color: var(--hi-hud);
+}
+
+/* Editorial section heading underline */
+.hi-section-label {
+  position: relative;
+  display: inline-block;
+  isolation: isolate;
+}
+
+.hi-section-label::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  bottom: -3px;
+  width: 54%;
+  height: 3px;
+  background-color: var(--hi-navy-accent);
+  z-index: -1;
+}
+
+/* Ghost AI proposal hatching overlay */
+.hi-ghost-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(148, 163, 184, 0.12),
+    rgba(148, 163, 184, 0.12) 6px,
+    transparent 6px,
+    transparent 12px
+  );
+}
+
+.dark .hi-ghost-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(56, 189, 248, 0.09),
+    rgba(56, 189, 248, 0.09) 6px,
+    transparent 6px,
+    transparent 12px
+  );
+}
+
+/* Checkerboard transparency pattern for raster canvas */
+.checkerboard-bg {
+  background-color: #0b1220;
+  background-image:
+    linear-gradient(45deg, #162238 25%, transparent 25%),
+    linear-gradient(-45deg, #162238 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #162238 75%),
+    linear-gradient(-45deg, transparent 75%, #162238 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+/* Crisp tabular numbers for CAD coordinates, spreadsheets, telemetry, and schedules */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Document editor paper shadow */
+.doc-page-shadow {
+  box-shadow: 0 2px 6px rgba(5, 8, 15, 0.18), 0 10px 28px rgba(15, 44, 89, 0.14);
+}
+
+/* Hero viewport frame elevation */
+.hi-frame-shadow {
+  box-shadow: 0 24px 52px -12px rgba(2, 6, 16, 0.65), 0 4px 16px rgba(15, 44, 89, 0.25);
+}
+
+/* Aerospace HUD adaptive animations (honors prefers-reduced-motion) */
+@keyframes hi-hud-dash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.hi-hud-flow {
+  stroke-dasharray: 5 5;
+  animation: hi-hud-dash 2.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hi-hud-flow {
+    animation: none;
+  }
+}

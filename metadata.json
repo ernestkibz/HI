@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Human Intelligence (Hi)",
+  "description": "Unified desktop-grade workspace suite for developers, designers, architects, structural engineers, office teams, and physicians.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

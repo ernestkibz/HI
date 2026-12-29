@@ -393,10 +393,8 @@ export default function Clinical() {
         <div className="generate-box">
           <div className="eyebrow">Synthetic patient generator</div>
           <p className="muted small-text">
-            Not yet available. The HI-owned clinical simulation engine (CL-1) is planned for Sprint
-            S16. The Synthea jar integration was a prohibited reference-project dependency and has
-            been removed in Sprint S0. Existing synthetic CSV files in this workspace still load
-            into the patient chart below.
+            Not yet available (HI-owned engine CL-1, Sprint S16). Existing synthetic CSV exports in
+            this workspace still load into the patient chart.
           </p>
         </div>
         <div className="pane-toolbar">
@@ -470,11 +468,51 @@ export default function Clinical() {
         />
 
         {!cohort && !cohortLoading && moduleId !== 'audit' && (
-          <EmptyState
-            icon="clinical"
-            title="Synthetic cohort"
-            text="Synthetic patient generation is not yet available. The HI-owned clinical simulation engine (CL-1) is planned for Sprint S16. Existing synthetic CSV files in this workspace load into the patient chart."
-          />
+          <div className="start-surface">
+            <header className="start-head">
+              <div>
+                <div className="eyebrow">Clinical · Training workspace</div>
+                <h2>Synthetic cohort</h2>
+                <p className="muted small-text">
+                  No synthetic patients are loaded yet. HI does not generate synthetic patients in this build
+                  (CL-1 is planned); it reads a CSV export placed in this workspace.
+                </p>
+              </div>
+            </header>
+            <div className="start-grid">
+              <section className="start-card">
+                <div className="eyebrow">Load a cohort</div>
+                <ol className="start-steps">
+                  <li>Export a Synthea CSV bundle.</li>
+                  <li>
+                    Place the export under <code>synthea/&lt;name&gt;/csv/</code> in the Clinical workspace folder.
+                  </li>
+                  <li>Return here and reload the cohort.</li>
+                </ol>
+                <div className="viewer-empty-formats">
+                  <span>patients.csv</span>
+                  <span>encounters.csv</span>
+                  <span>conditions.csv</span>
+                  <span>medications.csv</span>
+                  <span>allergies.csv</span>
+                  <span>observations.csv</span>
+                  <span>procedures.csv</span>
+                </div>
+                <div className="document-create-actions">
+                  <button className="btn primary" onClick={() => void reload(true)}>
+                    <Icon name="refresh" size={14} /> Reload cohort
+                  </button>
+                </div>
+              </section>
+              <section className="start-card">
+                <div className="eyebrow">What loads</div>
+                <p className="muted small-text">
+                  Patients, encounters, conditions, medications, allergies, observations and procedures from the
+                  same CSV folder. Nothing leaves this device.
+                </p>
+              </section>
+            </div>
+          </div>
         )}
 
         {(moduleId === 'orders' || moduleId === 'imaging' || moduleId === 'reports') && (

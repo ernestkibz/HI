@@ -58,6 +58,17 @@
 - Screenshot `docs/screenshots/ui-upgrade/code-editor-status.png`; `tsc --noEmit`
   clean; frontend tests pass; palette entry verified in the browser preview.
 
+### Increment 5 (same day): Clinical cohort surface and Office Sheets
+
+- Clinical's empty cohort state is now a start surface: synthetic-only notice,
+  three load steps, the seven CSV files the loader reads, and a working
+  **Reload cohort** action; the sidebar generator note is condensed.
+- `SpreadsheetEditor`'s empty state (the one Office actually renders) is a start
+  surface with new/import actions and a workspace sheet list. The unused
+  `SheetsTool` in Office.tsx was left as is.
+- Screenshots `clinical-cohort-start.png`, `office-sheets-start.png`; tests and
+  `tsc` clean.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

@@ -3,7 +3,6 @@ import { useApp } from '../lib/context';
 import { workspaceStore } from '../lib/platform';
 import { base64ToBytes, bytesToBase64, backend } from '../lib/backend';
 import { HistoryMenu } from './HistoryMenu';
-import { EmptyState } from './Common';
 import { Icon } from './Icon';
 import type { FileEntry } from '../lib/types';
 import {
@@ -915,21 +914,52 @@ export function SpreadsheetEditor({
   };
 
   if (!path) {
+    const sheets = files.filter((file) => /\.(csv|tsv|xlsx|xls|ods)$/i.test(file.name));
     return (
-      <EmptyState icon="table" title="Start a workbook" text="Create a multi-sheet XLSX workbook or a CSV sheet, or import an existing .xlsx, .ods or .csv file.">
-        <div className="document-create-actions">
-          <button className="btn primary" onClick={() => createWorkbookFile('xlsx')}>
-            <Icon name="plus" size={14} /> New workbook (.xlsx)
-          </button>
-          <button className="btn ghost" onClick={() => createWorkbookFile('csv')}>
-            <Icon name="plus" size={14} /> New CSV sheet
-          </button>
-          <button className="btn ghost" onClick={() => importRef.current?.click()}>
-            <Icon name="upload" size={14} /> Import .xlsx / .ods / .csv
-          </button>
+      <div className="start-surface">
+        <header className="start-head">
+          <div>
+            <div className="eyebrow">Office · Spreadsheets</div>
+            <h2>Start a workbook</h2>
+            <p className="muted small-text">
+              Create a multi-sheet workbook or a CSV sheet, import one, or reopen a file from this workspace.
+            </p>
+          </div>
+        </header>
+        <div className="start-grid">
+          <section className="start-card">
+            <div className="eyebrow">New or import</div>
+            <p className="muted small-text">Cells hold values, text or formulas such as =SUM(A1:A5).</p>
+            <div className="document-create-actions">
+              <button className="btn primary" onClick={() => createWorkbookFile('xlsx')}>
+                <Icon name="plus" size={14} /> New workbook (.xlsx)
+              </button>
+              <button className="btn ghost" onClick={() => createWorkbookFile('csv')}>
+                <Icon name="plus" size={14} /> New CSV sheet
+              </button>
+              <button className="btn ghost" onClick={() => importRef.current?.click()}>
+                <Icon name="upload" size={14} /> Import .xlsx / .ods / .csv
+              </button>
+            </div>
+            <input ref={importRef} type="file" accept=".csv,.tsv,.xlsx,.ods" hidden onChange={importWorkbookFile} />
+          </section>
+          <section className="start-card">
+            <div className="eyebrow">Sheets in this workspace</div>
+            {sheets.length === 0 ? (
+              <p className="muted small-text">No sheets yet — create or import one.</p>
+            ) : (
+              <div className="start-list">
+                {sheets.map((file) => (
+                  <button key={file.path} className="start-row" onClick={() => onPick(file.path)}>
+                    <Icon name="table" size={14} />
+                    <span className="start-row-name">{file.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
-        <input ref={importRef} type="file" accept=".csv,.tsv,.xlsx,.ods" hidden onChange={importWorkbookFile} />
-      </EmptyState>
+      </div>
     );
   }
 

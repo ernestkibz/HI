@@ -134,3 +134,26 @@ the same project-folder picker as the explorer toolbar.
 
 - The reset command reloads the window (it does not restore widths in place).
 - Clinical's start gate and the remaining module-level surfaces are unchanged.
+
+## Increment 5 — Clinical cohort start surface and Office Sheets (2026-12-29)
+
+- **Clinical** no longer dead-ends on a centred "Synthetic cohort" notice. With
+  no cohort loaded, the patients area is a start surface that states the
+  synthetic-only constraint honestly, gives the three steps to load a cohort
+  (export, place under `synthea/<name>/csv/`, reload), lists the seven CSV
+  files the loader reads, and offers a working **Reload cohort** button wired to
+  the existing `reload()` loader. The long "generator not yet available" box in
+  the sidebar was condensed to two lines.
+- **Office · Spreadsheets**: the real empty state lives in
+  `components/SpreadsheetEditor.tsx` (the `SheetsTool` function in Office.tsx is
+  unused legacy and was left untouched). It is now the same start surface:
+  new workbook / new CSV / import actions, plus a "Sheets in this workspace"
+  list (e.g. `Budget.csv`) that opens the workbook on click.
+- After screenshots: `clinical-cohort-start.png`, `office-sheets-start.png`.
+
+### Honest limits of this increment
+
+- Presentation, PDF, diagram and relational-data empty states still use the
+  older centred card.
+- The unused `SheetsTool` function in `Office.tsx` remains dead code; removing
+  it was out of scope for a UI change.

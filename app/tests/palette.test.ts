@@ -4,6 +4,9 @@ import {
   describeSwatch,
   paletteExport,
   paletteFileName,
+  paletteImport,
+  paletteToAse,
+  parseAse,
   rgbToHsl,
   rgbToHsv,
 } from '../src/lib/palette.ts';
@@ -39,4 +42,25 @@ test('palette file names are confined to the palette folder', () => {
   assert.equal(paletteFileName('My Logo.PNG', 'json'), '.hi/palettes/my-logo.json');
   assert.equal(paletteFileName('../../escape', 'css'), '.hi/palettes/palette.css');
   assert.equal(paletteFileName('', 'scss'), '.hi/palettes/palette.scss');
+  assert.equal(paletteFileName('Brand Colours', 'ase'), '.hi/palettes/brand-colours.ase');
+});
+
+test('ASE export round-trips through the reader', () => {
+  const colors = ['#ff0000', '#00ff00', '#0000ff'];
+  const bytes = paletteToAse('Brand', colors);
+  assert.equal(String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]), 'ASEF');
+  assert.deepEqual(parseAse(bytes), colors);
+});
+
+test('ASE reader rejects malformed and non-ASE data', () => {
+  assert.throws(() => parseAse(new Uint8Array(4)), /truncated/);
+  assert.throws(() => parseAse(new Uint8Array(16)), /Not an Adobe Swatch Exchange file/);
+  assert.throws(() => parseAse(paletteToAse('x', ['#000000']).subarray(0, 14)), /truncated|exceeds/);
+});
+
+test('palette JSON import accepts the HI palette shape and a plain hex array', () => {
+  assert.deepEqual(paletteImport('{"colors":["#FF0000","#00FF00"]}'), ['#ff0000', '#00ff00']);
+  assert.deepEqual(paletteImport('["#0000ff"]'), ['#0000ff']);
+  assert.throws(() => paletteImport('{"name":"x"}'), /no colour list/);
+  assert.throws(() => paletteImport('["nope"]'), /no recognisable colours/);
 });

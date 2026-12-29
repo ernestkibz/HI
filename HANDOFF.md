@@ -1,6 +1,6 @@
 # HI Handoff — Unified Professional Workspace Integration
 
-## Checkpoint (latest) — Branch `freepi/s10-design-vector`, HEAD `539a575` + this commit
+## Checkpoint (latest) — Branch `freepi/s10-design-vector`, HEAD `8c71737` + this commit
 
 - **3DM archive decoder (AR-9, partial):** `app/src/lib/zlib-inflate.ts` is a
   HI-owned dependency-free zlib/DEFLATE decoder (stored, fixed and dynamic
@@ -27,13 +27,18 @@
   ON_Extrusion uses its embedded render-mesh cache when present. Checked
   against the real reference samples (`file3dm_stuff.3dm`: polyline, arc and
   eight points; `mesh.3dm`: mesh).
-- **Verification:** 367 tests passed, `tsc --noEmit` clean, production build
+- **Design palette library (DS-14):** ASE binary export and import
+  (`paletteToAse`/`parseAse`, RGB/CMYK/grey entries), JSON palette import, ASE
+  option in the Design asset inspector's palette format select, and a Colour
+  library list that reopens saved palette JSON/ASE files into the swatch strip.
+- **Verification:** 370 tests passed, `tsc --noEmit` clean, production build
   passed (local temp dir after a transient esbuild temp permission error),
   `verify_specs.py` all structural checks passed.
 - **Manifest:** 1 implemented / 105 partial / 37 planned / 4 unavailable /
   6 withdrawn.
-- **Next exact step:** decode 3DM B-rep, SubD, hatch and annotation classes (or
-  move to the S9/S10 remaining slices), then S12/S13.
+- **Next exact step:** apply palette swatches to vector fills/strokes and build
+  gradients from two swatches (DS-14 acceptance), then decode 3DM B-rep/SubD or
+  continue the S9/S10 remaining slices, then S12/S13.
 
 ## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
 

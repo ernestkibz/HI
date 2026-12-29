@@ -4,7 +4,7 @@ import { EmptyState, StatusPill } from '../components/Common';
 import { Icon } from '../components/Icon';
 import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
 import { WORKSPACE_MODULES } from '../lib/workspaceModules';
-import { backend, fileExt, isTauri } from '../lib/backend';
+import { backend, base64ToBytes, bytesToBase64, fileExt, isTauri } from '../lib/backend';
 import { workspaceStore } from '../lib/platform';
 import { useApp } from '../lib/context';
 import type { FileEntry } from '../lib/types';
@@ -16,7 +16,7 @@ import { LayoutEditor } from '../components/LayoutEditor';
 import { InterfaceDesignEditor } from '../components/InterfaceDesignEditor';
 import { SolidModelEditor } from '../components/SolidModelEditor';
 import { PenpotPanel } from '../components/PenpotPanel';
-import { paletteExport, paletteFileName, type PaletteFormat } from '../lib/palette';
+import { paletteExport, paletteFileName, paletteImport, paletteToAse, parseAse, type PaletteFormat } from '../lib/palette';
 
 const VISUAL_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'];
 
@@ -205,15 +205,42 @@ export default function Design() {
     if (!selectedEntry || palette.length === 0) return;
     try {
       const target = paletteFileName(selectedEntry.name, paletteFormat);
-      await workspaceStore.writeText(
-        'design',
-        target,
-        paletteExport(palette, selectedEntry.name, paletteFormat),
-      );
+      if (paletteFormat === 'ase') {
+        await workspaceStore.writeBinary(
+          'design',
+          target,
+          bytesToBase64(paletteToAse(selectedEntry.name, palette)),
+        );
+      } else {
+        await workspaceStore.writeText(
+          'design',
+          target,
+          paletteExport(palette, selectedEntry.name, paletteFormat),
+        );
+      }
       notify('success', 'Palette saved', target);
       void refreshWorkspaceFiles('design');
     } catch (err) {
       notify('error', 'Could not save palette', String(err));
+    }
+  };
+
+  const paletteFiles = useMemo(
+    () => files.filter((file) => !file.isDir && /(^|\/)\.hi\/palettes\//.test(file.path) && /\.(json|ase)$/i.test(file.path)),
+    [files],
+  );
+
+  const openPaletteFile = async (path: string) => {
+    try {
+      if (path.toLowerCase().endsWith('.ase')) {
+        const bytes = base64ToBytes(await workspaceStore.readBinary('design', path));
+        setPalette(parseAse(bytes));
+      } else {
+        setPalette(paletteImport(await workspaceStore.readText('design', path)));
+      }
+      notify('success', 'Palette loaded', path);
+    } catch (err) {
+      notify('error', 'Could not open palette', String(err));
     }
   };
 
@@ -421,10 +448,29 @@ export default function Design() {
                           <option value="json">JSON</option>
                           <option value="css">CSS variables</option>
                           <option value="scss">SCSS variables</option>
+                          <option value="ase">Adobe Swatch Exchange</option>
                         </select>
                         <button className="btn ghost small" onClick={() => void savePalette()}>
                           Save palette
                         </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {paletteFiles.length > 0 && (
+                    <div className="palette-block">
+                      <div className="eyebrow">Colour library</div>
+                      <div className="raster-row">
+                        {paletteFiles.slice(0, 12).map((file) => (
+                          <button
+                            key={file.path}
+                            className="btn ghost small"
+                            title={file.path}
+                            onClick={() => void openPaletteFile(file.path)}
+                          >
+                            {file.name.replace(/\.(json|ase)$/i, '')}
+                          </button>
+                        ))}
                       </div>
                     </div>
                   )}

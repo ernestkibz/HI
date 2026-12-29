@@ -13,9 +13,9 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 104,
+    "partial": 105,
     "planned": 37,
-    "unavailable": 5,
+    "unavailable": 4,
     "withdrawn": 6,
     "total": 153
   },
@@ -585,7 +585,7 @@
       "title": "2D CAD — Layers, Blocks, Dimensions, and Hatches",
       "environment": "architecture-drawing",
       "status": "partial",
-      "evidence": "HI 2D CAD layer table supports add, colour (ACI index), on/off visibility, rename and delete (its entities move to layer 0); hidden layers are skipped in preview and written as frozen LAYER flags that round-trip through the DXF codec. Blocks: define a block from a selected entity, insert INSERT references with base point, scale and rotation, BLOCK/INSERT DXF round-trip and expanded PDF plotting. Aligned dimensions (two extension points, offset, text override) create, render and round-trip; dimensions use named styles (STANDARD plus custom) with precision 0-8, unit formats (decimal, architectural, engineering, scientific, fractional), symmetric tolerance and alternate units, with a DIMSTYLE table and dimension style name round-trip. Hatching: hatch patterns (SOLID, ANSI31, ANSI37, GRID, DOTS) with scale and angle, clipped to the boundary polygon, rendered in the SVG preview and PDF plot and round-tripped through the DXF HATCH entity. Remaining: associative dimensions and other dimension kinds, hatch boundary detection and associative hatch, block editing/attributes/arrays, layer linetypes and lineweights, lock and layer states.",
+      "evidence": "HI 2D CAD layer table supports add, colour (ACI index), on/off visibility, rename and delete (its entities move to layer 0); hidden layers are skipped in preview and written as frozen LAYER flags that round-trip through the DXF codec. Blocks: define a block from a selected entity, insert INSERT references with base point, scale and rotation, BLOCK/INSERT DXF round-trip and expanded PDF plotting. Aligned dimensions (two extension points, offset, text override) create, render and round-trip; dimensions use named styles (STANDARD plus custom) with precision 0-8, unit formats (decimal, architectural, engineering, scientific, fractional), symmetric tolerance and alternate units, with a DIMSTYLE table and dimension style name round-trip. Hatching: hatch patterns (SOLID, ANSI31, ANSI37, GRID, DOTS) with scale and angle, clipped to the boundary polygon, rendered in the SVG preview and PDF plot and round-tripped through the DXF HATCH entity. Dimension kinds now cover aligned, linear, radius, diameter, angular and ordinate with DXF group 70 encoding, measurement geometry, SVG rendering and round-trip tests. Remaining: associative dimensions, chain/baseline and leader dimensions, hatch boundary detection and associative hatch, block editing/attributes/arrays, layer linetypes and lineweights, lock and layer states.",
       "kind": "capability"
     },
     {
@@ -640,8 +640,8 @@
       "id": "AR-9",
       "title": "3DM Model Inspector and Editor",
       "environment": "architecture-drawing",
-      "status": "unavailable",
-      "evidence": "rhino3dm dependency removed in S0; 3DM inspection is unavailable. HI 3DM codec is planned for S11.",
+      "status": "partial",
+      "evidence": "HI-owned 3DM container reader validates the real 32-byte OpenNURBS file header and version (verified against a v8 sample), reads product metadata, and provides model-graph object factories, affine transforms and versioned JSON snapshots with round-trip tests (app/tests/model-3dm.test.ts, 11 tests). Remaining: compressed archive body decoding (layers, objects, attributes, NURBS/B-rep/mesh geometry), a genuine openNURBS-compatible binary writer, the 3DM model-tree/object-inspector UI, and native Windows desktop verification.",
       "kind": "capability"
     },
     {

@@ -288,6 +288,24 @@ export function parseGltf(bytes: Uint8Array, name = 'gltf'): ModelScene {
 }
 
 /** Chooses the parser from a file extension. */
+// ──────────────────────────────────────────────
+// 3DM support — imports only; full editing is in model-3dm.ts
+// ──────────────────────────────────────────────
+
+import { parse3dm, is3dm } from './model-3dm.ts';
+
+/** Parse a 3DM file buffer into a triangle-based model scene for viewing.
+ * Body decoding is not implemented yet; metadata and validation are. */
+export function parse3dmView(buffer: Uint8Array, name = '3dm'): ModelScene {
+  try {
+    return parse3dm(buffer).scene;
+  } catch {
+    return emptyScene(name);
+  }
+}
+
+export { is3dm, parse3dm };
+
 export function parseModelFile(path: string, bytes: Uint8Array): ModelScene {
   const extension = path.split('.').pop()?.toLowerCase() ?? '';
   if (extension === 'obj') {
@@ -298,5 +316,6 @@ export function parseModelFile(path: string, bytes: Uint8Array): ModelScene {
   if (extension === 'stl') return parseStl(bytes, path.split('/').pop() ?? 'stl');
   if (extension === 'ply') return parsePly(new TextDecoder().decode(bytes), path.split('/').pop() ?? 'ply');
   if (extension === 'glb' || extension === 'gltf') return parseGltf(bytes, path.split('/').pop() ?? 'gltf');
+  if (extension === '3dm') return parse3dmView(bytes, path.split('/').pop() ?? '3dm');
   return emptyScene(path);
 }

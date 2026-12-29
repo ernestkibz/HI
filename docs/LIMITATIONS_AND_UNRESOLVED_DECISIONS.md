@@ -38,6 +38,7 @@ These are the only accepted exceptions to REQ 2.2 and REQ 22.1 (REQ 36.4).
 | Design page layout | Native non-destructive CMYK editing unsupported; PDF/X metadata written but requires independent validation | DS-12 |
 | Design 3D | Near-tangent/coplanar booleans may produce degenerate geometry and are reported; GPU preview is P2; STEP/IGES deferred; NURBS unsupported | DS-15 |
 | Architecture Drawing | Raster/OLE/embedded 3D solids in DXF are unsupported; binary DXB unsupported | AR-4, AR-10 |
+| Architecture Drawing | 3DM header/metadata and workspace snapshots are implemented; compressed archive body decoding (layers, objects, NURBS/B-rep geometry) and the openNURBS-compatible binary writer are not implemented | AR-9 |
 | Architecture Drawing | IFC geometry authoring uses extruded solids; complex NURBS not authored; IFC4 authoring only, IFC4X3 read-only | AR-5, AR-6 |
 | Architecture Drawing | Full XML IDS schema files are a later phase; IDS-lite rules only | AR-8 |
 | Architecture Drawing | 3D viewer large models (>500K triangles) may be slow; animated GLTF not animated | AR-11 |

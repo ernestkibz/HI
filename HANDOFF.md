@@ -1,5 +1,25 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## S9 checkpoint (2026-12-29) — Sprint branch `freepi/s9-design`
+
+S9 is **in progress**. Slice 1 adds the HI-owned raster editor (DS-1/DS-2/DS-3 partial).
+
+- `app/src/lib/raster.ts` — pixel adjustments, rotate/flip, box blur, fill layers,
+  Normal/Multiply/Screen/Overlay compositing and radial/linear masks.
+- `app/src/components/RasterEditor.tsx` — Design → Raster canvas preview and controls,
+  with new-PNG workspace export and grayscale mask export.
+- `app/src/workspaces/Design.tsx` — Raster module plus “Edit in raster” from Assets.
+- `app/tests/raster.test.ts` — six pixel-level tests.
+- DS-1/DS-2/DS-3 are PARTIAL in the manifest; DS-4 selection/channels and the remaining
+  S9 paint, filters, animation, palette export and asset-link work are not yet built.
+- Verification: 194 frontend tests passed, typecheck passed, production build passed,
+  spec checks passed; manifest is 1 implemented / 81 partial / 57 planned / 8
+  unavailable / 6 withdrawn.
+
+See `docs/S9_DESIGN.md` for setup, limitations and remaining scope.
+
+---
+
 ## S8 checkpoint (2026-12-29) — Sprint branch `freepi/s8-code-intelligence`
 
 All S8 acceptance paths now have real implementations. Full setup and limitations are in

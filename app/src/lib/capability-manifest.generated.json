@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 78,
-    "planned": 60,
+    "partial": 81,
+    "planned": 57,
     "unavailable": 8,
     "withdrawn": 6,
     "total": 153
@@ -424,24 +424,24 @@
       "id": "DS-1",
       "title": "Raster Editor — Image Operations and Transform",
       "environment": "design",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI-owned raster editor loads a workspace image, applies pure-box blur, 90-degree rotation and horizontal/vertical flips, and saves a new PNG without overwriting the source. Preview caps large images at 1200px; crop, arbitrary-angle rotation, resize and arbitrary selection operations remain.",
       "kind": "capability"
     },
     {
       "id": "DS-2",
       "title": "Raster Editor — Colour Adjustments (Non-destructive)",
       "environment": "design",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "Non-destructive colour pipeline previews brightness, contrast, saturation, grayscale, sepia, invert and blur against the source pixels and exports the flattened result to a new PNG. Histograms, curves, colour balance, channels and editable adjustment layers remain.",
       "kind": "capability"
     },
     {
       "id": "DS-3",
       "title": "Raster Editor — Layers and Compositing",
       "environment": "design",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI-owned compositor supports a fill layer with opacity, normal/multiply/screen/overlay blend modes and radial or linear masks. Masks export as grayscale PNG and the flattened image exports as PNG. Multiple layers, named layer stack, editable layer pixels, selection masks and PSD import/export remain.",
       "kind": "capability"
     },
     {

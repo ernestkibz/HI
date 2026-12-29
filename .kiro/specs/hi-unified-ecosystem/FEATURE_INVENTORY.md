@@ -618,6 +618,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Raster → editor canvas; Image menu; Transform toolbar |
 | **Backend / Processing** | `[ORIGINAL]` HI raster image model and transform pipeline with pixel operations in the Rust backend; raster decode/encode via `[LIB: image-rs MIT]`; `[LIMITATION]` 16-bit per channel operations are supported in memory but export is 16-bit TIFF only — JPEG and PNG are downsampled to 8-bit on export |
 | **Acceptance Test** | Open JPEG, crop to 800×600 (bicubic), rotate 23°, convert to grayscale, export as 16-bit TIFF — output file is 800×600 grayscale at declared resolution |
+| **Implementation (2026-12-29)** | **PARTIAL.** The Design Raster module loads a workspace PNG/JPEG/WebP/BMP/GIF/SVG through a canvas, applies a pure-box blur and 90-degree clockwise rotation or vertical/horizontal flips, and saves a flattened PNG to a new workspace path. The source is never overwritten. Preview caps images at 1200px; crop, arbitrary-angle rotation, resize, modes, profiles and 16-bit export remain. |
 
 ### DS-2: Raster Editor — Colour Adjustments (Non-destructive)
 
@@ -629,6 +630,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Raster → Adjustments panel; Layer → New Adjustment Layer |
 | **Backend / Processing** | `[ORIGINAL]` HI colour adjustment pipeline — per-pixel arithmetic in the Rust backend |
 | **Acceptance Test** | Add Curves adjustment layer, pull mid-tone down, add Hue/Saturation layer, shift hue +30°; both adjustments visible in preview; toggle adjustment layer off — image returns to original; export PNG — both adjustments baked into output |
+| **Implementation (2026-12-29)** | **PARTIAL.** A non-destructive pixel pipeline previews brightness, contrast, saturation, grayscale, sepia, invert and box blur against the source image. Export flattens the current pipeline to a new PNG. The pipeline is recomputed from the original pixels; adjustment layers, curves, levels, per-channel controls and the remaining adjustments are not present. |
 
 ### DS-3: Raster Editor — Layers and Compositing
 
@@ -640,6 +642,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Raster → Layers panel |
 | **Backend / Processing** | `[ORIGINAL]` HI compositing engine — per-pixel blend-mode arithmetic in the Rust backend |
 | **Acceptance Test** | Stack 3 layers with Multiply blend, add mask to layer 2 (paint black to hide region), set Overlay on layer 3 — composited result correct; export PNG — flattened correctly |
+| **Implementation (2026-12-29)** | **PARTIAL.** HI's compositor mixes a fill layer into the raster image with opacity and Normal, Multiply, Screen or Overlay blend modes, gated by a radial or linear mask. Masks export as grayscale PNG; the combined image exports as PNG. A single fill layer only; paint layers, arbitrary masks, layer ordering/groups, the other blend modes and styles remain. |
 
 ### DS-4: Raster Editor — Selection Tools and Channels
 

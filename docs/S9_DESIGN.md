@@ -1,0 +1,64 @@
+# S9 — Design raster, painting, animation and assets
+
+Branch: `freepi/s9-design` (from the completed S8 branch). Status: **in progress**.
+Slice 1 delivers an HI-owned raster operations, non-destructive colour and layer
+compositing surface. Painting, animation, vectors, page layout and shared-asset
+features remain for subsequent S9/S10 slices.
+
+## Slice 1 — Raster editor (DS-1, DS-2, DS-3; PARTIAL)
+
+Open **Design → Assets**, select a supported image and choose **Edit in raster**, or
+open **Design → Raster** after selecting an asset in the asset grid.
+
+### Real operations
+
+- Pixel adjustments: brightness, contrast, saturation, grayscale, sepia, invert and a
+  separable box blur.
+- Geometry: clockwise 90° rotation, horizontal flip and vertical flip.
+- Non-destructive preview: the pipeline is recomputed from the source pixels while the
+  user changes controls; reset restores all defaults.
+- Compositing: one HI fill layer with colour, opacity and Normal, Multiply, Screen or
+  Overlay blending. A radial or linear mask gates that layer.
+- Export: the flattened pipeline saves as `<name>-edited.png` in the Design workspace,
+  never overwriting the source. A mask exports as `<name>-<mask>-mask.png`.
+- Safety: editing is capped to a 1200 px longest preview edge; the UI states this and
+  the source file is unchanged. The image is decoded with the browser canvas and all
+  pixel operations run in `app/src/lib/raster.ts`.
+
+### Tested pixel math
+
+`app/tests/raster.test.ts` verifies colour parsing, brightness/grayscale/invert,
+clockwise rotation and flip, Normal/Multiply compositing and opacity, radial mask
+gating, blur bounds and the full non-destructive pipeline. The UI is integrated into
+the Design workspace and builds in the production bundle.
+
+### Remaining in these capabilities
+
+- DS-1: crop, resize/resampling, arbitrary rotation, shear, canvas resize, image modes,
+  colour profiles and 16-bit/TIFF export.
+- DS-2: adjustment layers, levels, curves, hue rotation, colour balance, exposure,
+  histogram/auto adjustments and per-channel controls.
+- DS-3: multiple paint layers, layer management/reordering/groups, the full blend-mode
+  set, editable masks/selections, clipping, layer styles and merge operations. Only a
+  single fill layer with a generated mask is present.
+
+## Remaining S9 scope
+
+DS-4 selections/channels, DS-5 painting and brushes, DS-6 filters, DS-7 vector tools,
+DS-8 animation, DS-9 shared assets and link updates have not been implemented yet.
+No reference-project editor, upstream engine, external application handoff or hosted
+service is used. The prohibited Sculta integration remains removed.
+
+## Verification (2026-12-29)
+
+- `npx tsc --noEmit` — passed.
+- `npm test` — **194 passed, 0 failed**.
+- `npm run build` — passed (workspace-local TEMP).
+- `python scripts/generate_capability_manifest.py` — 153 IDs: 1 implemented,
+  81 partial, 57 planned, 8 unavailable, 6 withdrawn.
+- `python scripts/verify_specs.py` — all structural checks passed.
+
+No native desktop screenshot session was available in this run; the browser preview
+and production bundle compile, and the raster math is unit-tested. DS-1, DS-2 and
+DS-3 remain PARTIAL until their remaining operations and a desktop interaction pass
+are complete.

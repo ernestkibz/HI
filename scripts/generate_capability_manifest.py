@@ -109,6 +109,9 @@ OVERRIDES: dict[str, tuple[str, str]] = {
     "CD-13": ("partial", "HI notebook viewer parses .ipynb and renders read-only Markdown, highlighted code cells (language mapped from the kernelspec) and static outputs (text, image, HTML, error) with a Markdown export; a command-palette export entry is missing."),
     "CD-14": ("partial", "Optional Gitea service entry and HTTP probe exist; repository connector UI is missing."),
     # Design
+    "DS-1": ("partial", "HI-owned raster editor loads a workspace image, applies pure-box blur, 90-degree rotation and horizontal/vertical flips, and saves a new PNG without overwriting the source. Preview caps large images at 1200px; crop, arbitrary-angle rotation, resize and arbitrary selection operations remain."),
+    "DS-2": ("partial", "Non-destructive colour pipeline previews brightness, contrast, saturation, grayscale, sepia, invert and blur against the source pixels and exports the flattened result to a new PNG. Histograms, curves, colour balance, channels and editable adjustment layers remain."),
+    "DS-3": ("partial", "HI-owned compositor supports a fill layer with opacity, normal/multiply/screen/overlay blend modes and radial or linear masks. Masks export as grayscale PNG and the flattened image exports as PNG. Multiple layers, named layer stack, editable layer pixels, selection masks and PSD import/export remain."),
     "DS-14": ("partial", "Dominant-colour extraction with click-to-copy in Design asset preview; palette files and ICC management missing."),
     "DS-15": ("unavailable", "Sculta CLI invocation removed in S0; HI solid modeller is planned for S10."),
     "DS-19": ("partial", "Design workspace asset library lists and previews workspace assets; linked assets and shared metadata missing."),

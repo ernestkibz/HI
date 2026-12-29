@@ -8,6 +8,7 @@ import { backend, fileExt, isTauri } from '../lib/backend';
 import { workspaceStore } from '../lib/platform';
 import { useApp } from '../lib/context';
 import type { FileEntry } from '../lib/types';
+import { RasterEditor } from '../components/RasterEditor';
 
 const VISUAL_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'];
 
@@ -63,9 +64,14 @@ export default function Design() {
   const { filesByWorkspace, openRequest, consumeOpenRequest, notify, refreshWorkspaceFiles } = useApp();
   const [moduleId, setModuleId] = useWorkspaceModule('design', 'assets');
   const activeModule = resolveModule('design', moduleId);
-  // 'assets' and the 3D studio are the only Design surfaces HI currently has.
-  const tab: 'assets' | 'studio' | 'none' =
-    moduleId === 'modeling' ? 'studio' : moduleId === 'assets' ? 'assets' : 'none';
+  const tab: 'assets' | 'studio' | 'raster' | 'none' =
+    moduleId === 'modeling'
+      ? 'studio'
+      : moduleId === 'assets'
+        ? 'assets'
+        : moduleId === 'raster'
+          ? 'raster'
+          : 'none';
   const setTab = (id: 'assets' | 'studio') => setModuleId(id === 'studio' ? 'modeling' : 'assets');
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedScript, setSelectedScript] = useState<string | null>(null);
@@ -202,7 +208,7 @@ export default function Design() {
         />
         <div className="ws-sidebar-note">
           <div className="eyebrow">Design engines</div>
-          <p>HI-owned raster, painting, vector, page-layout, interface-design and 3D engines are planned for Sprints S9–S10. Reference suites are study material only.</p>
+          <p>HI-owned raster operations run in the Raster module. Painting, vector, page-layout, interface-design and 3D engines remain in progress. Reference suites are study material only.</p>
         </div>
       </div>
       <div className="ws-main">
@@ -215,9 +221,11 @@ export default function Design() {
             <span className="tool-tabs-info">
               {tab === 'assets'
                 ? `${assets.length} visual assets`
-                : tab === 'studio'
-                  ? `${scripts.length} model script${scripts.length === 1 ? '' : 's'}`
-                  : `${assets.length} assets · ${scripts.length} scripts`}
+                : tab === 'raster'
+                  ? selected || 'Select an asset in Assets'
+                  : tab === 'studio'
+                    ? `${scripts.length} model script${scripts.length === 1 ? '' : 's'}`
+                    : `${assets.length} assets · ${scripts.length} scripts`}
             </span>
           }
         />
@@ -225,6 +233,13 @@ export default function Design() {
         {tab === 'none' ? (
           <div className="tool-surface">
             <ModulePlaceholder workspace="design" module={activeModule} />
+          </div>
+        ) : tab === 'raster' ? (
+          <div className="tool-surface raster-surface">
+            <RasterEditor
+              assetPath={selected}
+              onSaved={() => void refreshWorkspaceFiles('design')}
+            />
           </div>
         ) : tab === 'studio' ? (
           <div className="tool-surface studio-surface">
@@ -276,9 +291,14 @@ export default function Design() {
                       <h3>{selectedEntry.name}</h3>
                       <span className="muted small-text">{selected}</span>
                     </div>
-                    <button className="btn ghost small" onClick={exportAsset} disabled={busy}>
-                      <Icon name="download" size={13} /> Export
-                    </button>
+                    <div className="toolbar-group">
+                      <button className="btn ghost small" onClick={() => setModuleId('raster')}>
+                        Edit in raster
+                      </button>
+                      <button className="btn ghost small" onClick={exportAsset} disabled={busy}>
+                        <Icon name="download" size={13} /> Export
+                      </button>
+                    </div>
                   </div>
                   <dl className="meta-list inline compact">
                     <div>
@@ -334,11 +354,11 @@ export default function Design() {
                     </div>
                     <div className="sidecar-row">
                       <div>
-                        <strong>HI raster / paint / vector / layout engines</strong>
-                        <span className="engine-project">DS-1..DS-12 · Sprints S9–S10</span>
-                        <span className="engine-detail">Editing surfaces are not yet available. External-application handoffs (GIMP, Krita, Inkscape, Scribus) were prohibited routes and have been removed.</span>
+                        <strong>HI raster engine</strong>
+                        <span className="engine-project">DS-1..DS-4 · Raster module</span>
+                        <span className="engine-detail">Image adjustments, geometry transforms, fill layers with masks and PNG export are available. Painting, vector and layout engines remain in progress.</span>
                       </div>
-                      <StatusPill ok={false} label="Not yet available" />
+                      <StatusPill ok label="Available" />
                     </div>
                   </div>
                 </>

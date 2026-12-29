@@ -200,7 +200,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       summary: 'Image operations, colour adjustments, layers, selections and filters.',
       icon: 'image',
       capabilities: ['DS-1', 'DS-2', 'DS-3', 'DS-4', 'DS-6'],
-      surface: 'none',
+      surface: 'available',
     },
     {
       id: 'paint',

@@ -24,6 +24,7 @@ import type {
   GitStashEntry,
   HistorySnapshot,
   HttpResult,
+  PaletteExtractResponse,
   ProbeResult,
   ProfileBackupResult,
   ProfileCreated,
@@ -303,6 +304,13 @@ export const backend = {
     if (!isTauri) return browserReadB64(loadBrowserWs(workspace), path);
     const response = await invoke<WorkspaceReadBinaryResponse>('read_workspace_binary', { request: { workspace, path } });
     return response.dataB64;
+  },
+
+  /** DS-14: quantise an image palette in the HI Rust engine (desktop only). */
+  async extractImagePalette(workspace: string, path: string, swatches = 8): Promise<PaletteExtractResponse> {
+    return invoke<PaletteExtractResponse>('extract_image_palette', {
+      request: { workspace, path, swatches },
+    });
   },
 
   async writeWorkspaceText(workspace: string, path: string, content: string, snapshot = true): Promise<number> {

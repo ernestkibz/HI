@@ -59,14 +59,50 @@ inspector. A blank 1000×700 canvas is available when no asset is selected.
 fallback, duplicate ID handling and dab spacing. Clone/heal/retouch tools, gradients,
 bucket fill, text, dynamics and the rest of DS-5 remain.
 
-## Slice 3 — Palette export (DS-14; PARTIAL)
+## Slice 3 — Palette extraction and colour library (DS-14; PARTIAL)
 
-The asset inspector now saves its extracted palette to `.hi/palettes/<asset>.<format>`
-in the Design workspace. Formats are JSON (including hex/RGB/HSL/HSV swatch records),
-CSS custom properties and SCSS variables. `app/tests/palette.test.ts` verifies colour
-conversions, all three serializers and that traversal-like file names stay inside the
-palette folder. Saved colour libraries, applying swatches to shapes, gradients and ASE
-import/export remain.
+Palette extraction now runs in the HI-owned Rust engine. `app/src-tauri/src/palette.rs`
+decodes the image, box-filters it to at most 256 px when larger, counts pixels whose
+alpha is below 16 as transparent and skips them, histograms the rest into 5-bit colour
+cells, and splits the colour cube at population-weighted medians until the requested
+swatch count is reached (clamped to 5–10, default 8). The result is deterministic:
+the same image always yields the same order. `extract_image_palette` is the Tauri
+command the Design asset inspector calls through `backend.extractImagePalette`; the
+inspector shows sampled and skipped pixel counts beside the palette. When HI runs in a
+plain browser the existing TypeScript sampler is still the fallback.
+
+`app/src-tauri/src/palette.rs` carries seven Rust unit tests (gradient quantisation,
+transparency reporting, fewer colours than requested, 5–10 clamping, empty input,
+real PNG decode, real JPEG decode yielding 5+ swatches). `app/tests/palette.test.ts`
+covers the frontend swatch conversions, JSON/CSS/SCSS serialisers, file-name
+confinement, the ASE round trip, malformed ASE rejection, JSON import and LAB
+conversion.
+
+The desktop window could not be created in this verification session: `npm run tauri
+dev` and the debug executable both stopped at WebView2 startup with
+`HRESULT 0x800700AA ("The requested resource is in use")`, including after moving the
+HI WebView2 profile aside, so the palette command was not exercised through a live
+Tauri window here. It is compiled into the app (`extract_image_palette` in the
+`invoke_handler` list) and the decode/quantise core is covered by the Rust tests. A
+native Windows window run remains to be done.
+
+Palettes are named and managed through WorkspaceStore in `.hi/palettes`:
+Save As writes JSON (hex/RGB/HSL/HSV swatch records), CSS custom properties, SCSS
+variables or an Adobe Swatch Exchange binary; a name that already exists asks before
+overwriting. The Colour library reloads saved JSON/ASE palettes, renames them (with a
+conflict prompt when the target name exists) and deletes them after confirmation.
+
+The ASE reader decodes RGB, CMYK, grey and LAB colour entries; LAB is interpreted with
+the D50 white point and Bradford-adapted to D65 before the sRGB matrix. The ASE writer
+emits RGB entries.
+
+Swatches reach the Vector editor: a click applies a fill or stroke to the selection,
+and two swatches plus an angle build a linear gradient that does not depend on
+selection order and round-trips through SVG `<linearGradient>`.
+
+Remaining for DS-14: the right-click "Extract Palette" entry point, palette access
+from Office and Architecture Drawing, and replacing the browser fallback sampler with
+the Rust engine in any future non-Tauri build.
 
 ## Slice 4 — Animation and GIF export (DS-8; PARTIAL)
 

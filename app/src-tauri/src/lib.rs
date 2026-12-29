@@ -1,4 +1,5 @@
 mod contracts;
+mod palette;
 mod vault;
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
@@ -141,6 +142,26 @@ fn read_workspace_binary(
     Ok(WorkspaceReadBinaryResponse {
         data_b64: read_binary(&base, &request.path)?,
     })
+}
+
+#[tauri::command]
+fn extract_image_palette(
+    app: tauri::AppHandle,
+    request: palette::PaletteExtractRequest,
+) -> Result<palette::PaletteExtractResponse, HiError> {
+    let _guard = workspace_io_guard("design.extract-palette")?;
+    let base = workspace_dir(&app, &request.workspace)?;
+    let rel = safe_rel(&request.path)?;
+    let bytes = fs::read(base.join(rel)).map_err(|error| {
+        HiError::from_io(
+            "design.extract-palette",
+            &format!("Could not read {}", request.path),
+            &error,
+        )
+    })?;
+    let requested = request.swatches.unwrap_or(palette::DEFAULT_SWATCHES as u32) as usize;
+    palette::extract_palette(&bytes, requested)
+        .map_err(|message| HiError::malformed_input("design.extract-palette", message))
 }
 
 #[tauri::command]
@@ -2973,6 +2994,7 @@ pub fn run() {
             list_workspace_files,
             read_workspace_text,
             read_workspace_binary,
+            extract_image_palette,
             write_workspace_text,
             write_workspace_binary,
             create_workspace_folder,

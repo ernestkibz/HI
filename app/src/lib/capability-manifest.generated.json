@@ -529,7 +529,7 @@
       "title": "Colour Palette Extraction and Library",
       "environment": "design",
       "status": "partial",
-      "evidence": "Design asset preview extracts up to eight dominant colours with click-to-copy hex. A palette saves into .hi/palettes as JSON with RGB/HSL/HSV swatches, CSS custom properties or SCSS variables. Named colour-library management, ASE import/export and applying swatches to vector objects remain.",
+      "evidence": "The Design asset inspector extracts 5-10 dominant colours with the HI-owned Rust median-cut quantiser (app/src-tauri/src/palette.rs, command extract_image_palette): pixels below alpha 16 are counted and skipped, pixels are histogrammed into 5-bit colour cells, the cube is split at population-weighted medians until the requested swatch count (clamped to 5-10) is reached, large images are box-filtered to 256 px first, and the result reports sampled and transparent pixel counts. Swatches show hex and click-to-copy with RGB/HSL/HSV detail. Named palettes save to .hi/palettes through WorkspaceStore as JSON, CSS custom properties, SCSS variables or an HI-written ASE binary, with an overwrite prompt on duplicate names; the Colour library reloads JSON and ASE palettes, renames them (with a conflict prompt) and deletes them after confirmation. Palette swatches apply to vector fills and strokes, and two swatches plus an angle build a linear gradient that round-trips through SVG. The ASE reader decodes RGB, CMYK, grey and LAB entries (LAB D50 converted to sRGB). Remaining: the right-click Extract Palette entry point, palette access from Office and Architecture Drawing, and the browser fallback sampler used outside Tauri.",
       "kind": "capability"
     },
     {

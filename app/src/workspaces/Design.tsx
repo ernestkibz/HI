@@ -16,7 +16,7 @@ import { LayoutEditor } from '../components/LayoutEditor';
 import { InterfaceDesignEditor } from '../components/InterfaceDesignEditor';
 import { SolidModelEditor } from '../components/SolidModelEditor';
 import { PenpotPanel } from '../components/PenpotPanel';
-import { paletteExport, paletteFileName, paletteImport, paletteToAse, parseAse, type PaletteFormat } from '../lib/palette';
+import { describeSwatch, paletteExport, paletteFileName, paletteImport, paletteToAse, parseAse, type PaletteFormat } from '../lib/palette';
 
 const VISUAL_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'];
 
@@ -33,6 +33,12 @@ function mimeFor(path: string): string {
 
 function rgbToHex(r: number, g: number, b: number): string {
   return `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function swatchTitle(hex: string): string {
+  const detail = describeSwatch(hex);
+  if (!detail) return `${hex} — click to copy`;
+  return `${detail.hex} · ${detail.rgb} · ${detail.hsl} · ${detail.hsv} — click to copy`;
 }
 
 function extractPalette(img: HTMLImageElement): string[] {
@@ -99,9 +105,13 @@ export default function Design() {
   const [preview, setPreview] = useState<string>('');
   const [dimensions, setDimensions] = useState<{ w: number; h: number } | null>(null);
   const [palette, setPalette] = useState<string[]>([]);
+  const [paletteInfo, setPaletteInfo] = useState<{ sampledPixels: number; transparentPixels: number } | null>(null);
   const [paletteFormat, setPaletteFormat] = useState<PaletteFormat>('json');
+  const [paletteName, setPaletteName] = useState('');
+  const [selectedPalette, setSelectedPalette] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
+  const paletteRequest = useRef(0);
 
   const files = filesByWorkspace.design || [];
   const assets = useMemo(
@@ -151,6 +161,8 @@ export default function Design() {
   const loadPreview = useCallback(async (path: string) => {
     setDimensions(null);
     setPalette([]);
+    setPaletteInfo(null);
+    setSelectedPalette(null);
     try {
       const b64 = await workspaceStore.readBinary('design', path);
       setPreview(`data:${mimeFor(path)};base64,${b64}`);
@@ -172,9 +184,29 @@ export default function Design() {
   const onImageLoad = () => {
     const img = imgRef.current;
     if (!img) return;
+    const request = ++paletteRequest.current;
+    const path = selected;
     setDimensions({ w: img.naturalWidth, h: img.naturalHeight });
-    if (selected && fileExt(selected) !== 'svg') setPalette(extractPalette(img));
-    else setPalette([]);
+    setPaletteInfo(null);
+    if (path && fileExt(path) !== 'svg' && isTauri) {
+      setPalette([]);
+      backend
+        .extractImagePalette('design', path, 8)
+        .then((result) => {
+          if (paletteRequest.current !== request) return;
+          setPalette(result.colors);
+          setPaletteInfo({ sampledPixels: result.sampledPixels, transparentPixels: result.transparentPixels });
+        })
+        .catch((err) => {
+          if (paletteRequest.current !== request) return;
+          notify('error', 'Palette extraction failed', String(err));
+          setPalette(extractPalette(img));
+        });
+    } else if (path && fileExt(path) !== 'svg') {
+      setPalette(extractPalette(img));
+    } else {
+      setPalette([]);
+    }
   };
 
   const exportAsset = async () => {
@@ -201,23 +233,28 @@ export default function Design() {
     }
   };
 
-  const savePalette = async () => {
-    if (!selectedEntry || palette.length === 0) return;
+  const paletteFiles = useMemo(
+    () => files.filter((file) => !file.isDir && /(^|\/)\.hi\/palettes\//.test(file.path) && /\.(json|ase)$/i.test(file.path)),
+    [files],
+  );
+
+  const paletteBaseName = (path: string) => (path.split('/').pop() ?? '').replace(/\.(json|ase)$/i, '');
+
+  const savePaletteAs = async () => {
+    if (palette.length === 0) return;
+    const name = paletteName.trim() || 'palette';
     try {
-      const target = paletteFileName(selectedEntry.name, paletteFormat);
-      if (paletteFormat === 'ase') {
-        await workspaceStore.writeBinary(
-          'design',
-          target,
-          bytesToBase64(paletteToAse(selectedEntry.name, palette)),
-        );
-      } else {
-        await workspaceStore.writeText(
-          'design',
-          target,
-          paletteExport(palette, selectedEntry.name, paletteFormat),
-        );
+      const target = paletteFileName(name, paletteFormat);
+      if (paletteFiles.some((file) => file.path === target)) {
+        const overwrite = window.confirm(`A palette named "${name}" already exists. Overwrite it?`);
+        if (!overwrite) return;
       }
+      if (paletteFormat === 'ase') {
+        await workspaceStore.writeBinary('design', target, bytesToBase64(paletteToAse(name, palette)));
+      } else {
+        await workspaceStore.writeText('design', target, paletteExport(palette, name, paletteFormat));
+      }
+      setSelectedPalette(target);
       notify('success', 'Palette saved', target);
       void refreshWorkspaceFiles('design');
     } catch (err) {
@@ -225,24 +262,62 @@ export default function Design() {
     }
   };
 
-  const paletteFiles = useMemo(
-    () => files.filter((file) => !file.isDir && /(^|\/)\.hi\/palettes\//.test(file.path) && /\.(json|ase)$/i.test(file.path)),
-    [files],
-  );
+  const renamePalette = async (path: string) => {
+    const name = paletteName.trim();
+    if (!name) return;
+    const ext: PaletteFormat = path.toLowerCase().endsWith('.ase') ? 'ase' : 'json';
+    const target = paletteFileName(name, ext);
+    if (target === path) return;
+    try {
+      if (paletteFiles.some((file) => file.path === target)) {
+        const replace = window.confirm(`A palette named "${name}" already exists. Replace it?`);
+        if (!replace) return;
+        await workspaceStore.deleteEntry('design', target);
+      }
+      await workspaceStore.renameEntry('design', path, target);
+      setSelectedPalette(target);
+      notify('success', 'Palette renamed', target);
+      void refreshWorkspaceFiles('design');
+    } catch (err) {
+      notify('error', 'Could not rename palette', String(err));
+    }
+  };
+
+  const deletePalette = async (path: string) => {
+    const name = paletteBaseName(path);
+    if (!window.confirm(`Delete the palette "${name}"? This cannot be undone from the library.`)) return;
+    try {
+      await workspaceStore.deleteEntry('design', path);
+      setSelectedPalette(null);
+      notify('success', 'Palette deleted', path);
+      void refreshWorkspaceFiles('design');
+    } catch (err) {
+      notify('error', 'Could not delete palette', String(err));
+    }
+  };
 
   const openPaletteFile = async (path: string) => {
     try {
       if (path.toLowerCase().endsWith('.ase')) {
         const bytes = base64ToBytes(await workspaceStore.readBinary('design', path));
         setPalette(parseAse(bytes));
+        setPaletteFormat('ase');
       } else {
         setPalette(paletteImport(await workspaceStore.readText('design', path)));
+        setPaletteFormat('json');
       }
+      setPaletteInfo(null);
+      setSelectedPalette(path);
+      setPaletteName(paletteBaseName(path));
       notify('success', 'Palette loaded', path);
     } catch (err) {
       notify('error', 'Could not open palette', String(err));
     }
   };
+
+  useEffect(() => {
+    if (selectedEntry) setPaletteName(selectedEntry.name.replace(/\.[^.]+$/, ''));
+  }, [selectedEntry]);
 
   const openFromExplorer = (path: string) => {
     if (VISUAL_EXTENSIONS.includes(fileExt(path))) {
@@ -420,12 +495,20 @@ export default function Design() {
                   {palette.length > 0 && (
                     <div className="palette-block">
                       <div className="eyebrow">Palette from image</div>
+                      {paletteInfo && (
+                        <div className="muted small-text">
+                          {paletteInfo.sampledPixels.toLocaleString()} pixels sampled
+                          {paletteInfo.transparentPixels > 0
+                            ? `; ${paletteInfo.transparentPixels.toLocaleString()} transparent skipped`
+                            : ''}
+                        </div>
+                      )}
                       <div className="swatches">
                         {palette.map((hex) => (
                           <button
                             key={hex}
                             className="swatch"
-                            title={`${hex} â€” click to copy`}
+                            title={swatchTitle(hex)}
                             style={{ background: hex }}
                             onClick={async () => {
                               try {
@@ -440,6 +523,12 @@ export default function Design() {
                       </div>
                       <div className="swatch-labels">{palette.slice(0, 5).join(' Â· ')}</div>
                       <div className="raster-row">
+                        <input
+                          value={paletteName}
+                          onChange={(event) => setPaletteName(event.target.value)}
+                          placeholder="Palette name"
+                          aria-label="Palette name"
+                        />
                         <select
                           value={paletteFormat}
                           onChange={(event) => setPaletteFormat(event.target.value as PaletteFormat)}
@@ -450,10 +539,25 @@ export default function Design() {
                           <option value="scss">SCSS variables</option>
                           <option value="ase">Adobe Swatch Exchange</option>
                         </select>
-                        <button className="btn ghost small" onClick={() => void savePalette()}>
-                          Save palette
+                        <button className="btn ghost small" onClick={() => void savePaletteAs()}>
+                          Save palette as
                         </button>
                       </div>
+                      {selectedPalette && (
+                        <div className="raster-row">
+                          <span className="muted small-text">Library palette: {paletteBaseName(selectedPalette)}</span>
+                          <button
+                            className="btn ghost small"
+                            onClick={() => void renamePalette(selectedPalette)}
+                            disabled={!paletteName.trim()}
+                          >
+                            Rename
+                          </button>
+                          <button className="btn ghost small" onClick={() => void deletePalette(selectedPalette)}>
+                            Delete
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -464,7 +568,7 @@ export default function Design() {
                         {paletteFiles.slice(0, 12).map((file) => (
                           <button
                             key={file.path}
-                            className="btn ghost small"
+                            className={`btn ghost small${selectedPalette === file.path ? ' active' : ''}`}
                             title={file.path}
                             onClick={() => void openPaletteFile(file.path)}
                           >

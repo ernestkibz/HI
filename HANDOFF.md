@@ -1,6 +1,43 @@
 # HI Handoff — Unified Professional Workspace Integration
 
-## Checkpoint (latest) — Branch `freepi/s10-design-vector`, HEAD `8c71737` + this commit
+## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
+
+- **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes
+  PNG/JPEG/GIF/WebP/BMP/TIFF with the approved `image` crate and runs HI-owned
+  deterministic median-cut: pixels with alpha below 16 are counted as transparent
+  and skipped, the rest are histogrammed into 5-bit colour cells, the cube is split
+  at population-weighted medians until the requested swatch count is reached
+  (clamped to 5–10, default 8), and images larger than 256 px are box-filtered
+  first. `extract_image_palette` is registered in the Tauri `invoke_handler`;
+  `backend.extractImagePalette` wraps it and the Design asset inspector calls it,
+  showing sampled and transparent pixel counts. Outside Tauri the old TypeScript
+  sampler remains the fallback. Seven Rust tests cover quantisation, transparency,
+  clamping, empty input and real PNG and JPEG decoding.
+- **DS-14 named palette management:** Save As writes `.hi/palettes/<name>` through
+  WorkspaceStore (name field, JSON/CSS/SCSS/ASE, overwrite confirmation), the
+  Colour library reloads saved JSON/ASE palettes, renames them with a conflict
+  prompt and deletes them after confirmation. Swatch tooltips now show hex, RGB,
+  HSL and HSV.
+- **DS-14 ASE LAB:** `labToHex` converts ASE `LAB ` entries (D50, Bradford
+  adaptation to D65, sRGB matrix); RGB, CMYK and grey decoding is unchanged. A
+  frontend test builds a LAB ASE payload and checks the converted colour.
+- **Verification:** 372 frontend tests passed, `tsc --noEmit` clean, production
+  build passed, `verify_specs.py` all structural checks passed, `cargo test --lib`
+  79 passed (needs a writable TEMP; use `.tmp-agent/temp`).
+- **Native Windows window:** `npm run tauri dev` (with and without WebView2
+  remote-debugging arguments, after moving the HI WebView2 profile aside) and the
+  debug executable both failed at WebView2 creation with `HRESULT 0x800700AA
+  ("The requested resource is in use")`; the palette command was therefore not
+  exercised through a live Tauri window in this session. This is an environment
+  WebView2 failure, not a compile or command failure.
+- **Manifest:** 1 implemented / 105 partial / 37 planned / 4 unavailable /
+  6 withdrawn.
+- **Next exact step:** run a live Tauri window on a machine where WebView2 starts
+  and confirm the Design palette extraction path, then finish the remaining DS-14
+  entry points (right-click Extract Palette; palette access in Office and
+  Architecture Drawing) or move to S12/S13.
+
+## Checkpoint (previous) — Branch `freepi/s10-design-vector`, HEAD `8c71737` + this commit
 
 - **3DM archive decoder (AR-9, partial):** `app/src/lib/zlib-inflate.ts` is a
   HI-owned dependency-free zlib/DEFLATE decoder (stored, fixed and dynamic

@@ -229,6 +229,16 @@ export interface WorkspaceReadBinaryResponse {
   dataB64: string;
 }
 
+/** DS-14 palette extraction result from the HI Rust quantiser. */
+export interface PaletteExtractResponse {
+  colors: string[];
+  swatches: number;
+  sampledPixels: number;
+  transparentPixels: number;
+  imageWidth: number;
+  imageHeight: number;
+}
+
 export interface WorkspaceWriteResponse {
   modified: number;
 }

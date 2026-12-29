@@ -184,7 +184,33 @@ function componentToHex(value: number): string {
   return Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0');
 }
 
-/** Read RGB, CMYK and grey colour entries from an ASE file as hex values. */
+/**
+ * Convert a CIELAB colour to sRGB hex. ASE "LAB " entries use the D50 white
+ * point, so the XYZ result is Bradford-adapted to D65 before the sRGB matrix.
+ */
+export function labToHex(l: number, a: number, b: number): string {
+  const fy = (l + 16) / 116;
+  const fx = fy + a / 500;
+  const fz = fy - b / 200;
+  const pivot = 6 / 29;
+  const invert = (t: number) => (t > pivot ? t ** 3 : 3 * pivot ** 2 * (t - 4 / 29));
+  const x50 = 0.96422 * invert(fx);
+  const y50 = invert(fy);
+  const z50 = 0.82521 * invert(fz);
+  const x = 0.9555766 * x50 - 0.0230393 * y50 + 0.0631636 * z50;
+  const y = -0.0282895 * x50 + 1.0099416 * y50 + 0.0210077 * z50;
+  const z = 0.0122982 * x50 - 0.020483 * y50 + 1.3299098 * z50;
+  const linear = [
+    3.2406 * x - 1.5372 * y - 0.4986 * z,
+    -0.9689 * x + 1.8758 * y + 0.0415 * z,
+    0.0557 * x - 0.204 * y + 1.057 * z,
+  ];
+  const gamma = (value: number) =>
+    value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055;
+  return `#${linear.map((value) => componentToHex(gamma(value) * 255)).join('')}`;
+}
+
+/** Read RGB, CMYK, grey and LAB colour entries from an ASE file as hex values. */
 export function parseAse(bytes: Uint8Array): string[] {
   if (bytes.length < 12) throw new Error('ASE file is truncated');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -225,8 +251,13 @@ export function parseAse(bytes: Uint8Array): string[] {
       } else if (model === 'Gray' && position + 4 <= end) {
         const value = view.getFloat32(position, false) * 255;
         colors.push(`#${componentToHex(value)}${componentToHex(value)}${componentToHex(value)}`);
+      } else if (model === 'LAB ' && position + 12 <= end) {
+        const l = view.getFloat32(position, false);
+        const a = view.getFloat32(position + 4, false);
+        const b = view.getFloat32(position + 8, false);
+        colors.push(labToHex(l, a, b));
       }
-      // LAB and other colour models are skipped rather than guessed.
+      // Other colour models are skipped rather than guessed.
     }
     offset = end;
   }

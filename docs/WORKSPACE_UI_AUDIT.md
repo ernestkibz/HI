@@ -278,3 +278,19 @@ the same project-folder picker as the explorer toolbar.
   not done.
 - Only Enter closes a tab from the keyboard; Delete/Backspace were left to the
   editor.
+
+## Increment 13 — Clinical patient list as a keyboard listbox (2026-12-29)
+
+- The synthetic-patient list is an ARIA listbox (`role="listbox"` on the
+  focusable list, `role="option"` + `aria-selected` on rows). ArrowUp /
+  ArrowDown / Home / End select a patient and the chart follows.
+- Verified in browser preview with a seeded 3-patient synthea CSV folder:
+  ArrowDown moved Ada → Alan → Grace, ArrowUp back to Alan, Home to Ada, End
+  to Grace, each time updating the chart identity and counts.
+- After screenshot: `clinical-patient-listbox.png`.
+
+### Honest limits of this increment
+
+- The preview cohort was seeded into the browser's local workspace store just
+  for this check; it is not committed test data.
+- List selection does not move focus into the chart; Tab does.

@@ -118,6 +118,12 @@
   labelled close control. Verified with two open files; screenshot
   `code-tabs-keyboard.png`.
 
+### Increment 13 (same day): Clinical patient list keyboard listbox
+
+- The synthetic patient list is now an ARIA listbox driven by ArrowUp/Down and
+  Home/End, with the chart following the selection. Screenshot
+  `clinical-patient-listbox.png`.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

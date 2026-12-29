@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { EmptyState } from '../components/Common';
 import { PaneResizer, usePersistedSize } from '../components/Workbench';
 import { Icon } from '../components/Icon';
@@ -338,6 +338,19 @@ export default function Clinical() {
     );
   }, [cohort, patientQuery]);
 
+  const onPatientListKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!filteredPatients.length) return;
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    const index = filteredPatients.findIndex((p) => p.id === selectedId);
+    let next = index < 0 ? 0 : index;
+    if (event.key === 'ArrowDown') next = Math.min(filteredPatients.length - 1, index + 1);
+    else if (event.key === 'ArrowUp') next = Math.max(0, index <= 0 ? 0 : index - 1);
+    else if (event.key === 'Home') next = 0;
+    else next = filteredPatients.length - 1;
+    selectPatient(filteredPatients[next].id);
+  };
+
   if (!prefs[NOTICE_KEY]) {
     return (
       <div className="workspace">
@@ -403,7 +416,13 @@ export default function Clinical() {
             <input value={patientQuery} onChange={(event) => setPatientQuery(event.target.value)} placeholder="Search synthetic patients" />
           </div>
         </div>
-        <div className="explorer-list">
+        <div
+          className="explorer-list"
+          role="listbox"
+          aria-label="Synthetic patients"
+          tabIndex={0}
+          onKeyDown={onPatientListKeyDown}
+        >
           {cohortLoading && <div className="list-empty">Loading cohort…</div>}
           {!cohortLoading && !cohort && <div className="list-empty">No synthetic patients yet.</div>}
           {!cohortLoading && cohort && filteredPatients.length === 0 && <div className="list-empty">No patients match.</div>}
@@ -411,6 +430,8 @@ export default function Clinical() {
             <button
               key={p.id}
               className={`patient-row ${selectedId === p.id ? 'active' : ''}`}
+              role="option"
+              aria-selected={selectedId === p.id}
               onClick={() => selectPatient(p.id)}
               title={p.id}
             >

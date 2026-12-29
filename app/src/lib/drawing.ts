@@ -21,6 +21,10 @@ export interface DrawingEntity {
   blockName?: string;
   scaleX?: number;
   scaleY?: number;
+  /** Hatch pattern name (SOLID when absent), scale factor and angle in degrees. */
+  pattern?: string;
+  patternScale?: number;
+  patternAngle?: number;
 }
 
 export interface DrawingBlock {
@@ -216,7 +220,10 @@ function convertEntities(source: DxfEntity[], blockNames: Set<string>): DrawingE
     } else if (entity.type === 'DIMENSION' && entity.points.length >= 2) {
       entities.push({ ...base, type: 'dimension', points: [entity.points[0], entity.points[1]], offset: entity.offset ?? 0, text: entity.text });
     } else if (entity.type === 'HATCH' && entity.points.length >= 3) {
-      entities.push({ ...base, type: 'hatch', points: entity.points, closed: true });
+      entities.push({
+        ...base, type: 'hatch', points: entity.points, closed: true,
+        pattern: entity.pattern ?? 'SOLID', patternScale: entity.patternScale ?? 1, patternAngle: entity.patternAngle ?? 0,
+      });
     } else if (entity.type === 'INSERT' && entity.name && blockNames.has(entity.name)) {
       entities.push({
         ...base, type: 'insert', points: [[entity.x ?? 0, entity.y ?? 0]], blockName: entity.name,
@@ -282,9 +289,12 @@ function writeEntity(entity: DrawingEntity): string {
     output += pair(11, (p1[0] + p2[0]) / 2 + nx * offset) + pair(21, (p1[1] + p2[1]) / 2 + ny * offset);
     output += pair(1, entity.text ?? '');
   } else if (entity.type === 'hatch' && entity.points.length >= 3) {
-    output += pair(0, 'HATCH') + pair(8, entity.layer) + pair(70, 1) + pair(91, 1) + pair(92, 1) + pair(72, 0) + pair(93, entity.points.length);
+    const pattern = entity.pattern ?? 'SOLID';
+    output += pair(0, 'HATCH') + pair(8, entity.layer) + pair(2, pattern) + pair(70, 1)
+      + pair(91, 1) + pair(92, 1) + pair(72, 0) + pair(93, entity.points.length);
     for (const [x, y] of entity.points) output += pair(10, x) + pair(20, y);
-    output += pair(75, 0);
+    output += pair(75, pattern === 'SOLID' ? 1 : 0) + pair(76, pattern === 'SOLID' ? 0 : 1);
+    output += pair(52, entity.patternAngle ?? 0) + pair(41, entity.patternScale ?? 1);
   } else if (entity.type === 'text' && entity.points.length) {
     output += pair(0, 'TEXT') + pair(8, entity.layer);
     output += pair(10, entity.points[0][0]) + pair(20, entity.points[0][1]);

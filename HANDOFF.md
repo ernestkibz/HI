@@ -2,6 +2,16 @@
 
 ## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
 
+- Hatch patterns (AR-2 remainder, partial): `app/src/lib/cad-hatch.ts`
+  (SOLID, ANSI31, ANSI37, GRID, DOTS with scale and angle, even-odd clipping),
+  pattern-aware SVG preview and PDF plot, DXF HATCH pattern fields round-trip,
+  CadEditor hatch pattern/scale/angle controls.
+- Verification: 329 tests passed, typecheck passed, production build passed.
+- Manifest: 1 implemented / 102 partial / 38 planned / 6 unavailable / 6 withdrawn.
+- Next: dimension styles (AR-2), AR-11 3D viewer, 3DM codec, S12/S13.
+
+## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+
 - Paper space (AR-4, partial): `app/src/lib/cad-layout.ts` layouts/paper sizes/
   viewports/plot scale; `plotLayoutPdf` writes a clipped layout PDF;
   `CadEditor` has layout tabs, paper selectors, viewport controls and SVG export.

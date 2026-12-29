@@ -1,3 +1,5 @@
+import { hatchPatternLines } from './cad-hatch.ts';
+
 export interface DxfLayer {
   name: string;
   color: number;
@@ -28,6 +30,10 @@ export interface DxfEntity {
   offset?: number;
   scaleX?: number;
   scaleY?: number;
+  /** Hatch pattern name (SOLID when absent), scale factor and angle in degrees. */
+  pattern?: string;
+  patternScale?: number;
+  patternAngle?: number;
 }
 
 export interface DxfBlock {
@@ -210,6 +216,9 @@ function parseEntity(record: DxfRecord, layers: Map<string, DxfLayer>, records: 
   if (record.type === 'HATCH') {
     entity.points = allNumbers(groups, 10).map((x, index) => [x, allNumbers(groups, 20)[index] ?? 0] as [number, number]);
     entity.closed = true;
+    entity.pattern = value(groups, 2) ?? 'SOLID';
+    entity.patternScale = numberValue(groups, 41) ?? 1;
+    entity.patternAngle = numberValue(groups, 52) ?? 0;
     return [entity];
   }
   if (record.type === 'SOLID' || record.type === 'FACE3D') {
@@ -547,7 +556,21 @@ export function renderDxfSvg(document: DxfDocument, hiddenLayers: string[] = [])
       parts.push(`<text x="${mapX(middle[0])}" y="${mapY(middle[1])}" font-size="${Math.max(1.2, length * 0.08)}" fill="${color}" text-anchor="middle">${escapeXml(entity.text || length.toFixed(2))}</text>`);
     } else if (entity.type === 'HATCH') {
       const polygon = entity.points.map(([x, y]) => `${mapX(x)},${mapY(y)}`).join(' ');
-      parts.push(`<polygon points="${polygon}" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="${Math.max(width, height) / 600}"/>`);
+      const pattern = entity.pattern ?? 'SOLID';
+      if (pattern === 'SOLID') {
+        parts.push(`<polygon points="${polygon}" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="${Math.max(width, height) / 600}"/>`);
+      } else {
+        parts.push(`<polygon points="${polygon}" fill="none" stroke="${color}" stroke-width="${Math.max(width, height) / 600}"/>`);
+        const lines = hatchPatternLines(entity.points, pattern as Parameters<typeof hatchPatternLines>[1], {
+          scale: entity.patternScale ?? 1,
+          angle: entity.patternAngle ?? 0,
+        });
+        const strokeWidth = Math.max(width, height) / 900;
+        const pathData = lines
+          .map((line) => `M ${mapX(line.from[0])} ${mapY(line.from[1])} L ${mapX(line.to[0])} ${mapY(line.to[1])}`)
+          .join(' ');
+        if (pathData) parts.push(`<path d="${pathData}" fill="none" stroke="${color}" stroke-width="${strokeWidth}"/>`);
+      }
     } else if (entity.type === 'SOLID' || entity.type === 'FACE3D') {
       const polygon = entity.points.map(([x, y]) => `${mapX(x)},${mapY(y)}`).join(' ');
       parts.push(`<polygon points="${polygon}" fill="${color}" fill-opacity="0.15" stroke="${color}" stroke-width="${Math.max(width, height) / 600}"/>`);

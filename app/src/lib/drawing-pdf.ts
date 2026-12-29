@@ -5,6 +5,7 @@ import {
 import { dxfColor } from './dxf.ts';
 import type { DrawingDocument, DrawingEntity } from './drawing.ts';
 import { paperSize, viewportShowsLayer, type CadLayout } from './cad-layout.ts';
+import { hatchPatternLines } from './cad-hatch.ts';
 
 function rgbFromIndex(index: number, grey = false) {
   const hex = dxfColor(index);
@@ -101,7 +102,23 @@ function drawEntity(
     });
   } else if (entity.type === 'hatch' && entity.points.length >= 3) {
     const path = entity.points.map(([x, y], index) => `${index ? 'L' : 'M'} ${mapX(x)} ${mapY(y)}`).join(' ') + ' Z';
-    page.drawSvgPath(path, { x: 0, y: 0, color, opacity: 0.22, borderColor: color, borderWidth: thickness });
+    if ((entity.pattern ?? 'SOLID') === 'SOLID') {
+      page.drawSvgPath(path, { x: 0, y: 0, color, opacity: 0.22, borderColor: color, borderWidth: thickness });
+    } else {
+      const lines = hatchPatternLines(entity.points, entity.pattern as Parameters<typeof hatchPatternLines>[1], {
+        scale: entity.patternScale ?? 1,
+        angle: entity.patternAngle ?? 0,
+      });
+      for (const line of lines) {
+        page.drawLine({
+          start: { x: mapX(line.from[0]), y: mapY(line.from[1]) },
+          end: { x: mapX(line.to[0]), y: mapY(line.to[1]) },
+          thickness: Math.max(0.2, thickness * 0.6),
+          color,
+        });
+      }
+      page.drawSvgPath(path, { x: 0, y: 0, borderColor: color, borderWidth: thickness });
+    }
   } else if (entity.type === 'text') {
     const [x, y] = entity.points[0] ?? [0, 0];
     const size = Math.max(4, Math.min(48, (entity.height ?? 2.5) * scale));

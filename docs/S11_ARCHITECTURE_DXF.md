@@ -210,3 +210,24 @@ controls for the selected entity; coordinates accept the CAD entry forms.
 - Full suite 325 tests pass, `tsc --noEmit` passes.
 - Remaining: layout persistence (DXF/project), annotation scaling, viewport
   layer editor UI, plot window selection and paper-space SVG.
+
+## Slice 11 - Hatch patterns (AR-2)
+
+`app/src/lib/cad-hatch.ts` generates hatch pattern lines clipped to a boundary
+polygon by the even-odd rule: SOLID (no lines), ANSI31 (45 degree family),
+ANSI37 (cross family), GRID (horizontal/vertical) and DOTS. Every pattern takes
+an angle (degrees) and a scale multiplier.
+
+- `renderDxfSvg` draws patterned hatches as line paths inside the boundary.
+- `drawEntity` in the PDF plotter draws the same pattern lines.
+- The HATCH entity writes group 2 (pattern), 52 (angle), 41 (scale) and the
+  solid/pattern flags, and the parser reads them back.
+- `CadEditor` hatch controls expose pattern, scale and angle when adding a hatch.
+
+### Verification
+
+- `app/tests/cad-hatch.test.ts`: solid, ANSI31 containment and angle, angle and
+  scale changes, ANSI37/GRID/DOTS, DXF round-trip and SVG render.
+- Full suite passes; `tsc --noEmit` passes.
+- Remaining: boundary detection/associative hatch, hatch preview in DXF import
+  from other CAD tools, custom pattern definition files.

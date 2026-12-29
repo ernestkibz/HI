@@ -21,6 +21,7 @@ import {
 } from '../lib/cad-layout';
 import { workspaceStore } from '../lib/platform';
 import { parseDxf, renderDxfSvg } from '../lib/dxf';
+import { HATCH_PATTERNS } from '../lib/cad-hatch';
 import {
   addEntity, addLayer, createDrawing, defineBlock, deleteEntity, deleteLayer, flattenDrawing, importDrawing,
   insertBlock, moveEntity, previewDrawing, renameLayer, setLayerColor, setLayerVisible, writeDxf,
@@ -88,6 +89,9 @@ export function CadEditor() {
   const [arrayY, setArrayY] = useState('10');
   const [cutterId, setCutterId] = useState('');
   const [trimPick, setTrimPick] = useState('0,0');
+  const [hatchPattern, setHatchPattern] = useState<'SOLID' | 'ANSI31' | 'ANSI37' | 'GRID' | 'DOTS'>('SOLID');
+  const [hatchScale, setHatchScale] = useState('1');
+  const [hatchAngle, setHatchAngle] = useState('0');
   const [layouts, setLayouts] = useState<CadLayout[]>(() => [createLayout('Layout 1')]);
   const [activeLayoutId, setActiveLayoutId] = useState('');
   const [newLayoutName, setNewLayoutName] = useState('');
@@ -308,7 +312,10 @@ export function CadEditor() {
         entity = { type: 'dimension', layer, points: toPairs([pair(0), pair(1)]), offset: numericB(), text: label };
       } else if (shape === 'hatch') {
         if (points.length < 3) throw new Error('Hatch needs at least three coordinates');
-        entity = { type: 'hatch', layer, points: toPairs(points), closed: true };
+        entity = {
+          type: 'hatch', layer, points: toPairs(points), closed: true,
+          pattern: hatchPattern, patternScale: Number(hatchScale) || 1, patternAngle: Number(hatchAngle) || 0,
+        };
       } else if (shape === 'line') {
         entity = { type: 'line', layer, points: toPairs([pair(0), pair(1)]) };
       } else {
@@ -647,6 +654,31 @@ export function CadEditor() {
           )}
           {shape === 'parallel' && (
             <input value={b} onChange={(event) => setB(event.target.value)} placeholder="Offset distance (left)" />
+          )}
+          {shape === 'hatch' && (
+            <>
+              <select
+                value={hatchPattern}
+                onChange={(event) => setHatchPattern(event.target.value as typeof hatchPattern)}
+                aria-label="Hatch pattern"
+              >
+                {HATCH_PATTERNS.map((pattern) => (
+                  <option key={pattern} value={pattern}>{pattern}</option>
+                ))}
+              </select>
+              <input
+                value={hatchScale}
+                onChange={(event) => setHatchScale(event.target.value)}
+                placeholder="Scale"
+                aria-label="Hatch scale"
+              />
+              <input
+                value={hatchAngle}
+                onChange={(event) => setHatchAngle(event.target.value)}
+                placeholder="Angle"
+                aria-label="Hatch angle"
+              />
+            </>
           )}
           <button onClick={add}>Add {shape}</button>
           <div className="cad-hint muted small-text">

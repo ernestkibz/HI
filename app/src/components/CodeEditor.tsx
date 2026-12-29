@@ -41,6 +41,7 @@ export function CodeEditor({ value, language, dark, fontSize, onChange, onSave, 
   const [replacement, setReplacement] = useState('');
   const [matchCase, setMatchCase] = useState(false);
   const [matchIndex, setMatchIndex] = useState(0);
+  const [tabIndent, setTabIndent] = useState(true);
 
   const html = useMemo(() => highlightCode(value, language), [value, language]);
   const matches = useMemo(() => findAllMatches(value, query, { matchCase }), [value, query, matchCase]);
@@ -91,14 +92,27 @@ export function CodeEditor({ value, language, dark, fontSize, onChange, onSave, 
     }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();
-      onSave?.();
+      if (!readOnly) onSave?.();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'm') {
+      // Ctrl+M releases the Tab key so keyboard focus can leave the editor.
+      event.preventDefault();
+      setTabIndent((current) => !current);
       return;
     }
     if (event.key === 'Escape') {
       setFindOpen(false);
       return;
     }
-    if (event.key === 'Tab' && !readOnly && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    if (
+      event.key === 'Tab' &&
+      tabIndent &&
+      !readOnly &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
       const textarea = textareaRef.current;
       if (!textarea) return;
       event.preventDefault();
@@ -141,7 +155,9 @@ export function CodeEditor({ value, language, dark, fontSize, onChange, onSave, 
             spellCheck={false}
           />
           <span className="muted small-text" aria-live="polite">
-            {matches.length === 0 ? 'No matches' : `${matchIndex + 1} of ${matches.length}`}
+            {matches.length === 0
+              ? 'No matches'
+              : `${Math.min(matchIndex, matches.length - 1) + 1} of ${matches.length}`}
           </span>
           <button className="btn ghost small" type="button" onClick={() => selectMatch(matchIndex - 1)} disabled={matches.length === 0}>
             Prev

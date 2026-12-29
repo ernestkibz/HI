@@ -46,14 +46,20 @@ function clip(text: string): string {
   return text.length > MAX_TEXT_CHARS ? `${text.slice(0, MAX_TEXT_CHARS)}\n… (truncated)` : text;
 }
 
-/** Remove scripts, event handlers and script URLs from untrusted notebook HTML. */
+/**
+ * Best-effort scrub of untrusted notebook HTML (defence in depth only).
+ *
+ * This is NOT a security boundary — regular expressions cannot sanitise HTML.
+ * The viewer renders notebook HTML inside a sandboxed iframe with no scripts and
+ * an opaque origin, which is what actually prevents script execution.
+ */
 export function sanitiseNotebookHtml(html: string): string {
   return html
     .replace(/<script\b[\s\S]*?<\/script>/gi, '')
     .replace(/<style\b[\s\S]*?<\/style>/gi, '')
     .replace(/<(iframe|object|embed|form|input|button|meta|link)\b[\s\S]*?>/gi, '')
     .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"');
+    .replace(/(href|src)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, (match) => (/javascript:/i.test(match) ? 'href="#"' : match));
 }
 
 function readOutputs(raw: unknown): NotebookOutput[] {

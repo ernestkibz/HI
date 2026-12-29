@@ -32,15 +32,17 @@
   option in the Design asset inspector's palette format select, and a Colour
   library list that reopens saved palette JSON/ASE files into the swatch strip.
   The extracted palette is passed to the Vector editor, where a swatch click
-  applies it as the fill or stroke of the selected objects.
-- **Verification:** 370 tests passed, `tsc --noEmit` clean, production build
+  applies it as the fill or stroke of the selected objects. Two swatches plus an
+  angle now build a linear gradient fill (`VectorStyle.gradient`), emitted as an
+  SVG `<linearGradient>` and parsed back on import; the vector test suite now
+  covers the round trip.
+- **Verification:** 371 tests passed, `tsc --noEmit` clean, production build
   passed (local temp dir after a transient esbuild temp permission error),
   `verify_specs.py` all structural checks passed.
 - **Manifest:** 1 implemented / 105 partial / 37 planned / 4 unavailable /
   6 withdrawn.
-- **Next exact step:** apply palette swatches to vector fills/strokes and build
-  gradients from two swatches (DS-14 acceptance), then decode 3DM B-rep/SubD or
-  continue the S9/S10 remaining slices, then S12/S13.
+- **Next exact step:** decode 3DM B-rep and SubD classes or continue the S9/S10
+  remaining slices, then S12/S13.
 
 ## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
 

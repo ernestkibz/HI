@@ -133,3 +133,31 @@ test('bounds cover Bezier handles and compound contours', () => {
   assert.equal(bounds.x, 0);
   assert.ok(bounds.width >= 60);
 });
+
+test('linear gradients round-trip through SVG export and import', () => {
+  const document: VectorDocument = {
+    width: 200,
+    height: 100,
+    objects: [
+      {
+        id: 'grad-rect',
+        kind: 'rect',
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 50,
+        radius: 0,
+        ...style(),
+        gradient: { from: '#ff0000', to: '#0000ff', angle: 90 },
+      },
+    ],
+  };
+  const svg = documentToSvg(document);
+  assert.match(svg, /<linearGradient id="hi-gradient-grad-rect"/);
+  assert.match(svg, /fill="url\(#hi-gradient-grad-rect\)"/);
+  assert.match(svg, /stop-color="#ff0000"/);
+  assert.match(svg, /stop-color="#0000ff"/);
+  const back = svgToDocument(svg);
+  assert.deepEqual(back.objects[0].gradient, { from: '#ff0000', to: '#0000ff', angle: 90 });
+  assert.equal(back.objects[0].fill, '#ff0000');
+});

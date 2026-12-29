@@ -65,6 +65,9 @@ export function VectorEditor({ palette = [] }: { palette?: string[] } = {}) {
   const [penPath, setPenPath] = useState<VectorPath | null>(null);
   const [draftShape, setDraftShape] = useState<VectorObject | null>(null);
   const [text, setText] = useState('DESIGN');
+  const [gradientFrom, setGradientFrom] = useState('#4f8cff');
+  const [gradientTo, setGradientTo] = useState('#1b2540');
+  const [gradientAngle, setGradientAngle] = useState(90);
   const [busy, setBusy] = useState(false);
   const [saveName, setSaveName] = useState('vector-design');
   const [importPath, setImportPath] = useState('');
@@ -91,7 +94,7 @@ export function VectorEditor({ palette = [] }: { palette?: string[] } = {}) {
     }));
   };
 
-  const updateSelectedStyle = (patch: Partial<Pick<VectorObject, 'fill' | 'stroke' | 'strokeWidth' | 'opacity'>>) => {
+  const updateSelectedStyle = (patch: Partial<Pick<VectorObject, 'fill' | 'stroke' | 'strokeWidth' | 'opacity' | 'gradient'>>) => {
     setDocument((current) => ({
       ...current,
       objects: current.objects.map((object) =>
@@ -506,6 +509,55 @@ export function VectorEditor({ palette = [] }: { palette?: string[] } = {}) {
                     <span className="swatch" style={{ background: swatch }} />
                   </button>
                 ))}
+              </div>
+              <div className="eyebrow">Gradient from two swatches</div>
+              <div className="raster-row">
+                <select
+                  value={gradientFrom}
+                  onChange={(event) => setGradientFrom(event.target.value)}
+                  aria-label="Gradient start swatch"
+                >
+                  {[...new Set([gradientFrom, gradientTo, ...palette])].map((swatch) => (
+                    <option key={`from-${swatch}`} value={swatch}>
+                      {swatch}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={gradientTo}
+                  onChange={(event) => setGradientTo(event.target.value)}
+                  aria-label="Gradient end swatch"
+                >
+                  {[...new Set([gradientFrom, gradientTo, ...palette])].map((swatch) => (
+                    <option key={`to-${swatch}`} value={swatch}>
+                      {swatch}
+                    </option>
+                  ))}
+                </select>
+                <label className="raster-slider">
+                  <span>Angle</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={360}
+                    step={15}
+                    value={gradientAngle}
+                    onChange={(event) => setGradientAngle(Number(event.target.value))}
+                  />
+                </label>
+                <button
+                  className="btn ghost small"
+                  onClick={() =>
+                    updateSelectedStyle({
+                      gradient: { from: gradientFrom, to: gradientTo, angle: gradientAngle },
+                    })
+                  }
+                >
+                  Apply gradient
+                </button>
+                <button className="btn ghost small" onClick={() => updateSelectedStyle({ gradient: undefined })}>
+                  Clear gradient
+                </button>
               </div>
             </div>
           )}

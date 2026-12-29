@@ -17,6 +17,15 @@ export interface VectorStyle {
   stroke: string;
   strokeWidth: number;
   opacity: number;
+  /** Optional linear gradient over the fill, built from two colour stops. */
+  gradient?: VectorGradient;
+}
+
+export interface VectorGradient {
+  from: string;
+  to: string;
+  /** Degrees clockwise from left-to-right (0) to top-to-bottom (90). */
+  angle: number;
 }
 
 export interface VectorPath extends VectorStyle {
@@ -144,10 +153,25 @@ function escapeXml(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
-function styleAttrs(object: VectorStyle, extra = ''): string {
-  const fill = object.fill === 'none' ? 'fill="none"' : `fill="${escapeXml(object.fill)}"`;
+function styleAttrs(object: VectorStyle, extra = '', id = ''): string {
+  const fillValue = object.gradient && object.fill !== 'none' ? `url(#hi-gradient-${id})` : object.fill;
+  const fill = fillValue === 'none' ? 'fill="none"' : `fill="${escapeXml(fillValue)}"`;
   const stroke = object.stroke === 'none' ? 'stroke="none"' : `stroke="${escapeXml(object.stroke)}"`;
   return `${fill} ${stroke} stroke-width="${object.strokeWidth}" opacity="${object.opacity}"${extra}`;
+}
+
+/** A two-stop linear gradient definition for an object whose fill uses it. */
+function gradientDef(object: VectorObject): string {
+  const gradient = object.gradient;
+  if (!gradient || object.fill === 'none') return '';
+  const radians = (gradient.angle * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const x1 = 0.5 - 0.5 * cos;
+  const y1 = 0.5 - 0.5 * sin;
+  const x2 = 0.5 + 0.5 * cos;
+  const y2 = 0.5 + 0.5 * sin;
+  return `<defs><linearGradient id="hi-gradient-${escapeXml(object.id)}" x1="${round(x1)}" y1="${round(y1)}" x2="${round(x2)}" y2="${round(y2)}"><stop offset="0" stop-color="${escapeXml(gradient.from)}"/><stop offset="1" stop-color="${escapeXml(gradient.to)}"/></linearGradient></defs>`;
 }
 
 function compoundD(rects: VectorCompound['rects']): string {
@@ -161,18 +185,19 @@ function compoundD(rects: VectorCompound['rects']): string {
 
 /** Serialise one vector object as an SVG element. */
 export function objectToSvg(object: VectorObject): string {
+  const defs = gradientDef(object);
   switch (object.kind) {
     case 'rect':
-      return `<rect id="${escapeXml(object.id)}" x="${object.x}" y="${object.y}" width="${object.width}" height="${object.height}" rx="${object.radius}" ${styleAttrs(object)}/>`;
+      return `${defs}<rect id="${escapeXml(object.id)}" x="${object.x}" y="${object.y}" width="${object.width}" height="${object.height}" rx="${object.radius}" ${styleAttrs(object, '', object.id)}/>`;
     case 'ellipse':
-      return `<ellipse id="${escapeXml(object.id)}" cx="${object.x + object.width / 2}" cy="${object.y + object.height / 2}" rx="${object.width / 2}" ry="${object.height / 2}" ${styleAttrs(object)}/>`;
+      return `${defs}<ellipse id="${escapeXml(object.id)}" cx="${object.x + object.width / 2}" cy="${object.y + object.height / 2}" rx="${object.width / 2}" ry="${object.height / 2}" ${styleAttrs(object, '', object.id)}/>`;
     case 'path':
-      return `<path id="${escapeXml(object.id)}" d="${pathD(object)}" ${styleAttrs(object, ` fill-rule="evenodd"`)}/>`;
+      return `${defs}<path id="${escapeXml(object.id)}" d="${pathD(object)}" ${styleAttrs(object, ` fill-rule="evenodd"`, object.id)}/>`;
     case 'compound':
-      return `<path id="${escapeXml(object.id)}" d="${compoundD(object.rects)}" ${styleAttrs(object, ` fill-rule="evenodd"`)}/>`;
+      return `${defs}<path id="${escapeXml(object.id)}" d="${compoundD(object.rects)}" ${styleAttrs(object, ` fill-rule="evenodd"`, object.id)}/>`;
     case 'text': {
       const anchor = `font-family="${escapeXml(object.fontFamily)}" font-size="${object.fontSize}" font-weight="${object.fontWeight}" letter-spacing="${object.letterSpacing}"`;
-      return `<text id="${escapeXml(object.id)}" x="${object.x}" y="${object.y}" ${styleAttrs(object)} ${anchor}>${escapeXml(object.text)}</text>`;
+      return `${defs}<text id="${escapeXml(object.id)}" x="${object.x}" y="${object.y}" ${styleAttrs(object, '', object.id)} ${anchor}>${escapeXml(object.text)}</text>`;
     }
   }
 }
@@ -286,6 +311,24 @@ export function svgToDocument(source: string): VectorDocument {
   const width = num(svgAttrs.width, viewBox.length === 4 ? viewBox[2] : 800);
   const height = num(svgAttrs.height, viewBox.length === 4 ? viewBox[3] : 600);
   const objects: VectorObject[] = [];
+  const gradients: Record<string, VectorGradient> = {};
+  const gradientTags = source.match(/<linearGradient\b[^>]*>[\s\S]*?<\/linearGradient>/gi) ?? [];
+  for (const tag of gradientTags) {
+    const open = tag.match(/^<linearGradient\b[^>]*>/i)?.[0] ?? '';
+    const gradientAttrs = readAttrs(open);
+    if (!gradientAttrs.id) continue;
+    const stops = (tag.match(/<stop\b[^>]*\/?>/gi) ?? [])
+      .map((stop) => readAttrs(stop)['stop-color'])
+      .filter((color): color is string => Boolean(color));
+    if (stops.length < 2) continue;
+    const dx = num(gradientAttrs.x2, 1) - num(gradientAttrs.x1, 0);
+    const dy = num(gradientAttrs.y2, 0) - num(gradientAttrs.y1, 0);
+    gradients[gradientAttrs.id] = {
+      from: stops[0],
+      to: stops[stops.length - 1],
+      angle: Math.round((Math.atan2(dy, dx) * 180) / Math.PI),
+    };
+  }
   const elements = source.match(/<(rect|ellipse|path|text)\b[^>]*?(?:\/>|>[\s\S]*?<\/text>)/gi) ?? [];
   elements.forEach((element, index) => {
     const tagMatch = element.match(/^<([a-z]+)/i);
@@ -294,6 +337,11 @@ export function svgToDocument(source: string): VectorDocument {
     const attrs = readAttrs(openTag);
     const id = attrs.id || vectorId(`import-${index}`);
     const style = parseStyle(attrs);
+    const gradientRef = /^url\(#(.+?)\)$/.exec(style.fill);
+    if (gradientRef && gradients[gradientRef[1]]) {
+      style.gradient = gradients[gradientRef[1]];
+      style.fill = gradients[gradientRef[1]].from;
+    }
     if (tag === 'rect') {
       objects.push({
         id,
@@ -513,5 +561,6 @@ export function booleanRectangles(
     stroke: first.stroke,
     strokeWidth: first.strokeWidth,
     opacity: first.opacity,
+    ...(first.gradient ? { gradient: first.gradient } : {}),
   };
 }

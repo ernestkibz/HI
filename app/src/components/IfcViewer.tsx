@@ -112,12 +112,24 @@ export function IfcViewer() {
       </div>
 
       {!path ? (
-        <div className="engine-unavailable">
-          <strong>No IFC model in this workspace</strong>
-          <p>Import an IFC2x3, IFC4 or IFC4.3 STEP file in the Architecture workspace to inspect it here.</p>
+        <div className="viewer-empty">
+          <div className="viewer-empty-card">
+            <strong>No IFC model in this workspace</strong>
+            <p>Choose an IFC file above, or import an IFC2x3, IFC4 or IFC4.3 STEP file from the workspace panel.</p>
+            <div className="viewer-empty-formats">
+              <span>IFC2x3</span>
+              <span>IFC4</span>
+              <span>IFC4.3</span>
+            </div>
+          </div>
         </div>
       ) : loading ? (
-        <div className="engine-unavailable">Reading IFC…</div>
+        <div className="viewer-empty">
+          <div className="viewer-empty-card">
+            <strong>Reading IFC…</strong>
+            <p>The spatial tree and properties appear when the model has been read.</p>
+          </div>
+        </div>
       ) : model ? (
         <div className="ifc-body">
           <aside className="ifc-tree">

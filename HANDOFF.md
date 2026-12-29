@@ -1,5 +1,31 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Checkpoint (2026-12-29) — Workspace UI upgrade, increment 1 (Design + Architecture)
+
+- **Audit:** `docs/WORKSPACE_UI_AUDIT.md` records the six-workspace baseline review
+  and the upgrade log. Before screenshots are in `docs/screenshots/ui-upgrade/`.
+- **New workbench primitives:** `app/src/components/Workbench.tsx`
+  (`usePersistedSize` under `hi.workbench.v1.<key>`, accessible `PaneResizer`
+  with pointer drag, arrow keys, Home/End and reset) and
+  `app/src/styles/workbench.css` (library / stage / inspector grammar, stage
+  toolbar and status bar, checkerboard viewport, framed empty states).
+- **Design:** assets view is now a three-pane studio — filterable asset library
+  (resizable, listbox keyboard navigation), central preview stage with zoom
+  controls and status bar, resizable inspector with palette and colour library.
+  File sidebar is resizable; all widths persist. Removed stale "Design engines —
+  planned" sidecar and mojibake labels.
+- **Architecture Drawing:** Model review has an IFC / Mesh segmented viewport
+  switch with one framed viewport; IFC and mesh viewers get framed empty states;
+  project panel is resizable and persistent. Module strip no longer shows a
+  horizontal scrollbar.
+- **Verification:** browser preview 1440×900 with before/after screenshots;
+  keyboard resizer test moved the library 264 → 296 px and persisted
+  `hi.workbench.v1.design.library = 296`; `tsc --noEmit` clean; 372 frontend
+  tests passed; production build passed. Native Tauri window not verified
+  (WebView2 fails here), so no native claim is made.
+- **Next:** apply the same workbench grammar to Office, Code, Research and
+  Clinical, then run a native desktop pass where WebView2 starts.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

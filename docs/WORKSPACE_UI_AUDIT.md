@@ -1,0 +1,76 @@
+# HI Workspace UI audit and upgrade log
+
+Baseline: 2026-12-29, checked in the browser preview (Vite dev server, 1440×900) —
+the only interface runtime that could be opened in this session. The native
+Tauri window could not create a WebView2 view (`HRESULT 0x800700AA`), so no
+native desktop claim is made here. Screenshots live in
+`docs/screenshots/ui-upgrade/`.
+
+## Acceptance standard
+
+HI must provide professional, comfortable, genuinely usable working
+environments: discipline-appropriate canvases, ribbons and toolbars, resizable
+and persistent panels, contextual inspectors, library/project browsers,
+keyboard workflows, and honest states for unbuilt capabilities.
+
+## Baseline findings (before any change)
+
+| Workspace | Finding |
+| --- | --- |
+| Office | Generic centred "Start a document" hero; module strip is the only toolbar; no document tabs, inspector or status bar. |
+| Code | Centred "Open a file to edit" hero; editor appears only after a file is opened; no project explorer chrome beyond the file list, no status bar. |
+| Design | Fixed 268 px sidebar, asset grid and 330 px inspector hard-coded; preview lives inside the inspector; no zoom/stage, no search/filter; stale "planned" sidecar contradicts shipped engines; mojibake in labels. |
+| Architecture Drawing | Two viewer toolbars stacked vertically with mostly bare centre; "Model review" has no viewport framing; sidebar fixed. |
+| Research | Dense but unbounded library column; centre is a centred empty state; no resizable panes or status bar. |
+| Clinical | Whole workspace is a centred "synthetic records only" card; no working chrome until acknowledgment. |
+
+Common issues: fixed pane widths, low information density, tiny module tabs
+with a visible horizontal scrollbar, mixed typographic scale, and prototype-like
+"developer notes" in the inspector rails.
+
+## Increment 1 — Design and Architecture Drawing (2026-12-29)
+
+### New shared workbench primitives
+
+- `app/src/components/Workbench.tsx`
+  - `usePersistedSize(key, initial, min, max)` — clamped, rounded panel size
+    persisted under `hi.workbench.v1.<key>` in local storage.
+  - `PaneResizer` — accessible splitter (`role="separator"`, `aria-valuenow`,
+    `tabIndex=0`): pointer drag, `ArrowLeft/Right` (Shift for 3× step),
+    `Home/End`, double-click and `Enter` reset.
+- `app/src/styles/workbench.css` — panel grammar (library / stage / inspector),
+  resizer styling, checkerboard stage viewport, stage toolbar and status bar,
+  Architecture segmented viewport switch, framed viewport empty states.
+
+### Design
+
+- Assets is now a three-pane studio: filterable asset library (resizable,
+  keyboard arrow navigation with `role="listbox"`), central preview stage on a
+  checkerboard with zoom (−/+/Fit, `+`/`-`/`0` keys) and a status bar
+  (format, dimensions, file size, swatch count, zoom), and the inspector
+  (resizable) with the palette and colour library.
+- The file sidebar is resizable; all three widths persist.
+- Removed the stale "Design engines — planned" sidecar and mojibake labels
+  (`·`, `×`).
+
+### Architecture Drawing
+
+- Model review now has a segmented IFC / Mesh viewport switch and one framed
+  viewport at a time instead of two stacked toolbars.
+- IFC and mesh viewports get a framed empty state listing the supported
+  formats; the file sidebar is resizable and persistent.
+- Module strip scrolls horizontally without a visible scrollbar.
+
+### Verification
+
+- Browser preview at 1440×900: before/after captured for both workspaces.
+- Keyboard: focused the library splitter and pressed `ArrowRight` twice; library
+  width moved 264 → 296 and `hi.workbench.v1.design.library` stored `296`.
+- `npx tsc --noEmit` clean; `node --test tests/*.test.ts` 372 passed.
+- Native Tauri window: not verified (WebView2 unavailable in this environment).
+
+## Remaining gaps
+
+- Office, Code, Research and Clinical still use the pre-upgrade shells.
+- Native desktop verification of the new panels remains outstanding.
+- Panel-size reset is keyboard/double-click only; no "reset layout" command yet.

@@ -174,12 +174,26 @@ export function ModelViewer3D() {
       </div>
 
       {!path ? (
-        <div className="engine-unavailable">
-          <strong>No mesh file in this workspace</strong>
-          <p>Import an OBJ, STL, PLY, GLB or 3DM file in the Architecture workspace to inspect it here.</p>
+        <div className="viewer-empty">
+          <div className="viewer-empty-card">
+            <strong>No mesh file in this workspace</strong>
+            <p>Choose a mesh above, or import an OBJ, STL, PLY, GLB or 3DM file from the workspace panel.</p>
+            <div className="viewer-empty-formats">
+              <span>OBJ</span>
+              <span>STL</span>
+              <span>PLY</span>
+              <span>GLB</span>
+              <span>3DM</span>
+            </div>
+          </div>
         </div>
       ) : loading ? (
-        <div className="engine-unavailable">Reading mesh…</div>
+        <div className="viewer-empty">
+          <div className="viewer-empty-card">
+            <strong>Reading mesh…</strong>
+            <p>The model appears in the viewport when it has been read.</p>
+          </div>
+        </div>
       ) : scene ? (
         <div className="model-body">
           <div

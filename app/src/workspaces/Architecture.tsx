@@ -1,6 +1,6 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { FileExplorer } from '../components/FileExplorer';
-import { EmptyState, StatusPill } from '../components/Common';
+import { StatusPill } from '../components/Common';
 import { Icon } from '../components/Icon';
 import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
 import { WORKSPACE_MODULES } from '../lib/workspaceModules';
@@ -10,6 +10,7 @@ import { DxfViewer } from '../components/DxfViewer';
 import { CadEditor } from '../components/CadEditor';
 import { ModelViewer3D } from '../components/ModelViewer3D';
 import { IfcViewer } from '../components/IfcViewer';
+import { PaneResizer, usePersistedSize } from '../components/Workbench';
 
 const MODEL_EXTENSIONS = ['ifc', '3dm', 'dxf', 'obj', 'stl', 'ply', 'glb', 'gltf'];
 
@@ -17,6 +18,8 @@ export default function Architecture() {
   const { filesByWorkspace, openRequest, consumeOpenRequest, notify, engines } = useApp();
   const [moduleId, setModuleId] = useWorkspaceModule('architecture-drawing', 'models');
   const activeModule = resolveModule('architecture-drawing', moduleId);
+  const [reviewView, setReviewView] = useState<'ifc' | 'mesh'>('ifc');
+  const [sidebarWidth, setSidebarWidth, resetSidebarWidth] = usePersistedSize('architecture.sidebar', 268, 200, 420);
 
   const files = filesByWorkspace['architecture-drawing'] || [];
   const models = useMemo(
@@ -33,7 +36,7 @@ export default function Architecture() {
 
   return (
     <div className="workspace">
-      <div className="ws-sidebar">
+      <div className="ws-sidebar" style={{ width: sidebarWidth }}>
         <FileExplorer
           workspace="architecture-drawing"
           onOpen={(target) => {
@@ -55,6 +58,14 @@ export default function Architecture() {
           )}
         </div>
       </div>
+      <PaneResizer
+        label="Resize project panel"
+        value={sidebarWidth}
+        min={200}
+        max={420}
+        onChange={setSidebarWidth}
+        onReset={resetSidebarWidth}
+      />
       <div className="ws-main">
         <WorkspaceModuleBar
           workspace="architecture-drawing"
@@ -88,9 +99,40 @@ export default function Architecture() {
           </div>
         )}
         {moduleId === 'models' && (
-          <div className="tool-surface model-surface dxf-surface">
-            <IfcViewer />
-            <ModelViewer3D />
+          <div className="tool-surface arch-studio">
+            <div className="wb-stage-toolbar">
+              <div className="arch-segmented" role="tablist" aria-label="Model review viewport">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={reviewView === 'ifc'}
+                  className={reviewView === 'ifc' ? 'active' : ''}
+                  onClick={() => setReviewView('ifc')}
+                >
+                  IFC review
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={reviewView === 'mesh'}
+                  className={reviewView === 'mesh' ? 'active' : ''}
+                  onClick={() => setReviewView('mesh')}
+                >
+                  Mesh review
+                </button>
+              </div>
+              <span className="wb-stage-meta">
+                {reviewView === 'ifc'
+                  ? 'Spatial tree, properties and quantities'
+                  : 'OBJ, STL, PLY and GLB viewport'}
+              </span>
+              <div className="wb-stage-actions">
+                <span className="wb-zoom">{models.length} models</span>
+              </div>
+            </div>
+            <div className="arch-viewport">
+              {reviewView === 'ifc' ? <IfcViewer /> : <ModelViewer3D />}
+            </div>
           </div>
         )}
       </div>

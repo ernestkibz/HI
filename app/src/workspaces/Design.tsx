@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { FileExplorer, formatSize } from '../components/FileExplorer';
-import { EmptyState, StatusPill } from '../components/Common';
+import { EmptyState } from '../components/Common';
 import { Icon } from '../components/Icon';
+import { PaneResizer, usePersistedSize } from '../components/Workbench';
 import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
 import { WORKSPACE_MODULES } from '../lib/workspaceModules';
 import { backend, base64ToBytes, bytesToBase64, fileExt, isTauri } from '../lib/backend';
@@ -112,6 +113,11 @@ export default function Design() {
   const [busy, setBusy] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
   const paletteRequest = useRef(0);
+  const [assetQuery, setAssetQuery] = useState('');
+  const [zoom, setZoom] = useState(1);
+  const [sidebarWidth, setSidebarWidth, resetSidebarWidth] = usePersistedSize('design.sidebar', 268, 200, 420);
+  const [libraryWidth, setLibraryWidth, resetLibraryWidth] = usePersistedSize('design.library', 264, 196, 440);
+  const [inspectorWidth, setInspectorWidth, resetInspectorWidth] = usePersistedSize('design.inspector', 336, 280, 560);
 
   const files = filesByWorkspace.design || [];
   const assets = useMemo(
@@ -120,6 +126,21 @@ export default function Design() {
   );
 
   const selectedEntry = assets.find((asset) => asset.path === selected) || null;
+
+  const visibleAssets = useMemo(() => {
+    const query = assetQuery.trim().toLowerCase();
+    if (!query) return assets;
+    return assets.filter(
+      (asset) =>
+        asset.name.toLowerCase().includes(query) ||
+        asset.path.toLowerCase().includes(query) ||
+        fileExt(asset.path).toLowerCase() === query,
+    );
+  }, [assetQuery, assets]);
+
+  useEffect(() => {
+    setZoom(1);
+  }, [selected]);
 
   useEffect(() => {
     if (openRequest && openRequest.workspace === 'design') {
@@ -326,9 +347,44 @@ export default function Design() {
     }
   };
 
+  const stepZoom = (factor: number) => {
+    setZoom((current) => Math.min(8, Math.max(0.25, current * factor)));
+  };
+
+  const onStageKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === '+' || event.key === '=') {
+      event.preventDefault();
+      stepZoom(1.25);
+    } else if (event.key === '-' || event.key === '_') {
+      event.preventDefault();
+      stepZoom(0.8);
+    } else if (event.key === '0') {
+      event.preventDefault();
+      setZoom(1);
+    }
+  };
+
+  const onLibraryKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const keys = ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    const cards = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('.asset-card'));
+    const index = cards.indexOf(document.activeElement as HTMLButtonElement);
+    if (index < 0) return;
+    event.preventDefault();
+    let next = index;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = Math.min(cards.length - 1, index + 1);
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = Math.max(0, index - 1);
+    else if (event.key === 'Home') next = 0;
+    else next = cards.length - 1;
+    const target = cards[next];
+    target?.focus();
+    const path = target?.dataset.path;
+    if (path) setSelected(path);
+  };
+
   return (
     <div className="workspace">
-      <div className="ws-sidebar">
+      <div className="ws-sidebar" style={{ width: sidebarWidth }}>
         <FileExplorer
           workspace="design"
           onOpen={openFromExplorer}
@@ -338,9 +394,17 @@ export default function Design() {
         />
         <div className="ws-sidebar-note">
           <div className="eyebrow">Design engines</div>
-          <p>HI-owned raster, paint, animation, vector, layout, interface-design and solid-modelling surfaces are available. Remaining gaps are recorded per capability in the feature inventory. Reference suites are study material only.</p>
+          <p>Raster, paint, animation, vector, layout, interface-design and solid-modelling engines are available. Remaining gaps are recorded per capability in the feature inventory.</p>
         </div>
       </div>
+      <PaneResizer
+        label="Resize file sidebar"
+        value={sidebarWidth}
+        min={200}
+        max={420}
+        onChange={setSidebarWidth}
+        onReset={resetSidebarWidth}
+      />
       <div className="ws-main">
         <WorkspaceModuleBar
           workspace="design"
@@ -418,47 +482,159 @@ export default function Design() {
             <PenpotPanel />
           </div>
         ) : (
-          <div className="design-layout tool-surface">
-            <div className="asset-grid-pane">
-              {assets.length === 0 ? (
-                <EmptyState
-                  icon="image"
-                  title="No visual assets yet"
-                  text="Import PNG, JPEG, WebP, GIF, BMP or SVG files with the upload button in the asset list. They appear here with previews and colour analysis."
-                />
-              ) : (
-                <div className="asset-grid">
-                  {assets.map((asset) => (
-                    <button
-                      key={asset.path}
-                      className={`asset-card ${selected === asset.path ? 'active' : ''}`}
-                      onClick={() => setSelected(asset.path)}
-                      title={asset.path}
-                    >
-                      <div className="asset-thumb">
-                        {thumbs[asset.path] ? (
-                          <img src={thumbs[asset.path]} alt={asset.name} />
-                        ) : (
-                          <Icon name="image" size={22} />
-                        )}
-                      </div>
-                      <span className="asset-name">{asset.name}</span>
-                      <span className="asset-meta">{formatSize(asset.size)}</span>
-                    </button>
-                  ))}
+          <div className="design-studio tool-surface">
+            <section className="wb-pane asset-library-pane" style={{ width: libraryWidth }} aria-label="Asset library">
+              <div className="wb-pane-head">
+                <div>
+                  <div className="eyebrow">Library</div>
+                  <strong>Assets</strong>
                 </div>
+                <span className="wb-count">{visibleAssets.length}</span>
+              </div>
+              <div className="wb-search">
+                <Icon name="search" size={13} />
+                <input
+                  value={assetQuery}
+                  onChange={(event) => setAssetQuery(event.target.value)}
+                  placeholder="Filter assets"
+                  aria-label="Filter assets"
+                />
+              </div>
+              <div className="wb-library-scroll">
+                {assets.length === 0 ? (
+                  <EmptyState
+                    icon="image"
+                    title="No visual assets yet"
+                    text="Import PNG, JPEG, WebP, GIF, BMP or SVG files with the upload button in the file list. They appear here with previews and colour analysis."
+                  />
+                ) : visibleAssets.length === 0 ? (
+                  <div className="design-stage-empty">
+                    <strong>No match</strong>
+                    <span className="muted small-text">Nothing in the library matches “{assetQuery}”.</span>
+                  </div>
+                ) : (
+                  <div
+                    className="asset-grid"
+                    role="listbox"
+                    aria-label="Assets"
+                    onKeyDown={onLibraryKeyDown}
+                  >
+                    {visibleAssets.map((asset) => (
+                      <button
+                        key={asset.path}
+                        role="option"
+                        aria-selected={selected === asset.path}
+                        data-path={asset.path}
+                        className={`asset-card ${selected === asset.path ? 'active' : ''}`}
+                        onClick={() => setSelected(asset.path)}
+                        title={asset.path}
+                      >
+                        <div className="asset-thumb">
+                          {thumbs[asset.path] ? (
+                            <img src={thumbs[asset.path]} alt={asset.name} />
+                          ) : (
+                            <Icon name="image" size={22} />
+                          )}
+                        </div>
+                        <span className="asset-name">{asset.name}</span>
+                        <span className="asset-meta">
+                          {fileExt(asset.path).toUpperCase()} · {formatSize(asset.size)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+            <PaneResizer
+              label="Resize asset library"
+              value={libraryWidth}
+              min={196}
+              max={440}
+              onChange={setLibraryWidth}
+              onReset={resetLibraryWidth}
+            />
+            <section className="wb-pane wb-stage" aria-label="Preview stage">
+              {!selectedEntry ? (
+                <div className="wb-viewport wb-viewport-empty">
+                  <EmptyState
+                    icon="palette"
+                    title="Nothing on the stage"
+                    text="Select an asset from the library to preview it here and inspect its colour palette."
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="wb-stage-toolbar">
+                    <span className="wb-stage-name" title={selected || undefined}>{selectedEntry.name}</span>
+                    <span className="wb-stage-meta">{selected?.split('/').slice(0, -1).join(' / ')}</span>
+                    <div className="wb-stage-actions">
+                      <button
+                        type="button"
+                        className="wb-icon-btn"
+                        onClick={() => stepZoom(0.8)}
+                        title="Zoom out (-)"
+                        aria-label="Zoom out"
+                      >
+                        −
+                      </button>
+                      <span className="wb-zoom">{Math.round(zoom * 100)}%</span>
+                      <button
+                        type="button"
+                        className="wb-icon-btn"
+                        onClick={() => stepZoom(1.25)}
+                        title="Zoom in (+)"
+                        aria-label="Zoom in"
+                      >
+                        +
+                      </button>
+                      <button type="button" className="btn ghost small" onClick={() => setZoom(1)} title="Fit to the stage (0)">
+                        Fit
+                      </button>
+                    </div>
+                  </div>
+                  <div
+                    className="wb-viewport"
+                    tabIndex={0}
+                    onKeyDown={onStageKeyDown}
+                    aria-label="Image preview. Use plus and minus to zoom and 0 to fit."
+                  >
+                    <div className="wb-artboard" style={{ transform: `scale(${zoom})` }}>
+                      <img ref={imgRef} src={preview} alt={selectedEntry.name} onLoad={onImageLoad} />
+                    </div>
+                  </div>
+                  <footer className="wb-statusbar">
+                    <span>{fileExt(selectedEntry.path).toUpperCase()}</span>
+                    {dimensions && (
+                      <span>
+                        {dimensions.w} × {dimensions.h} px
+                      </span>
+                    )}
+                    <span>{formatSize(selectedEntry.size)}</span>
+                    <span className="wb-status-spacer" />
+                    <span>{palette.length} swatches</span>
+                    <span>{Math.round(zoom * 100)}%</span>
+                  </footer>
+                </>
               )}
-            </div>
-            <div className="asset-inspector">
+            </section>
+            <PaneResizer
+              label="Resize inspector"
+              value={inspectorWidth}
+              min={280}
+              max={560}
+              invert
+              onChange={setInspectorWidth}
+              onReset={resetInspectorWidth}
+            />
+            <aside className="wb-pane asset-inspector" style={{ width: inspectorWidth }} aria-label="Asset inspector">
               {!selectedEntry && (
-                <EmptyState icon="palette" title="Asset inspector" text="Select an asset to preview it and inspect its colour palette." />
+                <EmptyState icon="palette" title="Nothing selected" text="The inspector shows details and colours for the selected asset." />
               )}
               {selectedEntry && (
                 <>
-                  <div className="asset-preview">
-                    <img ref={imgRef} src={preview} alt={selectedEntry.name} onLoad={onImageLoad} />
-                  </div>
                   <div className="pane-heading compact">
+
                     <div>
                       <h3>{selectedEntry.name}</h3>
                       <span className="muted small-text">{selected}</span>
@@ -487,7 +663,7 @@ export default function Design() {
                     {dimensions && (
                       <div>
                         <dt>Dimensions</dt>
-                        <dd>{dimensions.w} Ã— {dimensions.h}</dd>
+                        <dd>{dimensions.w} × {dimensions.h}</dd>
                       </div>
                     )}
                   </dl>
@@ -521,7 +697,7 @@ export default function Design() {
                           />
                         ))}
                       </div>
-                      <div className="swatch-labels">{palette.slice(0, 5).join(' Â· ')}</div>
+                      <div className="swatch-labels">{palette.slice(0, 5).join(' · ')}</div>
                       <div className="raster-row">
                         <input
                           value={paletteName}
@@ -579,28 +755,9 @@ export default function Design() {
                     </div>
                   )}
 
-                  <div className="sidecar-block">
-                    <div className="eyebrow">Design engines â€” planned</div>
-                    <div className="sidecar-row">
-                      <div>
-                        <strong>HI solid modeller</strong>
-                        <span className="engine-project">DS-15 Â· Sprint S10</span>
-                        <span className="engine-detail">3D modelling is not yet available. The Sculta CLI integration was a prohibited reference-project dependency and has been removed in Sprint S0.</span>
-                      </div>
-                      <StatusPill ok={false} label="Not yet available" />
-                    </div>
-                    <div className="sidecar-row">
-                      <div>
-                        <strong>HI raster and paint engines</strong>
-                        <span className="engine-project">DS-1..DS-5 Â· Raster and Paint modules</span>
-                        <span className="engine-detail">Raster adjustments, transforms, fill-layer compositing and export are available, along with brush/eraser painting and cached presets. Selections, filters, vector and layout engines remain in progress.</span>
-                      </div>
-                      <StatusPill ok label="Available" />
-                    </div>
-                  </div>
                 </>
               )}
-            </div>
+            </aside>
           </div>
         )}
       </div>

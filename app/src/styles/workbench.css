@@ -1,0 +1,432 @@
+/* Workbench — resizable panes, studio stage and structured status bars.
+   Shared by the professional workspaces so every discipline uses the same
+   panel grammar: a library on the left, a working stage in the middle and a
+   contextual inspector on the right. */
+
+.pane-resizer {
+  position: relative;
+  flex: 0 0 7px;
+  align-self: stretch;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.pane-resizer::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+  background: var(--line);
+  transition: background 120ms ease, left 120ms ease, width 120ms ease;
+}
+
+.pane-resizer:hover::before,
+.pane-resizer:focus-visible::before {
+  left: 2px;
+  width: 3px;
+  background: var(--accent);
+}
+
+.pane-resizer:focus-visible {
+  outline: none;
+}
+
+.pane-resizer-grip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 34px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  background: var(--line-strong);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.pane-resizer:hover .pane-resizer-grip,
+.pane-resizer:focus-visible .pane-resizer-grip {
+  opacity: 1;
+}
+
+.wb-pane {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.wb-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 4px;
+  gap: 8px;
+}
+
+.wb-pane-head strong {
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+}
+
+.wb-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.wb-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 10px 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.wb-search:focus-within {
+  border-color: var(--line-strong);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.wb-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.wb-library-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 10px 12px;
+}
+
+.wb-stage {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+}
+
+.wb-stage-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.wb-stage-name {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 42%;
+}
+
+.wb-stage-meta {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wb-stage-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.wb-zoom {
+  min-width: 44px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.wb-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--line);
+}
+
+.wb-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.wb-icon-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--line-strong);
+}
+
+.wb-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  background-color: var(--panel);
+  background-image:
+    linear-gradient(45deg, rgba(127, 127, 127, 0.09) 25%, transparent 25%, transparent 75%, rgba(127, 127, 127, 0.09) 75%),
+    linear-gradient(45deg, rgba(127, 127, 127, 0.09) 25%, transparent 25%, transparent 75%, rgba(127, 127, 127, 0.09) 75%);
+  background-size: 22px 22px;
+  background-position: 0 0, 11px 11px;
+  outline: none;
+}
+
+.wb-viewport:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+.wb-viewport-empty {
+  background-image: none;
+  background-color: var(--bg);
+}
+
+.wb-artboard {
+  flex: none;
+  line-height: 0;
+  background: #ffffff;
+  box-shadow: 0 18px 48px var(--shadow), 0 0 0 1px var(--line);
+  transform-origin: center;
+  transition: transform 90ms ease;
+}
+
+.wb-artboard img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.wb-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 26px;
+  padding: 0 12px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.wb-statusbar span {
+  white-space: nowrap;
+}
+
+.wb-status-spacer {
+  flex: 1;
+}
+
+/* Design studio: library | stage | inspector */
+
+.design-studio {
+  display: flex;
+  flex-direction: row;
+  min-height: 0;
+}
+
+.design-studio .asset-library-pane {
+  flex: 0 0 auto;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.design-studio .wb-library-scroll .asset-grid {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+}
+
+.design-studio .asset-inspector {
+  flex: 0 0 auto;
+  width: auto;
+  border-left: 0;
+  padding: 12px 14px 16px;
+  gap: 12px;
+}
+
+.design-studio .asset-inspector .pane-heading h3 {
+  font-size: 13.5px;
+}
+
+.design-inspector-section {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.design-stage-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  color: var(--muted);
+  padding: 24px;
+}
+
+.design-stage-empty strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+/* Architecture studio: one framed review viewport at a time */
+
+.arch-studio {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.arch-viewport {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  overflow: auto;
+}
+
+.arch-viewport > * {
+  flex: 1;
+  min-height: 0;
+}
+
+.arch-segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  flex-shrink: 0;
+}
+
+.arch-segmented button {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.arch-segmented button:hover {
+  color: var(--ink);
+}
+
+.arch-segmented button.active {
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.arch-segmented button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+/* Keep the module strip clean while it scrolls horizontally */
+.module-tabs {
+  scrollbar-width: none;
+}
+
+.module-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* Framed empty state for viewports (IFC, mesh, other inspectors) */
+
+.viewer-empty {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+}
+
+.viewer-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 420px;
+  text-align: center;
+  padding: 26px 28px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.viewer-empty-card strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.viewer-empty-card p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.viewer-empty-formats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.viewer-empty-formats span {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+}

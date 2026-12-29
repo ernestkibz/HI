@@ -146,6 +146,26 @@ export function CommandPalette() {
       { id: 'panel-engines', group: 'Panels', label: 'Open Engine readiness', icon: 'cpu', run: () => openOverlay('engines') },
       { id: 'panel-help', group: 'Panels', label: 'Open Help', hint: 'F1', icon: 'help', run: () => openOverlay('help') },
       { id: 'panel-settings', group: 'Panels', label: 'Open Settings and appearance', icon: 'settings', run: () => openOverlay('settings') },
+      {
+        id: 'panel-reset-layout',
+        group: 'Panels',
+        label: 'Reset workspace panel layout',
+        hint: 'Restores every default panel width',
+        icon: 'refresh',
+        run: () => {
+          try {
+            const keys: string[] = [];
+            for (let index = 0; index < window.localStorage.length; index += 1) {
+              const key = window.localStorage.key(index);
+              if (key && key.startsWith('hi.workbench.v1.')) keys.push(key);
+            }
+            keys.forEach((key) => window.localStorage.removeItem(key));
+          } catch {
+            /* storage unavailable — nothing to reset */
+          }
+          window.location.reload();
+        },
+      },
     );
     return items;
   }, [openFile, openOverlay, prefs.theme, setTheme, setWorkspace]);

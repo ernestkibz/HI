@@ -119,3 +119,18 @@ the same project-folder picker as the explorer toolbar.
 - The blank content area below the start cards is intentional (empty workspace),
   but the surface does not yet offer a "recent" list across other modules.
 - Clinical and Code surfaces were unchanged in this increment.
+
+## Increment 4 — Code status bar and global layout reset (2026-12-29)
+
+- **Code status bar** now reports live file state instead of static text: file
+  name, language, cursor line/column, line count and Saved/Unsaved (unsaved in
+  the warning colour), with the project path pushed to the right.
+- **Command palette → Panels → Reset workspace panel layout** clears every
+  `hi.workbench.v1.*` entry and reloads, restoring all default panel widths.
+  This gives every workspace a one-command layout reset.
+- After screenshot: `code-editor-status.png`.
+
+### Honest limits of this increment
+
+- The reset command reloads the window (it does not restore widths in place).
+- Clinical's start gate and the remaining module-level surfaces are unchanged.

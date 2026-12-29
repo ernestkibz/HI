@@ -49,6 +49,15 @@
   `office-start.png`, `research-writing-start.png`.
 - `tsc --noEmit` clean; 372 frontend tests pass; build succeeds.
 
+### Increment 4 (same day): Code status bar and layout reset command
+
+- Code's editor status bar now shows file name, language, cursor position, line
+  count and Saved/Unsaved with the project path on the right.
+- Command palette → Panels → **Reset workspace panel layout** clears
+  `hi.workbench.v1.*` and reloads, restoring every default panel width.
+- Screenshot `docs/screenshots/ui-upgrade/code-editor-status.png`; `tsc --noEmit`
+  clean; frontend tests pass; palette entry verified in the browser preview.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

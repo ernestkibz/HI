@@ -561,3 +561,21 @@
   font-family: var(--font-mono);
   font-size: 11px;
 }
+
+/* Code workspace status bar details */
+
+.editor-status .wb-status-spacer {
+  flex: 1;
+}
+
+.editor-status .status-path {
+  max-width: 40ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.editor-status .status-dirty {
+  color: var(--warn);
+}

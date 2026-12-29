@@ -363,9 +363,21 @@ export default function Code() {
             ))}
         </div>
         <div className="editor-status">
-          <span>{activeTab ? activeTab.path : 'No open file'}</span>
-          <span>{projectPath}</span>
-          <span>HI code editor, terminal, Git and task runner run locally in the desktop app</span>
+          <span className="status-path" title={activeTab?.path || undefined}>
+            {activeTab ? activeTab.name : 'No open file'}
+          </span>
+          {activeTab && (
+            <>
+              <span>{languageFromPath(activeTab.path)}</span>
+              {cursor.line > 0 && <span>Ln {cursor.line}, Col {cursor.character}</span>}
+              <span>{activeTab.content.split('\n').length} lines</span>
+              <span className={activeTab.content !== activeTab.saved ? 'status-dirty' : ''}>
+                {activeTab.content === activeTab.saved ? 'Saved' : 'Unsaved'}
+              </span>
+            </>
+          )}
+          <span className="wb-status-spacer" />
+          <span>{projectPath || 'No folder'}</span>
         </div>
       </div>
     </div>

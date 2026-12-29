@@ -1,5 +1,11 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## S14 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+
+S14 is **in progress** while S11 remains PARTIAL. The Research reference library
+now imports and exports BibTeX, RIS and CSL JSON. See
+`docs/S14_RESEARCH_LIBRARY.md`.
+
 ## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
 
 S11 is **in progress**. Slice 1 is an ASCII DXF viewer. Slice 2 adds an editable

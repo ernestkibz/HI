@@ -17,6 +17,7 @@ import {
   toBibtex,
   type Reference,
 } from '../lib/bibtex';
+import { parseCslJson, parseRis, toCslJson, toRis } from '../lib/references';
 import type { FileEntry } from '../lib/types';
 
 type ResearchTool = 'references' | 'pdf' | 'writing';
@@ -184,13 +185,14 @@ function ReferencesTool({ workspace }: { workspace: string }) {
       // No library file yet: collect entries from .bib files in the workspace.
       try {
         const files = await workspaceStore.list(workspace);
-        const bibs = files.filter((f) => !f.isDir && fileExt(f.path) === 'bib');
+        const sources = files.filter((f) => !f.isDir && ['bib', 'ris'].includes(fileExt(f.path)));
         let merged: Reference[] = [];
-        for (const bib of bibs) {
+        for (const source of sources) {
           try {
-            merged = mergeRefs(merged, parseBibtex(await workspaceStore.readText(workspace, bib.path)));
+            const text = await workspaceStore.readText(workspace, source.path);
+            merged = mergeRefs(merged, fileExt(source.path) === 'ris' ? parseRis(text) : parseBibtex(text));
           } catch {
-            /* skip unreadable bib */
+            /* skip unreadable reference file */
           }
         }
         setRefs(merged);
@@ -216,14 +218,16 @@ function ReferencesTool({ workspace }: { workspace: string }) {
     }
   };
 
-  const importBib = async (event: ChangeEvent<HTMLInputElement>) => {
+  const importReferences = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
     try {
-      const incoming = parseBibtex(await file.text());
+      const ext = file.name.split('.').pop()?.toLowerCase();
+      const text = await file.text();
+      const incoming = ext === 'ris' ? parseRis(text) : ext === 'json' ? parseCslJson(text) : parseBibtex(text);
       if (!incoming.length) {
-        notify('info', 'Nothing imported', 'No BibTeX entries were found in that file.');
+        notify('info', 'Nothing imported', 'No supported reference entries were found in that file.');
         return;
       }
       const merged = mergeRefs(refs, incoming);
@@ -234,24 +238,23 @@ function ReferencesTool({ workspace }: { workspace: string }) {
     }
   };
 
-  const exportBib = async () => {
-    const content = toBibtex(refs);
+  const exportReferences = async (filename: string, content: string, mime: string) => {
     if (isTauri) {
-      const dest = await backend.saveDialog('references.bib');
+      const dest = await backend.saveDialog(filename);
       if (!dest) return;
-      await workspaceStore.writeText(workspace, 'exports/references.bib', content, false);
-      await workspaceStore.exportFile(workspace, 'exports/references.bib', dest);
+      await workspaceStore.writeText(workspace, `exports/${filename}`, content, false);
+      await workspaceStore.exportFile(workspace, `exports/${filename}`, dest);
       await refreshWorkspaceFiles(workspace);
       notify('success', 'Bibliography exported', dest);
     } else {
-      const blob = new Blob([content], { type: 'text/plain' });
+      const blob = new Blob([content], { type: mime });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'references.bib';
+      link.download = filename;
       link.click();
       URL.revokeObjectURL(url);
-      notify('success', 'Bibliography exported', 'references.bib');
+      notify('success', 'Bibliography exported', filename);
     }
   };
 
@@ -323,12 +326,18 @@ function ReferencesTool({ workspace }: { workspace: string }) {
               <Icon name="plus" size={13} /> Add reference
             </button>
             <button className="btn ghost small" onClick={() => fileInputRef.current?.click()}>
-              <Icon name="upload" size={13} /> Import .bib
+              <Icon name="upload" size={13} /> Import BibTeX / RIS / CSL
             </button>
-            <button className="btn ghost small" onClick={exportBib} disabled={!refs.length}>
-              <Icon name="download" size={13} /> Export .bib
+            <button className="btn ghost small" disabled={!refs.length} onClick={() => void exportReferences('references.bib', toBibtex(refs), 'text/plain')}>
+              <Icon name="download" size={13} /> BibTeX
             </button>
-            <input ref={fileInputRef} type="file" accept=".bib,.bibtex,text/plain" hidden onChange={importBib} />
+            <button className="btn ghost small" disabled={!refs.length} onClick={() => void exportReferences('references.ris', toRis(refs), 'application/x-research-info-systems')}>
+              <Icon name="download" size={13} /> RIS
+            </button>
+            <button className="btn ghost small" disabled={!refs.length} onClick={() => void exportReferences('references.csl.json', toCslJson(refs), 'application/json')}>
+              <Icon name="download" size={13} /> CSL JSON
+            </button>
+            <input ref={fileInputRef} type="file" accept=".bib,.bibtex,.ris,.json,text/plain" hidden onChange={importReferences} />
           </div>
           <div className="list-scroll">
             {filtered.length === 0 && (
@@ -455,7 +464,7 @@ function ReferencesTool({ workspace }: { workspace: string }) {
             <EmptyState
               icon="book"
               title="Your reference library"
-              text="Select a reference to see its citation formats, or import a BibTeX file with the Import .bib button. BibTeX files already in this workspace are read automatically."
+              text="Select a reference to see its citation formats, or import BibTeX, RIS or CSL JSON with the Import button. BibTeX and RIS files already in this workspace are read automatically."
             />
           )}
         </div>

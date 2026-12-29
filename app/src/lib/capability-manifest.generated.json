@@ -705,7 +705,7 @@
       "title": "Reference Library — Import, Identifier Resolution, and Metadata",
       "environment": "research",
       "status": "partial",
-      "evidence": "reference library with BibTeX import/export and manual metadata editing; DOI/ISBN/URL resolution and RIS/MARC import missing.",
+      "evidence": "reference library imports BibTeX, RIS and CSL JSON with manual metadata editing; DOI/ISBN/URL resolution, MARC and MEDLINE import are missing.",
       "kind": "capability"
     },
     {
@@ -721,7 +721,7 @@
       "title": "Reference Library — Export and Citation Keys",
       "environment": "research",
       "status": "partial",
-      "evidence": "BibTeX export and citation-key generation work in the browser-verified library; other exchange formats missing.",
+      "evidence": "BibTeX, RIS and CSL JSON export work in the browser-verified library; RDF, MEDLINE and formatted bibliography exports are missing.",
       "kind": "capability"
     },
     {

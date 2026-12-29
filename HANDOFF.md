@@ -13,9 +13,11 @@ S9 is **in progress**. Slice 1 adds the HI-owned raster editor (DS-1/DS-2/DS-3 p
 - **Slice 2:** `app/src/lib/brush.ts`, `app/src/components/PaintEditor.tsx` and
   `app/tests/brush.test.ts` add HI dab painting, eraser, undo/redo, PNG save and
   `.hi/brushes.json` preset reload; DS-5 is PARTIAL.
-- DS-1/DS-2/DS-3/DS-5 are PARTIAL in the manifest; DS-4 selection/channels and the
-  remaining S9 filters, animation, palette export and asset-link work are not yet built.
-- Verification: 198 frontend tests passed, typecheck passed, production build passed,
+- **Slice 3:** `app/src/lib/palette.ts` and `app/tests/palette.test.ts` add JSON,
+  CSS-variable and SCSS palette export from the asset inspector; DS-14 is PARTIAL.
+- DS-1/DS-2/DS-3/DS-5/DS-14 are PARTIAL in the manifest; DS-4 selection/channels and
+  the remaining S9 filters, animation and asset-link work are not yet built.
+- Verification: 201 frontend tests passed, typecheck passed, production build passed,
   spec checks passed; manifest is 1 implemented / 82 partial / 56 planned / 8
   unavailable / 6 withdrawn.
 

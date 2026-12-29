@@ -10,6 +10,7 @@ import { useApp } from '../lib/context';
 import type { FileEntry } from '../lib/types';
 import { RasterEditor } from '../components/RasterEditor';
 import { PaintEditor } from '../components/PaintEditor';
+import { paletteExport, paletteFileName, type PaletteFormat } from '../lib/palette';
 
 const VISUAL_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'];
 
@@ -82,6 +83,7 @@ export default function Design() {
   const [preview, setPreview] = useState<string>('');
   const [dimensions, setDimensions] = useState<{ w: number; h: number } | null>(null);
   const [palette, setPalette] = useState<string[]>([]);
+  const [paletteFormat, setPaletteFormat] = useState<PaletteFormat>('json');
   const [busy, setBusy] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
 
@@ -186,6 +188,22 @@ export default function Design() {
       notify('error', 'Export failed', String(err));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const savePalette = async () => {
+    if (!selectedEntry || palette.length === 0) return;
+    try {
+      const target = paletteFileName(selectedEntry.name, paletteFormat);
+      await workspaceStore.writeText(
+        'design',
+        target,
+        paletteExport(palette, selectedEntry.name, paletteFormat),
+      );
+      notify('success', 'Palette saved', target);
+      void refreshWorkspaceFiles('design');
+    } catch (err) {
+      notify('error', 'Could not save palette', String(err));
     }
   };
 
@@ -354,6 +372,20 @@ export default function Design() {
                         ))}
                       </div>
                       <div className="swatch-labels">{palette.slice(0, 5).join(' · ')}</div>
+                      <div className="raster-row">
+                        <select
+                          value={paletteFormat}
+                          onChange={(event) => setPaletteFormat(event.target.value as PaletteFormat)}
+                          aria-label="Palette export format"
+                        >
+                          <option value="json">JSON</option>
+                          <option value="css">CSS variables</option>
+                          <option value="scss">SCSS variables</option>
+                        </select>
+                        <button className="btn ghost small" onClick={() => void savePalette()}>
+                          Save palette
+                        </button>
+                      </div>
                     </div>
                   )}
 

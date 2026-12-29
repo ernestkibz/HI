@@ -765,6 +765,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Asset → Palette panel; right-click any image → Extract Palette |
 | **Backend / Processing** | `[ORIGINAL]` HI colour quantisation in Rust; ASE binary serialisation |
 | **Acceptance Test** | Extract palette from JPEG — 5+ distinct swatches; apply one swatch to a vector fill; export as SCSS variables — file contains a variable per swatch with correct hex value |
+| **Implementation (2026-12-29)** | **PARTIAL.** The Design asset inspector extracts dominant colours and saves the current palette to `.hi/palettes/<asset>.json` as JSON with hex/RGB/HSL/HSV data, as CSS custom properties or as SCSS variables. Click-to-copy hex remains. Named colour-library management, applying swatches to vector objects, gradients and ASE import/export remain. |
 
 ### DS-15: 3D Modelling — HI Solid Modeller
 

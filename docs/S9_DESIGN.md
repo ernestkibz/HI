@@ -59,6 +59,15 @@ inspector. A blank 1000×700 canvas is available when no asset is selected.
 fallback, duplicate ID handling and dab spacing. Clone/heal/retouch tools, gradients,
 bucket fill, text, dynamics and the rest of DS-5 remain.
 
+## Slice 3 — Palette export (DS-14; PARTIAL)
+
+The asset inspector now saves its extracted palette to `.hi/palettes/<asset>.<format>`
+in the Design workspace. Formats are JSON (including hex/RGB/HSL/HSV swatch records),
+CSS custom properties and SCSS variables. `app/tests/palette.test.ts` verifies colour
+conversions, all three serializers and that traversal-like file names stay inside the
+palette folder. Saved colour libraries, applying swatches to shapes, gradients and ASE
+import/export remain.
+
 ## Remaining S9 scope
 
 DS-4 selections/channels, DS-5 painting and brushes, DS-6 filters, DS-7 vector tools,
@@ -69,12 +78,13 @@ service is used. The prohibited Sculta integration remains removed.
 ## Verification (2026-12-29)
 
 - `npx tsc --noEmit` — passed.
-- `npm test` — **198 passed, 0 failed**.
+- `npm test` — **201 passed, 0 failed**.
 - `npm run build` — passed (workspace-local TEMP).
 - `python scripts/generate_capability_manifest.py` — 153 IDs: 1 implemented,
   82 partial, 56 planned, 8 unavailable, 6 withdrawn.
 - `python scripts/verify_specs.py` — all structural checks passed.
-- `app/tests/raster.test.ts` and `app/tests/brush.test.ts` — 10 targeted tests passed.
+- `app/tests/raster.test.ts`, `app/tests/brush.test.ts` and `app/tests/palette.test.ts` —
+  13 targeted tests passed.
 
 No native desktop screenshot session was available in this run; the browser preview
 and production bundle compile, and the raster math is unit-tested. DS-1, DS-2 and

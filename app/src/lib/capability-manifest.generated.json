@@ -529,7 +529,7 @@
       "title": "Colour Palette Extraction and Library",
       "environment": "design",
       "status": "partial",
-      "evidence": "Dominant-colour extraction with click-to-copy in Design asset preview; palette files and ICC management missing.",
+      "evidence": "Design asset preview extracts up to eight dominant colours with click-to-copy hex. A palette saves into .hi/palettes as JSON with RGB/HSL/HSV swatches, CSS custom properties or SCSS variables. Named colour-library management, ASE import/export and applying swatches to vector objects remain.",
       "kind": "capability"
     },
     {

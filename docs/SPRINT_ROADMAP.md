@@ -151,6 +151,7 @@ Withdrawn identifiers OF-35, CD-15, DS-17, DS-18, AR-13, and RS-12 define no pro
 - **S11 slice 2 (2026-12-29):** editable drawing model and 2D CAD surface with add/move/delete, DXF import and R2007 (AC1021) save; AR-10 PARTIAL.
 - **S11 slice 3 (2026-12-29):** scaled A4-landscape vector PDF plot of model space with layer colours, text rotation and a bounds footer; AR-10 PARTIAL.
 - **S11 slice 4 (2026-12-29):** simplified aligned dimensions and solid hatch boundary polygons across parsing, rendering, editing, DXF write and PDF plot; AR-10 PARTIAL.
+- **S11 slice 5 (2026-12-29):** DXF BLOCKS parsing and transformed INSERT expansion (base point, X/Y scale, rotation, nesting) for view, extents and flattening import; AR-10 PARTIAL.
 - **Verification:** DXF fixtures; unit/coordinate checks; 3DM round-trip; malformed files.
 
 ### S12 — Architecture IFC, BIM coordination, 3D viewer

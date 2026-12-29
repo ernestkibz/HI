@@ -1,4 +1,4 @@
-import { parseDxf, type DxfDocument, type DxfEntity } from './dxf.ts';
+import { expandDxfBlocks, parseDxf, type DxfDocument, type DxfEntity } from './dxf.ts';
 
 export interface DrawingLayer {
   name: string;
@@ -93,7 +93,7 @@ export function importDrawing(document: DxfDocument): DrawingDocument {
   const layers = document.layers.map((layer) => ({ name: layer.name, color: layer.color >= 0 ? layer.color : 7 }));
   if (!layers.some((layer) => layer.name === '0')) layers.unshift({ name: '0', color: 7 });
   const entities: DrawingEntity[] = [];
-  for (const entity of document.entities) {
+  for (const entity of expandDxfBlocks(document.entities, document.blocks ?? {})) {
     const base = { id: drawingId(), layer: entity.layer, points: [] as [number, number][] };
     if (entity.type === 'LINE' && entity.points.length >= 2) {
       entities.push({ ...base, type: 'line', points: [entity.points[0], entity.points[1]] });

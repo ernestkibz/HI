@@ -26,6 +26,15 @@ export interface DxfEntity {
   rotation?: number;
   name?: string;
   offset?: number;
+  scaleX?: number;
+  scaleY?: number;
+}
+
+export interface DxfBlock {
+  name: string;
+  baseX: number;
+  baseY: number;
+  entities: DxfEntity[];
 }
 
 export interface DxfDocument {
@@ -34,6 +43,7 @@ export interface DxfDocument {
   unitLabel: string;
   layers: DxfLayer[];
   entities: DxfEntity[];
+  blocks: Record<string, DxfBlock>;
   counts: Record<string, number>;
   extents: { minX: number; minY: number; maxX: number; maxY: number };
   unsupported: string[];
@@ -176,6 +186,9 @@ function parseEntity(record: DxfRecord, layers: Map<string, DxfLayer>, records: 
     entity.x = numberValue(groups, 10) ?? 0;
     entity.y = numberValue(groups, 20) ?? 0;
     entity.name = value(groups, 2) ?? '';
+    entity.scaleX = numberValue(groups, 41) ?? 1;
+    entity.scaleY = numberValue(groups, 42) ?? 1;
+    entity.rotation = numberValue(groups, 50) ?? 0;
     return [entity];
   }
   if (record.type === 'DIMENSION') {
@@ -265,6 +278,96 @@ function extentsOf(entities: DxfEntity[]): DxfDocument['extents'] {
   return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : { minX: 0, minY: 0, maxX: 1, maxY: 1 };
 }
 
+function transformBlockEntity(entity: DxfEntity, insert: DxfEntity, block: DxfBlock): DxfEntity {
+  const sx = insert.scaleX ?? 1;
+  const sy = insert.scaleY ?? 1;
+  const radians = (insert.rotation ?? 0) * Math.PI / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const point = (x: number, y: number): [number, number] => {
+    const localX = (x - block.baseX) * sx;
+    const localY = (y - block.baseY) * sy;
+    return [insert.x! + localX * cos - localY * sin, insert.y! + localX * sin + localY * cos];
+  };
+  const scale = Math.sqrt(Math.abs(sx * sy)) || 1;
+  const clone: DxfEntity = { ...entity, points: entity.points.map(([x, y]) => point(x, y)) };
+  if (entity.x !== undefined) {
+    const [x, y] = point(entity.x, entity.y ?? 0);
+    clone.x = x;
+    clone.y = y;
+  }
+  if (entity.x2 !== undefined) {
+    const [x, y] = point(entity.x2, entity.y2 ?? 0);
+    clone.x2 = x;
+    clone.y2 = y;
+  }
+  if (entity.radius !== undefined) clone.radius = entity.radius * scale;
+  if (entity.majorX !== undefined || entity.majorY !== undefined) {
+    const mx = (entity.majorX ?? 0) * sx;
+    const my = (entity.majorY ?? 0) * sy;
+    clone.majorX = mx * cos - my * sin;
+    clone.majorY = mx * sin + my * cos;
+  }
+  if (entity.height !== undefined) clone.height = entity.height * scale;
+  if (entity.rotation !== undefined) clone.rotation = entity.rotation + (insert.rotation ?? 0);
+  if (entity.offset !== undefined) clone.offset = entity.offset * scale;
+  return clone;
+}
+
+/** Expand INSERT references while leaving unknown or cyclic references as markers. */
+export function expandDxfBlocks(
+  entities: DxfEntity[],
+  blocks: Record<string, DxfBlock>,
+  depth = 0,
+  stack: Set<string> = new Set(),
+): DxfEntity[] {
+  const result: DxfEntity[] = [];
+  for (const entity of entities) {
+    if (entity.type !== 'INSERT' || !entity.name) {
+      result.push(entity);
+      continue;
+    }
+    const block = blocks[entity.name];
+    if (!block || depth >= 8 || stack.has(entity.name)) {
+      result.push(entity);
+      continue;
+    }
+    const nextStack = new Set(stack);
+    nextStack.add(entity.name);
+    const children = expandDxfBlocks(block.entities, blocks, depth + 1, nextStack);
+    for (const child of children) result.push(transformBlockEntity(child, entity, block));
+  }
+  return result;
+}
+
+function parseRecords(records: DxfRecord[], layerMap: Map<string, DxfLayer>): DxfEntity[] {
+  const entities: DxfEntity[] = [];
+  for (let index = 0; index < records.length; index += 1) {
+    const record = records[index];
+    if (!record.type) continue;
+    if (record.type === 'POLYLINE') {
+      const entity = makeBase(record, layerMap);
+      entity.closed = ((numberValue(record.groups, 70) ?? 0) & 1) === 1;
+      let cursor = index + 1;
+      while (cursor < records.length && records[cursor].type === 'VERTEX') {
+        const vertex = records[cursor].groups;
+        entity.points.push([numberValue(vertex, 10) ?? 0, numberValue(vertex, 20) ?? 0]);
+        cursor += 1;
+      }
+      entities.push(entity);
+      index = cursor - 1;
+      continue;
+    }
+    if (record.type === 'VERTEX' || record.type === 'SEQEND') continue;
+    if (!SUPPORTED.has(record.type)) {
+      entities.push(makeBase(record, layerMap));
+      continue;
+    }
+    entities.push(...parseEntity(record, layerMap, records));
+  }
+  return entities;
+}
+
 export function parseDxf(text: string): DxfDocument {
   if (!text.trim()) throw new Error('DXF file is empty');
   const groups = pairs(text);
@@ -272,6 +375,8 @@ export function parseDxf(text: string): DxfDocument {
   let insUnits = 0;
   const layers: DxfLayer[] = [];
   const records: DxfRecord[] = [];
+  const blockRecords: { name: string; baseX: number; baseY: number; records: DxfRecord[] }[] = [];
+  let currentBlock: { name: string; baseX: number; baseY: number; records: DxfRecord[] } | null = null;
   let section = '';
   for (let index = 0; index < groups.length; index += 1) {
     const [code, raw] = groups[index];
@@ -307,6 +412,39 @@ export function parseDxf(text: string): DxfDocument {
       }
       continue;
     }
+    if (section === 'BLOCKS' && code === 0) {
+      if (token === 'BLOCK') {
+        const header: Group[] = [];
+        let cursor = index + 1;
+        while (cursor < groups.length && groups[cursor][0] !== 0) {
+          header.push(groups[cursor]);
+          cursor += 1;
+        }
+        currentBlock = {
+          name: value(header, 2)?.trim() || '',
+          baseX: numberValue(header, 10) ?? 0,
+          baseY: numberValue(header, 20) ?? 0,
+          records: [],
+        };
+        index = cursor - 1;
+      } else if (token === 'ENDBLK') {
+        if (currentBlock) blockRecords.push(currentBlock);
+        currentBlock = null;
+        let cursor = index + 1;
+        while (cursor < groups.length && groups[cursor][0] !== 0) cursor += 1;
+        index = cursor - 1;
+      } else if (currentBlock) {
+        const record: DxfRecord = { type: token.toUpperCase(), groups: [] };
+        let cursor = index + 1;
+        while (cursor < groups.length && groups[cursor][0] !== 0) {
+          record.groups.push(groups[cursor]);
+          cursor += 1;
+        }
+        currentBlock.records.push(record);
+        index = cursor - 1;
+      }
+      continue;
+    }
     if (section === 'ENTITIES' && code === 0) {
       const record: DxfRecord = { type: token.toUpperCase(), groups: [] };
       let cursor = index + 1;
@@ -324,31 +462,15 @@ export function parseDxf(text: string): DxfDocument {
     layerMap.set('0', { name: '0', color: 7, linetype: 'Continuous', visible: true });
     layers.unshift(layerMap.get('0')!);
   }
-  const entities: DxfEntity[] = [];
-  for (let index = 0; index < records.length; index += 1) {
-    const record = records[index];
-    if (!record.type) continue;
-    if (record.type === 'POLYLINE') {
-      const entity = makeBase(record, layerMap);
-      entity.closed = ((numberValue(record.groups, 70) ?? 0) & 1) === 1;
-      let cursor = index + 1;
-      while (cursor < records.length && records[cursor].type === 'VERTEX') {
-        const vertex = records[cursor].groups;
-        entity.points.push([numberValue(vertex, 10) ?? 0, numberValue(vertex, 20) ?? 0]);
-        cursor += 1;
-      }
-      entities.push(entity);
-      index = cursor - 1;
-      continue;
-    }
-    if (record.type === 'VERTEX' || record.type === 'SEQEND') continue;
-    if (!SUPPORTED.has(record.type)) {
-      const entity = makeBase(record, layerMap);
-      entities.push(entity);
-      continue;
-    }
-    entities.push(...parseEntity(record, layerMap, records));
+  const blocks: Record<string, DxfBlock> = {};
+  for (const block of blockRecords) {
+    if (!block.name) continue;
+    blocks[block.name] = {
+      name: block.name, baseX: block.baseX, baseY: block.baseY,
+      entities: parseRecords(block.records, layerMap),
+    };
   }
+  const entities = parseRecords(records, layerMap);
 
   const counts: Record<string, number> = {};
   for (const entity of entities) counts[entity.type] = (counts[entity.type] ?? 0) + 1;
@@ -359,8 +481,9 @@ export function parseDxf(text: string): DxfDocument {
     unitLabel: UNIT_LABELS[insUnits] ?? `Unit code ${insUnits}`,
     layers,
     entities,
+    blocks,
     counts,
-    extents: extentsOf(entities),
+    extents: extentsOf(expandDxfBlocks(entities, blocks)),
     unsupported,
   };
 }
@@ -387,7 +510,7 @@ export function renderDxfSvg(document: DxfDocument, hiddenLayers: string[] = [])
   const path = (points: [number, number][], closed = false) =>
     pathFromPoints(points.map(([x, y]) => [mapX(x), mapY(y)]), closed);
   const parts: string[] = [];
-  for (const entity of document.entities) {
+  for (const entity of expandDxfBlocks(document.entities, document.blocks ?? {})) {
     if (hidden.has(entity.layer)) continue;
     const color = dxfColor(entity.color);
     const stroke = `fill="none" stroke="${color}" stroke-width="${Math.max(width, height) / 500}"`;

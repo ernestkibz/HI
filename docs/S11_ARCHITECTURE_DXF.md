@@ -76,6 +76,18 @@ full dimension style engine or a pattern-hatch implementation.
 Verified: 247 tests passed, including a dimension/hatch export-import
 round-trip; typecheck and production build passed.
 
+## Slice 5 — block definitions and INSERT expansion
+
+The parser now retains the BLOCKS section. `INSERT` records keep their target
+name, insertion point, X/Y scale and rotation. Rendering, extents and editable
+import expand nested block definitions through a bounded transform pipeline
+(base-point removal, scale, rotation, translation; unknown/cyclic references
+remain markers, depth cap 8). Geometry is still editable after import, but the
+current CAD writer flattens imports rather than writing block definitions.
+
+Verified: 248 tests passed, including block scale/rotation/translation and
+extent checks; typecheck and production build passed.
+
 ## Remaining S11 work
 
 HI drawing kernel, layers/blocks/dimensions/hatches/modify tools, layouts and

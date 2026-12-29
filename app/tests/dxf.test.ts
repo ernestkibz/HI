@@ -174,6 +174,26 @@ test('DXF SVG renderer honours hidden layers and escapes text', () => {
   assert.match(renderDxfSvg(unsafe), /&lt;script&gt;/);
 });
 
+test('INSERT references expand with block scale, rotation and translation', () => {
+  const text = [
+    '0','SECTION','2','BLOCKS',
+    '0','BLOCK','2','MARK','10','0','20','0',
+    '0','LINE','8','0','10','0','20','0','11','10','21','0',
+    '0','CIRCLE','8','0','10','0','20','0','40','1',
+    '0','ENDBLK',
+    '0','ENDSEC',
+    '0','SECTION','2','ENTITIES',
+    '0','INSERT','8','0','2','MARK','10','100','20','50','41','2','42','2','50','90',
+    '0','ENDSEC','0','EOF',
+  ].join('\n');
+  const parsed = parseDxf(text);
+  assert.equal(parsed.counts.INSERT, 1);
+  assert.equal(parsed.blocks.MARK.entities.length, 2);
+  const expanded = parsed.extents;
+  assert.equal(expanded.maxY, 70);
+  assert.equal(expanded.minX, 98);
+});
+
 test('malformed DXF group pairs and empty input are rejected', () => {
   assert.throws(() => parseDxf('   '), /empty/);
   assert.throws(() => parseDxf('0\nSECTION\n2'), /incomplete group-code pair/);

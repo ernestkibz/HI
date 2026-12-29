@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 96,
-    "planned": 44,
+    "partial": 97,
+    "planned": 43,
     "unavailable": 6,
     "withdrawn": 6,
     "total": 153
@@ -768,8 +768,8 @@
       "id": "RS-9",
       "title": "Literature Review — Evidence Tables and Reading Queues",
       "environment": "research",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "Research Literature review has evidence tables (text/yes-no/rating/notes/reference columns, references or manual rows, CSV export) and a reading queue (priority/status/notes, status filter, priority/date sort, bulk mark read). Evidence-to-annotation links, evidence sorting/search and the citation graph are missing.",
       "kind": "capability"
     },
     {

@@ -138,6 +138,7 @@ OVERRIDES: dict[str, tuple[str, str]] = {
     "RS-6": ("partial", "Markdown writing surface with citation insertion and HTML export; full editor features are missing."),
     "RS-7": ("partial", "APA, Vancouver and author-year citation formatting implemented; CSL 1.0.2 processor and other styles missing."),
     "RS-8": ("unavailable", "Quarto CLI render removed in S0; HI document renderer is planned for S15."),
+    "RS-9": ("partial", "Research Literature review has evidence tables (text/yes-no/rating/notes/reference columns, references or manual rows, CSV export) and a reading queue (priority/status/notes, status filter, priority/date sort, bulk mark read). Evidence-to-annotation links, evidence sorting/search and the citation graph are missing."),
     "RS-10": ("partial", "stats.ts helper implements summary statistics; no Data tool interface."),
     "RS-11": ("partial", "HI anchoring engine records quote, prefix/suffix context, page and character offsets; re-anchor searches the original page plus three pages either side, falls back to case/whitespace normalisation and marks orphans. XFDF exchange carries page number, note text and the anchor quote, and imports deduplicate annotation names. Edit-distance fuzzy matching is missing."),
     # Clinical (synthetic training only)

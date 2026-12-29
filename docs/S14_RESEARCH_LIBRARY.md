@@ -148,6 +148,29 @@ files are collected when no saved library exists.
   skipping, format detection and dispatch.
 - Full suite: 287 tests passed; TypeScript check passed.
 
+## Slice 8 — Literature review: evidence table and reading queue
+
+**Status:** RS-9 is now PARTIAL.
+
+`app/src/lib/research-review.ts` is the HI-owned literature-review model stored at
+`review.json`: an evidence table with typed columns (text, yes/no, rating, notes,
+reference-link), rows with per-column cells and CSV export (RFC 4180 quoting), and
+a reading queue with priority, status, notes, status filter, priority/date sorting
+and bulk mark-read.
+
+The Research → Literature review module now has a working surface with two tabs:
+**Reading queue** (add from the library, change priority/status, notes, filters,
+sort, bulk mark read) and **Evidence table** (add columns/rows, edit cells, delete
+columns/rows, export CSV via the Tauri save dialog or a browser download). The
+module registry marks the review surface as partial.
+
+### Verification
+
+- `app/tests/research-review.test.ts`: normalisation bounds, table editing, CSV
+  escaping, queue operations, bulk read and filter/sort ordering.
+- Full suite: 292 tests passed; TypeScript check passed.
+- Remaining: evidence search/sort, annotation links and the citation graph.
+
 ## Slice 2 — Quote anchoring and orphan detection
 
 **Status:** S14 in progress; RS-5 and RS-11 are PARTIAL.

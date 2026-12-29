@@ -32,6 +32,28 @@ import {
   type LibraryMeta,
 } from '../lib/library-meta';
 import { parseReferenceFile } from '../lib/reference-formats';
+import {
+  EMPTY_REVIEW_STATE,
+  addEvidenceColumn,
+  addEvidenceRow,
+  addReadingQueueItem,
+  bulkMarkRead,
+  deleteEvidenceColumn,
+  deleteEvidenceRow,
+  evidenceCsv,
+  filterQueue,
+  normaliseReviewState,
+  queueCounts,
+  removeReadingQueueItem,
+  setEvidenceCell,
+  setReadingNote,
+  setReadingPriority,
+  setReadingStatus,
+  type EvidenceColumnType,
+  type ReadingPriority,
+  type ReadingStatus,
+  type ReviewState,
+} from '../lib/research-review';
 import { findDuplicateGroups, mergeDuplicateGroup } from '../lib/reference-duplicates';
 import { resolveIdentifier } from '../lib/reference-resolve';
 import { anchorFromText, reanchor, type AnnotationAnchor } from '../lib/annotation-anchor';
@@ -39,10 +61,10 @@ import { parseXfdf, toXfdf } from '../lib/xfdf';
 import { readPdfDocument } from '../lib/pdf-engine';
 import type { FileEntry } from '../lib/types';
 
-type ResearchTool = 'references' | 'pdf' | 'writing';
+type ResearchTool = 'references' | 'pdf' | 'writing' | 'review';
 
 /** Research modules that currently have a working HI interface. */
-const WORKING_RESEARCH_TOOLS: ResearchTool[] = ['references', 'pdf', 'writing'];
+const WORKING_RESEARCH_TOOLS: ResearchTool[] = ['references', 'pdf', 'writing', 'review'];
 
 interface Annotation {
   id: string;
@@ -177,6 +199,7 @@ export default function Research() {
               onPick={setWritePath}
             />
           )}
+          {tool === 'review' && <ReviewTool workspace="research" />}
           {!tool && <ModulePlaceholder workspace="research" module={activeModule} />}
         </div>
       </div>
@@ -1259,5 +1282,335 @@ function WritingTool({
         <p>The HI-owned renderer (RS-8) is planned for Sprint S15. The Quarto CLI render integration was a prohibited reference-project dependency and has been removed in Sprint S0.</p>
       </div>
     </div>
+  );
+}
+
+/* --------------------------- Literature review ------------------------ */
+
+const REVIEW_FILE = 'review.json';
+
+function ReviewTool({ workspace }: { workspace: string }) {
+  const { notify, refreshWorkspaceFiles } = useApp();
+  const [state, setState] = useState<ReviewState>(EMPTY_REVIEW_STATE);
+  const [refs, setRefs] = useState<Reference[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [tab, setTab] = useState<'queue' | 'evidence'>('queue');
+  const [newColumn, setNewColumn] = useState('');
+  const [newColumnType, setNewColumnType] = useState<EvidenceColumnType>('text');
+  const [queuePick, setQueuePick] = useState('');
+  const [queuePriority, setQueuePriority] = useState<ReadingPriority>('medium');
+  const [statusFilter, setStatusFilter] = useState<ReadingStatus | 'all'>('all');
+  const [sortBy, setSortBy] = useState<'priority' | 'added'>('priority');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const text = await workspaceStore.readText(workspace, REVIEW_FILE);
+        if (!cancelled) setState(normaliseReviewState(JSON.parse(text)));
+      } catch {
+        if (!cancelled) setState(EMPTY_REVIEW_STATE);
+      }
+      try {
+        const text = await workspaceStore.readText(workspace, REFERENCES_FILE);
+        const parsed = JSON.parse(text);
+        if (!cancelled) setRefs(Array.isArray(parsed) ? parsed : []);
+      } catch {
+        if (!cancelled) setRefs([]);
+      }
+      if (!cancelled) setLoaded(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [workspace]);
+
+  const persist = async (next: ReviewState) => {
+    setState(next);
+    try {
+      await workspaceStore.writeText(workspace, REVIEW_FILE, JSON.stringify(next, null, 2), true);
+      await refreshWorkspaceFiles(workspace);
+    } catch (err) {
+      notify('error', 'Could not save review state', String(err));
+    }
+  };
+  const update = (next: ReviewState) => void persist(next);
+
+  const refTitle = (key: string) => refs.find((ref) => ref.key === key)?.title || key;
+  const visibleQueue = filterQueue(state.queue, { status: statusFilter, sort: sortBy });
+  const counts = queueCounts(state.queue);
+
+  const exportEvidenceCsv = async () => {
+    const content = evidenceCsv(state.evidence);
+    if (isTauri) {
+      const dest = await backend.saveDialog('evidence.csv');
+      if (!dest) return;
+      await workspaceStore.writeText(workspace, 'exports/evidence.csv', content, false);
+      await workspaceStore.exportFile(workspace, 'exports/evidence.csv', dest);
+      await refreshWorkspaceFiles(workspace);
+      notify('success', 'Evidence table exported', dest);
+    } else {
+      const blob = new Blob([content], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'evidence.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+      notify('success', 'Evidence table exported', 'evidence.csv');
+    }
+  };
+
+  if (!loaded) return <div className="pane-message">Opening literature review…</div>;
+
+  return (
+    <div className="review-tool">
+      <div className="pane-heading">
+        <div>
+          <div className="eyebrow">Literature review</div>
+          <h2 className="serif">Evidence and reading queue</h2>
+        </div>
+        <div className="segmented">
+          <button className={tab === 'queue' ? 'active' : ''} onClick={() => setTab('queue')}>
+            Reading queue ({state.queue.length})
+          </button>
+          <button className={tab === 'evidence' ? 'active' : ''} onClick={() => setTab('evidence')}>
+            Evidence table ({state.evidence.rows.length})
+          </button>
+        </div>
+      </div>
+
+      {tab === 'queue' && (
+        <div className="review-queue">
+          <div className="inline-form">
+            <select
+              aria-label="Reference to queue"
+              value={queuePick}
+              onChange={(event) => setQueuePick(event.target.value)}
+            >
+              <option value="">Choose a reference…</option>
+              {refs
+                .filter((ref) => !state.queue.some((item) => item.key === ref.key))
+                .map((ref) => (
+                  <option key={ref.key} value={ref.key}>
+                    {ref.key} — {ref.title.slice(0, 50)}
+                  </option>
+                ))}
+            </select>
+            <select
+              aria-label="Priority"
+              value={queuePriority}
+              onChange={(event) => setQueuePriority(event.target.value as ReadingPriority)}
+            >
+              <option value="high">High priority</option>
+              <option value="medium">Medium priority</option>
+              <option value="low">Low priority</option>
+            </select>
+            <button
+              className="btn primary small"
+              disabled={!queuePick}
+              onClick={() => {
+                update(addReadingQueueItem(state, queuePick, queuePriority));
+                setQueuePick('');
+              }}
+            >
+              Add to queue
+            </button>
+          </div>
+          <div className="inline-form review-filters">
+            <select
+              aria-label="Status filter"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value as ReadingStatus | 'all')}
+            >
+              <option value="all">All statuses</option>
+              <option value="unread">Unread ({counts.unread})</option>
+              <option value="reading">Reading ({counts.reading})</option>
+              <option value="read">Read ({counts.read})</option>
+              <option value="skipped">Skipped ({counts.skipped})</option>
+            </select>
+            <select
+              aria-label="Sort order"
+              value={sortBy}
+              onChange={(event) => setSortBy(event.target.value as 'priority' | 'added')}
+            >
+              <option value="priority">Sort by priority</option>
+              <option value="added">Sort by date added</option>
+            </select>
+            <button
+              className="btn ghost small"
+              disabled={!visibleQueue.length}
+              onClick={() => update(bulkMarkRead(state, visibleQueue.map((item) => item.key)))}
+            >
+              Mark visible as read
+            </button>
+          </div>
+          {visibleQueue.length === 0 && (
+            <div className="list-empty">
+              {state.queue.length === 0
+                ? 'No references queued. Pick a reference from your library to start reading.'
+                : 'No queue items match this filter.'}
+            </div>
+          )}
+          <div className="queue-list">
+            {visibleQueue.map((item) => (
+              <div key={item.key} className="queue-item">
+                <div className="queue-title">
+                  <span className="queue-key">{item.key}</span>
+                  <span>{refTitle(item.key)}</span>
+                </div>
+                <div className="queue-controls">
+                  <select
+                    aria-label={`Priority for ${item.key}`}
+                    value={item.priority}
+                    onChange={(event) => update(setReadingPriority(state, item.key, event.target.value as ReadingPriority))}
+                  >
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                  </select>
+                  <select
+                    aria-label={`Status for ${item.key}`}
+                    value={item.status}
+                    onChange={(event) => update(setReadingStatus(state, item.key, event.target.value as ReadingStatus))}
+                  >
+                    <option value="unread">Unread</option>
+                    <option value="reading">Reading</option>
+                    <option value="read">Read</option>
+                    <option value="skipped">Skipped</option>
+                  </select>
+                  <input
+                    aria-label={`Note for ${item.key}`}
+                    value={item.note}
+                    placeholder="Reading note"
+                    onChange={(event) => update(setReadingNote(state, item.key, event.target.value))}
+                  />
+                  <button
+                    className="icon-btn tiny"
+                    onClick={() => update(removeReadingQueueItem(state, item.key))}
+                    title="Remove from queue"
+                  >
+                    <Icon name="trash" size={12} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'evidence' && (
+        <div className="review-evidence">
+          <div className="inline-form">
+            <input
+              value={newColumn}
+              onChange={(event) => setNewColumn(event.target.value)}
+              placeholder="New column name"
+              aria-label="New evidence column name"
+            />
+            <select
+              aria-label="Column type"
+              value={newColumnType}
+              onChange={(event) => setNewColumnType(event.target.value as EvidenceColumnType)}
+            >
+              <option value="text">Text</option>
+              <option value="yesno">Yes / no</option>
+              <option value="rating">Rating</option>
+              <option value="notes">Notes</option>
+              <option value="reference">Reference link</option>
+            </select>
+            <button
+              className="btn ghost small"
+              disabled={!newColumn.trim()}
+              onClick={() => {
+                update(addEvidenceColumn(state, newColumn, newColumnType));
+                setNewColumn('');
+              }}
+            >
+              Add column
+            </button>
+            <button
+              className="btn ghost small"
+              disabled={!state.evidence.columns.length}
+              onClick={() => update(addEvidenceRow(state))}
+            >
+              Add row
+            </button>
+            <button
+              className="btn ghost small"
+              disabled={!state.evidence.rows.length}
+              onClick={() => void exportEvidenceCsv()}
+            >
+              Export CSV
+            </button>
+          </div>
+          {state.evidence.columns.length === 0 ? (
+            <div className="list-empty">Add a column to start an evidence table (for example Study, Sample size, Effect, Quality).</div>
+          ) : (
+            <div className="evidence-grid" style={{ gridTemplateColumns: `repeat(${state.evidence.columns.length}, minmax(120px, 1fr)) auto` }}>
+              {state.evidence.columns.map((column) => (
+                <div key={`head-${column.id}`} className="evidence-head">
+                  <span>{column.name}</span>
+                  <span className="muted small-text">{column.type}</span>
+                  <button
+                    className="icon-btn tiny"
+                    title={`Delete column ${column.name}`}
+                    onClick={() => update(deleteEvidenceColumn(state, column.id))}
+                  >
+                    <Icon name="close" size={11} />
+                  </button>
+                </div>
+              ))}
+              <div className="evidence-head" />
+              {state.evidence.rows.map((row) => (
+                <ReviewRow key={row.id} state={state} rowId={row.id} onChange={update} />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReviewRow({
+  state,
+  rowId,
+  onChange,
+}: {
+  state: ReviewState;
+  rowId: string;
+  onChange: (next: ReviewState) => void;
+}) {
+  return (
+    <>
+      {state.evidence.columns.map((column) => {
+        const value = state.evidence.rows.find((row) => row.id === rowId)?.values[column.id] ?? '';
+        return (
+          <div key={`${rowId}-${column.id}`} className="evidence-cell">
+            {column.type === 'yesno' ? (
+              <select
+                aria-label={`${column.name} for ${rowId}`}
+                value={value}
+                onChange={(event) => onChange(setEvidenceCell(state, rowId, column.id, event.target.value))}
+              >
+                <option value=""></option>
+                <option value="Yes">Yes</option>
+                <option value="No">No</option>
+              </select>
+            ) : (
+              <input
+                aria-label={`${column.name} for ${rowId}`}
+                value={value}
+                onChange={(event) => onChange(setEvidenceCell(state, rowId, column.id, event.target.value))}
+              />
+            )}
+          </div>
+        );
+      })}
+      <button className="icon-btn tiny" title="Delete row" onClick={() => onChange(deleteEvidenceRow(state, rowId))}>
+        <Icon name="trash" size={12} />
+      </button>
+    </>
   );
 }

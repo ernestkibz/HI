@@ -364,7 +364,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       summary: 'Evidence tables, reading queues and citation graph.',
       icon: 'check',
       capabilities: ['RS-9'],
-      surface: 'none',
+      surface: 'partial',
     },
     {
       id: 'analysis',

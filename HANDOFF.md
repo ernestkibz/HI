@@ -4,20 +4,17 @@
 
 S14 is **in progress**.
 
-- Import formats (`app/src/lib/reference-formats.ts`): EndNote ENW/XML,
-  MEDLINE/NBIB and MARCXML parsers with extension/content detection; the library
-  import picker accepts `.enw`, `.nbib`, `.xml` and `.medline` too.
-- Identifier resolution (`app/src/lib/reference-resolve.ts`): **Add by DOI or arXiv
-  id** in the library resolves Crossref / arXiv metadata through `backend.httpRequest`.
-- Duplicate detection and merging (`app/src/lib/reference-duplicates.ts`): DOI and
-  title similarity grouping, merge with tag/collection transfer.
-- Library organisation (`app/src/lib/library-meta.ts`): flat collections, tags and
-  saved searches persisted to `library-meta.json`. RS-2 is partial.
-- XFDF annotation exchange (`app/src/lib/xfdf.ts`).
-- Verification: 287 tests passed, typecheck passed, production build passed.
-- Manifest: 1 implemented / 96 partial / 44 planned / 6 unavailable / 6 withdrawn.
-- Next S14 slice: reading queue / evidence table / citation graph (RS-9), or Research
-  writing (RS-6) and citation CSL processor (RS-7, S15 dependency).
+- Literature review (`app/src/lib/research-review.ts`): evidence table with typed
+  columns/rows/CSV export and reading queue with priority, status, notes, filter,
+  sort and bulk mark read, persisted to `review.json`; Research → Literature review
+  is now a working surface. RS-9 moved from planned to partial.
+- Earlier this session: import formats (EndNote ENW/XML, MEDLINE/NBIB, MARCXML),
+  DOI/arXiv identifier resolution, duplicate detection and merging, library
+  collections/tags/saved searches, XFDF annotation exchange.
+- Verification: 292 tests passed, typecheck passed, production build passed.
+- Manifest: 1 implemented / 97 partial / 43 planned / 6 unavailable / 6 withdrawn.
+- Next S14 slice: citation graph for RS-9, then Research writing (RS-6) and the CSL
+  processor (RS-7, S15 dependency).
 - Live network lookup (Crossref/arXiv) was not exercised in this session.
 
 ## S14 checkpoint (2026-12-29, later) — Branch `freepi/s10-design-vector`

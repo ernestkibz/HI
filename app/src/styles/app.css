@@ -5168,3 +5168,89 @@ kbd {
     transition: none;
   }
 }
+
+/* Literature review */
+.review-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  overflow: auto;
+}
+.review-queue,
+.review-evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.review-filters {
+  flex-wrap: wrap;
+}
+.queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.queue-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.queue-title {
+  display: flex;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.queue-key {
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  color: var(--muted);
+}
+.queue-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.queue-controls select,
+.queue-controls input {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12px;
+}
+.queue-controls input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.evidence-grid {
+  display: grid;
+  gap: 4px;
+  align-items: center;
+  overflow: auto;
+}
+.evidence-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.evidence-cell input,
+.evidence-cell select {
+  width: 100%;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12px;
+}

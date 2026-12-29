@@ -1,0 +1,215 @@
+# HI UI Coverage Matrix
+
+Generated from `app/src/lib/workspaceModules.ts` and
+`app/src/lib/capability-manifest.generated.json`. It shows, for each
+approved capability, where a real workspace surface exists today.
+A `none` surface means the module is still a capability-aware placeholder;
+the manifest status is the product truth for implementation.
+
+- Capabilities in manifest: 153
+- Capabilities mapped to a workspace module: 94
+- Non-withdrawn capabilities with no module: 53
+
+- **OF-1** | Document Editor — Core Text Editing and Styles | status: **partial** | surface: office / Documents (available)
+- **OF-2** | Document Editor — Page Layout | status: **partial** | surface: office / Documents (available)
+- **OF-3** | Document Editor — Tables | status: **partial** | surface: office / Documents (available)
+- **OF-4** | Document Editor — Images, Frames, and Objects | status: **partial** | surface: office / Documents (available)
+- **OF-5** | Document Editor — Comments and Tracked Changes | status: **partial** | surface: office / Documents (available)
+- **OF-6** | Document Editor — Mail Merge | status: **partial** | surface: office / Documents (available)
+- **OF-7** | Document Editor — Table of Contents, Indexes, and Cross-References | status: **partial** | surface: office / Documents (available)
+- **OF-8** | Document Editor — Footnotes, Endnotes, Bookmarks, Hyperlinks, Fields | status: **partial** | surface: office / Documents (available)
+- **OF-9** | Document Editor — Templates and Styles Management | status: **partial** | surface: office / Documents (available)
+- **OF-10** | Document Editor — Spelling, Grammar, and Autocorrect | status: **partial** | surface: office / Documents (available)
+- **OF-11** | Spreadsheet Editor — Workbook and Navigation | status: **partial** | surface: office / Spreadsheets (available)
+- **OF-12** | Spreadsheet Editor — Formula Engine | status: **partial** | surface: office / Spreadsheets (available)
+- **OF-13** | Spreadsheet Editor — Formatting and Conditional Formatting | status: **partial** | surface: office / Spreadsheets (available)
+- **OF-14** | Spreadsheet Editor — Sorting, Filtering, Validation, Named Tables | status: **partial** | surface: office / Spreadsheets (available)
+- **OF-15** | Spreadsheet Editor — Charts | status: **partial** | surface: office / Spreadsheets (available)
+- **OF-16** | Spreadsheet Editor — Pivot Tables | status: **partial** | surface: office / Spreadsheets (available)
+- **OF-17** | Spreadsheet Editor — Sparklines and Print | status: **partial** | surface: office / Spreadsheets (available)
+- **OF-18** | Presentation Editor — Slides and Masters | status: **partial** | surface: office / Presentations (available)
+- **OF-19** | Presentation Editor — Content and Shapes | status: **partial** | surface: office / Presentations (available)
+- **OF-20** | Presentation Editor — Animations and Transitions | status: **partial** | surface: office / Presentations (available)
+- **OF-21** | Presentation Editor — Speaker Notes and Presenter View | status: **implemented** | surface: office / Presentations (available)
+- **OF-22** | PDF Tool — Viewing | status: **partial** | surface: none
+- **OF-23** | PDF Tool — Annotation | status: **partial** | surface: none
+- **OF-24** | PDF Tool — Form Filling | status: **partial** | surface: none
+- **OF-25** | Diagram Editor — Canvas, Shapes, and Connectors | status: **partial** | surface: office / Diagrams (available)
+- **OF-26** | Diagram Editor — Import/Export and Text-to-Diagram | status: **partial** | surface: office / Diagrams (available)
+- **OF-27** | Relational Data Tool — Tables and Typed Columns | status: **partial** | surface: office / Relational data (available)
+- **OF-28** | Relational Data Tool — Formula Columns and Views | status: **partial** | surface: office / Relational data (available)
+- **OF-29** | Relational Data Tool — Forms, Reports, and Access Control | status: **partial** | surface: office / Relational data (available)
+- **OF-30** | Calendar | status: **partial** | surface: office / Calendar (available)
+- **OF-31** | Tasks | status: **partial** | surface: office / Tasks (available)
+- **OF-32** | Optional Service — ONLYOFFICE External Connector | status: **partial** | surface: none
+- **OF-33** | Optional Service — Grist External Connector | status: **partial** | surface: none
+- **OF-34** | Optional Service — Nextcloud CalDAV/CardDAV Connector | status: **partial** | surface: none
+- **CD-1** | Code Editor — Core Editing | status: **partial** | surface: code / Editor (partial)
+- **CD-2** | Code Editor — Navigation and Symbols | status: **unavailable** | surface: code / Editor (partial)
+- **CD-3** | Code Editor — LSP Client | status: **partial** | surface: code / Language (partial)
+- **CD-4** | Code Editor — Diff and Merge | status: **partial** | surface: code / Source control (available)
+- **CD-5** | Project Explorer and Workspace | status: **partial** | surface: code / Project (available)
+- **CD-6** | Integrated Terminal | status: **partial** | surface: code / Terminal (available)
+- **CD-7** | Source Control — Git Operations | status: **partial** | surface: code / Source control (available)
+- **CD-8** | Debug Adapter Protocol Client | status: **partial** | surface: code / Debug (partial)
+- **CD-9** | Task Runner | status: **partial** | surface: code / Tasks (partial)
+- **CD-10** | Test Explorer | status: **partial** | surface: code / Tests (partial)
+- **CD-11** | .NET SDK Integration | status: **partial** | surface: code / .NET (partial)
+- **CD-12** | REST/HTTP Client | status: **partial** | surface: code / HTTP (partial)
+- **CD-13** | Notebooks — Read-Only Display | status: **partial** | surface: code / Notebooks (partial)
+- **CD-14** | Optional Service — Gitea Connector | status: **partial** | surface: none
+- **DS-1** | Raster Editor — Image Operations and Transform | status: **partial** | surface: design / Raster (available)
+- **DS-2** | Raster Editor — Colour Adjustments (Non-destructive) | status: **partial** | surface: design / Raster (available)
+- **DS-3** | Raster Editor — Layers and Compositing | status: **partial** | surface: design / Raster (available)
+- **DS-4** | Raster Editor — Selection Tools and Channels | status: **partial** | surface: design / Raster (available)
+- **DS-5** | Raster Editor — Painting and Retouching Tools | status: **partial** | surface: design / Paint (available)
+- **DS-6** | Raster Editor — Filters | status: **partial** | surface: design / Raster (available)
+- **DS-7** | Digital Painting — Brush Engine | status: **planned** | surface: design / Paint (available)
+- **DS-8** | Digital Painting — Animation Timeline | status: **partial** | surface: design / Animation (available)
+- **DS-9** | Vector Editor — Drawing Tools and Paths | status: **partial** | surface: design / Vector (available)
+- **DS-10** | Vector Editor — Shapes, Text, and Typography | status: **partial** | surface: design / Vector (available)
+- **DS-11** | Vector Editor — Boolean Operations, Effects, and Object Management | status: **partial** | surface: design / Vector (available)
+- **DS-12** | Page Layout Editor | status: **partial** | surface: design / Layout (available)
+- **DS-13** | Interface Design Canvas | status: **partial** | surface: design / Interface (available)
+- **DS-14** | Colour Palette Extraction and Library | status: **partial** | surface: design / Assets (available)
+- **DS-15** | 3D Modelling — HI Solid Modeller | status: **partial** | surface: design / 3D studio (available)
+- **DS-16** | Optional Service — Penpot External Connector | status: **partial** | surface: design / Penpot (available)
+- **DS-19** | Shared Design Asset Library | status: **partial** | surface: design / Assets (available)
+- **AR-1** | 2D CAD — Drawing Kernel and Tools | status: **planned** | surface: none
+- **AR-2** | 2D CAD — Layers, Blocks, Dimensions, and Hatches | status: **planned** | surface: none
+- **AR-3** | 2D CAD — Modify and Edit Tools | status: **planned** | surface: none
+- **AR-4** | 2D CAD — Views, Layouts, and Plot | status: **planned** | surface: none
+- **AR-5** | IFC Model Viewer — Full Inspection | status: **unavailable** | surface: design / Model review (none)
+- **AR-6** | IFC Model Authoring | status: **planned** | surface: design / IFC / BIM (none)
+- **AR-7** | IFC Quantity Takeoff and BOQ | status: **planned** | surface: design / IFC / BIM (none)
+- **AR-8** | IFC Model Validation | status: **planned** | surface: design / IFC / BIM (none)
+- **AR-9** | 3DM Model Inspector and Editor | status: **unavailable** | surface: design / Model review (none)
+- **AR-10** | DXF File Viewer | status: **partial** | surface: design / DXF viewer (available), design / 2D CAD (available)
+- **AR-11** | 3D Model Viewer | status: **planned** | surface: design / Model review (none)
+- **AR-12** | Visual Programming — HI Node Graph Engine | status: **planned** | surface: design / Parametric (none)
+- **AR-14** | BIM Coordination — Clash Detection, Model Comparison, and Issue Tracking | status: **planned** | surface: design / Coordination (none)
+- **AR-15** | Parametric 3D Modelling | status: **planned** | surface: design / Parametric (none)
+- **AR-16** | Technical Documentation | status: **planned** | surface: design / Documentation (none)
+- **RS-1** | Reference Library — Import, Identifier Resolution, and Metadata | status: **partial** | surface: research / Library (available)
+- **RS-2** | Reference Library — Organisation and Search | status: **partial** | surface: research / Library (available)
+- **RS-3** | Reference Library — Export and Citation Keys | status: **partial** | surface: research / Library (available)
+- **RS-4** | PDF Reader — Full Viewer | status: **unavailable** | surface: research / PDF reader (partial)
+- **RS-5** | PDF Annotation System | status: **partial** | surface: research / PDF reader (partial)
+- **RS-6** | Research Writing — Markdown Editor | status: **partial** | surface: research / Writing (available)
+- **RS-7** | Citation Formatting — CSL Processor | status: **partial** | surface: research / Citations (none)
+- **RS-8** | Research Publishing — HI Document Renderer | status: **unavailable** | surface: research / Publishing (none)
+- **RS-9** | Literature Review — Evidence Tables and Reading Queues | status: **partial** | surface: research / Literature review (partial)
+- **RS-10** | Research Data Analysis | status: **partial** | surface: research / Data analysis (none)
+- **RS-11** | Annotation Anchoring — Local Engine | status: **partial** | surface: research / PDF reader (partial)
+- **CL-1** | Synthetic Patient Generation — HI Generator | status: **unavailable** | surface: clinical / Patients (partial)
+- **CL-2** | Patient Demographics and Registration | status: **planned** | surface: clinical / Patients (partial)
+- **CL-3** | Clinical Chart — Visits and Encounters | status: **partial** | surface: clinical / Chart (available)
+- **CL-4** | Clinical Chart — Problem List, Medications, Allergies, Immunisations | status: **partial** | surface: clinical / Chart (available)
+- **CL-5** | Clinical Chart — Vital Signs and Observations | status: **partial** | surface: clinical / Chart (available)
+- **CL-6** | Clinical Chart — Orders and Laboratory Results | status: **planned** | surface: clinical / Orders & labs (none)
+- **CL-7** | Clinical Notes with Structured Templates | status: **partial** | surface: clinical / Notes (available)
+- **CL-8** | Clinical Documents — Discharge and Referral | status: **planned** | surface: clinical / Notes (available)
+- **CL-9** | Clinical Audit Trail | status: **partial** | surface: clinical / Audit (available)
+- **CL-10** | Imaging Study Link and DICOM Support | status: **planned** | surface: clinical / Imaging (none)
+- **CL-11** | FHIR R4 Synthetic Export | status: **planned** | surface: clinical / Reports (none)
+- **CL-12** | Synthetic Data Reset and PHI Gate | status: **partial** | surface: clinical / Audit (available)
+- **CL-13** | Medication Interaction Visibility | status: **planned** | surface: clinical / Orders & labs (none)
+- **CL-14** | DICOM Image Viewer | status: **planned** | surface: clinical / Imaging (none)
+- **SI-1** | Local User Account Management | status: **partial** | surface: none
+- **SI-2** | Cross-Environment Full-Text Search | status: **partial** | surface: none
+- **SI-3** | Backup — HI Backup Engine | status: **partial** | surface: none
+- **SI-4** | Service Registry and Health Monitoring | status: **partial** | surface: none
+- **SI-5** | Optional Service — Nextcloud File Provider | status: **partial** | surface: none
+- **SI-6** | Optional Service — Keycloak OIDC Federation | status: **partial** | surface: none
+- **SI-7** | Optional Service — Syncthing Sync Manager | status: **partial** | surface: none
+- **SI-8** | Optional Service — Node-RED Automation Connector | status: **partial** | surface: none
+- **SI-9** | Backup Scheduling and Repository Maintenance | status: **planned** | surface: none
+- **SI-10** | Diagnostics and Support Bundles | status: **planned** | surface: none
+- **SI-11** | Service Lifecycle and Logs | status: **planned** | surface: none
+- **SI-12** | File Provider Configuration | status: **planned** | surface: none
+- **IC-1** | Unified Notification Bus | status: **partial** | surface: none
+- **IC-2** | Per-Document Undo/Redo Framework | status: **planned** | surface: none
+- **IC-3** | Cross-Environment Drag and Drop | status: **partial** | surface: none
+- **IC-4** | Unified Project Metadata Schema | status: **planned** | surface: none
+- **IC-5** | Background Task Manager | status: **planned** | surface: none
+- **GTR-01** | PDF viewer | status: **planned** | surface: none
+- **GTR-02** | File history browser | status: **partial** | surface: none
+- **GTR-03** | File format conversion | status: **planned** | surface: none
+- **GTR-04** | Colour palette extraction | status: **planned** | surface: none
+- **GTR-05** | Full-text search | status: **partial** | surface: none
+- **GTR-06** | Cross-environment file transfer | status: **partial** | surface: none
+- **GTR-07** | File snapshot history | status: **partial** | surface: none
+- **GTR-08** | Diagram editor | status: **planned** | surface: none
+- **GTR-09** | Spreadsheet/CSV viewer | status: **planned** | surface: none
+- **GTR-10** | 3D model viewer | status: **planned** | surface: none
+- **GTR-11** | Citation insert | status: **planned** | surface: none
+- **GTR-12** | Shared design asset reference | status: **planned** | surface: none
+- **GTR-13** | HTTP client | status: **planned** | surface: none
+- **GTR-14** | Markdown/plain text editor | status: **partial** | surface: none
+- **GTR-15** | Audit log view | status: **planned** | surface: none
+- **GTR-16** | Engine status panel | status: **partial** | surface: none
+- **GTR-17** | Service health panel | status: **partial** | surface: none
+- **GTR-18** | Print / export to PDF | status: **planned** | surface: none
+- **GTR-19** | Statistical analysis | status: **partial** | surface: none
+- **GTR-20** | Cross-environment project context | status: **planned** | surface: none
+- **GTR-21** | Document render (HI renderer) | status: **planned** | surface: none
+- **GTR-22** | IFC inspection | status: **planned** | surface: none
+- **GTR-23** | 3DM inspection | status: **planned** | surface: none
+- **GTR-24** | PDF annotation | status: **planned** | surface: none
+- **GTR-25** | Keyboard shortcut reference | status: **partial** | surface: none
+
+## Unmapped non-withdrawn capabilities
+
+- OF-22
+- OF-23
+- OF-24
+- OF-32
+- OF-33
+- OF-34
+- CD-14
+- AR-1
+- AR-2
+- AR-3
+- AR-4
+- SI-1
+- SI-2
+- SI-3
+- SI-4
+- SI-5
+- SI-6
+- SI-7
+- SI-8
+- SI-9
+- SI-10
+- SI-11
+- SI-12
+- IC-1
+- IC-2
+- IC-3
+- IC-4
+- IC-5
+- GTR-01
+- GTR-02
+- GTR-03
+- GTR-04
+- GTR-05
+- GTR-06
+- GTR-07
+- GTR-08
+- GTR-09
+- GTR-10
+- GTR-11
+- GTR-12
+- GTR-13
+- GTR-14
+- GTR-15
+- GTR-16
+- GTR-17
+- GTR-18
+- GTR-19
+- GTR-20
+- GTR-21
+- GTR-22
+- GTR-23
+- GTR-24
+- GTR-25

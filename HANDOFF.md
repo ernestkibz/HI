@@ -112,6 +112,12 @@
   (measured with ResizeObserver) and scrolls the active tab into view.
   Screenshot `module-tab-overflow.png`.
 
+### Increment 12 (same day): Code open-file tab keyboard navigation
+
+- Code's open-file tabs are an ARIA tablist with Arrow/Home/End switching and a
+  labelled close control. Verified with two open files; screenshot
+  `code-tabs-keyboard.png`.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

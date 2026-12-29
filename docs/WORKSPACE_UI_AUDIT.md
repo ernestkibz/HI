@@ -258,3 +258,23 @@ the same project-folder picker as the explorer toolbar.
 - The overflow buttons are mouse/touch only (the tab strip itself remains
   reachable by Tab + arrow keys).
 - The buttons are not announced as a live region; they simply appear/disappear.
+
+## Increment 12 — Code open-file tab strip semantics (2026-12-29)
+
+- The Code editor's open-file tabs are a real `tablist` (`role="tab"`,
+  `aria-selected`) and ArrowLeft / ArrowRight / Home / End switch files with
+  focus following the active tab.
+- Each tab's close control gained an `aria-label` (`Close <file>`), which it
+  previously lacked despite being a focusable control.
+- Verified in the browser preview with `README.md` and `main.ts` open:
+  focusing the active tab and pressing ArrowLeft switched to README.md and
+  moved focus with it.
+- After screenshot: `code-tabs-keyboard.png`.
+
+### Honest limits of this increment
+
+- The nested close control remains a `span role="button"` inside the tab
+  button (existing structure); a full restructure to a non-nested control was
+  not done.
+- Only Enter closes a tab from the keyboard; Delete/Backspace were left to the
+  editor.

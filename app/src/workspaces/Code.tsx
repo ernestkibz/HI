@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { CodeEditor, DiffEditor, languageFromPath } from '../components/CodeEditor';
 import { NotebookViewer } from '../components/NotebookViewer';
 import { EmptyState } from '../components/Common';
@@ -130,6 +130,23 @@ export default function Code() {
     [tabs, notify],
   );
 
+  const onTabStripKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!tabs.length) return;
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    const index = tabs.findIndex((tab) => tab.path === activePath);
+    let next = index < 0 ? 0 : index;
+    if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'Home') next = 0;
+    else next = tabs.length - 1;
+    const target = tabs[next];
+    if (!target) return;
+    setActivePath(target.path);
+    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    buttons[next]?.focus();
+  };
+
   const closeTab = (path: string) => {
     const tab = tabs.find((item) => item.path === path);
     if (tab && tab.content !== tab.saved && !tab.error) {
@@ -198,10 +215,12 @@ export default function Code() {
           meta={<span className="tool-tabs-info">{projectPath || 'No folder opened'}</span>}
         />
         <div className="code-toolbar">
-          <div className="toolbar-group">
+          <div className="toolbar-group" role="tablist" aria-label="Open files" onKeyDown={onTabStripKeyDown}>
             {tabs.map((tab) => (
               <button
                 key={tab.path}
+                role="tab"
+                aria-selected={activePath === tab.path}
                 className={`editor-tab ${activePath === tab.path ? 'active' : ''}`}
                 onClick={() => setActivePath(tab.path)}
                 title={tab.path}
@@ -212,6 +231,7 @@ export default function Code() {
                 <span
                   className="tab-close"
                   role="button"
+                  aria-label={`Close ${tab.name}`}
                   tabIndex={0}
                   onClick={(event) => {
                     event.stopPropagation();

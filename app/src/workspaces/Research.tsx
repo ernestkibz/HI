@@ -32,6 +32,7 @@ import {
   type LibraryMeta,
 } from '../lib/library-meta';
 import { findDuplicateGroups, mergeDuplicateGroup } from '../lib/reference-duplicates';
+import { resolveIdentifier } from '../lib/reference-resolve';
 import { anchorFromText, reanchor, type AnnotationAnchor } from '../lib/annotation-anchor';
 import { parseXfdf, toXfdf } from '../lib/xfdf';
 import { readPdfDocument } from '../lib/pdf-engine';
@@ -200,6 +201,8 @@ function ReferencesTool({ workspace }: { workspace: string }) {
   const [tagDraft, setTagDraft] = useState('');
   const [collectionDraft, setCollectionDraft] = useState('');
   const [showDuplicates, setShowDuplicates] = useState(false);
+  const [identifierDraft, setIdentifierDraft] = useState('');
+  const [resolving, setResolving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -352,6 +355,32 @@ function ReferencesTool({ workspace }: { workspace: string }) {
     notify('success', 'Search saved', name);
   };
 
+  const addByIdentifier = async () => {
+    const input = identifierDraft.trim();
+    if (!input) return;
+    setResolving(true);
+    try {
+      const getText = async (url: string): Promise<string> => {
+        const response = await backend.httpRequest('GET', url, [{ name: 'Accept', value: '*/*' }]);
+        if (response.status < 200 || response.status >= 300) {
+          throw new Error(`Lookup failed with HTTP ${response.status}`);
+        }
+        return response.body;
+      };
+      const { reference, source } = await resolveIdentifier(input, getText);
+      const merged = mergeRefs(refs, [reference]);
+      await persist(merged);
+      const saved = merged.find((item) => item.key === reference.key) ?? reference;
+      setSelectedKey(saved.key);
+      setIdentifierDraft('');
+      notify('success', 'Reference added', `${reference.title} (${source === 'doi' ? 'Crossref' : 'arXiv'})`);
+    } catch (err) {
+      notify('error', 'Identifier lookup failed', String(err));
+    } finally {
+      setResolving(false);
+    }
+  };
+
   const applySavedSearch = (id: string) => {
     const search = meta.savedSearches.find((item) => item.id === id);
     if (!search) return;
@@ -501,6 +530,27 @@ function ReferencesTool({ workspace }: { workspace: string }) {
               Duplicates ({duplicateGroups.length})
             </button>
             <input ref={fileInputRef} type="file" accept=".bib,.bibtex,.ris,.json,text/plain" hidden onChange={importReferences} />
+          </div>
+          <div className="inline-form identifier-form">
+            <input
+              value={identifierDraft}
+              onChange={(event) => setIdentifierDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void addByIdentifier();
+                }
+              }}
+              placeholder="Add by DOI or arXiv id"
+              aria-label="DOI or arXiv identifier"
+            />
+            <button
+              className="btn ghost small"
+              disabled={!identifierDraft.trim() || resolving}
+              onClick={() => void addByIdentifier()}
+            >
+              {resolving ? 'Looking up…' : 'Add by identifier'}
+            </button>
           </div>
           {showDuplicates && duplicateGroups.length > 0 && (
             <div className="duplicate-panel">

@@ -705,7 +705,7 @@
       "title": "Reference Library — Import, Identifier Resolution, and Metadata",
       "environment": "research",
       "status": "partial",
-      "evidence": "reference library imports BibTeX, RIS and CSL JSON with manual metadata editing, and detects duplicates by DOI or near-identical title/author/year with a merge that fills missing fields and moves tags and collections. DOI/ISBN/arXiv/PubMed identifier resolution, MARC and MEDLINE import, retraction checks and metadata repair are missing.",
+      "evidence": "reference library imports BibTeX, RIS and CSL JSON with manual metadata editing, detects duplicates by DOI or near-identical title/author/year, merges them and can add a reference by DOI (Crossref) or arXiv identifier through the shared HTTP connector. ISBN/PubMed resolution, MARC and MEDLINE import, retraction checks and metadata repair are missing.",
       "kind": "capability"
     },
     {

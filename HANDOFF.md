@@ -4,15 +4,19 @@
 
 S14 is **in progress**.
 
+- Identifier resolution (`app/src/lib/reference-resolve.ts`): **Add by DOI or arXiv
+  id** in the library resolves Crossref / arXiv metadata through `backend.httpRequest`
+  and merges the reference with generated citation key.
 - Duplicate detection and merging (`app/src/lib/reference-duplicates.ts`): DOI and
   title similarity grouping, merge with tag/collection transfer, **Duplicates (N)**
-  panel in the library.
+  panel.
 - Library organisation (`app/src/lib/library-meta.ts`): flat collections, per-reference
   tags and saved searches persisted to `library-meta.json`. RS-2 is partial.
 - Earlier in the same session: XFDF annotation exchange (`app/src/lib/xfdf.ts`).
-- Verification: 275 tests passed, typecheck passed, production build passed.
+- Verification: 281 tests passed, typecheck passed, production build passed.
 - Manifest: 1 implemented / 96 partial / 44 planned / 6 unavailable / 6 withdrawn.
-- Next S14 slice: identifier resolution (DOI/arXiv), then additional import formats.
+- Next S14 slice: additional reference import formats (BibLaTeX extended, EndNote, MEDLINE).
+- Live network lookup (Crossref/arXiv) was not exercised in this session.
 
 ## S14 checkpoint (2026-12-29, later) — Branch `freepi/s10-design-vector`
 

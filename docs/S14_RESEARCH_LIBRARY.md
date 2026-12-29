@@ -97,6 +97,32 @@ tags and collection membership to the primary reference.
   grouping, author/year-gated title grouping, field fill and whole-group merge.
 - Full suite: 275 tests passed; TypeScript check passed.
 
+## Slice 6 — Identifier resolution (DOI, arXiv)
+
+**Status:** RS-1 remains PARTIAL.
+
+`app/src/lib/reference-resolve.ts` classifies a typed identifier as a DOI or arXiv
+id, builds the Crossref (`api.crossref.org/works/...`) and arXiv (`export.arxiv.org/api/query`)
+URLs, parses the responses with HI-owned parsers (`parseCrossrefWork`,
+`parseArxivEntry`), and generates a citation key from surname + year + title word.
+arXiv responses are read with the HI XML parser; Crossref JSON is validated before
+use.
+
+The library toolbar has an **Add by DOI or arXiv id** field. Lookups go through
+`backend.httpRequest`, so the Tauri app uses the shared Rust HTTP connector and the
+browser falls back to `fetch`. The resolved reference is merged into the library
+with the existing duplicate-key logic. Network lookup is optional; a failed lookup
+shows an error and leaves the library unchanged.
+
+### Verification
+
+- `app/tests/reference-resolve.test.ts`: identifier classification, URL building,
+  Crossref field/type mapping, arXiv entry parsing, citation key generation and
+  resolved/failed lookup paths.
+- Full suite: 281 tests passed; TypeScript check passed.
+- Live network resolution was not exercised in this session; HTML browser verification
+  and native Tauri verification remain.
+
 ## Slice 2 — Quote anchoring and orphan detection
 
 **Status:** S14 in progress; RS-5 and RS-11 are PARTIAL.

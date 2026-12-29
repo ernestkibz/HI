@@ -4,6 +4,9 @@
 
 S14 is **in progress**.
 
+- CSL (`app/src/lib/csl.ts`): CSL 1.0.2 subset engine, ten built-in styles and
+  custom `.csl` import; Research → Writing style picker, `[@key]` citation
+  markers rendered in preview, bibliography insertion. RS-7 remains partial.
 - Literature review (`app/src/lib/research-review.ts`, `app/src/lib/citation-graph.ts`):
   evidence table with typed columns/rows/CSV export, reading queue with priority,
   status, notes, filter, sort and bulk mark read, and a citation graph (BibTeX
@@ -13,7 +16,7 @@ S14 is **in progress**.
 - Earlier this session: import formats (EndNote ENW/XML, MEDLINE/NBIB, MARCXML),
   DOI/arXiv identifier resolution, duplicate detection and merging, library
   collections/tags/saved searches, XFDF annotation exchange.
-- Verification: 295 tests passed, typecheck passed, production build passed.
+- Verification: 300 tests passed, typecheck passed, production build passed.
 - Manifest: 1 implemented / 97 partial / 43 planned / 6 unavailable / 6 withdrawn.
 - Next S14 slice: citation graph for RS-9, then Research writing (RS-6) and the CSL
   processor (RS-7, S15 dependency).

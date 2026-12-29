@@ -34,6 +34,15 @@ import {
 import { parseReferenceFile } from '../lib/reference-formats';
 import { buildCitationGraph, layoutCitationGraph } from '../lib/citation-graph';
 import {
+  applyCitations,
+  getCslStyle,
+  importCslStyle,
+  listCslStyles,
+  referenceToCslItem,
+  renderBibliography,
+  type CslStyle,
+} from '../lib/csl';
+import {
   EMPTY_REVIEW_STATE,
   addEvidenceColumn,
   addEvidenceRow,
@@ -1078,6 +1087,10 @@ function PdfLibraryTool({
 
 /* ------------------------------- Writing ------------------------------ */
 
+function escapeHtmlText(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 function WritingTool({
   workspace,
   files,
@@ -1096,8 +1109,32 @@ function WritingTool({
   const [saved, setSaved] = useState('');
   const [refs, setRefs] = useState<Reference[]>([]);
   const [citeKey, setCiteKey] = useState('');
+  const [cslStyleId, setCslStyleId] = useState('hi-apa-7');
+  const [cslStyles, setCslStyles] = useState(listCslStyles());
+  const cslInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dirty = content !== saved;
+  const cslStyle: CslStyle = getCslStyle(cslStyleId) ?? getCslStyle('hi-apa-7')!;
+  const cslItems = useMemo(() => refs.map(referenceToCslItem), [refs]);
+  const cited = useMemo(() => applyCitations(cslStyle, cslItems, content), [cslStyle, cslItems, content]);
+  const bibliography = useMemo(
+    () =>
+      cited.cited.length
+        ? renderBibliography(
+            cslStyle,
+            cslItems.filter((item) => cited.cited.includes(item.id)),
+          )
+        : [],
+    [cslStyle, cslItems, cited],
+  );
+  const previewHtml = useMemo(() => {
+    const bibHtml = bibliography.length
+      ? `<h3>References</h3><ol class="csl-bibliography">${bibliography
+          .map((entry) => `<li>${escapeHtmlText(entry.text)}</li>`)
+          .join('')}</ol>`
+      : '';
+    return `${renderMarkdown(cited.text)}${bibHtml}`;
+  }, [cited.text, bibliography]);
 
   const load = useCallback(async () => {
     if (!path) return;
@@ -1161,26 +1198,47 @@ function WritingTool({
   const insertCitation = () => {
     const ref = refs.find((item) => item.key === citeKey);
     if (!ref) return;
-    const citation = formatCitation(ref, 'author-year');
+    const marker = `[@${ref.key}]`;
     const el = textareaRef.current;
     if (!el) {
-      setContent((current) => `${current}${citation}`);
+      setContent((current) => `${current}${marker}`);
       return;
     }
     const start = el.selectionStart;
     const end = el.selectionEnd;
-    const next = `${content.slice(0, start)}${citation}${content.slice(end)}`;
+    const next = `${content.slice(0, start)}${marker}${content.slice(end)}`;
     setContent(next);
     requestAnimationFrame(() => {
       el.focus();
-      el.setSelectionRange(start + citation.length, start + citation.length);
+      el.setSelectionRange(start + marker.length, start + marker.length);
     });
+  };
+
+  const importCslFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const style = importCslStyle(await file.text(), file.name.replace(/\.csl$/i, ''));
+      setCslStyles(listCslStyles());
+      setCslStyleId(style.id);
+      notify('success', 'CSL style added', style.title);
+    } catch (err) {
+      notify('error', 'Could not read CSL style', String(err));
+    }
+  };
+
+  const insertBibliography = () => {
+    if (!bibliography.length) return;
+    const text = bibliography.map((entry, index) => `${index + 1}. ${entry.text}`).join('\n');
+    const next = `${content.replace(/\s*$/, '')}\n\n## References\n\n${text}\n`;
+    setContent(next);
   };
 
   const exportHtml = async () => {
     if (!path) return;
     const title = (path.split('/').pop() || 'document').replace(/\.[^.]+$/, '');
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Georgia,serif;max-width:760px;margin:48px auto;line-height:1.6;color:#24211c;padding:0 20px}code{background:#f4efe4;padding:2px 5px;border-radius:4px}blockquote{border-left:3px solid #c9b48e;margin-left:0;padding-left:16px;color:#6b6355}</style></head><body>${renderMarkdown(content)}</body></html>`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:Georgia,serif;max-width:760px;margin:48px auto;line-height:1.6;color:#24211c;padding:0 20px}code{background:#f4efe4;padding:2px 5px;border-radius:4px}blockquote{border-left:3px solid #c9b48e;margin-left:0;padding-left:16px;color:#6b6355}</style></head><body>${previewHtml}</body></html>`;
     try {
       if (isTauri) {
         const rel = `exports/${title}.html`;
@@ -1247,6 +1305,25 @@ function WritingTool({
           <button className="btn ghost small" onClick={insertCitation} disabled={!citeKey}>
             Insert citation
           </button>
+          <select
+            className="select small"
+            value={cslStyleId}
+            onChange={(event) => setCslStyleId(event.target.value)}
+            title="Citation style (CSL)"
+          >
+            {cslStyles.map((style) => (
+              <option key={style.id} value={style.id}>
+                {style.title}
+              </option>
+            ))}
+          </select>
+          <button className="btn ghost small" onClick={() => cslInputRef.current?.click()}>
+            Import CSL
+          </button>
+          <input ref={cslInputRef} type="file" accept=".csl,application/xml,text/xml" hidden onChange={importCslFile} />
+          <button className="btn ghost small" onClick={insertBibliography} disabled={!bibliography.length}>
+            Insert bibliography
+          </button>
           <HistoryMenu workspace={workspace} path={path} onRestored={load} />
           <button className="btn ghost small" onClick={exportHtml}>
             <Icon name="download" size={13} /> Export HTML
@@ -1271,12 +1348,12 @@ function WritingTool({
           }}
           placeholder="Write your paper or note in Markdown…"
         />
-        <article className="doc-preview markdown-body" dangerouslySetInnerHTML={{ __html: renderMarkdown(content) }} />
+        <article className="doc-preview markdown-body" dangerouslySetInnerHTML={{ __html: previewHtml }} />
       </div>
       <div className="editor-status">
         <span>{content.trim() ? content.trim().split(/\s+/).length : 0} words</span>
         <span>{refs.length} references available for citation</span>
-        <span>Document renderer (RS-8) planned for Sprint S15 · references from BibTeX</span>
+        <span>CSL 1.0.2 · {cslStyle.title}</span>
       </div>
       <div className="engine-unavailable compact">
         <strong>Document renderer — not yet available</strong>

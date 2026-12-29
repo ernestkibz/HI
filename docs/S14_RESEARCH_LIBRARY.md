@@ -193,6 +193,30 @@ shows its title/collections with **Add to reading queue**.
 - Remaining: evidence row search/sort, evidence-to-annotation links, collection
   clustering in the graph, and live Crossref citation data (network).
 
+## Slice 10 — CSL citation processor (RS-7)
+
+**Status:** RS-7 remains PARTIAL.
+
+`app/src/lib/csl.ts` implements a CSL 1.0.2 subset: CSL XML parsing (layouts,
+macros, names, dates, groups, choose/if, labels, citation-number), reference →
+CSL item mapping, in-text citation rendering (suppress-author, locators),
+bibliography sorting/rendering and `[@key]` document markers that render to
+citations plus a bibliography. Ten built-in styles ship with HI: APA 7th,
+Vancouver/ICMJE, IEEE, Chicago author-date, MLA 9th, Harvard, AMA, ACS, Nature
+and Lancet. Research → Writing has a style picker, an **Import CSL** control for
+custom `.csl` files, and **Insert bibliography**; the live preview resolves
+citations with the selected style and appends the References list.
+
+### Verification
+
+- `app/tests/csl.test.ts`: built-in style set, APA vs Vancouver five-item
+  bibliography, in-text/suppress-author/locator rendering, numeric numbering and
+  marker replacement, custom style import and error cases.
+- Full suite: 300 tests passed; TypeScript check passed.
+- Remaining: full disambiguation, locale terms, exotic macros, institutional
+  authors, embedded style repository, note styles, and locator/suppress-author
+  controls in the writing toolbar.
+
 ## Slice 2 — Quote anchoring and orphan detection
 
 **Status:** S14 in progress; RS-5 and RS-11 are PARTIAL.

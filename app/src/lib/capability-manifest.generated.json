@@ -753,7 +753,7 @@
       "title": "Citation Formatting — CSL Processor",
       "environment": "research",
       "status": "partial",
-      "evidence": "APA, Vancouver and author-year citation formatting implemented; CSL 1.0.2 processor and other styles missing.",
+      "evidence": "CSL 1.0.2 subset processor: CSL XML parsing (layouts, macros, names, dates, groups, choose/if, labels, citation-number), reference-to-CSL mapping, in-text citation rendering with suppress-author and locators, bibliography sorting and rendering, and `[@key]` document markers rendered into citations plus bibliography. Ten built-in styles (APA 7th, Vancouver/ICMJE, IEEE, Chicago author-date, MLA 9th, Harvard, AMA, ACS, Nature, Lancet) and custom .csl import in Research Writing. Full CSL 1.0.2 coverage (exotic macros, full disambiguation, locale terms, embedded style repository) is incomplete.",
       "kind": "capability"
     },
     {

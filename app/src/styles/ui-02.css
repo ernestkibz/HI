@@ -462,3 +462,19 @@
 .problem-location { color: var(--text-muted, #8b949e); font-size: 12px; font-family: ui-monospace, Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-output { max-height: 320px; overflow: auto; margin: 0; padding: 10px; border-radius: 8px; background: var(--surface-2, #15181f); font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; white-space: pre-wrap; word-break: break-word; }
 @media (max-width: 900px) { .problem-row { grid-template-columns: 54px minmax(0, 1fr); } .problem-location { grid-column: 2; } }
+
+/* Test Explorer (S8 CD-10) */
+.test-panel { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; overflow: auto; min-height: 0; }
+.test-run-controls, .test-files, .test-results { display: flex; flex-direction: column; gap: 5px; }
+.test-file-row { text-align: left; background: none; border: 0; color: inherit; cursor: pointer; padding: 3px 6px; border-radius: 5px; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; }
+.test-file-row:hover { background: var(--surface-2, #15181f); }
+.test-summary { font-weight: 600; margin-bottom: 4px; }
+.test-group { border: 1px solid var(--border, #2a2a2a); border-radius: 8px; padding: 6px 8px; }
+.test-group-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.test-item { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: baseline; gap: 6px; text-align: left; background: none; border: 0; color: inherit; cursor: pointer; padding: 3px 4px; border-radius: 5px; }
+.test-item:hover:not(:disabled) { background: var(--surface-2, #15181f); }
+.test-item:disabled { cursor: default; }
+.test-item.is-passed .test-status { color: #3fb950; }
+.test-item.is-failed .test-status { color: #f85149; }
+.test-item.is-skipped .test-status { color: #d29922; }
+.test-item.is-unknown .test-status { color: var(--text-muted, #8b949e); }

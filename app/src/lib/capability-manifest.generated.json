@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 75,
-    "planned": 63,
+    "partial": 76,
+    "planned": 62,
     "unavailable": 8,
     "withdrawn": 6,
     "total": 153
@@ -376,8 +376,8 @@
       "id": "CD-10",
       "title": "Test Explorer",
       "environment": "code",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "Code workspace Test Explorer discovers test source files, runs test-group tasks through the Rust engine (cancel supported) and parses Node TAP, Cargo, pytest, Jest JSON, xUnit XML and TRX output into pass/fail/skipped items with navigation to test files; per-test execution, coverage overlays, debugging tests and rerun-failed remain.",
       "kind": "capability"
     },
     {

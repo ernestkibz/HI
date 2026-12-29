@@ -9,6 +9,7 @@ import { backend } from '../lib/backend';
 import { hasUnmergedChanges, hunkPatch, parseUnifiedDiff, type DiffHunk, type FileDiff } from '../lib/git-diff';
 import { HttpPanel } from '../components/HttpPanel';
 import { CodeTaskPanel } from '../components/CodeTaskPanel';
+import { TestPanel } from '../components/TestPanel';
 import { newTerminalOperationId, terminalErrorMessage } from '../lib/terminal';
 import { engineAdapter } from '../lib/platform';
 import { useApp } from '../lib/context';
@@ -250,7 +251,8 @@ export default function Code() {
             moduleId !== 'terminal' &&
             moduleId !== 'git' &&
             moduleId !== 'http' &&
-            moduleId !== 'runner' && (
+            moduleId !== 'runner' &&
+            moduleId !== 'tests' && (
               <ModulePlaceholder workspace="code" module={activeModule} />
             )}
           {moduleId === 'http' && (
@@ -261,6 +263,11 @@ export default function Code() {
           {moduleId === 'runner' && (
             <div className="module-dock">
               <CodeTaskPanel cwd={projectPath} onOpenProblem={openProblem} />
+            </div>
+          )}
+          {moduleId === 'tests' && (
+            <div className="module-dock">
+              <TestPanel cwd={projectPath} onOpenProblem={openProblem} />
             </div>
           )}
           {editorSurface && moduleId === 'dotnet' && (

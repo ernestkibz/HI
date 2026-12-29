@@ -541,6 +541,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Code → Test panel (beaker icon); editor gutter test run buttons |
 | **Backend / Processing** | `[ORIGINAL]` HI test output parsers for xUnit XML, NUnit XML, MSTest TRX, Jest JSON, Cargo test output, Python unittest/pytest; `[LIMITATION]` test frameworks must be installed — HI detects and reports missing frameworks |
 | **Acceptance Test** | .NET xUnit project with 3 tests (1 failing); run all — tree shows 2 green, 1 red; click failing test — navigates to failing assertion; fix assertion, rerun — all 3 green |
+| **Implementation (2026-12-29)** | **PARTIAL.** The Code workspace Test module discovers test source files recursively (with dependency folders skipped), runs detected test-group tasks through HI's Rust engine with cancellation, and parses Node TAP, Cargo, pytest, Jest JSON, xUnit XML and TRX output into pass/fail/skipped items grouped by file with click-through navigation. Per-test execution, failing-assertion line extraction, coverage overlays, test debugging and rerun-failed remain. |
 
 ### CD-11: .NET SDK Integration
 

@@ -150,7 +150,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       summary: 'Task runner with problem matchers for build diagnostics.',
       icon: 'play',
       capabilities: ['CD-9'],
-      surface: 'none',
+      surface: 'partial',
     },
     {
       id: 'tests',
@@ -158,7 +158,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       summary: 'Test explorer with pass and fail results.',
       icon: 'check',
       capabilities: ['CD-10'],
-      surface: 'none',
+      surface: 'partial',
     },
     {
       id: 'dotnet',
@@ -174,7 +174,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       summary: 'Saved REST requests with local execution.',
       icon: 'globe',
       capabilities: ['CD-12'],
-      surface: 'none',
+      surface: 'partial',
     },
     {
       id: 'notebooks',
@@ -182,7 +182,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       summary: 'Read-only notebook display.',
       icon: 'notebook',
       capabilities: ['CD-13'],
-      surface: 'none',
+      surface: 'partial',
     },
   ],
   design: [

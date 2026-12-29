@@ -1,17 +1,24 @@
-import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import {
+  PDFDocument, StandardFonts, degrees, rgb, clip, endPath, popGraphicsState, pushGraphicsState, rectangle,
+  type PDFFont, type PDFPage,
+} from 'pdf-lib';
 import { dxfColor } from './dxf.ts';
 import type { DrawingDocument, DrawingEntity } from './drawing.ts';
+import { paperSize, viewportShowsLayer, type CadLayout } from './cad-layout.ts';
 
-function rgbFromIndex(index: number) {
+function rgbFromIndex(index: number, grey = false) {
   const hex = dxfColor(index);
   if (/^#[0-9a-f]{6}$/i.test(hex)) {
-    return rgb(
-      parseInt(hex.slice(1, 3), 16) / 255,
-      parseInt(hex.slice(3, 5), 16) / 255,
-      parseInt(hex.slice(5, 7), 16) / 255,
-    );
+    const red = parseInt(hex.slice(1, 3), 16) / 255;
+    const green = parseInt(hex.slice(3, 5), 16) / 255;
+    const blue = parseInt(hex.slice(5, 7), 16) / 255;
+    if (grey) {
+      const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+      return rgb(luminance, luminance, luminance);
+    }
+    return rgb(red, green, blue);
   }
-  return rgb(0.15, 0.19, 0.25);
+  return grey ? rgb(0.2, 0.2, 0.2) : rgb(0.15, 0.19, 0.25);
 }
 
 function boundsOf(drawing: DrawingDocument): { minX: number; minY: number; maxX: number; maxY: number } {
@@ -56,8 +63,9 @@ function drawEntity(
   mapY: (y: number) => number,
   scale: number,
   font: PDFFont,
+  grey = false,
 ): void {
-  const color = rgbFromIndex(layerColor);
+  const color = rgbFromIndex(layerColor, grey);
   const thickness = Math.max(0.35, Math.min(1.2, scale * 0.15));
   if (entity.type === 'line' || entity.type === 'polyline') {
     const points = entity.points;
@@ -127,5 +135,55 @@ export async function plotDrawingPdf(drawing: DrawingDocument): Promise<Uint8Arr
     `HI DXF plot - ${drawing.entities.length} entities - ${width.toFixed(2)} x ${height.toFixed(2)} mm`,
     { x: margin, y: 14, size: 8, font, color: rgb(0.35, 0.4, 0.48) },
   );
+  return pdf.save();
+}
+
+const MM_TO_PT = 72 / 25.4;
+
+/** Plots a paper-space layout: each viewport clips to its frame at its plot scale. */
+export async function plotLayoutPdf(drawing: DrawingDocument, layout: CadLayout): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  const paper = paperSize(layout);
+  const page = pdf.addPage([paper.width * MM_TO_PT, paper.height * MM_TO_PT]);
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+  for (const viewport of layout.viewports) {
+    const clipX = viewport.x * MM_TO_PT;
+    const clipY = viewport.y * MM_TO_PT;
+    const clipWidth = viewport.width * MM_TO_PT;
+    const clipHeight = viewport.height * MM_TO_PT;
+    const mapX = (x: number) => (viewport.x + viewport.width / 2) * MM_TO_PT + ((x - viewport.centerX) / viewport.scale) * MM_TO_PT;
+    const mapY = (y: number) => (viewport.y + viewport.height / 2) * MM_TO_PT + ((y - viewport.centerY) / viewport.scale) * MM_TO_PT;
+    const scale = MM_TO_PT / viewport.scale;
+    page.pushOperators(pushGraphicsState(), rectangle(clipX, clipY, clipWidth, clipHeight), clip(), endPath());
+    for (const entity of drawing.entities) {
+      const layer = drawing.layers.find((item) => item.name === entity.layer);
+      if (layer?.visible === false) continue;
+      if (!viewportShowsLayer(viewport, entity.layer)) continue;
+      drawEntity(page, entity, layer?.color ?? 7, mapX, mapY, scale, font, layout.plotGreyscale);
+    }
+    page.pushOperators(popGraphicsState());
+    page.drawRectangle({
+      x: clipX,
+      y: clipY,
+      width: clipWidth,
+      height: clipHeight,
+      borderWidth: 0.5,
+      borderColor: rgb(0.45, 0.48, 0.55),
+    });
+    page.drawText(`${viewport.width.toFixed(0)} x ${viewport.height.toFixed(0)} mm  -  1:${viewport.scale}`, {
+      x: clipX + 4,
+      y: clipY + 4,
+      size: 6,
+      font,
+      color: rgb(0.45, 0.48, 0.55),
+    });
+  }
+  page.drawText(`HI layout - ${layout.name} - ${paper.width} x ${paper.height} mm`, {
+    x: 14,
+    y: 8,
+    size: 7,
+    font,
+    color: rgb(0.35, 0.4, 0.48),
+  });
   return pdf.save();
 }

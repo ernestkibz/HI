@@ -188,3 +188,25 @@ controls for the selected entity; coordinates accept the CAD entry forms.
 - Remaining: copy toggles, stretch, extend, break/join, chamfer, in-canvas
   fillet, polar arrays, explode, reference scaling, arc/polyline trim and the
   per-drawing undo stack.
+
+## Slice 10 - Paper space layouts, viewports and plotting (AR-4)
+
+**Status:** AR-4 moved from planned to PARTIAL.
+
+- `app/src/lib/cad-layout.ts`: paper sizes and orientation, layout create/rename/
+  delete, viewports with paper position, size, model centre, plot scale
+  denominator, scale lock and per-viewport layer override, fit to drawing.
+- `plotLayoutPdf` in `app/src/lib/drawing-pdf.ts` writes one PDF page at the
+  paper size, clipping each viewport to its frame and mapping the model at the
+  viewport scale; greyscale option and hidden layers are supported.
+- `CadEditor` shows layout tabs, paper/orientation selectors, viewport
+  add/fit/remove controls, Plot layout PDF and Export SVG from the model view.
+
+### Verification
+
+- `app/tests/cad-layout.test.ts`: layout lifecycle, paper sizes, viewport
+  validation and model rectangle, scale parsing, fit behaviour, layer override
+  and a PDF page-size/plot check.
+- Full suite 325 tests pass, `tsc --noEmit` passes.
+- Remaining: layout persistence (DXF/project), annotation scaling, viewport
+  layer editor UI, plot window selection and paper-space SVG.

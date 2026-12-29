@@ -890,6 +890,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Architecture Drawing → Drafting → Layout tabs; Print/Export button |
 | **Backend / Processing** | `[ORIGINAL]` HI paper space and viewport model; PDF via `[LIB: pdf-lib]`; `[ORIGINAL]` SVG export from CAD geometry; `[LIMITATION]` raster-in-DXF round-trips (OLE objects, embedded 3D solids) are not supported |
 | **Acceptance Test** | Model space drawing with layers; create layout, insert viewport at 1:50 scale; export layout as PDF — viewport content visible at correct scale |
+| **Status (2026-12-29)** | **PARTIAL** — `app/src/lib/cad-layout.ts`: layouts (A4/A3/A2/Letter + orientation, create/rename/delete), viewports (paper position/size, model centre, 1:50 plot scale, scale lock, per-viewport layer override, fit-to-drawing). `plotLayoutPdf` draws each viewport clipped to its frame at the paper size (colour or greyscale; hidden layers excluded). `CadEditor` exposes layout tabs, paper selectors, viewport add/fit/remove, Plot layout PDF and Export SVG. Verified by `app/tests/cad-layout.test.ts` (6 tests) and the PDF page geometry check. **Remaining:** layout persistence in the DXF/project file, annotations scale, viewport layer editor UI, plot window selection, lineweight display, SVG from paper space. |
 
 ### AR-5: IFC Model Viewer — Full Inspection
 

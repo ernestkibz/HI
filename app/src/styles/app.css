@@ -1,4 +1,4 @@
-/* Self-hosted OFL variable fonts (app/public/fonts). No runtime network requests. */
+﻿/* Self-hosted OFL variable fonts (app/public/fonts). No runtime network requests. */
 @font-face {
   font-family: 'Bricolage Grotesque';
   src: url('/fonts/BricolageGrotesque-Variable.woff2') format('woff2');
@@ -23,7 +23,7 @@
   font-display: swap;
 }
 
-/* HI Folio — shared design system for the six unified workspaces. */
+/* HI Folio â€” shared design system for the six unified workspaces. */
 
 :root,
 [data-theme='morning'] {
@@ -2264,7 +2264,7 @@ kbd {
   min-width: 0;
 }
 
-/* Design — 3D studio (Sculta) */
+/* Design â€” 3D studio (Sculta) */
 .studio-surface {
   padding: 0;
   overflow: hidden;
@@ -5348,5 +5348,35 @@ kbd {
 }
 
 .cad-layer-current {
+  font-weight: 600;
+}
+
+.cad-layoutbar,
+.cad-viewportbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.cad-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.cad-tab {
+  border: 1px solid var(--line);
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.cad-tab.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
   font-weight: 600;
 }

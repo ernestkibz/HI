@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 101,
-    "planned": 39,
+    "partial": 102,
+    "planned": 38,
     "unavailable": 6,
     "withdrawn": 6,
     "total": 153
@@ -600,8 +600,8 @@
       "id": "AR-4",
       "title": "2D CAD — Views, Layouts, and Plot",
       "environment": "architecture-drawing",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI paper space (app/src/lib/cad-layout.ts): layouts with A4/A3/A2/Letter paper and orientation, create/rename/delete, viewports with paper position and size, model centre, plot-scale denominator (1:50 style), scale lock, layer visibility overrides, fit-to-drawing; plotLayoutPdf writes a clipped PDF at paper size from the layout viewports (colour or greyscale, hidden layers excluded). CadEditor exposes layout tabs, paper/orientation selectors, viewport list and add/fit/remove controls, plus Plot layout PDF and Export SVG. Remaining: layout persistence in the DXF/project file, scale-dependent annotation scaling, viewport layer-visibility editor in the UI, plot-window/plot-area selection, lineweight display, PDF page setup dialog and SVG from layout paper space.",
       "kind": "capability"
     },
     {

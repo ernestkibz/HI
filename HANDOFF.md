@@ -2,6 +2,16 @@
 
 ## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
 
+- Paper space (AR-4, partial): `app/src/lib/cad-layout.ts` layouts/paper sizes/
+  viewports/plot scale; `plotLayoutPdf` writes a clipped layout PDF;
+  `CadEditor` has layout tabs, paper selectors, viewport controls and SVG export.
+- Verification: 325 tests passed, production build passed.
+- Manifest: 1 implemented / 102 partial / 38 planned / 6 unavailable / 6 withdrawn.
+- Next: AR-2 remainder (dimension styles, pattern hatches), AR-11 3D viewer,
+  3DM codec, then S12/S13.
+
+## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+
 - Modify tools (`app/src/lib/cad-modify.ts`): rotate, uniform scale, mirror,
   offset (line/circle/mitred polyline), rectangular arrays, line trim and a
   tangent line/line fillet construction. `CadEditor` exposes rotate/scale/

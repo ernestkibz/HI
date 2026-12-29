@@ -1,7 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../lib/context';
 import { bytesToBase64, fileExt } from '../lib/backend';
-import { plotDrawingPdf } from '../lib/drawing-pdf';
+import { plotDrawingPdf, plotLayoutPdf } from '../lib/drawing-pdf';
+import {
+  addLayout,
+  addViewport,
+  createLayout,
+  fitViewportToBounds,
+  formatScale,
+  paperSize,
+  parseScale,
+  removeLayout,
+  removeViewport,
+  renameLayout,
+  updateLayout,
+  updateViewport,
+  type CadLayout,
+  type PaperName,
+  type PaperOrientation,
+} from '../lib/cad-layout';
 import { workspaceStore } from '../lib/platform';
 import { parseDxf, renderDxfSvg } from '../lib/dxf';
 import {
@@ -71,6 +88,13 @@ export function CadEditor() {
   const [arrayY, setArrayY] = useState('10');
   const [cutterId, setCutterId] = useState('');
   const [trimPick, setTrimPick] = useState('0,0');
+  const [layouts, setLayouts] = useState<CadLayout[]>(() => [createLayout('Layout 1')]);
+  const [activeLayoutId, setActiveLayoutId] = useState('');
+  const [newLayoutName, setNewLayoutName] = useState('');
+  const [viewportScale, setViewportScale] = useState('1:50');
+  const [viewportWidth, setViewportWidth] = useState('150');
+  const [viewportHeight, setViewportHeight] = useState('100');
+  const activeLayout = layouts.find((item) => item.id === activeLayoutId) ?? layouts[0];
 
   useEffect(() => {
     const names = Object.keys(drawing.blocks);
@@ -81,6 +105,10 @@ export function CadEditor() {
   useEffect(() => {
     if (!drawing.layers.some((item) => item.name === layer)) setLayer(drawing.layers[0]?.name ?? '0');
   }, [drawing.layers, layer]);
+
+  useEffect(() => {
+    if (!layouts.some((item) => item.id === activeLayoutId)) setActiveLayoutId(layouts[0]?.id ?? '');
+  }, [layouts, activeLayoutId]);
 
   const load = async (nextPath: string) => {
     try {
@@ -113,6 +141,98 @@ export function CadEditor() {
       notify('success', 'DXF plot saved', pdfPath);
     } catch (error) {
       notify('error', 'Could not plot DXF', String(error));
+    }
+  };
+
+  const mutateLayout = (mutator: (layout: CadLayout) => CadLayout) => {
+    setLayouts((current) => current.map((item) => (item.id === activeLayout.id ? mutator(item) : item)));
+  };
+
+  const drawingBounds = () => {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const entity of flattenDrawing(drawing).entities) {
+      for (const [x, y] of entity.points) {
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+      }
+      if (entity.type === 'circle' && entity.radius) {
+        const [cx, cy] = entity.points[0] ?? [0, 0];
+        minX = Math.min(minX, cx - entity.radius);
+        minY = Math.min(minY, cy - entity.radius);
+        maxX = Math.max(maxX, cx + entity.radius);
+        maxY = Math.max(maxY, cy + entity.radius);
+      }
+    }
+    if (!Number.isFinite(minX)) return { minX: 0, minY: 0, maxX: 100, maxY: 100 };
+    return { minX, minY, maxX, maxY };
+  };
+
+  const createNewLayout = () => {
+    const next = addLayout(layouts, newLayoutName);
+    setLayouts(next);
+    setActiveLayoutId(next[next.length - 1].id);
+    setNewLayoutName('');
+  };
+
+  const dropLayout = (id: string) => {
+    const next = removeLayout(layouts, id);
+    setLayouts(next);
+    if (id === activeLayout.id) setActiveLayoutId(next[0]?.id ?? '');
+  };
+
+  const placeViewport = () => {
+    const scale = parseScale(viewportScale);
+    if (!scale) {
+      notify('error', 'Bad plot scale', 'Use 1:50 or a bare denominator');
+      return;
+    }
+    const bounds = drawingBounds();
+    const width = Number(viewportWidth) || 150;
+    const height = Number(viewportHeight) || 100;
+    let next = addViewport(activeLayout, {
+      x: 20,
+      y: 20,
+      width,
+      height,
+      centerX: (bounds.minX + bounds.maxX) / 2,
+      centerY: (bounds.minY + bounds.maxY) / 2,
+      scale,
+      locked: false,
+      layers: null,
+    });
+    const viewport = next.viewports[next.viewports.length - 1];
+    if (viewport) next = fitViewportToBounds(next, viewport.id, bounds);
+    setLayouts((current) => current.map((item) => (item.id === activeLayout.id ? next : item)));
+  };
+
+  const plotActiveLayout = async () => {
+    try {
+      const bytes = await plotLayoutPdf(flattenDrawing(drawing), activeLayout);
+      const safeName = activeLayout.name.replace(/[^a-z0-9._-]+/gi, '-').toLowerCase() || 'layout';
+      const pdfPath = `${path.replace(/\.dxf$/i, '')}-${safeName}.pdf`;
+      await workspaceStore.writeBinary('architecture-drawing', pdfPath, bytesToBase64(bytes));
+      await refreshWorkspaceFiles('architecture-drawing');
+      notify('success', 'Layout plotted', pdfPath);
+    } catch (error) {
+      notify('error', 'Could not plot layout', String(error));
+    }
+  };
+
+  const exportSvg = async () => {
+    try {
+      const hidden = drawing.layers.filter((item) => item.visible === false).map((item) => item.name);
+      const svg = renderDxfSvg(previewDrawing(flattenDrawing(drawing)), hidden);
+      const svgPath = path.replace(/\.dxf$/i, '') + '.svg';
+      await workspaceStore.writeText('architecture-drawing', svgPath, svg);
+      await refreshWorkspaceFiles('architecture-drawing');
+      notify('success', 'SVG exported', svgPath);
+    } catch (error) {
+      notify('error', 'Could not export SVG', String(error));
     }
   };
 
@@ -344,6 +464,119 @@ export function CadEditor() {
         <input value={path} onChange={(event) => setPath(event.target.value)} placeholder="Save as .dxf" />
         <button onClick={() => void save()}>Save DXF R2007</button>
         <button onClick={() => void plot()}>Plot PDF</button>
+        <button onClick={() => void exportSvg()}>Export SVG</button>
+      </div>
+
+      <div className="cad-layoutbar">
+        <div className="cad-tabs" role="tablist" aria-label="Layouts">
+          {layouts.map((item) => (
+            <button
+              key={item.id}
+              role="tab"
+              aria-selected={item.id === activeLayout?.id}
+              className={item.id === activeLayout?.id ? 'cad-tab active' : 'cad-tab'}
+              onClick={() => setActiveLayoutId(item.id)}
+            >
+              {item.name}
+            </button>
+          ))}
+        </div>
+        <input
+          value={newLayoutName}
+          onChange={(event) => setNewLayoutName(event.target.value)}
+          placeholder="New layout name"
+          aria-label="New layout name"
+        />
+        <button onClick={createNewLayout}>New layout</button>
+        <select
+          value={activeLayout?.paper ?? 'A4'}
+          aria-label="Paper size"
+          onChange={(event) =>
+            mutateLayout((layout) => ({ ...layout, paper: event.target.value as PaperName }))
+          }
+        >
+          {['A4', 'A3', 'A2', 'Letter'].map((name) => (
+            <option key={name} value={name}>{name}</option>
+          ))}
+        </select>
+        <select
+          value={activeLayout?.orientation ?? 'landscape'}
+          aria-label="Orientation"
+          onChange={(event) =>
+            mutateLayout((layout) => ({ ...layout, orientation: event.target.value as PaperOrientation }))
+          }
+        >
+          <option value="landscape">Landscape</option>
+          <option value="portrait">Portrait</option>
+        </select>
+        <label>
+          <input
+            type="checkbox"
+            checked={activeLayout?.plotGreyscale ?? false}
+            onChange={(event) => mutateLayout((layout) => ({ ...layout, plotGreyscale: event.target.checked }))}
+          /> Greyscale
+        </label>
+        <span className="muted small-text">
+          {activeLayout ? `${paperSize(activeLayout).width} x ${paperSize(activeLayout).height} mm` : ''}
+        </span>
+        {activeLayout && (
+          <input
+            value={activeLayout.name}
+            aria-label="Layout name"
+            onChange={(event) => setLayouts((current) => renameLayout(current, activeLayout.id, event.target.value))}
+          />
+        )}
+        <button disabled={layouts.length <= 1} onClick={() => dropLayout(activeLayout.id)}>Delete layout</button>
+        <button onClick={() => void plotActiveLayout()}>Plot layout PDF</button>
+      </div>
+
+      <div className="cad-viewportbar">
+        <span className="eyebrow">Viewports</span>
+        {activeLayout?.viewports.map((viewport, index) => (
+          <div key={viewport.id} className="cad-inline">
+            <span className="muted small-text">#{index + 1} {formatScale(viewport.scale)}</span>
+            <input
+              value={String(viewport.scale)}
+              aria-label={`Viewport ${index + 1} scale`}
+              onChange={(event) => {
+                const scale = parseScale(event.target.value);
+                if (scale) mutateLayout((layout) => updateViewport(layout, viewport.id, { scale }));
+              }}
+            />
+            <label>
+              <input
+                type="checkbox"
+                checked={viewport.locked}
+                onChange={(event) => mutateLayout((layout) => updateViewport(layout, viewport.id, { locked: event.target.checked }))}
+              /> Lock
+            </label>
+            <button onClick={() => mutateLayout((layout) => fitViewportToBounds(layout, viewport.id, drawingBounds()))}>
+              Fit
+            </button>
+            <button onClick={() => mutateLayout((layout) => removeViewport(layout, viewport.id))}>Remove</button>
+          </div>
+        ))}
+        <div className="cad-inline">
+          <input
+            value={viewportScale}
+            onChange={(event) => setViewportScale(event.target.value)}
+            placeholder="1:50"
+            aria-label="New viewport scale"
+          />
+          <input
+            value={viewportWidth}
+            onChange={(event) => setViewportWidth(event.target.value)}
+            placeholder="Width mm"
+            aria-label="Viewport width"
+          />
+          <input
+            value={viewportHeight}
+            onChange={(event) => setViewportHeight(event.target.value)}
+            placeholder="Height mm"
+            aria-label="Viewport height"
+          />
+          <button onClick={placeViewport}>Add viewport</button>
+        </div>
       </div>
 
       <div className="cad-statusbar">

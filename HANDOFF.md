@@ -69,6 +69,13 @@
 - Screenshots `clinical-cohort-start.png`, `office-sheets-start.png`; tests and
   `tsc` clean.
 
+### Increment 6 (same day): Relational data and PDF start surfaces
+
+- Office · Relational data and Office · PDF reader now open on the shared start
+  surface (new/import actions plus a real workspace file list).
+- Screenshots `office-relational-start.png`, `office-pdf-start.png`.
+- Remaining: Diagrams and Research PDF start surfaces.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

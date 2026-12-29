@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../lib/context';
 import { workspaceStore } from '../lib/platform';
 import { HistoryMenu } from './HistoryMenu';
-import { EmptyState } from './Common';
 import { Icon } from './Icon';
 import type { FileEntry } from '../lib/types';
 import {
@@ -692,14 +691,45 @@ export function RelationalDataTool({
   const roleOptions = Array.from(new Set([...ROLE_PRESETS, effectiveRole, ...(table?.accessRules.map((r) => r.role) || [])]));
 
   if (!path) {
+    const databases = files.filter((file) => /\.(hidb|json)$/i.test(file.name));
     return (
-      <EmptyState icon="database" title="Start a relational database" text="Create tables with typed columns, formulas, references, saved views, forms, reports and role-based access rules. Data is stored as a .hidb JSON file in this workspace.">
-        <div className="document-create-actions">
-          <button className="btn primary" onClick={createDatabaseFile}><Icon name="plus" size={14} /> New database</button>
-          <button className="btn ghost" onClick={() => importRef.current?.click()}><Icon name="upload" size={14} /> Import .hidb</button>
+      <div className="start-surface">
+        <header className="start-head">
+          <div>
+            <div className="eyebrow">Office · Relational data</div>
+            <h2>Start a relational database</h2>
+            <p className="muted small-text">
+              Create tables with typed columns, formulas, references, saved views, forms, reports and
+              role-based access rules. Data is stored as a .hidb JSON file in this workspace.
+            </p>
+          </div>
+        </header>
+        <div className="start-grid">
+          <section className="start-card">
+            <div className="eyebrow">New or import</div>
+            <div className="document-create-actions">
+              <button className="btn primary" onClick={createDatabaseFile}><Icon name="plus" size={14} /> New database</button>
+              <button className="btn ghost" onClick={() => importRef.current?.click()}><Icon name="upload" size={14} /> Import .hidb</button>
+            </div>
+            <input ref={importRef} type="file" accept=".hidb,.json" hidden onChange={importDatabaseFile} />
+          </section>
+          <section className="start-card">
+            <div className="eyebrow">Databases in this workspace</div>
+            {databases.length === 0 ? (
+              <p className="muted small-text">No databases yet — create or import one.</p>
+            ) : (
+              <div className="start-list">
+                {databases.map((file) => (
+                  <button key={file.path} className="start-row" onClick={() => onPick(file.path)}>
+                    <Icon name="database" size={14} />
+                    <span className="start-row-name">{file.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
-        <input ref={importRef} type="file" accept=".hidb,.json" hidden onChange={importDatabaseFile} />
-      </EmptyState>
+      </div>
     );
   }
 

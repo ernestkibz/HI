@@ -157,3 +157,21 @@ the same project-folder picker as the explorer toolbar.
   older centred card.
 - The unused `SheetsTool` function in `Office.tsx` remains dead code; removing
   it was out of scope for a UI change.
+
+## Increment 6 — Office Relational data and PDF start surfaces (2026-12-29)
+
+- **Relational data**: the start surface lists the workspace's `.hidb`/`.json`
+  databases (open on click) beside the New database and Import actions; the
+  description of what a database holds is unchanged.
+- **PDF reader**: the empty state is now a start surface listing the
+  workspace's PDFs (opens on click) plus an "Annotations" card; Upload came from
+  the workspace files list, which the card still points at.
+- After screenshots: `office-relational-start.png`, `office-pdf-start.png`.
+  Presentations already had its own richer empty state and was left as is.
+
+### Honest limits of this increment
+
+- Diagrams still show the older centred card (the diagram panel's own empty
+  state when no file is selected).
+- Research's PDF module shares the same older empty state and is not changed
+  yet.

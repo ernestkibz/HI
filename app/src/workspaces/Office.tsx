@@ -1061,7 +1061,40 @@ function PdfTool({
 
   if (!path) {
     return (
-      <EmptyState icon="pdf" title="No PDF selected" text="Import a PDF with the upload button in the file list, then select it here." />
+      <div className="start-surface">
+        <header className="start-head">
+          <div>
+            <div className="eyebrow">Office · PDF reader</div>
+            <h2>Open a PDF</h2>
+            <p className="muted small-text">
+              Read, annotate and export PDFs; annotations stay on this device.
+            </p>
+          </div>
+        </header>
+        <div className="start-grid">
+          <section className="start-card">
+            <div className="eyebrow">PDFs in this workspace</div>
+            {pdfs.length === 0 ? (
+              <p className="muted small-text">No PDFs yet — use the upload button in the workspace files list.</p>
+            ) : (
+              <div className="start-list">
+                {pdfs.map((file) => (
+                  <button key={file.path} className="start-row" onClick={() => onPick(file.path)}>
+                    <Icon name="pdf" size={14} />
+                    <span className="start-row-name">{file.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+          <section className="start-card">
+            <div className="eyebrow">Annotations</div>
+            <p className="muted small-text">
+              Highlight and note pages, then export an annotated copy. Nothing is uploaded.
+            </p>
+          </section>
+        </div>
+      </div>
     );
   }
 

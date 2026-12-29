@@ -535,3 +535,20 @@
   .raster-layout, .paint-layout { grid-template-columns: 1fr; }
   .raster-controls { border-left: none; border-top: 1px solid var(--border, rgba(127, 127, 127, 0.2)); }
 }
+
+/* S10 vector editor */
+.vector-editor { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.vector-toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.vector-toolbar.compact { gap: 4px; margin-bottom: 8px; }
+.vector-toolbar button.active { background: #4f8cff; color: #fff; }
+.vector-workspace { display: grid; grid-template-columns: minmax(320px, 1fr) 300px; gap: 14px; min-height: 0; }
+.vector-canvas-wrap { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.vector-canvas { width: 100%; height: min(64vh, 620px); border: 1px solid #d7deec; border-radius: 8px; background: #f7f9fc; touch-action: none; }
+.vector-canvas.tool-pen, .vector-canvas.tool-rectangle, .vector-canvas.tool-ellipse { cursor: crosshair; }
+.vector-node { fill: #fff; stroke: #4f8cff; stroke-width: 1.5; cursor: grab; }
+.vector-node.selected { fill: #ff6b6b; stroke: #b33030; }
+.vector-sidebar { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; max-height: min(64vh, 620px); padding-right: 4px; }
+.vector-object-list { display: flex; flex-direction: column; gap: 4px; max-height: 140px; overflow-y: auto; }
+.vector-object-list label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.vector-sidebar > label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+@media (max-width: 900px) { .vector-workspace { grid-template-columns: 1fr; } .vector-sidebar { max-height: none; } }

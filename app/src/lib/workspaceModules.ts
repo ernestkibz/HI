@@ -216,7 +216,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       summary: 'Paths, shapes, typography, booleans and object management.',
       icon: 'vector',
       capabilities: ['DS-9', 'DS-10', 'DS-11'],
-      surface: 'none',
+      surface: 'available',
     },
     {
       id: 'layout',

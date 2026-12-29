@@ -1,5 +1,27 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## S10 checkpoint (2026-12-29) — Sprint branch `freepi/s10-design-vector`
+
+S10 is **in progress**. Slice 1 implements the HI-owned vector editor.
+
+- `app/src/lib/vector.ts` — editable Bezier path model, SVG export/import,
+  node editing helpers and rectangle boolean operations.
+- `app/src/components/VectorEditor.tsx` — Design → Vector select/node/rectangle/
+  ellipse/pen tools, object and node editing, style controls, text, booleans,
+  SVG save/load.
+- `app/tests/vector.test.ts` — 6 tests for paths, node edits, booleans and
+  SVG round-trip.
+- DS-9, DS-10 and DS-11 are PARTIAL. S10 page layout (DS-12), interface design
+  (DS-13), solid modelling (DS-15) and the external-only Penpot connector
+  (DS-16) remain.
+- Verification: 222 tests passed, typecheck passed, production build passed,
+  spec checks passed; manifest is 1 implemented / 88 partial / 50 planned /
+  8 unavailable / 6 withdrawn.
+
+See `docs/S10_DESIGN_VECTOR.md` for implemented scope and limitations.
+
+---
+
 ## S9 checkpoint (2026-12-29) — Sprint branch `freepi/s9-design`
 
 S9 is **in progress**. Slice 1 adds the HI-owned raster editor (DS-1/DS-2/DS-3 partial).

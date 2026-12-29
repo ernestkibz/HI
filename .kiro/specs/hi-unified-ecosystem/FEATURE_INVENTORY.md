@@ -713,6 +713,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Vector → pen tool, node tool in toolbar |
 | **Backend / Processing** | `[ORIGINAL]` HI Bezier path model and SVG path serialisation |
 | **Acceptance Test** | Draw S-curve (4 nodes with handles), add a node at midpoint, convert to cusp, delete an end node — shape updates correctly; export SVG — `<path d="...">` matches drawn geometry |
+| **Implementation (2026-12-29)** | **PARTIAL.** Design → Vector has select/node/rectangle/ellipse/pen tools. Pen supports click straight anchors, drag-created symmetric handles, close/finish path and rubber-band preview. Node editing supports move, midpoint insertion with de Casteljau splitting, delete, cusp/symmetric conversion, close/open and reverse. Paths save as editable SVG and load from Design SVGs. Simplify/smooth, break/join, stroke-to-path, object-to-path, combine/break-apart, general path booleans and Architecture overlay reuse remain. |
 
 ### DS-10: Vector Editor — Shapes, Text, and Typography
 
@@ -724,6 +725,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Vector → shape toolbar; Text tool; Type menu |
 | **Backend / Processing** | `[ORIGINAL]` HI vector shape model and SVG text serialisation; font metrics and text-on-path layout via `[LIB: opentype.js MIT]` |
 | **Acceptance Test** | Draw a circle, type "DESIGN" on its path — text curves along circle in SVG export; create area text in rectangle frame with overflow indicator |
+| **Implementation (2026-12-29)** | **PARTIAL.** Vector editing supports rectangle and ellipse creation and editable text objects (content, size, family, weight, letter spacing) with SVG export/import. Typography remains point text; text-on-path, area text/overflow, polygon/star/spiral/connector/3D box, arc and per-corner radius controls remain. |
 
 ### DS-11: Vector Editor — Boolean Operations, Effects, and Object Management
 
@@ -735,6 +737,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Vector → Object menu; Align panel; Fill/Stroke panel; Filters panel; Layers panel |
 | **Backend / Processing** | `[ORIGINAL]` HI boolean geometry engine (polygon clipping algorithm) and SVG filter serialisation |
 | **Acceptance Test** | Two overlapping rectangles: apply Union (single merged shape), Difference (subtracted hole), Intersection (overlap region only) — each produces the correct SVG path; gradient fill with 3 stops exports to SVG `<linearGradient>` |
+| **Implementation (2026-12-29)** | **PARTIAL.** Union, difference, intersection and exclusion are implemented for exactly two selected axis-aligned rectangles and replace them with one compound path object; geometry is checked by area tests. A single compound path keeps the SVG correct, although it is intentionally not a minimal single contour. General curved-path booleans, divide/cut, gradients, patterns, stroke caps/joins/dashes/markers, filters, blend modes, align/distribute, groups, clipping/masking and ordering remain. |
 
 ### DS-12: Page Layout Editor
 

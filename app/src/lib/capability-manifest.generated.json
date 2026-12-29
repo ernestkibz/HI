@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 85,
-    "planned": 53,
+    "partial": 88,
+    "planned": 50,
     "unavailable": 8,
     "withdrawn": 6,
     "total": 153
@@ -488,24 +488,24 @@
       "id": "DS-9",
       "title": "Vector Editor — Drawing Tools and Paths",
       "environment": "design",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI Vector editor provides an editable node/handle model, pen drawing with click or drag handles, close/finish path, node selection and dragging, midpoint insertion, node deletion, cusp/symmetric conversion, close/open, reverse direction, and SVG path serialisation/import. General Boolean path operations on curves, stroke-to-path, simplify/smooth, break/join and Architecture overlay reuse remain.",
       "kind": "capability"
     },
     {
       "id": "DS-10",
       "title": "Vector Editor — Shapes, Text, and Typography",
       "environment": "design",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "Vector text objects support editable content, position, size, family, weight and letter spacing and round-trip through SVG. Shape tools cover rectangles and ellipses, but polygon/star/spiral/connector/3D box, per-corner radii, arcs, text on path, area text, text-to-path and advanced typography remain.",
       "kind": "capability"
     },
     {
       "id": "DS-11",
       "title": "Vector Editor — Boolean Operations, Effects, and Object Management",
       "environment": "design",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "Boolean union, difference, intersection and exclusion are implemented for axis-aligned rectangle pairs via an exact grid decomposition into one compound path. General curved-path booleans, division/cut, gradients/patterns, stroke caps/joins/dashes/markers, SVG filters, blending, align/distribute, groups, clipping/masks and layer ordering remain.",
       "kind": "capability"
     },
     {

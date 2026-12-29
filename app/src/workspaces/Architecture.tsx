@@ -8,8 +8,9 @@ import { fileExt } from '../lib/backend';
 import { useApp } from '../lib/context';
 import { DxfViewer } from '../components/DxfViewer';
 import { CadEditor } from '../components/CadEditor';
+import { ModelViewer3D } from '../components/ModelViewer3D';
 
-const MODEL_EXTENSIONS = ['ifc', '3dm', 'dxf'];
+const MODEL_EXTENSIONS = ['ifc', '3dm', 'dxf', 'obj', 'stl', 'ply', 'glb', 'gltf'];
 
 export default function Architecture() {
   const { filesByWorkspace, openRequest, consumeOpenRequest, notify, engines } = useApp();
@@ -43,7 +44,7 @@ export default function Architecture() {
         />
         <div className="ws-sidebar-note">
           <div className="eyebrow">Model exchange</div>
-          <p>HI-owned DXF viewing (open the DXF file) and the 2D CAD editor (Drafting → CAD editor) are available now. HI-owned IFC and 3DM engines are still planned.</p>
+          <p>HI-owned DXF viewing, the 2D CAD editor and the mesh viewer (OBJ, STL, PLY, GLB) are available now. HI-owned IFC and 3DM engines are still planned.</p>
           {models.length > 0 && (
             <div className="chip-row">
               {models.slice(0, 5).map((model) => (
@@ -85,26 +86,11 @@ export default function Architecture() {
             <CadEditor />
           </div>
         )}
-        {moduleId === 'models' && <div className="tool-surface model-surface">
-          <div className="engine-unavailable">
-            <strong>Model inspection — not yet available</strong>
-            <p>
-              The HI-owned DXF viewer and 2D CAD editor handle DXF files now; HI-owned IFC and 3DM
-              inspection engines are still planned.{' '}
-              <code>ifcopenshell</code> and <code>rhino3dm</code> are prohibited reference-project
-              libraries and have been removed in Sprint S0. You can import and store model files in
-              this workspace now; inspection will work once the HI engines are built.
-            </p>
-            {models.length > 0 && (
-              <div className="chip-row">
-                <span className="muted small-text">{models.length} model file{models.length === 1 ? '' : 's'} in workspace:</span>
-                {models.map((model) => (
-                  <span key={model.path} className="chip static">{model.name}</span>
-                ))}
-              </div>
-            )}
+        {moduleId === 'models' && (
+          <div className="tool-surface model-surface dxf-surface">
+            <ModelViewer3D />
           </div>
-        </div>}
+        )}
       </div>
     </div>
   );

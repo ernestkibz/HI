@@ -2,6 +2,16 @@
 
 ## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
 
+- 3D model viewer (AR-11, partial): `app/src/lib/model-io.ts` (OBJ/MTL, STL
+  ASCII+binary, PLY, GLB/glTF), `app/src/lib/model-view.ts` (orthographic
+  projector, depth-sorted shading, section plane, SVG output),
+  `app/src/components/ModelViewer3D.tsx` in the Architecture Models tab.
+- Verification: 340 tests passed, typecheck passed, production build passed.
+- Manifest: 1 implemented / 103 partial / 37 planned / 6 unavailable / 6 withdrawn.
+- Next: 3DM codec (AR-5/AR-9), remaining AR-2, S12/S13.
+
+## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+
 - Dimension styles (AR-2): `app/src/lib/cad-dimension.ts` with precision,
   unit formats (decimal/architectural/engineering/scientific/fractional),
   tolerance and alternate units; DIMSTYLE table + group 3 round-trip; CadEditor

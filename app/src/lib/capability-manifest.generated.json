@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 102,
-    "planned": 38,
+    "partial": 103,
+    "planned": 37,
     "unavailable": 6,
     "withdrawn": 6,
     "total": 153
@@ -656,8 +656,8 @@
       "id": "AR-11",
       "title": "3D Model Viewer",
       "environment": "architecture-drawing",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI 3D mesh viewer (app/src/lib/model-io.ts, app/src/lib/model-view.ts, app/src/components/ModelViewer3D.tsx): imports OBJ (+MTL colours/groups), STL (ASCII and binary), PLY (ASCII) and GLB/glTF 2.0 mesh primitives into triangle meshes; orthographic orbit with drag, Shift-drag pan, wheel zoom, fit, yaw/pitch sliders, shaded, wireframe and overlay modes, background and bounding-box options, per-object visibility, axis section plane, and Save view SVG into the workspace. Architecture workspace Models tab hosts the viewer; scene stats show objects, vertices, triangles and bounds. Remaining: Rhino 3DM import, IFC import, perspective projection, texture/material colours from glTF, node transforms, clipping solids and measurements.",
       "kind": "capability"
     },
     {

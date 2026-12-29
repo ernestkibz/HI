@@ -970,6 +970,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Architecture Drawing → 3D View → viewport canvas; Global Tool Registry GTR-10 |
 | **Backend / Processing** | `[ORIGINAL]` HI viewer scene management and interaction model on top of `[LIB: three.js MIT]` WebGL/scene-graph primitives; `[LIMITATION]` large models (>500K triangles) may be slow — LOD generation is deferred; animated GLTF models are not animated in this phase |
 | **Acceptance Test** | Open GLB model: orbit to view from above; switch to wireframe — mesh edges visible; apply an XY section at mid-height — section cuts through the model revealing interior; screenshot saved to workspace |
+| **Status (2026-12-29)** | **PARTIAL** — HI engine (`app/src/lib/model-io.ts`, `app/src/lib/model-view.ts`) and `ModelViewer3D` in the Architecture Models tab: OBJ (+MTL colours with `usemtl`), STL (ASCII and binary), PLY (ASCII) and GLB/glTF 2.0 mesh primitives; triangle meshes, bounds, stats. Viewer: orthographic yaw/pitch orbit (drag), Shift-drag pan, wheel zoom, Fit, range sliders, shaded / wireframe / overlay modes, background and bounding-box options, per-object visibility, axis section plane with offset, and Save view SVG to the workspace. Verified by `app/tests/model-view.test.ts` (5 tests). **Remaining:** Rhino 3DM and IFC import, perspective projection, glTF node transforms and PBR materials, texture display, screenshot raster export, light controls. |
 
 ### AR-12: Visual Programming — HI Node Graph Engine
 

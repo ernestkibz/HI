@@ -85,7 +85,7 @@ the manifest status is the product truth for implementation.
 - **AR-8** | IFC Model Validation | status: **planned** | surface: design / IFC / BIM (none)
 - **AR-9** | 3DM Model Inspector and Editor | status: **unavailable** | surface: design / Model review (none)
 - **AR-10** | DXF File Viewer | status: **partial** | surface: design / DXF viewer (available), design / 2D CAD (available)
-- **AR-11** | 3D Model Viewer | status: **planned** | surface: design / Model review (none)
+- **AR-11** | 3D Model Viewer | status: **partial** | surface: design / Model review (none)
 - **AR-12** | Visual Programming — HI Node Graph Engine | status: **planned** | surface: design / Parametric (none)
 - **AR-14** | BIM Coordination — Clash Detection, Model Comparison, and Issue Tracking | status: **planned** | surface: design / Coordination (none)
 - **AR-15** | Parametric 3D Modelling | status: **planned** | surface: design / Parametric (none)

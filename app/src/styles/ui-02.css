@@ -577,3 +577,26 @@
 .layout-checks .check-warn { border-left-color: #c9861c; }
 .layout-checks .check-fail { border-left-color: #d04a4a; }
 @media (max-width: 1100px) { .layout-grid { grid-template-columns: 1fr; } .layout-pages { flex-direction: row; max-height: none; overflow-x: auto; } .layout-thumb { min-width: 112px; } .layout-sidebar { max-height: none; } }
+
+/* S10 interface design */
+.interface-editor { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.interface-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.interface-toolbar label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #52617a; }
+.interface-grid { display: grid; grid-template-columns: 240px minmax(320px, 1fr) 280px; gap: 14px; min-height: 0; }
+.interface-sidebar { display: flex; flex-direction: column; gap: 7px; max-height: 70vh; overflow-y: auto; }
+.interface-sidebar > label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; }
+.interface-sidebar input, .interface-sidebar select { width: 100%; }
+.interface-list { display: flex; flex-direction: column; gap: 4px; }
+.interface-list button { text-align: left; }
+.interface-list button.active { border-color: #4f8cff; background: #edf4ff; }
+.interface-variant-row { display: flex; align-items: center; gap: 4px; font-size: 11px; }
+.interface-variant-row strong { flex: 1; min-width: 50px; }
+.interface-variant-row input[type=color] { width: 26px; height: 24px; padding: 0; border: 0; }
+.interface-variant-row input[type=number] { width: 42px; }
+.interface-inline { display: flex; gap: 6px; align-items: end; }
+.interface-inline label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; flex: 1; }
+.interface-stage { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.interface-canvas { width: 100%; max-height: 68vh; border: 1px solid #d5ddeb; border-radius: 8px; background: #fff; box-shadow: 0 8px 24px rgba(20,40,80,.09); }
+.interface-instance { cursor: pointer; }
+.interface-css { margin: 0; padding: 10px; max-height: 240px; overflow: auto; background: #111827; color: #dce7ff; border-radius: 6px; font-size: 10px; line-height: 1.45; white-space: pre; }
+@media (max-width: 1100px) { .interface-grid { grid-template-columns: 1fr; } .interface-sidebar { max-height: none; } .interface-canvas { max-height: none; } }

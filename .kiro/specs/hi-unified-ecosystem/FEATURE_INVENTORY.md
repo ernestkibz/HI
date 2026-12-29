@@ -761,6 +761,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → UI → canvas; Components panel; Prototype panel; Inspect panel |
 | **Backend / Processing** | `[ORIGINAL]` HI-owned interface design canvas |
 | **Acceptance Test** | Create component "Button" with variant property "state" (default, hover, disabled); place 2 instances, set state to hover on one — instance shows hover variant; inspect mode shows correct CSS for each state |
+| **Implementation (2026-12-29)** | **PARTIAL.** Design → Interface provides phone/tablet/desktop/custom artboards, component creation and editing of state variants, instance placement, per-instance state selection, text and fill overrides, additional variant states and copyable CSS for the selected variant. Nested frames, component swap/detach, multi-property variants, token sets, constraints, auto-layout, grid layout, prototype interactions/transitions/preview and full inspect dimensions/padding remain. |
 
 ### DS-14: Colour Palette Extraction and Library
 

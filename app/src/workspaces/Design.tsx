@@ -13,6 +13,7 @@ import { PaintEditor } from '../components/PaintEditor';
 import { AnimationEditor } from '../components/AnimationEditor';
 import { VectorEditor } from '../components/VectorEditor';
 import { LayoutEditor } from '../components/LayoutEditor';
+import { InterfaceDesignEditor } from '../components/InterfaceDesignEditor';
 import { paletteExport, paletteFileName, type PaletteFormat } from '../lib/palette';
 
 const VISUAL_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'];
@@ -69,7 +70,7 @@ export default function Design() {
   const { filesByWorkspace, openRequest, consumeOpenRequest, notify, refreshWorkspaceFiles } = useApp();
   const [moduleId, setModuleId] = useWorkspaceModule('design', 'assets');
   const activeModule = resolveModule('design', moduleId);
-  const tab: 'assets' | 'studio' | 'raster' | 'paint' | 'animation' | 'vector' | 'layout' | 'none' =
+  const tab: 'assets' | 'studio' | 'raster' | 'paint' | 'animation' | 'vector' | 'layout' | 'interface' | 'none' =
     moduleId === 'modeling'
       ? 'studio'
       : moduleId === 'assets'
@@ -84,7 +85,9 @@ export default function Design() {
                 ? 'vector'
                 : moduleId === 'layout'
                   ? 'layout'
-                  : 'none';
+                  : moduleId === 'interface'
+                    ? 'interface'
+                    : 'none';
   const setTab = (id: 'assets' | 'studio') => setModuleId(id === 'studio' ? 'modeling' : 'assets');
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedScript, setSelectedScript] = useState<string | null>(null);
@@ -261,6 +264,8 @@ export default function Design() {
                       ? 'Editable SVG'
                     : tab === 'layout'
                       ? 'A3 layout'
+                    : tab === 'interface'
+                      ? 'Components'
                   : tab === 'studio'
                     ? `${scripts.length} model script${scripts.length === 1 ? '' : 's'}`
                     : `${assets.length} assets · ${scripts.length} scripts`}
@@ -300,6 +305,10 @@ export default function Design() {
         ) : tab === 'layout' ? (
           <div className="tool-surface layout-surface">
             <LayoutEditor />
+          </div>
+        ) : tab === 'interface' ? (
+          <div className="tool-surface interface-surface">
+            <InterfaceDesignEditor />
           </div>
         ) : tab === 'studio' ? (
           <div className="tool-surface studio-surface">

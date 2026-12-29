@@ -232,7 +232,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       summary: 'Interface design: components, variants, tokens and prototyping.',
       icon: 'layout',
       capabilities: ['DS-13'],
-      surface: 'none',
+      surface: 'available',
     },
     {
       id: 'animation',

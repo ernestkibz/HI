@@ -31,13 +31,23 @@ the bundled DejaVu Sans font, and in PDF/X-3 mode writes the sRGB OutputIntent
 with ICC profile, PDF/X metadata, TrimBox/BleedBox and crop marks. PDF/X
 conformance is not certified here; verify with an external preflight tool.
 
+## Slice 3 — Interface design components (DS-13; PARTIAL)
+
+`app/src/lib/interface-design.ts` models device presets, components, state
+variants, instances, overrides and copyable CSS. `InterfaceDesignEditor.tsx`
+provides the Design → Interface canvas. The default Button component has
+default, hover and disabled variants; two or more instances can be placed
+with independent states. Custom variant states, component creation and fill/text
+overrides are available. Prototype playback, token sets, constraints, nested
+frames and auto-layout remain unimplemented.
+
 ## Verified
 
-- `npm test` — 226 passed, 0 failed (including 6 vector and 4 layout/PDF tests).
+- `npm test` — 230 passed, 0 failed (including 6 vector, 4 layout/PDF and 4 interface tests).
 - `npx tsc --noEmit` — passed.
 - `npm run build` — passed.
 - `python scripts/generate_capability_manifest.py` — 153 IDs: 1 implemented,
-  89 partial, 49 planned, 8 unavailable, 6 withdrawn.
+  90 partial, 48 planned, 8 unavailable, 6 withdrawn.
 - `python scripts/verify_specs.py` — all structural checks passed.
 
 ## Capability status

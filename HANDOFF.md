@@ -15,10 +15,14 @@ S10 is **in progress**. Slice 1 implements the HI-owned vector editor.
   `app/src/components/LayoutEditor.tsx` add a multi-page layout, linked text
   flow, preflight, save/load and PDF/X-3 export with embedded DejaVu Sans and
   sRGB OutputIntent/TrimBox; DS-12 is PARTIAL.
-- DS-9, DS-10, DS-11 and DS-12 are PARTIAL. S10 interface design (DS-13),
-  solid modelling (DS-15) and the external-only Penpot connector (DS-16) remain.
-- Verification: 226 tests passed, typecheck passed, production build passed,
-  spec checks passed; manifest is 1 implemented / 89 partial / 49 planned /
+- **Slice 3:** `app/src/lib/interface-design.ts` and
+  `app/src/components/InterfaceDesignEditor.tsx` provide device artboards,
+  components, state variants, instances, overrides and copyable CSS; DS-13 is
+  PARTIAL.
+- DS-9, DS-10, DS-11, DS-12 and DS-13 are PARTIAL. S10 solid modelling (DS-15)
+  and the external-only Penpot connector (DS-16) remain.
+- Verification: 230 tests passed, typecheck passed, production build passed,
+  spec checks passed; manifest is 1 implemented / 90 partial / 48 planned /
   8 unavailable / 6 withdrawn.
 
 See `docs/S10_DESIGN_VECTOR.md` for implemented scope and limitations.

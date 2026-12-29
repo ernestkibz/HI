@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 76,
-    "planned": 62,
+    "partial": 77,
+    "planned": 61,
     "unavailable": 8,
     "withdrawn": 6,
     "total": 153
@@ -320,8 +320,8 @@
       "id": "CD-3",
       "title": "Code Editor — LSP Client",
       "environment": "code",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI-owned Rust LSP process bridge with Content-Length JSON-RPC framing, bounded message queues, configured local server launch and clean close; Language module performs initialize, document sync, completion, hover, definition, references, workspace rename edits and push diagnostics. Inline UI, code actions, formatting, inlay hints, semantic tokens, pull diagnostics and automatic server discovery remain.",
       "kind": "capability"
     },
     {

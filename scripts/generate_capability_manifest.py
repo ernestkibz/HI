@@ -96,6 +96,7 @@ OVERRIDES: dict[str, tuple[str, str]] = {
     # Code
     "CD-1": ("partial", "HI-owned textarea editor with token highlight overlay (keywords, literals, types, strings, numbers, comments), in-file find/replace with case option, Tab snippet expansion and Ctrl+S; grammars, folding, multi-cursor, minimap, project-wide replace and settings remain."),
     "CD-2": ("unavailable", "No language services; navigation and symbol tools are unavailable."),
+    "CD-3": ("partial", "HI-owned Rust LSP process bridge with Content-Length JSON-RPC framing, bounded message queues, configured local server launch and clean close; Language module performs initialize, document sync, completion, hover, definition, references, workspace rename edits and push diagnostics. Inline UI, code actions, formatting, inlay hints, semantic tokens, pull diagnostics and automatic server discovery remain."),
     "CD-4": ("partial", "HI-owned line diff editor with line numbers and added/removed rows plus per-hunk working-tree revert; three-way merge editor, word-level diff and arbitrary-file diff remain."),
     "CD-5": ("partial", "Code workspace has a real folder tree and tabs for an opened folder; full project/solution model is missing."),
     "CD-6": ("partial", "Integrated terminal opens real shell sessions (cmd, Windows PowerShell, PowerShell 7) with tabs, live output polling and session kill, plus one-shot commands with operation-id cancel; no PTY, shell integration, search or environment overrides."),

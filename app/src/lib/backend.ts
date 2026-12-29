@@ -13,6 +13,8 @@ import type {
   EngineCancelResponse,
   TerminalReadResponse,
   TerminalSessionInfo,
+  LspReadResponse,
+  LspSessionInfo,
   EngineDiscoveryResponse,
   EngineInfo,
   EnginePreflightResponse,
@@ -641,6 +643,27 @@ export const backend = {
   async terminalOpen(cwd: string | null, shell: string): Promise<TerminalSessionInfo> {
     if (!isTauri) throw new Error('Terminal sessions run in the HI desktop app.');
     return invoke<TerminalSessionInfo>('terminal_open', { request: { cwd, shell } });
+  },
+
+  /* Language Server Protocol sessions (S8 CD-3). */
+  async lspOpen(cwd: string, command: string, args: string[]): Promise<LspSessionInfo> {
+    if (!isTauri) throw new Error('Language servers run in the HI desktop app.');
+    return invoke<LspSessionInfo>('lsp_open', { request: { cwd, command, args } });
+  },
+
+  async lspWrite(id: string, message: string): Promise<void> {
+    if (!isTauri) throw new Error('Language servers run in the HI desktop app.');
+    await invoke<void>('lsp_write', { request: { id, message } });
+  },
+
+  async lspRead(id: string): Promise<LspReadResponse> {
+    if (!isTauri) throw new Error('Language servers run in the HI desktop app.');
+    return invoke<LspReadResponse>('lsp_read', { request: { id } });
+  },
+
+  async lspClose(id: string): Promise<void> {
+    if (!isTauri) throw new Error('Language servers run in the HI desktop app.');
+    await invoke<void>('lsp_close', { request: { id } });
   },
 
   async terminalWrite(id: string, data: string): Promise<void> {

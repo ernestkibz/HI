@@ -11,6 +11,7 @@ import { HttpPanel } from '../components/HttpPanel';
 import { CodeTaskPanel } from '../components/CodeTaskPanel';
 import { TestPanel } from '../components/TestPanel';
 import { DotnetPanel } from '../components/DotnetPanel';
+import { LanguagePanel } from '../components/LanguagePanel';
 import { newTerminalOperationId, terminalErrorMessage } from '../lib/terminal';
 import { engineAdapter } from '../lib/platform';
 import { useApp } from '../lib/context';
@@ -38,6 +39,7 @@ export default function Code() {
   const [activePath, setActivePath] = useState<string | null>(null);
   const [reloadTree, setReloadTree] = useState(0);
   const [reveal, setReveal] = useState<{ path: string; line: number } | null>(null);
+  const [cursor, setCursor] = useState({ line: 0, character: 0 });
   const dark = prefs.theme === 'obsidian' || prefs.theme === 'evening' || prefs.theme === 'night';
   const activeTab = tabs.find((tab) => tab.path === activePath) || null;
   const editorSurface = moduleId === 'editor' || moduleId === 'project' || moduleId === 'dotnet';
@@ -253,7 +255,8 @@ export default function Code() {
             moduleId !== 'git' &&
             moduleId !== 'http' &&
             moduleId !== 'runner' &&
-            moduleId !== 'tests' && (
+            moduleId !== 'tests' &&
+            moduleId !== 'language' && (
               <ModulePlaceholder workspace="code" module={activeModule} />
             )}
           {moduleId === 'http' && (
@@ -269,6 +272,18 @@ export default function Code() {
           {moduleId === 'tests' && (
             <div className="module-dock">
               <TestPanel cwd={projectPath} onOpenProblem={openProblem} />
+            </div>
+          )}
+          {moduleId === 'language' && (
+            <div className="module-dock">
+              <LanguagePanel
+                cwd={projectPath}
+                filePath={activeTab?.path || null}
+                content={activeTab?.content || ''}
+                languageId={activeTab ? languageFromPath(activeTab.path) : 'plaintext'}
+                cursor={cursor}
+                onOpenProblem={openProblem}
+              />
             </div>
           )}
           {editorSurface && moduleId === 'dotnet' && (
@@ -316,6 +331,7 @@ export default function Code() {
                   setTabs((current) => current.map((tab) => (tab.path === activeTab.path ? { ...tab, content: value } : tab)))
                 }
                 onSave={() => saveTab(activeTab.path)}
+                onCursor={setCursor}
               />
             ))}
         </div>

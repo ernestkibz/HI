@@ -463,6 +463,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Code editor inline UX; Problems panel; Language Server config in Settings → Code → Language Servers |
 | **Backend / Processing** | `[ORIGINAL]` HI LSP client implementing the Language Server Protocol (JSON-RPC) — protocol implementation is HI-owned; language server processes launched as user-installed tools; `[LIMITATION]` HI does not bundle language servers — the user installs tsserver, pyright/pylsp, rust-analyzer, OmniSharp etc.; HI detects and guides per server |
 | **Acceptance Test** | TypeScript project with tsserver installed; open .ts file — completions appear, hover shows type, go-to-definition works, rename symbol updates all references in project; Problems panel shows compile errors |
+| **Implementation (2026-12-29)** | **PARTIAL.** HI-owned Rust process bridge frames Content-Length JSON-RPC, bounds message/stderr buffers, and manages session shutdown. The Code language module reads `.hi/lsp.json`, starts a configured local server, negotiates initialize capabilities, syncs the open document, and exposes completions, hover, go-to-definition, references, workspace rename edits and push diagnostics. Inline completions/hover, editor diagnostics and squiggles, signature help, code actions, formatting, inlay hints, semantic tokens, folding ranges, pull diagnostics, restart, per-server output and automatic server discovery remain. |
 
 ### CD-4: Code Editor — Diff and Merge
 

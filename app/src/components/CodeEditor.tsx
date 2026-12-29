@@ -32,9 +32,11 @@ interface EditorProps {
   readOnly?: boolean;
   /** One-based source line requested by the Problems panel. */
   revealLine?: number;
+  /** Zero-based LSP cursor position, reported as the user moves the caret. */
+  onCursor?: (position: { line: number; character: number }) => void;
 }
 
-export function CodeEditor({ value, language, dark, fontSize, onChange, onSave, readOnly, revealLine }: EditorProps) {
+export function CodeEditor({ value, language, dark, fontSize, onChange, onSave, readOnly, revealLine, onCursor }: EditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const preRef = useRef<HTMLPreElement>(null);
   const queryRef = useRef<HTMLInputElement>(null);
@@ -77,6 +79,14 @@ export function CodeEditor({ value, language, dark, fontSize, onChange, onSave, 
     const lineHeight = Math.max(14, fontSize * 1.6);
     textarea.scrollTop = Math.max(0, line * lineHeight - textarea.clientHeight / 2);
     if (preRef.current) preRef.current.scrollTop = textarea.scrollTop;
+  };
+
+  const reportCursor = () => {
+    const textarea = textareaRef.current;
+    if (!textarea || !onCursor) return;
+    const before = value.slice(0, textarea.selectionStart);
+    const lines = before.split('\n');
+    onCursor({ line: lines.length - 1, character: lines[lines.length - 1].length });
   };
 
   const syncScroll = () => {
@@ -217,6 +227,7 @@ export function CodeEditor({ value, language, dark, fontSize, onChange, onSave, 
           autoCapitalize="off"
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={onKeyDown}
+          onSelect={reportCursor}
           onScroll={syncScroll}
         />
       </div>

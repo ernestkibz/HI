@@ -6,7 +6,7 @@ use contracts::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -1065,6 +1065,288 @@ fn terminal_read(request: TerminalSessionRequest) -> Result<TerminalReadResponse
 #[tauri::command]
 fn terminal_close(request: TerminalSessionRequest) -> Result<(), HiError> {
     let mut map = terminal_lock()?;
+    if let Some(mut session) = map.remove(&request.id) {
+        let _ = session.child.kill();
+        let _ = session.child.wait();
+    }
+    Ok(())
+}
+
+/* -------------------------------------------------------------------------- */
+/* Language Server Protocol sessions (S8 CD-3)                                */
+/* -------------------------------------------------------------------------- */
+
+struct LspSession {
+    child: Child,
+    stdin: Arc<Mutex<ChildStdin>>,
+    messages: Arc<Mutex<Vec<serde_json::Value>>>,
+    stderr: Arc<Mutex<Vec<u8>>>,
+}
+
+static LSP_SESSIONS: OnceLock<Mutex<HashMap<String, LspSession>>> = OnceLock::new();
+static LSP_COUNTER: AtomicU64 = AtomicU64::new(0);
+const LSP_MAX_SESSIONS: usize = 4;
+const LSP_MAX_MESSAGES: usize = 2000;
+const LSP_MAX_MESSAGE_BYTES: usize = 8_000_000;
+
+fn lsp_sessions() -> &'static Mutex<HashMap<String, LspSession>> {
+    LSP_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn lsp_lock() -> Result<std::sync::MutexGuard<'static, HashMap<String, LspSession>>, HiError> {
+    lsp_sessions()
+        .lock()
+        .map_err(|_| HiError::backend_failure("lsp", "Language server sessions are locked."))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LspOpenRequest {
+    cwd: String,
+    command: String,
+    args: Option<Vec<String>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LspSessionInfo {
+    id: String,
+    command: String,
+    cwd: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LspSessionRequest {
+    id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LspWriteRequest {
+    id: String,
+    message: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LspReadResponse {
+    messages: Vec<serde_json::Value>,
+    stderr: String,
+    running: bool,
+}
+
+/// Parse Content-Length framed JSON-RPC messages. A malformed frame ends the reader
+/// rather than guessing at message boundaries.
+fn lsp_reader<R: Read + Send + 'static>(
+    reader: R,
+    messages: Arc<Mutex<Vec<serde_json::Value>>>,
+) {
+    std::thread::spawn(move || {
+        let mut reader = BufReader::new(reader);
+        loop {
+            let mut content_length: Option<usize> = None;
+            loop {
+                let mut line = String::new();
+                match reader.read_line(&mut line) {
+                    Ok(0) | Err(_) => return,
+                    Ok(_) => {}
+                }
+                if line == "\r\n" || line == "\n" {
+                    break;
+                }
+                if let Some(value) = line.trim().strip_prefix("Content-Length:") {
+                    content_length = value.trim().parse::<usize>().ok();
+                }
+            }
+            let Some(length) = content_length else {
+                continue;
+            };
+            if length == 0 || length > LSP_MAX_MESSAGE_BYTES {
+                return;
+            }
+            let mut body = vec![0u8; length];
+            if reader.read_exact(&mut body).is_err() {
+                return;
+            }
+            let Ok(value) = serde_json::from_slice::<serde_json::Value>(&body) else {
+                continue;
+            };
+            if let Ok(mut queue) = messages.lock() {
+                if queue.len() >= LSP_MAX_MESSAGES {
+                    let excess = queue.len() - LSP_MAX_MESSAGES + 1;
+                    queue.drain(..excess);
+                }
+                queue.push(value);
+            }
+        }
+    });
+}
+
+fn lsp_stderr_reader<R: Read + Send + 'static>(reader: R, sink: Arc<Mutex<Vec<u8>>>) {
+    std::thread::spawn(move || {
+        let mut reader = reader;
+        let mut buffer = [0u8; 2048];
+        loop {
+            match reader.read(&mut buffer) {
+                Ok(0) | Err(_) => return,
+                Ok(count) => {
+                    if let Ok(mut guard) = sink.lock() {
+                        if guard.len() + count > 32_768 {
+                            let overflow = (guard.len() + count - 32_768).min(guard.len());
+                            guard.drain(..overflow);
+                        }
+                        guard.extend_from_slice(&buffer[..count]);
+                    }
+                }
+            }
+        }
+    });
+}
+
+#[tauri::command]
+fn lsp_open(request: LspOpenRequest) -> Result<LspSessionInfo, HiError> {
+    let cwd = PathBuf::from(request.cwd.trim());
+    if !cwd.is_dir() {
+        return Err(HiError::not_found("lsp.open", "Project folder not found."));
+    }
+    let program = request.command.trim();
+    if program.is_empty() || program.len() > 1024 {
+        return Err(HiError::malformed_input(
+            "lsp.open",
+            "A language server command is required.",
+        ));
+    }
+    let args = request.args.unwrap_or_default();
+    if args.len() > 64 || args.iter().any(|arg| arg.len() > 2048) {
+        return Err(HiError::malformed_input(
+            "lsp.open",
+            "The language server argument list is too large.",
+        ));
+    }
+    let mut map = lsp_lock()?;
+    if map.len() >= LSP_MAX_SESSIONS {
+        return Err(HiError::conflict(
+            "lsp.open",
+            format!("Close a language server before opening more than {LSP_MAX_SESSIONS}."),
+        ));
+    }
+    let mut command = Command::new(program);
+    command
+        .args(&args)
+        .current_dir(&cwd)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
+    let mut child = command.spawn().map_err(|e| {
+        HiError::backend_failure("lsp.open", format!("Could not start {program}: {e}"))
+    })?;
+    let stdin = match child.stdin.take() {
+        Some(stdin) => Arc::new(Mutex::new(stdin)),
+        None => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(HiError::backend_failure(
+                "lsp.open",
+                "The language server did not provide a stdin pipe.",
+            ));
+        }
+    };
+    let messages = Arc::new(Mutex::new(Vec::new()));
+    let stderr = Arc::new(Mutex::new(Vec::new()));
+    if let Some(pipe) = child.stdout.take() {
+        lsp_reader(pipe, messages.clone());
+    }
+    if let Some(pipe) = child.stderr.take() {
+        lsp_stderr_reader(pipe, stderr.clone());
+    }
+    let id = format!(
+        "lsp-{}-{}",
+        now_ms(),
+        LSP_COUNTER.fetch_add(1, Ordering::SeqCst)
+    );
+    map.insert(
+        id.clone(),
+        LspSession {
+            child,
+            stdin,
+            messages,
+            stderr,
+        },
+    );
+    Ok(LspSessionInfo {
+        id,
+        command: program.to_string(),
+        cwd: cwd.display().to_string(),
+    })
+}
+
+#[tauri::command]
+fn lsp_write(request: LspWriteRequest) -> Result<(), HiError> {
+    if request.message.len() > LSP_MAX_MESSAGE_BYTES {
+        return Err(HiError::malformed_input(
+            "lsp.write",
+            "The language server message is too large.",
+        ));
+    }
+    let value: serde_json::Value = serde_json::from_str(&request.message)
+        .map_err(|_| HiError::malformed_input("lsp.write", "The message is not valid JSON."))?;
+    let body = serde_json::to_vec(&value).map_err(|e| {
+        HiError::backend_failure("lsp.write", format!("Could not encode the message: {e}"))
+    })?;
+    let stdin = {
+        let map = lsp_lock()?;
+        let session = map
+            .get(&request.id)
+            .ok_or_else(|| HiError::not_found("lsp.write", "This language server has ended."))?;
+        session.stdin.clone()
+    };
+    let mut stdin = stdin
+        .lock()
+        .map_err(|_| HiError::backend_failure("lsp.write", "The language server pipe is locked."))?;
+    write!(stdin, "Content-Length: {}\r\n\r\n", body.len())
+        .and_then(|_| stdin.write_all(&body))
+        .and_then(|_| stdin.flush())
+        .map_err(|e| {
+            HiError::backend_failure(
+                "lsp.write",
+                format!("Could not write to the language server: {e}"),
+            )
+        })
+}
+
+#[tauri::command]
+fn lsp_read(request: LspSessionRequest) -> Result<LspReadResponse, HiError> {
+    let mut map = lsp_lock()?;
+    let session = map
+        .get_mut(&request.id)
+        .ok_or_else(|| HiError::not_found("lsp.read", "This language server has ended."))?;
+    let messages = session
+        .messages
+        .lock()
+        .map(|mut queue| std::mem::take(&mut *queue))
+        .unwrap_or_default();
+    let stderr = session
+        .stderr
+        .lock()
+        .map(|mut buffer| String::from_utf8_lossy(&std::mem::take(&mut *buffer)).to_string())
+        .unwrap_or_default();
+    let running = matches!(session.child.try_wait(), Ok(None));
+    Ok(LspReadResponse {
+        messages,
+        stderr,
+        running,
+    })
+}
+
+#[tauri::command]
+fn lsp_close(request: LspSessionRequest) -> Result<(), HiError> {
+    let mut map = lsp_lock()?;
     if let Some(mut session) = map.remove(&request.id) {
         let _ = session.child.kill();
         let _ = session.child.wait();
@@ -2488,6 +2770,10 @@ pub fn run() {
             terminal_write,
             terminal_read,
             terminal_close,
+            lsp_open,
+            lsp_write,
+            lsp_read,
+            lsp_close,
             git_branches,
             git_create_branch,
             git_switch_branch,
@@ -3062,5 +3348,26 @@ mod tests {
             data: long,
         });
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn lsp_reader_parses_content_length_frames() {
+        let body = br#"{"jsonrpc":"2.0","id":1,"result":{"capabilities":{}}}"#;
+        let frame = format!(
+            "Content-Length: {}\r\nContent-Type: application/vscode-jsonrpc; charset=utf-8\r\n\r\n{}",
+            body.len(),
+            String::from_utf8_lossy(body)
+        );
+        let messages = Arc::new(Mutex::new(Vec::new()));
+        lsp_reader(std::io::Cursor::new(frame.into_bytes()), messages.clone());
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while messages.lock().map(|queue| queue.is_empty()).unwrap_or(false)
+            && Instant::now() < deadline
+        {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let queue = messages.lock().expect("message queue");
+        assert_eq!(queue.len(), 1);
+        assert_eq!(queue[0]["id"], 1);
     }
 }

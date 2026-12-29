@@ -281,6 +281,18 @@ export interface TerminalReadResponse {
   running: boolean;
 }
 
+export interface LspSessionInfo {
+  id: string;
+  command: string;
+  cwd: string;
+}
+
+export interface LspReadResponse {
+  messages: unknown[];
+  stderr: string;
+  running: boolean;
+}
+
 export interface AbsReadResponse {
   content: string;
 }

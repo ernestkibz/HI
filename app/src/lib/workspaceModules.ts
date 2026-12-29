@@ -134,7 +134,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       summary: 'Language server completions, hover, definition and rename.',
       icon: 'search',
       capabilities: ['CD-3'],
-      surface: 'none',
+      surface: 'partial',
     },
     {
       id: 'debug',

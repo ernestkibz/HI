@@ -485,3 +485,14 @@
 .dotnet-create-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .dotnet-create-row input { flex: 1 1 180px; min-width: 140px; padding: 5px 8px; }
 .dotnet-projects select { padding: 5px 8px; max-width: 520px; }
+
+/* Language server integration (S8 CD-3) */
+.language-panel { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; overflow: auto; min-height: 0; }
+.language-status { font-size: 12px; color: var(--text-muted, #8b949e); }
+.language-rename { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.language-rename input { flex: 1 1 180px; min-width: 140px; padding: 5px 8px; }
+.language-result { display: flex; flex-direction: column; gap: 5px; }
+.language-result pre { margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--surface-2, rgba(127, 127, 127, 0.1)); white-space: pre-wrap; }
+.completion-list { display: flex; flex-direction: column; max-height: 240px; overflow: auto; border: 1px solid var(--border, rgba(127, 127, 127, 0.25)); border-radius: 6px; }
+.completion-row { display: flex; gap: 8px; align-items: baseline; padding: 4px 8px; border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.15)); }
+.completion-row:last-child { border-bottom: none; }

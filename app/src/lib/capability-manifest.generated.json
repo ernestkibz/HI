@@ -769,7 +769,7 @@
       "title": "Literature Review — Evidence Tables and Reading Queues",
       "environment": "research",
       "status": "partial",
-      "evidence": "Research Literature review has evidence tables (text/yes-no/rating/notes/reference columns, references or manual rows, CSV export) and a reading queue (priority/status/notes, status filter, priority/date sort, bulk mark read). Evidence-to-annotation links, evidence sorting/search and the citation graph are missing.",
+      "evidence": "Research Literature review has evidence tables (text/yes-no/rating/notes/reference columns, references or manual rows, CSV export), a reading queue (priority/status/notes, status filter, priority/date sort, bulk mark read) and a citation graph (direct edges from BibTeX crossref, co-citation edges inside collections, deterministic layout, zoom/pan, node selection). Evidence-to-annotation links, evidence row search/sort and graph clustering are missing.",
       "kind": "capability"
     },
     {

@@ -4,14 +4,16 @@
 
 S14 is **in progress**.
 
-- Literature review (`app/src/lib/research-review.ts`): evidence table with typed
-  columns/rows/CSV export and reading queue with priority, status, notes, filter,
-  sort and bulk mark read, persisted to `review.json`; Research → Literature review
-  is now a working surface. RS-9 moved from planned to partial.
+- Literature review (`app/src/lib/research-review.ts`, `app/src/lib/citation-graph.ts`):
+  evidence table with typed columns/rows/CSV export, reading queue with priority,
+  status, notes, filter, sort and bulk mark read, and a citation graph (BibTeX
+  crossref direct edges, shared-collection co-citation edges, zoom/pan, node select);
+  persisted to `review.json`; Research → Literature review is a working surface.
+  RS-9 moved from planned to partial.
 - Earlier this session: import formats (EndNote ENW/XML, MEDLINE/NBIB, MARCXML),
   DOI/arXiv identifier resolution, duplicate detection and merging, library
   collections/tags/saved searches, XFDF annotation exchange.
-- Verification: 292 tests passed, typecheck passed, production build passed.
+- Verification: 295 tests passed, typecheck passed, production build passed.
 - Manifest: 1 implemented / 97 partial / 43 planned / 6 unavailable / 6 withdrawn.
 - Next S14 slice: citation graph for RS-9, then Research writing (RS-6) and the CSL
   processor (RS-7, S15 dependency).

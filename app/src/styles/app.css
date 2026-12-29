@@ -5254,3 +5254,56 @@ kbd {
   color: var(--ink);
   font-size: 12px;
 }
+
+/* Citation graph */
+.citation-graph {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.citation-graph-body {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.citation-graph-svg {
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  aspect-ratio: 640 / 380;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.graph-edge {
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 4;
+  opacity: 0.6;
+}
+.graph-edge.direct {
+  stroke: var(--accent);
+  stroke-dasharray: none;
+  opacity: 0.8;
+}
+.graph-node {
+  fill: var(--surface);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  cursor: pointer;
+}
+.graph-node.selected {
+  fill: var(--accent);
+}
+.graph-label {
+  font-size: 9px;
+  fill: var(--muted);
+  pointer-events: none;
+}
+.citation-graph-side {
+  flex: 1 1 160px;
+  min-width: 160px;
+}

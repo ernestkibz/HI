@@ -162,7 +162,7 @@ export function mergeReference(primary: Reference, other: Reference): Reference 
   for (const field of Object.keys(primary) as (keyof Reference)[]) {
     if (field === 'key') continue;
     if (!String(primary[field] ?? '').trim() && String(other[field] ?? '').trim()) {
-      merged[field] = other[field];
+      (merged as unknown as Record<string, string | undefined>)[field] = other[field] as string;
     }
   }
   if (!String(merged.abstract ?? '').trim() && String(other.abstract ?? '').trim()) {

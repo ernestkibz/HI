@@ -32,6 +32,7 @@ import {
   type LibraryMeta,
 } from '../lib/library-meta';
 import { parseReferenceFile } from '../lib/reference-formats';
+import { buildCitationGraph, layoutCitationGraph } from '../lib/citation-graph';
 import {
   EMPTY_REVIEW_STATE,
   addEvidenceColumn,
@@ -1293,8 +1294,9 @@ function ReviewTool({ workspace }: { workspace: string }) {
   const { notify, refreshWorkspaceFiles } = useApp();
   const [state, setState] = useState<ReviewState>(EMPTY_REVIEW_STATE);
   const [refs, setRefs] = useState<Reference[]>([]);
+  const [meta, setMeta] = useState<LibraryMeta>(EMPTY_LIBRARY_META);
   const [loaded, setLoaded] = useState(false);
-  const [tab, setTab] = useState<'queue' | 'evidence'>('queue');
+  const [tab, setTab] = useState<'queue' | 'evidence' | 'graph'>('queue');
   const [newColumn, setNewColumn] = useState('');
   const [newColumnType, setNewColumnType] = useState<EvidenceColumnType>('text');
   const [queuePick, setQueuePick] = useState('');
@@ -1317,6 +1319,12 @@ function ReviewTool({ workspace }: { workspace: string }) {
         if (!cancelled) setRefs(Array.isArray(parsed) ? parsed : []);
       } catch {
         if (!cancelled) setRefs([]);
+      }
+      try {
+        const text = await workspaceStore.readText(workspace, LIBRARY_META_FILE);
+        if (!cancelled) setMeta(normaliseLibraryMeta(JSON.parse(text)));
+      } catch {
+        if (!cancelled) setMeta(EMPTY_LIBRARY_META);
       }
       if (!cancelled) setLoaded(true);
     })();
@@ -1377,8 +1385,19 @@ function ReviewTool({ workspace }: { workspace: string }) {
           <button className={tab === 'evidence' ? 'active' : ''} onClick={() => setTab('evidence')}>
             Evidence table ({state.evidence.rows.length})
           </button>
+          <button className={tab === 'graph' ? 'active' : ''} onClick={() => setTab('graph')}>
+            Citation graph
+          </button>
         </div>
       </div>
+
+      {tab === 'graph' && (
+        <CitationGraphView
+          refs={refs}
+          meta={meta}
+          onAddToQueue={(key) => update(addReadingQueueItem(state, key, 'medium'))}
+        />
+      )}
 
       {tab === 'queue' && (
         <div className="review-queue">
@@ -1569,6 +1588,143 @@ function ReviewTool({ workspace }: { workspace: string }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function CitationGraphView({
+  refs,
+  meta,
+  onAddToQueue,
+}: {
+  refs: Reference[];
+  meta: LibraryMeta;
+  onAddToQueue: (key: string) => void;
+}) {
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [selected, setSelected] = useState<string | null>(null);
+  const drag = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  const graph = useMemo(() => buildCitationGraph(refs, meta), [refs, meta]);
+  const nodes = useMemo(() => layoutCitationGraph(graph, 640, 380), [graph]);
+  const byKey = useMemo(() => new Map(nodes.map((node) => [node.key, node])), [nodes]);
+  const selectedNode = selected ? byKey.get(selected) : undefined;
+
+  if (!refs.length) {
+    return (
+      <div className="pane-message">
+        The citation graph needs references. Import or add references in the Library first.
+      </div>
+    );
+  }
+
+  return (
+    <div className="citation-graph">
+      <div className="inline-form">
+        <button className="btn ghost small" onClick={() => setZoom((value) => Math.min(3, value * 1.2))}>
+          Zoom in
+        </button>
+        <button className="btn ghost small" onClick={() => setZoom((value) => Math.max(0.4, value / 1.2))}>
+          Zoom out
+        </button>
+        <button
+          className="btn ghost small"
+          onClick={() => {
+            setZoom(1);
+            setPan({ x: 0, y: 0 });
+          }}
+        >
+          Reset view
+        </button>
+        <span className="muted small-text">
+          {graph.nodes.length} references · {graph.edges.length} links (direct: {graph.edges.filter((e) => e.kind === 'cites').length},
+          co-citation: {graph.edges.filter((e) => e.kind === 'co-citation').length})
+        </span>
+      </div>
+      <div className="citation-graph-body">
+        <svg
+          className="citation-graph-svg"
+          viewBox="0 0 640 380"
+          role="img"
+          aria-label="Citation graph"
+          onWheel={(event) => {
+            event.preventDefault();
+            setZoom((value) => Math.min(3, Math.max(0.4, value * (event.deltaY < 0 ? 1.1 : 0.9))));
+          }}
+          onMouseDown={(event) => {
+            drag.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
+          }}
+          onMouseMove={(event) => {
+            if (!drag.current) return;
+            setPan({
+              x: drag.current.panX + (event.clientX - drag.current.x),
+              y: drag.current.panY + (event.clientY - drag.current.y),
+            });
+          }}
+          onMouseUp={() => {
+            drag.current = null;
+          }}
+          onMouseLeave={() => {
+            drag.current = null;
+          }}
+        >
+          <g transform={`translate(${pan.x} ${pan.y}) scale(${zoom})`}>
+            {graph.edges.map((edge) => {
+              const source = byKey.get(edge.source);
+              const target = byKey.get(edge.target);
+              if (!source || !target) return null;
+              return (
+                <line
+                  key={`${edge.kind}-${edge.source}-${edge.target}`}
+                  x1={source.x}
+                  y1={source.y}
+                  x2={target.x}
+                  y2={target.y}
+                  className={edge.kind === 'cites' ? 'graph-edge direct' : 'graph-edge'}
+                />
+              );
+            })}
+            {nodes.map((node) => (
+              <g key={node.key} transform={`translate(${node.x} ${node.y})`}>
+                <circle
+                  r={selected === node.key ? 10 : 8}
+                  className={`graph-node ${selected === node.key ? 'selected' : ''}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setSelected(node.key);
+                  }}
+                >
+                  <title>{node.title}</title>
+                </circle>
+                <text x={12} y={4} className="graph-label">
+                  {node.title ? node.title.slice(0, 24) : node.key}
+                </text>
+              </g>
+            ))}
+          </g>
+        </svg>
+        <div className="citation-graph-side">
+          {selectedNode ? (
+            <>
+              <div className="eyebrow">{selectedNode.key}</div>
+              <h3 className="serif">{selectedNode.title || 'Untitled reference'}</h3>
+              <div className="muted small-text">
+                {selectedNode.collections.length
+                  ? `Collections: ${selectedNode.collections.join(', ')}`
+                  : 'Not in a collection'}
+              </div>
+              <button className="btn ghost small" onClick={() => onAddToQueue(selectedNode.key)}>
+                Add to reading queue
+              </button>
+            </>
+          ) : (
+            <div className="muted small-text">
+              Click a node to select a reference. Drag to pan and scroll to zoom. Direct citation edges come from
+              BibTeX crossrefs; dashed edges link references that share a collection.
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -12,6 +12,8 @@ export interface Reference {
   doi: string;
   url: string;
   abstract: string;
+  /** BibTeX `crossref` target: the entry this reference cites (optional). */
+  crossref?: string;
 }
 
 export const EMPTY_REFERENCE: Reference = {
@@ -126,6 +128,7 @@ export function parseBibtex(text: string): Reference[] {
       doi: fields.doi || '',
       url: fields.url || '',
       abstract: fields.abstract || '',
+      ...(fields.crossref ? { crossref: fields.crossref } : {}),
     });
   }
   return refs;

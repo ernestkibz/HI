@@ -171,6 +171,28 @@ module registry marks the review surface as partial.
 - Full suite: 292 tests passed; TypeScript check passed.
 - Remaining: evidence search/sort, annotation links and the citation graph.
 
+## Slice 9 — Citation graph
+
+**Status:** RS-9 remains PARTIAL.
+
+`app/src/lib/citation-graph.ts` builds a graph over the library: nodes are references
+with their collection membership, direct `cites` edges come from BibTeX `crossref`
+fields (the parser now keeps `crossref`), and `co-citation` edges join references
+that share a collection (capped at 40 members per collection). The layout is a
+deterministic Fruchterman-Reingold pass bounded to the canvas.
+
+The Literature review gets a **Citation graph** tab: SVG rendering, drag to pan,
+scroll/buttons to zoom, a reset view, node counts and link kinds, and clicking a node
+shows its title/collections with **Add to reading queue**.
+
+### Verification
+
+- `app/tests/citation-graph.test.ts`: edge construction, collection membership,
+  BibTeX crossref parsing, bounded deterministic layout.
+- Full suite: 295 tests passed; TypeScript check passed.
+- Remaining: evidence row search/sort, evidence-to-annotation links, collection
+  clustering in the graph, and live Crossref citation data (network).
+
 ## Slice 2 — Quote anchoring and orphan detection
 
 **Status:** S14 in progress; RS-5 and RS-11 are PARTIAL.

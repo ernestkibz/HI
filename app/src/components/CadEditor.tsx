@@ -9,16 +9,19 @@ import {
   fitViewportToBounds,
   formatScale,
   paperSize,
+  parseLayouts,
   parseScale,
   removeLayout,
   removeViewport,
   renameLayout,
+  serializeLayouts,
   updateLayout,
   updateViewport,
   type CadLayout,
   type PaperName,
   type PaperOrientation,
 } from '../lib/cad-layout';
+import { renderLayoutSvg } from '../lib/cad-layout-svg';
 import { workspaceStore } from '../lib/platform';
 import { parseDxf, renderDxfSvg } from '../lib/dxf';
 import { HATCH_PATTERNS } from '../lib/cad-hatch';
@@ -248,6 +251,48 @@ export function CadEditor() {
       notify('success', 'SVG exported', svgPath);
     } catch (error) {
       notify('error', 'Could not export SVG', String(error));
+    }
+  };
+
+  const layoutFilePath = () => path.replace(/\.dxf$/i, '') + '.layouts.json';
+  const layoutSlug = () => activeLayout.name.replace(/[^a-z0-9._-]+/gi, '-').toLowerCase() || 'layout';
+
+  const saveLayouts = async () => {
+    try {
+      const target = layoutFilePath();
+      await workspaceStore.writeText('architecture-drawing', target, serializeLayouts(layouts));
+      await refreshWorkspaceFiles('architecture-drawing');
+      notify('success', 'Layouts saved', target);
+    } catch (error) {
+      notify('error', 'Could not save layouts', String(error));
+    }
+  };
+
+  const loadLayouts = async () => {
+    try {
+      const text = await workspaceStore.readText('architecture-drawing', layoutFilePath());
+      const restored = parseLayouts(text);
+      if (!restored.length) {
+        notify('error', 'No layouts in file', layoutFilePath());
+        return;
+      }
+      setLayouts(restored);
+      setActiveLayoutId(restored[0].id);
+      notify('success', 'Layouts loaded', `${restored.length} layouts`);
+    } catch (error) {
+      notify('error', 'Could not load layouts', String(error));
+    }
+  };
+
+  const exportLayoutSvg = async () => {
+    try {
+      const svg = renderLayoutSvg(flattenDrawing(drawing), activeLayout);
+      const svgPath = `${path.replace(/\.dxf$/i, '')}-${layoutSlug()}.svg`;
+      await workspaceStore.writeText('architecture-drawing', svgPath, svg);
+      await refreshWorkspaceFiles('architecture-drawing');
+      notify('success', 'Layout SVG exported', svgPath);
+    } catch (error) {
+      notify('error', 'Could not export layout SVG', String(error));
     }
   };
 
@@ -549,6 +594,9 @@ export function CadEditor() {
         )}
         <button disabled={layouts.length <= 1} onClick={() => dropLayout(activeLayout.id)}>Delete layout</button>
         <button onClick={() => void plotActiveLayout()}>Plot layout PDF</button>
+        <button onClick={() => void exportLayoutSvg()}>Layout SVG</button>
+        <button onClick={() => void saveLayouts()}>Save layouts</button>
+        <button onClick={() => void loadLayouts()}>Load layouts</button>
       </div>
 
       <div className="cad-viewportbar">
@@ -571,6 +619,15 @@ export function CadEditor() {
                 onChange={(event) => mutateLayout((layout) => updateViewport(layout, viewport.id, { locked: event.target.checked }))}
               /> Lock
             </label>
+            <input
+              value={viewport.layers === null ? '' : viewport.layers.join(', ')}
+              placeholder="All layers"
+              aria-label={`Viewport ${index + 1} visible layers`}
+              onChange={(event) => {
+                const names = event.target.value.split(',').map((name) => name.trim()).filter(Boolean);
+                mutateLayout((layout) => updateViewport(layout, viewport.id, { layers: names.length ? names : null }));
+              }}
+            />
             <button onClick={() => mutateLayout((layout) => fitViewportToBounds(layout, viewport.id, drawingBounds()))}>
               Fit
             </button>
@@ -597,6 +654,24 @@ export function CadEditor() {
             aria-label="Viewport height"
           />
           <button onClick={placeViewport}>Add viewport</button>
+        </div>
+        <div className="cad-inline">
+          <span className="eyebrow">Plot window</span>
+          <button onClick={() => mutateLayout((layout) => ({ ...layout, plotWindow: drawingBounds() }))}>
+            Drawing extents
+          </button>
+          <button
+            disabled={!activeLayout?.plotWindow}
+            onClick={() => mutateLayout((layout) => ({ ...layout, plotWindow: null }))}
+          >
+            Clear window
+          </button>
+          {activeLayout?.plotWindow && (
+            <span className="muted small-text">
+              {Math.round(activeLayout.plotWindow.minX)}..{Math.round(activeLayout.plotWindow.maxX)},{' '}
+              {Math.round(activeLayout.plotWindow.minY)}..{Math.round(activeLayout.plotWindow.maxY)}
+            </span>
+          )}
         </div>
       </div>
 

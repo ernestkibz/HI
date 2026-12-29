@@ -4,7 +4,7 @@ import {
 } from 'pdf-lib';
 import { dxfColor } from './dxf.ts';
 import type { DrawingDocument, DrawingEntity } from './drawing.ts';
-import { paperSize, viewportShowsLayer, type CadLayout } from './cad-layout.ts';
+import { paperSize, viewportPaperRect, viewportShowsLayer, type CadLayout } from './cad-layout.ts';
 import { hatchPatternLines } from './cad-hatch.ts';
 
 function rgbFromIndex(index: number, grey = false) {
@@ -164,10 +164,12 @@ export async function plotLayoutPdf(drawing: DrawingDocument, layout: CadLayout)
   const page = pdf.addPage([paper.width * MM_TO_PT, paper.height * MM_TO_PT]);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   for (const viewport of layout.viewports) {
-    const clipX = viewport.x * MM_TO_PT;
-    const clipY = viewport.y * MM_TO_PT;
-    const clipWidth = viewport.width * MM_TO_PT;
-    const clipHeight = viewport.height * MM_TO_PT;
+    const paperClip = viewportPaperRect(layout, viewport);
+    if (!paperClip) continue;
+    const clipX = paperClip.minX * MM_TO_PT;
+    const clipY = paperClip.minY * MM_TO_PT;
+    const clipWidth = (paperClip.maxX - paperClip.minX) * MM_TO_PT;
+    const clipHeight = (paperClip.maxY - paperClip.minY) * MM_TO_PT;
     const mapX = (x: number) => (viewport.x + viewport.width / 2) * MM_TO_PT + ((x - viewport.centerX) / viewport.scale) * MM_TO_PT;
     const mapY = (y: number) => (viewport.y + viewport.height / 2) * MM_TO_PT + ((y - viewport.centerY) / viewport.scale) * MM_TO_PT;
     const scale = MM_TO_PT / viewport.scale;

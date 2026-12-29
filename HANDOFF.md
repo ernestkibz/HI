@@ -1,6 +1,6 @@
-# HI Handoff — Unified Professional Workspace Integration
+﻿# HI Handoff â€” Unified Professional Workspace Integration
 
-## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
+## S11 checkpoint (2026-12-29, latest) â€” Branch `freepi/s10-design-vector`
 
 - IFC inspector (AR-5, partial): `app/src/lib/ifc.ts` (ISO 10303-21 STEP
   parser), `app/src/lib/ifc-model.ts` (spatial tree, property/quantity sets,
@@ -11,7 +11,7 @@
 - Manifest: 1 implemented / 104 partial / 37 planned / 5 unavailable / 6 withdrawn.
 - Next: 3DM codec (AR-9), AR-2 remainder, S12/S13.
 
-## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+## S11 checkpoint (2026-12-29) â€” Branch `freepi/s10-design-vector`
 
 - 3D model viewer (AR-11, partial): `app/src/lib/model-io.ts` (OBJ/MTL, STL
   ASCII+binary, PLY, GLB/glTF), `app/src/lib/model-view.ts` (orthographic
@@ -21,7 +21,7 @@
 - Manifest: 1 implemented / 103 partial / 37 planned / 6 unavailable / 6 withdrawn.
 - Next: 3DM codec (AR-5/AR-9), remaining AR-2, S12/S13.
 
-## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+## S11 checkpoint (2026-12-29) â€” Branch `freepi/s10-design-vector`
 
 - Dimension styles (AR-2): `app/src/lib/cad-dimension.ts` with precision,
   unit formats (decimal/architectural/engineering/scientific/fractional),
@@ -32,7 +32,7 @@
 - Next: AR-11 3D viewer, 3DM codec, remaining AR-2 (associative dimensions,
   other dimension kinds), S12/S13.
 
-## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+## S11 checkpoint (2026-12-29) â€” Branch `freepi/s10-design-vector`
 
 - Hatch patterns (AR-2 remainder, partial): `app/src/lib/cad-hatch.ts`
   (SOLID, ANSI31, ANSI37, GRID, DOTS with scale and angle, even-odd clipping),
@@ -42,7 +42,7 @@
 - Manifest: 1 implemented / 102 partial / 38 planned / 6 unavailable / 6 withdrawn.
 - Next: dimension styles (AR-2), AR-11 3D viewer, 3DM codec, S12/S13.
 
-## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+## S11 checkpoint (2026-12-29) â€” Branch `freepi/s10-design-vector`
 
 - Paper space (AR-4, partial): `app/src/lib/cad-layout.ts` layouts/paper sizes/
   viewports/plot scale; `plotLayoutPdf` writes a clipped layout PDF;
@@ -52,7 +52,7 @@
 - Next: AR-2 remainder (dimension styles, pattern hatches), AR-11 3D viewer,
   3DM codec, then S12/S13.
 
-## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+## S11 checkpoint (2026-12-29) â€” Branch `freepi/s10-design-vector`
 
 - Modify tools (`app/src/lib/cad-modify.ts`): rotate, uniform scale, mirror,
   offset (line/circle/mitred polyline), rectangular arrays, line trim and a
@@ -65,7 +65,7 @@
 - Next: AR-4 layouts/plot, AR-2 remainder (dimension styles, pattern hatches),
   AR-11 3D viewer / 3DM codec.
 
-## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+## S11 checkpoint (2026-12-29) â€” Branch `freepi/s10-design-vector`
 
 - Layers and blocks (`app/src/lib/drawing.ts`): add, ACI colour, on/off
   visibility, rename, delete (entities move to layer 0); hidden layers are
@@ -79,7 +79,7 @@
 - Next: AR-2 remainder (linetypes, dimension styles, pattern hatches, block
   attributes), AR-3 modify tools, AR-4 layouts/plot, 3DM codec.
 
-## S9 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+## S9 checkpoint (2026-12-29) â€” Branch `freepi/s10-design-vector`
 
 - Brush dynamics (`app/src/lib/brush.ts`): tip types (round soft, round hard,
   flat, fan), flow, angle, roundness, scatter amount/count, opacity/hue/
@@ -91,7 +91,7 @@
 - Next: brush texture patterns and `.abr` import, then S10/S11 remaining slices
   (DS-7 remainder, AR-1 remainder, 3DM codec).
 
-## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+## S11 checkpoint (2026-12-29) â€” Branch `freepi/s10-design-vector`
 
 S11 is **in progress**.
 
@@ -108,18 +108,18 @@ S11 is **in progress**.
   polylines, splines, construction lines, hatch boundaries, fillet/trim/extend,
   then the HI-owned 3DM codec and layouts/plotting.
 
-## S14 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+## S14 checkpoint (2026-12-29) â€” Branch `freepi/s10-design-vector`
 
 S14 is **in progress**.
 
 - CSL (`app/src/lib/csl.ts`): CSL 1.0.2 subset engine, ten built-in styles and
-  custom `.csl` import; Research → Writing style picker, `[@key]` citation
+  custom `.csl` import; Research â†’ Writing style picker, `[@key]` citation
   markers rendered in preview, bibliography insertion. RS-7 remains partial.
 - Literature review (`app/src/lib/research-review.ts`, `app/src/lib/citation-graph.ts`):
   evidence table with typed columns/rows/CSV export, reading queue with priority,
   status, notes, filter, sort and bulk mark read, and a citation graph (BibTeX
   crossref direct edges, shared-collection co-citation edges, zoom/pan, node select);
-  persisted to `review.json`; Research → Literature review is a working surface.
+  persisted to `review.json`; Research â†’ Literature review is a working surface.
   RS-9 moved from planned to partial.
 - Earlier this session: import formats (EndNote ENW/XML, MEDLINE/NBIB, MARCXML),
   DOI/arXiv identifier resolution, duplicate detection and merging, library
@@ -130,37 +130,37 @@ S14 is **in progress**.
   processor (RS-7, S15 dependency).
 - Live network lookup (Crossref/arXiv) was not exercised in this session.
 
-## S14 checkpoint (2026-12-29, later) — Branch `freepi/s10-design-vector`
+## S14 checkpoint (2026-12-29, later) â€” Branch `freepi/s10-design-vector`
 
 S14 is **in progress**.
 
 - XFDF annotation exchange: `app/src/lib/xfdf.ts` reads/writes ISO 19444-1
   annotation sets (page notes, anchor quotes, deduplicated names) and the
   Research PDF annotation panel gained **Import XFDF** / **Export XFDF**.
-- `app/tests/xfdf.test.ts` — 3 tests (round-trip, dedup, malformed rejection).
+- `app/tests/xfdf.test.ts` â€” 3 tests (round-trip, dedup, malformed rejection).
 - Verification: 261 tests passed, typecheck passed.
 - Manifest: 1 implemented / 95 partial / 45 planned / 6 unavailable / 6 withdrawn.
 - See `docs/S14_RESEARCH_LIBRARY.md` slice 3. Next S14 slice: collections and tags.
 
-## S14 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+## S14 checkpoint (2026-12-29) â€” Branch `freepi/s10-design-vector`
 
 S14 is **in progress** while S11 remains PARTIAL. The Research reference library
 imports and exports BibTeX, RIS and CSL JSON, and PDF page notes can now carry
 quote/offset anchors with re-anchoring and orphan detection. See
 `docs/S14_RESEARCH_LIBRARY.md`.
 
-## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+## S11 checkpoint (2026-12-29) â€” Branch `freepi/s10-design-vector`
 
 S11 is **in progress**. Slice 1 is an ASCII DXF viewer. Slice 2 adds an editable
-drawing model and Architecture → 2D CAD with DXF import and R2007 save; no
+drawing model and Architecture â†’ 2D CAD with DXF import and R2007 save; no
 external CAD engine is used.
 
-- `app/src/lib/dxf.ts` — HI-owned group-code parser, header/units, layer table,
+- `app/src/lib/dxf.ts` â€” HI-owned group-code parser, header/units, layer table,
   entity counts, extents and escaped SVG renderer.
-- `app/src/components/DxfViewer.tsx` — Architecture → DXF viewer with file
+- `app/src/components/DxfViewer.tsx` â€” Architecture â†’ DXF viewer with file
   selection, layer visibility, count chips, SVG canvas and basic entity
   inspection.
-- `app/tests/dxf.test.ts` — 3 tests covering a R2007-style fixture, layer
+- `app/tests/dxf.test.ts` â€” 3 tests covering a R2007-style fixture, layer
   visibility/SVG escaping and malformed input.
 - **Slice 2:** `app/src/lib/drawing.ts`, `app/src/components/CadEditor.tsx` and
   `app/tests/drawing.test.ts` add editable lines/polylines/circles/text,
@@ -187,16 +187,16 @@ external CAD engine is used.
 
 ---
 
-## S10 checkpoint (2026-12-29) — Sprint branch `freepi/s10-design-vector`
+## S10 checkpoint (2026-12-29) â€” Sprint branch `freepi/s10-design-vector`
 
 S10 is **in progress**. Slice 1 implements the HI-owned vector editor.
 
-- `app/src/lib/vector.ts` — editable Bezier path model, SVG export/import,
+- `app/src/lib/vector.ts` â€” editable Bezier path model, SVG export/import,
   node editing helpers and rectangle boolean operations.
-- `app/src/components/VectorEditor.tsx` — Design → Vector select/node/rectangle/
+- `app/src/components/VectorEditor.tsx` â€” Design â†’ Vector select/node/rectangle/
   ellipse/pen tools, object and node editing, style controls, text, booleans,
   SVG save/load.
-- `app/tests/vector.test.ts` — 6 tests for paths, node edits, booleans and
+- `app/tests/vector.test.ts` â€” 6 tests for paths, node edits, booleans and
   SVG round-trip.
 - **Slice 2:** `app/src/lib/layout.ts`, `layout-pdf.ts`,
   `app/src/components/LayoutEditor.tsx` add a multi-page layout, linked text
@@ -208,13 +208,13 @@ S10 is **in progress**. Slice 1 implements the HI-owned vector editor.
   PARTIAL.
 - **Slice 4:** `app/src/lib/solid.ts` and
   `app/src/components/SolidModelEditor.tsx` provide a parametric corner-cut
-  plate, manifold/volume/surface inspection, GLB export, GLB→STL conversion,
+  plate, manifold/volume/surface inspection, GLB export, GLBâ†’STL conversion,
   PNG preview and dimensioned blueprint SVG; DS-15 is PARTIAL.
 - **Slice 5:** `app/src/lib/penpot.ts`, `app/src/components/PenpotPanel.tsx`,
   a binary HTTP bridge mode and validated native `open_external_url` command
   add the session-only external Penpot connector: teams/projects/files, file
   creation, SVG/PNG media upload and explicit system-browser project opening.
-  Penpot is listed in Settings → Services; no editor is embedded. DS-16 is
+  Penpot is listed in Settings â†’ Services; no editor is embedded. DS-16 is
   PARTIAL because live Penpot authentication/upload responses and download back
   into HI remain unverified.
 - DS-9, DS-10, DS-11, DS-12, DS-13, DS-15 and DS-16 are PARTIAL.
@@ -226,23 +226,23 @@ See `docs/S10_DESIGN_VECTOR.md` for implemented scope and limitations.
 
 ---
 
-## S9 checkpoint (2026-12-29) — Sprint branch `freepi/s9-design`
+## S9 checkpoint (2026-12-29) â€” Sprint branch `freepi/s9-design`
 
 S9 is **in progress**. Slice 1 adds the HI-owned raster editor (DS-1/DS-2/DS-3 partial).
 
-- `app/src/lib/raster.ts` — pixel adjustments, rotate/flip, box blur, fill layers,
+- `app/src/lib/raster.ts` â€” pixel adjustments, rotate/flip, box blur, fill layers,
   Normal/Multiply/Screen/Overlay compositing and radial/linear masks.
-- `app/src/components/RasterEditor.tsx` — Design → Raster canvas preview and controls,
+- `app/src/components/RasterEditor.tsx` â€” Design â†’ Raster canvas preview and controls,
   with new-PNG workspace export and grayscale mask export.
-- `app/src/workspaces/Design.tsx` — Raster module plus “Edit in raster” from Assets.
-- `app/tests/raster.test.ts` — six pixel-level tests.
+- `app/src/workspaces/Design.tsx` â€” Raster module plus â€œEdit in rasterâ€ from Assets.
+- `app/tests/raster.test.ts` â€” six pixel-level tests.
 - **Slice 2:** `app/src/lib/brush.ts`, `app/src/components/PaintEditor.tsx` and
   `app/tests/brush.test.ts` add HI dab painting, eraser, undo/redo, PNG save and
   `.hi/brushes.json` preset reload; DS-5 is PARTIAL.
 - **Slice 3:** `app/src/lib/palette.ts` and `app/tests/palette.test.ts` add JSON,
   CSS-variable and SCSS palette export from the asset inspector; DS-14 is PARTIAL.
 - **Slice 4:** `app/src/lib/gif.ts` and `app/src/components/AnimationEditor.tsx` add a
-  frame timeline, brush painting, 1–24fps playback and HI-owned GIF89a/LZW export;
+  frame timeline, brush painting, 1â€“24fps playback and HI-owned GIF89a/LZW export;
   DS-8 is PARTIAL. A two-frame fixture decoded in Pillow with the expected frames and
   delay.
 - **Slice 5:** rectangle/ellipse selections with feathering, select-all/clear, selection-
@@ -261,32 +261,32 @@ See `docs/S9_DESIGN.md` for setup, limitations and remaining scope.
 
 ---
 
-## S8 checkpoint (2026-12-29) — Sprint branch `freepi/s8-code-intelligence`
+## S8 checkpoint (2026-12-29) â€” Sprint branch `freepi/s8-code-intelligence`
 
 All S8 acceptance paths now have real implementations. Full setup and limitations are in
 `docs/S8_CODE_INTELLIGENCE.md`.
 
 ### Delivered slices
 
-- **HTTP client (CD-12; PARTIAL)** — `a041cec`: saved named requests, headers/body,
+- **HTTP client (CD-12; PARTIAL)** â€” `a041cec`: saved named requests, headers/body,
   Rust HTTP send, response view. Remaining: environments/variables, multipart/forms,
   collections/history, OPTIONS, `.hi-http` import.
-- **Task runner and Problems (CD-9; PARTIAL)** — `0650e65`: `.hi/tasks.json` and manifest
+- **Task runner and Problems (CD-9; PARTIAL)** â€” `0650e65`: `.hi/tasks.json` and manifest
   detection, engine run/cancel, rustc/tsc/MSBuild/Python problem matchers, clickable
   file/line navigation. Remaining: compound tasks and presentation settings.
-- **Test Explorer (CD-10; PARTIAL)** — `a489f73`: recursive discovery, test task runs,
+- **Test Explorer (CD-10; PARTIAL)** â€” `a489f73`: recursive discovery, test task runs,
   Node TAP/Cargo/pytest/Jest/xUnit/TRX parsers, pass/fail/skip rows and navigation.
   Remaining: per-test run/debug, coverage, rerun-failed.
-- **.NET (CD-11; PARTIAL)** — `3b8cd25`: SDK detection, .sln/.slnx/.csproj/.fsproj
+- **.NET (CD-11; PARTIAL)** â€” `3b8cd25`: SDK detection, .sln/.slnx/.csproj/.fsproj
   discovery, template-based project creation, build/test/run, cancellation, MSBuild
   problem navigation. Remaining: package browser, restore progress, publish/pack,
   user-secrets and workload reporting.
-- **LSP (CD-3; PARTIAL)** — `4156ef4`: Rust managed-process bridge with Content-Length
+- **LSP (CD-3; PARTIAL)** â€” `4156ef4`: Rust managed-process bridge with Content-Length
   framing and bounded buffers; Language module with `.hi/lsp.json`, initialize, document
   sync, completion, hover, definition, references, workspace rename edits and push
   diagnostics. Remaining: inline UX, code actions, formatting, inlay hints, semantic
   tokens, pull diagnostics and automatic server discovery.
-- **DAP (CD-8; PARTIAL)** — `dc261ba`: Rust managed-process bridge; Debug module with
+- **DAP (CD-8; PARTIAL)** â€” `dc261ba`: Rust managed-process bridge; Debug module with
   `.hi/dap.json`, launch/initialize, conditional line breakpoints, threads/stack,
   scoped variables, watch evaluation, stepping, output and memory hex view. Remaining:
   launch files, attach, exception/function/hit/logpoint breakpoints, inline values,
@@ -311,12 +311,12 @@ PARTIAL until their remaining scope is implemented and exercised.
 
 ---
 
-## S8 (2026-12-29) — Sprint branch `freepi/s8-code-intelligence`
+## S8 (2026-12-29) â€” Sprint branch `freepi/s8-code-intelligence`
 
 S7 acceptance was recorded on `freepi/s7-code-workspace` (`f80cb4e`); S8 work starts
 on `freepi/s8-code-intelligence` (branched from that commit).
 
-### S8 slice 1 — REST/HTTP client (CD-12; PARTIAL)
+### S8 slice 1 â€” REST/HTTP client (CD-12; PARTIAL)
 
 - `app/src/lib/http-client.ts`: saved-request model, `validateHttpUrl`
   (http/https only), `normaliseHeaders` (trim, drop blanks, de-duplicate),
@@ -326,7 +326,7 @@ on `freepi/s8-code-intelligence` (branched from that commit).
   body for non-GET/HEAD, Send through `backend.httpRequest`, response view with
   status tone, duration, headers, pretty JSON and truncation notice; named saved
   requests stored at `http/requests.json` in the Code workspace with load and delete.
-- Code → HTTP module now renders the panel instead of a placeholder.
+- Code â†’ HTTP module now renders the panel instead of a placeholder.
 - Tests: `app/tests/http-client.test.ts` (validation, header normalising, round-trip,
   malformed entries, pretty printing, status tones).
 
@@ -337,7 +337,7 @@ on `freepi/s8-code-intelligence` (branched from that commit).
 
 ---
 
-## Session 2026-12-29 — S7 eighth slice: real terminal sessions (CD-6 slice; PARTIAL)
+## Session 2026-12-29 â€” S7 eighth slice: real terminal sessions (CD-6 slice; PARTIAL)
 
 ### Outcome
 
@@ -346,7 +346,7 @@ on `freepi/s8-code-intelligence` (branched from that commit).
   (8192-char limit), `terminal_read` (drained output + running flag) and
   `terminal_close` (kills and reaps the shell). Reader threads fill a 200 KB ring
   buffer per session.
-- Frontend: Terminal panel rewritten around tabs — shell profile selector,
+- Frontend: Terminal panel rewritten around tabs â€” shell profile selector,
   **New session**, per-tab close, polling every 320 ms, `End session` to kill the
   shell, and an ended-session state.
 - Rust tests: `terminal_session_runs_commands_and_closes` (real `echo` round-trip
@@ -360,7 +360,7 @@ on `freepi/s8-code-intelligence` (branched from that commit).
 
 ---
 
-## Session 2026-12-31 — S7 seventh slice: notebook highlighting and multi-language fixtures (CD-13 slice)
+## Session 2026-12-31 â€” S7 seventh slice: notebook highlighting and multi-language fixtures (CD-13 slice)
 
 ### Outcome
 
@@ -380,21 +380,21 @@ on `freepi/s8-code-intelligence` (branched from that commit).
 
 ---
 
-## Session 2026-12-30 — S7 sixth slice: HI-owned code editor and diff editor (CD-1, CD-4; both PARTIAL)
+## Session 2026-12-30 â€” S7 sixth slice: HI-owned code editor and diff editor (CD-1, CD-4; both PARTIAL)
 
 **Branch:** `freepi/s7-code-workspace`.
 
 ### Outcome
 
-- `app/src/lib/code-highlight.ts` — tokeniser (keywords, literals, types, numbers,
+- `app/src/lib/code-highlight.ts` â€” tokeniser (keywords, literals, types, numbers,
   strings, line comments, C-style block comments across lines) for the JS/TS,
   Python, Rust, C#, Go, Java, C/C++, SQL and shell families; HTML-escaped output,
   documents over 6000 lines fall back to plain text.
-- `app/src/lib/code-search.ts` — `findAllMatches`, `replaceAllMatches`,
+- `app/src/lib/code-search.ts` â€” `findAllMatches`, `replaceAllMatches`,
   `replaceMatchAt` with match-case and whole-word options.
-- `app/src/lib/code-snippets.ts` — snippet library per language with `$0` caret
+- `app/src/lib/code-snippets.ts` â€” snippet library per language with `$0` caret
   marker and `expandSnippet` at a word boundary.
-- `app/src/lib/line-diff.ts` — LCS line diff with numbering and add/remove summary
+- `app/src/lib/line-diff.ts` â€” LCS line diff with numbering and add/remove summary
   (falls back to replace-all above 4M cells).
 - `app/src/components/CodeEditor.tsx` rewritten: the textarea now sits over a
   highlighted `<pre>` with scroll sync, Ctrl+F opens an in-file find/replace bar
@@ -412,7 +412,7 @@ on `freepi/s8-code-intelligence` (branched from that commit).
 
 ---
 
-## Session 2026-12-29 — S7 fifth slice: terminal cancel/kill (CD-6 slice; PARTIAL)
+## Session 2026-12-29 â€” S7 fifth slice: terminal cancel/kill (CD-6 slice; PARTIAL)
 
 **Branch:** `freepi/s7-code-workspace`.
 
@@ -433,7 +433,7 @@ on `freepi/s8-code-intelligence` (branched from that commit).
 
 ---
 
-## Session 2026-12-28 — S7 fourth slice: merge, rebase and abort (CD-7 slice; PARTIAL)
+## Session 2026-12-28 â€” S7 fourth slice: merge, rebase and abort (CD-7 slice; PARTIAL)
 
 **Branch:** `freepi/s7-code-workspace`.
 
@@ -456,7 +456,7 @@ on `freepi/s8-code-intelligence` (branched from that commit).
 
 ---
 
-## Session 2026-12-28 — S7 third slice: Git stash (CD-7 slice; PARTIAL)
+## Session 2026-12-28 â€” S7 third slice: Git stash (CD-7 slice; PARTIAL)
 
 **Branch:** `freepi/s7-code-workspace`.
 
@@ -480,7 +480,7 @@ on `freepi/s8-code-intelligence` (branched from that commit).
 
 ---
 
-## Session 2026-12-28 — S7 second slice: per-hunk revert (CD-7 slice; PARTIAL)
+## Session 2026-12-28 â€” S7 second slice: per-hunk revert (CD-7 slice; PARTIAL)
 
 **Branch:** `freepi/s7-code-workspace`.
 
@@ -507,7 +507,7 @@ on `freepi/s8-code-intelligence` (branched from that commit).
 
 ---
 
-## Session 2026-12-28 — S7 first slice: read-only notebook viewer (CD-13; PARTIAL)
+## Session 2026-12-28 â€” S7 first slice: read-only notebook viewer (CD-13; PARTIAL)
 
 **Branch:** `freepi/s7-code-workspace` (created from `freepi/s6-completion` at `434e574`).
 **S6 close-out:** acceptance items all evidenced (see roadmap S6 checkpoint); in-scope
@@ -540,7 +540,7 @@ capabilities remain PARTIAL for listed sub-features.
 
 ---
 
-## Session 2026-12-28 — S6 continuation: PPTX export → reopen round-trip (OF-19 slice; PARTIAL)
+## Session 2026-12-28 â€” S6 continuation: PPTX export â†’ reopen round-trip (OF-19 slice; PARTIAL)
 
 **Branch:** `freepi/s6-completion`.
 
@@ -553,7 +553,7 @@ capabilities remain PARTIAL for listed sub-features.
   slide dimensions, solid or gradient fill, outline colour and width, and drop
   shadow. Text boxes and placeholders are skipped so their text is not duplicated as
   shapes.
-- Covered by a new round-trip test: HI export → HI import preserves the title,
+- Covered by a new round-trip test: HI export â†’ HI import preserves the title,
   notes, rectangle gradient and shadow, elbow connector and ellipse geometry.
 
 ### Verification
@@ -570,7 +570,7 @@ page labels, outline, annotations (including ink), form fill and flatten,
 
 ---
 
-## Session 2026-12-28 — S6 continuation: PDF zoom controls (OF-22 slice; PARTIAL)
+## Session 2026-12-28 â€” S6 continuation: PDF zoom controls (OF-22 slice; PARTIAL)
 
 **Branch:** `freepi/s6-completion`.
 
@@ -579,7 +579,7 @@ page labels, outline, annotations (including ink), form fill and flatten,
 - Added a zoom control to the PDF viewer toolbar (zoom out / zoom in buttons and a
   50%, 75%, 100%, 125%, 150%, 200%, 300%, 400% selector, plus the current level).
   Zoom scales the visual page SVG and the text view; the level is clamped to
-  50%–400% and held for the session.
+  50%â€“400% and held for the session.
 - Added the missing `minus` icon used by the toolbar.
 
 ### Verification
@@ -589,7 +589,7 @@ page labels, outline, annotations (including ink), form fill and flatten,
 
 ---
 
-## Session 2026-12-28 — S6 continuation: PDF freehand ink annotation (OF-23 slice; PARTIAL)
+## Session 2026-12-28 â€” S6 continuation: PDF freehand ink annotation (OF-23 slice; PARTIAL)
 
 **Branch:** `freepi/s6-completion`.
 
@@ -621,12 +621,12 @@ page labels, outline, annotations (including ink), form fill and flatten,
 
 ---
 
-## Session 2026-12-28 — S6 continuation: UI-02 shell merged, OF-19 connectors/gradient/shadow (PARTIAL)
+## Session 2026-12-28 â€” S6 continuation: UI-02 shell merged, OF-19 connectors/gradient/shadow (PARTIAL)
 
 **Branch:** `freepi/s6-completion`, created from `freepi/s6-presentations` (`aaa259b`).
 **Merge:** UI-02 (`freepi/ui-02-workspace-interface-alignment`, `0a81dda`) merged in; the
 Office module bar now wraps the delivered S6 surfaces (documents, spreadsheets,
-presentations, PDF, diagrams, data, calendar, tasks — all eight have an interface), and
+presentations, PDF, diagrams, data, calendar, tasks â€” all eight have an interface), and
 the Office services note opens the Shared services overlay instead of a removed workspace.
 
 ### Outcome
@@ -663,7 +663,7 @@ the Office services note opens the Shared services overlay instead of a removed 
 
 ---
 
-## Session 2026-12-28 — S6 HI presentation shapes (OF-19 slice; PARTIAL)
+## Session 2026-12-28 â€” S6 HI presentation shapes (OF-19 slice; PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `471cd1c`.
 **Commit:** `f7701a1` -- Add presentation shape editing.
@@ -717,7 +717,7 @@ the Office services note opens the Shared services overlay instead of a removed 
 - The capability acceptance test still requires an elbow connector, a gradient
   fill and a drop shadow in an exported PPTX, so OF-19 stays PARTIAL.
 
-## Session 2026-12-28 — S6 HI rich-text speaker notes complete OF-21 (IMPLEMENTED)
+## Session 2026-12-28 â€” S6 HI rich-text speaker notes complete OF-21 (IMPLEMENTED)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `a73c488`.
 **Commit:** `4b3e71b` -- Add rich-text speaker notes.
@@ -754,7 +754,7 @@ the Office services note opens the Shared services overlay instead of a removed 
   and [presentation-rich-notes-presenter.png](docs/screenshots/s6/presentation-rich-notes-presenter.png).
 - The temporary test deck was removed after verification.
 
-## Session 2026-12-28 — S6 HI presenter timer, navigator, blank screen and notes pages (presenter slice; OF-21 later completed above)
+## Session 2026-12-28 â€” S6 HI presenter timer, navigator, blank screen and notes pages (presenter slice; OF-21 later completed above)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `b4f6ab8`.
 **Commit:** `d251f84` -- Extend the HI presenter view.
@@ -804,7 +804,7 @@ the Office services note opens the Shared services overlay instead of a removed 
 - Rich-text formatting in speaker notes. The split-screen presenter view already
   satisfies the specified fallback when a separate presenter display is absent.
 
-## Session 2026-12-28 — S6 HI presentation transitions and animations (IMPLEMENTED; OF-20 now PARTIAL)
+## Session 2026-12-28 â€” S6 HI presentation transitions and animations (IMPLEMENTED; OF-20 now PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `9eda0d5`.
 **Commit:** `cb9c831` -- Add native HI slide transitions and animations.
@@ -854,7 +854,7 @@ the Office services note opens the Shared services overlay instead of a removed 
 - Shape or arbitrary-element animation, click-anywhere slideshow playback, an
   in-editor draggable timeline, and PPTX import/export of transitions and animations.
 
-## Session 2026-12-28 — S6 HI PDF search filters and match navigation (IMPLEMENTED; OF-22 remains PARTIAL)
+## Session 2026-12-28 â€” S6 HI PDF search filters and match navigation (IMPLEMENTED; OF-22 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `c7bd9f2`.
 **Commit:** `54a25e5` -- Add HI PDF search filters and occurrence navigation.
@@ -897,7 +897,7 @@ the Office services note opens the Shared services overlay instead of a removed 
 - Image and image-XObject rendering, embedded-font metrics/encoding fidelity,
   page rotation and clipping, zoom/fit, text selection and copy, and thumbnails.
 
-## Session 2026-12-28 — S6 HI PDF page labels slice (IMPLEMENTED; OF-22 remains PARTIAL)
+## Session 2026-12-28 â€” S6 HI PDF page labels slice (IMPLEMENTED; OF-22 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `6017cb3`.
 **Commit:** `03b65c3` -- Add HI PDF page labels.
@@ -926,7 +926,7 @@ the Office services note opens the Shared services overlay instead of a removed 
 - Native desktop verification with the 3-page
   `s6-pdf-labels-verification.pdf`, whose `/PageLabels` numbers the sheets
   `Cover`, `i`, `ii`: the page selector showed those three labels; switching to
-  sheet 2 showed meta `Page i`; searching `Front` showed `Page i · 1 match`.
+  sheet 2 showed meta `Page i`; searching `Front` showed `Page i Â· 1 match`.
 - Screenshot: `docs/screenshots/s6/pdf-page-labels.png`. The verification PDF
   was removed from the Office workspace afterwards.
 
@@ -936,7 +936,7 @@ the Office services note opens the Shared services overlay instead of a removed 
   page rotation and clipping, zoom/fit, text selection and copy, thumbnails,
   previous/next match and case-sensitive/whole-word search.
 
-## Session 2026-12-28 — S6 HI PDF annotation surfaces slice (IMPLEMENTED; OF-23 now PARTIAL)
+## Session 2026-12-28 â€” S6 HI PDF annotation surfaces slice (IMPLEMENTED; OF-23 now PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `018dcee`.
 **Commit:** `b5c1834` -- Add HI PDF highlight and note workflow.
@@ -970,7 +970,7 @@ the Office services note opens the Shared services overlay instead of a removed 
   annotation list showed the highlight and a second page note; `annotations.json`
   on disk matched the view; export produced
   `s6-pdf-annotation-verification-annotated.pdf`, which opened in the same reader
-  with the baked highlight, note box and flattened “HI highlight …” / “HI note …”
+  with the baked highlight, note box and flattened â€œHI highlight â€¦â€ / â€œHI note â€¦â€
   text visible.
 - Screenshots: `docs/screenshots/s6/pdf-annotations.png` (annotating the source) and
   `docs/screenshots/s6/pdf-annotations-exported.png` (flattened result).
@@ -982,7 +982,7 @@ the Office services note opens the Shared services overlay instead of a removed 
   tags; PDF-native annotation objects instead of flattened page content; and
   import/export of annotation sidecars.
 
-## Session 2026-12-28 — S6 HI PDF basic visual rendering slice (IMPLEMENTED; OF-22 remains PARTIAL)
+## Session 2026-12-28 â€” S6 HI PDF basic visual rendering slice (IMPLEMENTED; OF-22 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `92b12f9`.
 **Commit:** `906a906` -- Add basic HI PDF visual page rendering.
@@ -991,12 +991,12 @@ the Office services note opens the Shared services overlay instead of a removed 
 
 - Extended `app/src/lib/pdf-engine.ts` with a visual content-stream interpreter:
   graphics-state save/restore, CTM transforms, fill/stroke colours (RGB, grey,
-  CMYK), line width, path construction (move, line, cubic/`v`/`y` Béziers,
+  CMYK), line width, path construction (move, line, cubic/`v`/`y` BÃ©ziers,
   rectangles, close), all paint operators, and positioned text with font size and
   fill colour. `PdfPageText.graphics` now carries shapes and text items.
 - `PdfViewer` renders a virtual page as SVG: white page, paths in a flipped
   coordinate group, text at page positions; added a Visual/Text toggle and default
-  Visual view. Badge updated to “HI PDF · text layer + basic render”.
+  Visual view. Badge updated to â€œHI PDF Â· text layer + basic renderâ€.
 - Added a visual-extraction test (rectangle, line, text position/size) and CSS for
   the new SVG page view.
 - OF-22 remains `partial`, now with the basic visual renderer's coverage and its
@@ -1025,7 +1025,7 @@ the Office services note opens the Shared services overlay instead of a removed 
 - Search highlighting is available in Text view only; Visual view shows the page
   itself.
 
-## Session 2026-12-28 — S6 HI PDF form filling slice (IMPLEMENTED; OF-24 PARTIAL)
+## Session 2026-12-28 â€” S6 HI PDF form filling slice (IMPLEMENTED; OF-24 PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `942b747`.
 **Commit:** `1c7cb4b` -- Add HI PDF AcroForm reading, filling and save.
@@ -1055,10 +1055,10 @@ the Office services note opens the Shared services overlay instead of a removed 
 - `python scripts/generate_capability_manifest.py` and
   `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
 - Native desktop verification with a generated AcroForm PDF
-  (`s6-pdf-form-verification.pdf`): Office → PDF → Form fields (3); edited
-  `approval.name` from “Ada Lovelace” to “Grace Hopper”, checked
-  `approval.approved`, selected `approval.rating` = “High”, clicked
-  “Save filled PDF”, saw the success notification, and confirmed the values both
+  (`s6-pdf-form-verification.pdf`): Office â†’ PDF â†’ Form fields (3); edited
+  `approval.name` from â€œAda Lovelaceâ€ to â€œGrace Hopperâ€, checked
+  `approval.approved`, selected `approval.rating` = â€œHighâ€, clicked
+  â€œSave filled PDFâ€, saw the success notification, and confirmed the values both
   in the reloaded form panel and by reading the saved file from disk.
 - Screenshot: `docs/screenshots/s6/pdf-form-fill.png`.
 
@@ -1069,7 +1069,7 @@ the Office services note opens the Shared services overlay instead of a removed 
 - Form field widget rendering on the page is not yet shown visually; the field
   panel is the editing surface. Visual page rendering remains the next PDF slice.
 
-## Session 2026-12-28 — S6 HI PDF reader slice (IMPLEMENTED; OF-22 remains PARTIAL)
+## Session 2026-12-28 â€” S6 HI PDF reader slice (IMPLEMENTED; OF-22 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `62a8495`.
 **Commit:** `7ee6a9c` -- Implement HI PDF document reader.
@@ -1098,9 +1098,9 @@ the Office services note opens the Shared services overlay instead of a removed 
 - `python scripts/generate_capability_manifest.py` and
   `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
 - Native desktop verification with a generated two-page PDF
-  (`s6-pdf-reader-verification.pdf`): Office → PDF lists the file; opening it
-  shows the page 1 text layer, metadata (420 × 595 pt, 79 characters extracted),
-  search for “revenue” returns `Page 1 · 1 match` with the match highlighted and
+  (`s6-pdf-reader-verification.pdf`): Office â†’ PDF lists the file; opening it
+  shows the page 1 text layer, metadata (420 Ã— 595 pt, 79 characters extracted),
+  search for â€œrevenueâ€ returns `Page 1 Â· 1 match` with the match highlighted and
   the hit jumps to page 1, next-page navigation shows page 2 text and metadata,
   and the reader survives reload and file switching.
 - Screenshot: `docs/screenshots/s6/pdf-reader-text-layer.png`.
@@ -1116,7 +1116,7 @@ the Office services note opens the Shared services overlay instead of a removed 
 - Search is text-layer only; pages without an extractable text layer are visibly
   flagged.
 
-## Session 2026-12-28 — S6 HI diagram editor slice (IMPLEMENTED; OF-25/OF-26 remain PARTIAL)
+## Session 2026-12-28 â€” S6 HI diagram editor slice (IMPLEMENTED; OF-25/OF-26 remain PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing on top of `41ed162`.
 **Commit:** `5196b31` -- Implement native HI diagram editor for Office.
@@ -1149,9 +1149,9 @@ the Office services note opens the Shared services overlay instead of a removed 
 - `python scripts/generate_capability_manifest.py` and
   `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED**.
 - Native desktop verification in the Tauri 2 dev window (WebView2, Windows):
-  launched the app, opened Office → Diagrams, created `Diagram-3.hidiagram`, added
+  launched the app, opened Office â†’ Diagrams, created `Diagram-3.hidiagram`, added
   Process, Decision and Task shapes, renamed them `Start`, `Approve?` and `Ship`,
-  connected `Start → Approve?` with an orthogonal arrow, dragged `Ship` in Select
+  connected `Start â†’ Approve?` with an orthogonal arrow, dragged `Ship` in Select
   mode, saved, reloaded the app, reopened the file from the workspace file list and
   confirmed the file routes to Diagrams with all three nodes, the connector, labels
   and moved position intact. Also opened the existing `diagram.drawio`, which routed
@@ -1177,7 +1177,7 @@ the Office services note opens the Shared services overlay instead of a removed 
 Next execution point: continue S6 with the remaining PDF engine and the diagram gaps,
 then finish the remaining calendar/task and presentation gaps before Wave 1 closure.
 
-## Session 2026-12-28 — S6 calendar and tasks slice (IMPLEMENTED; OF-30/OF-31 remain PARTIAL)
+## Session 2026-12-28 â€” S6 calendar and tasks slice (IMPLEMENTED; OF-30/OF-31 remain PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, continuing the S6 presentation slice on top of
 `94783d9`.
@@ -1238,7 +1238,7 @@ Next execution point: continue S6 with the remaining PDF and diagram engines, th
 finish the remaining calendar/task and presentation gaps before returning to Wave 1
 closure and the later programme waves.
 
-## Session 2026-12-28 — S6 presentations slice (IMPLEMENTED; OF-18 remains PARTIAL)
+## Session 2026-12-28 â€” S6 presentations slice (IMPLEMENTED; OF-18 remains PARTIAL)
 
 **Branch:** `freepi/s6-presentations`, based on the integration baseline
 `296a228b843e46a1629358479a41ee5860785a0d`.
@@ -1289,7 +1289,7 @@ No changes were made to `main`, and no force-push was used.
 Next execution point: continue the S6 Office slice with PDF/diagrams/calendar/tasks,
 then return to Wave 1 closure items and the remaining programme waves.
 
-## Session 2026-12-28 — S5 security + UI-01 integration baseline (IMPLEMENTED; S4/S5 remain PARTIAL)
+## Session 2026-12-28 â€” S5 security + UI-01 integration baseline (IMPLEMENTED; S4/S5 remain PARTIAL)
 
 **Branch:** `freepi/integrated-s5-ui01-baseline`, created from
 `freepi/ui-01-reference-aligned-workspace-experience` at
@@ -1360,7 +1360,7 @@ before starting S6. No sprint beyond this integration was started.
 
 ---
 
-## Session 2026-12-28 — UI-01 reference-aligned workspace foundation (IMPLEMENTED; native acceptance pending)
+## Session 2026-12-28 â€” UI-01 reference-aligned workspace foundation (IMPLEMENTED; native acceptance pending)
 
 **Branch:** `freepi/ui-01-reference-aligned-workspace-experience`, created after the
 completed S5 profile-creation recovery branch (`fa1b7f3`; S5 documentation commit
@@ -1405,8 +1405,8 @@ verification record are in
 - `cargo fmt --all -- --check`: **clean**.
 - Chromium browser-preview checks: all eight destinations, real recent-work flow,
   theme persistence, pointer and keyboard card flip, inspector navigation, Tab
-  containment, Escape focus restoration, and no horizontal overflow at 1366×768,
-  1440×900, 1920×1080, 1024×768 and 860×700. Screenshots are under
+  containment, Escape focus restoration, and no horizontal overflow at 1366Ã—768,
+  1440Ã—900, 1920Ã—1080, 1024Ã—768 and 860Ã—700. Screenshots are under
   `docs/screenshots/ui-01/`.
 - `cargo clippy` remains unavailable on the installed stable Rust toolchain; no
   Rust logic changed in UI-01.
@@ -1426,7 +1426,7 @@ verification record are in
 
 ---
 
-## Session 2026-12-28 — S5 profile-creation recovery (IMPLEMENTED; S4/S5 remain PARTIAL)
+## Session 2026-12-28 â€” S5 profile-creation recovery (IMPLEMENTED; S4/S5 remain PARTIAL)
 
 **Branch:** `freepi/s5-profile-creation-recovery`, created from verified
 `freepi/s5-security-followup` at
@@ -1490,7 +1490,7 @@ verification and migration behavior are otherwise unchanged.
 - Frontend production build (`npm run build`): **succeeded** (601 modules).
 - `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED** (153 capability/GTR IDs).
 - `cargo fmt --all -- --check`: **clean**.
-- `cargo clippy --version`: **not available** — `cargo-clippy.exe` is missing from
+- `cargo clippy --version`: **not available** â€” `cargo-clippy.exe` is missing from
   the installed stable toolchain.
 
 ### Remaining limitations
@@ -1507,7 +1507,7 @@ verification and migration behavior are otherwise unchanged.
 
 ---
 
-## Session 2026-12-27 — S5 security review follow-up (IMPLEMENTED; S4/S5 remain PARTIAL)
+## Session 2026-12-27 â€” S5 security review follow-up (IMPLEMENTED; S4/S5 remain PARTIAL)
 
 **Branch:** `freepi/s5-security-followup`, based on `kiro/s5-security-hardening`
 at `4bbe7efeee7a7e3e673ed0b6dbad5e8964bd524c`.
@@ -1568,7 +1568,7 @@ still outstanding.
 - Frontend production build (`npm run build`): **succeeded** (601 modules).
 - `python scripts/verify_specs.py`: **ALL STRUCTURAL CHECKS PASSED** (153 capability/GTR IDs).
 - `cargo fmt --all -- --check`: **clean**.
-- `cargo clippy --lib --tests`: **not available** —
+- `cargo clippy --lib --tests`: **not available** â€”
   `cargo-clippy.exe` is missing from the installed toolchain.
 
 ### Remaining limitations
@@ -1587,7 +1587,7 @@ still outstanding.
 
 ---
 
-## Session 2026-12-27 — S5 security hardening resumed (IMPLEMENTED; S4/S5 remain PARTIAL)
+## Session 2026-12-27 â€” S5 security hardening resumed (IMPLEMENTED; S4/S5 remain PARTIAL)
 
 **Working branch:** `kiro/s5-security-hardening`, created from the verified checkpoint
 `e3f2dbe5cb938ad91cd3ddeb3a6d9437905e48c6` (`origin/ninja/full-roadmap-execution`).
@@ -1658,7 +1658,7 @@ the S5 security-hardening work only; S4/S5 are still not accepted.
 
 ---
 
-## DEVELOPMENT PAUSED — 2026-12-27
+## DEVELOPMENT PAUSED â€” 2026-12-27
 
 **Status: HI is PAUSED, not complete.** Development is paused until a sustainable AI coding-agent arrangement (without restrictive session limits or unaffordable usage costs) is established. No further implementation was performed after the pause was requested.
 
@@ -1670,20 +1670,20 @@ the S5 security-hardening work only; S4/S5 are still not accepted.
 
 ### Work completed (on this branch)
 
-1. **S5 audit tail-anchor hardening** — `app/src-tauri/src/vault.rs`
+1. **S5 audit tail-anchor hardening** â€” `app/src-tauri/src/vault.rs`
    - Missing chain file detected when the keystore holds a non-genesis/non-legacy anchor (complete-deletion detection).
    - Per-entry MAC comparison uses `constant_time_eq`.
    - Legacy static anchor (`hi.audit.anchor.v1|`) accepted only for migration; per-entry MACs still fully verified.
    - `None` anchor with keyed entries present is rejected (no silent re-anchoring); `None` anchor with zero keyed entries preserves legacy unkeyed history.
    - Keystore read/parse failure is a hard error, never a skipped check.
    - Crash-safe write-ahead `pending_audit_anchor` on `Keystore` with roll-forward / roll-back recovery.
-2. **S5 restore-journal hardening** — `app/src-tauri/src/vault.rs`
+2. **S5 restore-journal hardening** â€” `app/src-tauri/src/vault.rs`
    - `path_is_under` rejects `..` components; new symlink-safe `path_is_safe_direct_child`.
-   - Profile-specific staging (`.restore-{profile_id}-…`) and safety (`{profile_id}-…`) name validation.
+   - Profile-specific staging (`.restore-{profile_id}-â€¦`) and safety (`{profile_id}-â€¦`) name validation.
    - Unique safety snapshot directory names.
    - Rewrote `journal_staging_not_deleted_as_orphan` to prove recovery from journal-owned staging.
-3. **History snapshot collision fix** — `app/src-tauri/src/contracts.rs` (`next_snapshot_id`, `max(now_ms, max_existing+1)`).
-4. **Decision register** — `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`: kept DICOM as **D-6**; reassigned audit migration to **D-12** with documented legacy static-anchor limitation.
+3. **History snapshot collision fix** â€” `app/src-tauri/src/contracts.rs` (`next_snapshot_id`, `max(now_ms, max_existing+1)`).
+4. **Decision register** â€” `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`: kept DICOM as **D-6**; reassigned audit migration to **D-12** with documented legacy static-anchor limitation.
 5. **Part 5C security surface audit + fixes**
    - SVG chart/sparkline XSS fix: new `app/src/lib/spreadsheet/svg-safety.ts` (`escSvg`, `safeSvgColor`, `safeSvgNumber`), applied in `charts.ts`, `data-ops.ts`, `relational.ts`; new `app/tests/svg-safety.test.ts` (6 tests).
    - Workspace `restore_backup` in `app/src-tauri/src/lib.rs` now enforces `RestoreLimits` (archive/entry/total/manifest caps), matching the profile restore path.
@@ -1691,9 +1691,9 @@ the S5 security-hardening work only; S4/S5 are still not accepted.
 
 ### Work still unfinished
 
-- **S4: PARTIAL** — document engine (OF-1..OF-10) implemented with broad DOCX/ODT round-trip tests, but native Windows document workflow acceptance is not demonstrated.
-- **S5: PARTIAL** — security fixes implemented and tested, but the full Tauri `cargo build --release` and native Windows verification are outstanding.
-- **S6–S20: not started.**
+- **S4: PARTIAL** â€” document engine (OF-1..OF-10) implemented with broad DOCX/ODT round-trip tests, but native Windows document workflow acceptance is not demonstrated.
+- **S5: PARTIAL** â€” security fixes implemented and tested, but the full Tauri `cargo build --release` and native Windows verification are outstanding.
+- **S6â€“S20: not started.**
 - Outstanding decisions: D-2 (Argon2id parameter migration path), D-12 legacy static-anchor limitation (tail truncation undetectable until first keyed append), audit chain stored hash-only in backups.
 
 ### Actual verification results (this session, in the Linux sandbox)
@@ -1713,7 +1713,7 @@ the S5 security-hardening work only; S4/S5 are still not accepted.
 - D-12: legacy-anchored profiles are protected only by per-entry MACs + static anchor until their first keyed append.
 - D-2: Argon2id baseline is below the OWASP 64 MiB target; raising cost needs a keystore migration path.
 
-### Resuming development — precise instructions
+### Resuming development â€” precise instructions
 
 1. Clone/fetch from GitHub and check out the branch:
    ```
@@ -1739,27 +1739,27 @@ the S5 security-hardening work only; S4/S5 are still not accepted.
 
 ---
 
-## Session — S5 security re-review: audit tail-anchor, restore journal, D-12 (IMPLEMENTED)
+## Session â€” S5 security re-review: audit tail-anchor, restore journal, D-12 (IMPLEMENTED)
 
 **Working branch:** `ninja/full-roadmap-execution`, based on checkpoint `918f7c687eb07b0daf233df5b03701d407ad20d9` (the S5 three-issue correction plan commit on `kiro/s5-integration-review`). `main` was not modified and nothing was merged to `main`.
 
 ### Context
 
-The prior planning entry below recorded a plan at `856dd45`; the plan itself was committed as `918f7c6`. This session independently implemented and hardened the S5 audit-anchor and restore-journal fixes against the governing acceptance criteria, correcting defects in the plan's approach (notably: the plan's Fix 1 would have silently skipped the tail check for legacy anchors and treated a missing anchor as "no check" — that is the "silently repair invalid audit state" defect the directive forbids).
+The prior planning entry below recorded a plan at `856dd45`; the plan itself was committed as `918f7c6`. This session independently implemented and hardened the S5 audit-anchor and restore-journal fixes against the governing acceptance criteria, correcting defects in the plan's approach (notably: the plan's Fix 1 would have silently skipped the tail check for legacy anchors and treated a missing anchor as "no check" â€” that is the "silently repair invalid audit state" defect the directive forbids).
 
 ### Implemented changes
 
 **Audit tail-anchor (`app/src-tauri/src/vault.rs`)**
 - Added `AUDIT_ANCHOR_DOMAIN_V1_LEGACY` (`hi.audit.anchor.v1|`) and `audit_anchor_hex_legacy()` to recognise the old static anchor format.
-- `verify_audit_file_keyed`: missing chain file is now detected when the keystore holds a non-genesis/non-legacy anchor (complete-deletion detection); per-entry MAC comparison switched to `constant_time_eq`; final anchor check accepts the current tail anchor, the genesis anchor (only when there are zero keyed entries), or the legacy static anchor (migration only — per-entry MACs still fully verified). A `None` anchor with keyed entries present is rejected as possible anchor removal; a `None` anchor with zero keyed entries preserves legacy unkeyed history.
+- `verify_audit_file_keyed`: missing chain file is now detected when the keystore holds a non-genesis/non-legacy anchor (complete-deletion detection); per-entry MAC comparison switched to `constant_time_eq`; final anchor check accepts the current tail anchor, the genesis anchor (only when there are zero keyed entries), or the legacy static anchor (migration only â€” per-entry MACs still fully verified). A `None` anchor with keyed entries present is rejected as possible anchor removal; a `None` anchor with zero keyed entries preserves legacy unkeyed history.
 - `append_audit_inner`: resolves the stored anchor through `recover_pending_audit_anchor()` (keystore read/parse failure is a hard error, never a skipped check) and verifies the chain against it before appending, so tail truncation is blocked both during unlock and before direct appends.
-- Crash-safe two-file update via a `pending_audit_anchor` field on `Keystore` (write-ahead intent): `write_pending_audit_anchor()` before the entry is persisted, `commit_audit_anchor()` after `sync_data()`. Recovery rolls forward when the chain tail matches the pending anchor (MAC-verified) and rolls back otherwise — it never silently repairs a tampered chain.
+- Crash-safe two-file update via a `pending_audit_anchor` field on `Keystore` (write-ahead intent): `write_pending_audit_anchor()` before the entry is persisted, `commit_audit_anchor()` after `sync_data()`. Recovery rolls forward when the chain tail matches the pending anchor (MAC-verified) and rolls back otherwise â€” it never silently repairs a tampered chain.
 - `Vault::verify_audit`: a keystore read failure now returns an invalid verification result instead of falling back to `None`.
 
 **Restore journal (`app/src-tauri/src/vault.rs`)**
 - `path_is_under` now rejects `..` components.
 - Added `path_is_safe_direct_child()`: no `..`, exact parent match, not a symlink, and canonical containment.
-- `recover_interrupted_restores` validates the journal staging path as a profile-specific direct child (`.restore-{profile_id}-…`) and the safety path as a profile-specific direct child of `backups/restore-safety/` (`{profile_id}-…`).
+- `recover_interrupted_restores` validates the journal staging path as a profile-specific direct child (`.restore-{profile_id}-â€¦`) and the safety path as a profile-specific direct child of `backups/restore-safety/` (`{profile_id}-â€¦`).
 - Safety snapshot directory names now include a monotonic counter for uniqueness.
 - Rewrote `journal_staging_not_deleted_as_orphan` so it actually proves branch 2: staging holds a unique `replacement-marker.txt`, target is removed before recovery, and the marker is asserted present in the committed target.
 
@@ -1787,7 +1787,7 @@ The prior planning entry below recorded a plan at `856dd45`; the plan itself was
 
 Audited the other user-controlled rendering/IO surfaces for injection and traversal:
 
-- **SVG chart/sparkline rendering (fixed).** `renderChartSvg`, `renderSparklineSvg` and `renderBarChartSvg` interpolated workbook-controlled values (series `color`, sparkline `color`/`highColor`/`lowColor`/`negativeColor`, `width`/`height`, chart `type`, relational chart `title`/labels) directly into SVG markup that is rendered via `dangerouslySetInnerHTML`. A crafted imported workbook could break out of a `fill="..."` attribute. Added `app/src/lib/spreadsheet/svg-safety.ts` (`escSvg`, `safeSvgColor`, `safeSvgNumber`) and applied it across `charts.ts`, `data-ops.ts`, `relational.ts`. Added `app/tests/svg-safety.test.ts` (6 tests) covering payloads such as `red" onload="alert(1)` and `#fff"/><script>…`.
+- **SVG chart/sparkline rendering (fixed).** `renderChartSvg`, `renderSparklineSvg` and `renderBarChartSvg` interpolated workbook-controlled values (series `color`, sparkline `color`/`highColor`/`lowColor`/`negativeColor`, `width`/`height`, chart `type`, relational chart `title`/labels) directly into SVG markup that is rendered via `dangerouslySetInnerHTML`. A crafted imported workbook could break out of a `fill="..."` attribute. Added `app/src/lib/spreadsheet/svg-safety.ts` (`escSvg`, `safeSvgColor`, `safeSvgNumber`) and applied it across `charts.ts`, `data-ops.ts`, `relational.ts`. Added `app/tests/svg-safety.test.ts` (6 tests) covering payloads such as `red" onload="alert(1)` and `#fff"/><script>â€¦`.
 - **Markdown rendering (verified safe).** `renderMarkdown` escapes HTML before inline transforms and only emits `https?://` links.
 - **Rich-HTML import (verified safe).** DOCX via mammoth (sanitised output); ODT builder uses `xmlEscape` on all text; print-preview uses `escHtml` on cell/header/footer text.
 - **Archive extraction.** Both profile and workspace restore use `ZipArchive` `enclosed_name()` (zip-slip safe) plus `sanitize_workspace`/`safe_rel`. The workspace `restore_backup` in `lib.rs` previously lacked resource caps; added `RestoreLimits` enforcement (archive size, entry count, per-entry size, manifest size, aggregate decompressed total) to match the profile restore path.
@@ -1800,9 +1800,9 @@ Audited the other user-controlled rendering/IO surfaces for injection and traver
 
 ---
 
-## Session 2026-12-27 — Planning: S5 final three-issue correction pass (PLAN ONLY — not implemented)
+## Session 2026-12-27 â€” Planning: S5 final three-issue correction pass (PLAN ONLY â€” not implemented)
 
-**Working branch:** `kiro/s5-integration-review` HEAD `856dd45` (unchanged — no code was modified this session).
+**Working branch:** `kiro/s5-integration-review` HEAD `856dd45` (unchanged â€” no code was modified this session).
 
 ### What this session did
 
@@ -1816,17 +1816,17 @@ Independent review of commit `856dd45` identified three remaining issues. This s
 | --- | --- | --- | --- |
 | 1 | Critical | Audit chain | `append_audit_inner` passes `None` for the anchor argument to `verify_audit_file_keyed`, so the stored tail-anchor is never checked before an append. A truncated chain is silently re-anchored on the next normal unlock (which appends `profile.unlocked`). |
 | 2 | Medium | Restore safety path | `path_is_under` uses `Path::starts_with` (component-wise, no `..\` rejection). The safety-path check also only requires the path to be *under* `restore-safety/`, not a *direct child* of it. Requirement: safety snapshots must be direct children of `restore-safety/` with no `..` components. |
-| 3 | Test | Journal recovery | `journal_staging_not_deleted_as_orphan` leaves `target.is_dir() == true` before calling `recover_pending()`. Branch 1 fires (target exists → delete staging, clear journal) instead of branch 2 (staging exists → rename to target). The test does not prove what it claims. |
+| 3 | Test | Journal recovery | `journal_staging_not_deleted_as_orphan` leaves `target.is_dir() == true` before calling `recover_pending()`. Branch 1 fires (target exists â†’ delete staging, clear journal) instead of branch 2 (staging exists â†’ rename to target). The test does not prove what it claims. |
 
-### Planned fixes (not yet implemented — see plan file)
+### Planned fixes (not yet implemented â€” see plan file)
 
-**Fix 1 — Audit anchor:** Read the stored `audit_mac_anchor` from the keystore at the start of every keyed append. If it matches the old domain (`hi.audit.anchor.v1|`), treat as legacy migration (verify MACs, skip tail check, new-domain anchor written after entry lands). Otherwise pass the anchor to `verify_audit_file_keyed` and reject on mismatch. Use `constant_time_eq` for the legacy-domain comparison. Add 4 new tests (truncation blocked during unlock, truncation blocked on direct append, corrupted anchor cannot be rewritten, legacy profile migrates safely).
+**Fix 1 â€” Audit anchor:** Read the stored `audit_mac_anchor` from the keystore at the start of every keyed append. If it matches the old domain (`hi.audit.anchor.v1|`), treat as legacy migration (verify MACs, skip tail check, new-domain anchor written after entry lands). Otherwise pass the anchor to `verify_audit_file_keyed` and reject on mismatch. Use `constant_time_eq` for the legacy-domain comparison. Add 4 new tests (truncation blocked during unlock, truncation blocked on direct append, corrupted anchor cannot be rewritten, legacy profile migrates safely).
 
-**Fix 2 — Path traversal:** Add `path_is_direct_child()` (rejects `..` components, checks `child.parent() == Some(parent)`). Switch the safety-path check in `recover_interrupted_restores` from `path_is_under` to `path_is_direct_child`. Add `restore_safety_path_traversal_rejected` test (dotdot path, too-deep path, valid direct child). Net +1 test.
+**Fix 2 â€” Path traversal:** Add `path_is_direct_child()` (rejects `..` components, checks `child.parent() == Some(parent)`). Switch the safety-path check in `recover_interrupted_restores` from `path_is_under` to `path_is_direct_child`. Add `restore_safety_path_traversal_rejected` test (dotdot path, too-deep path, valid direct child). Net +1 test.
 
-**Fix 3 — Test rewrite:** Remove `target` before calling `recover_pending()`. Write a distinct `replacement-marker.txt` inside staging only. Assert the marker is present in the committed result to prove branch 2 ran. Net 0 (1 rewritten).
+**Fix 3 â€” Test rewrite:** Remove `target` before calling `recover_pending()`. Write a distinct `replacement-marker.txt` inside staging only. Assert the marker is present in the committed result to prove branch 2 ran. Net 0 (1 rewritten).
 
-**Fix 4 — Docs:** Rename second `D-6` row (DICOM decision) to `D-12` in `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`.
+**Fix 4 â€” Docs:** Rename second `D-6` row (DICOM decision) to `D-12` in `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`.
 
 ### Expected outcome after implementation
 
@@ -1842,18 +1842,18 @@ All five planned new/rewritten tests. The plan describes exact function signatur
 
 1. Add `AUDIT_ANCHOR_DOMAIN_V1_LEGACY` constant after line 97 in `vault.rs`.
 2. Add `audit_anchor_hex_legacy()` after `audit_anchor_hex()` (~line 650).
-3. Replace the verification block in `append_audit_inner` (~lines 922–944) with the anchor-resolution block from the plan.
-4. Replace `path_is_under` body (~lines 2252–2254) with the `..`-rejecting version; add `path_is_direct_child()` immediately after.
+3. Replace the verification block in `append_audit_inner` (~lines 922â€“944) with the anchor-resolution block from the plan.
+4. Replace `path_is_under` body (~lines 2252â€“2254) with the `..`-rejecting version; add `path_is_direct_child()` immediately after.
 5. Change the call site in `recover_interrupted_restores` (~line 2358) from `path_is_under` to `path_is_direct_child`; update error message.
-6. Rewrite `journal_staging_not_deleted_as_orphan` test (~lines 3698–3747) per plan.
+6. Rewrite `journal_staging_not_deleted_as_orphan` test (~lines 3698â€“3747) per plan.
 7. Add 4 new audit tests + 1 new traversal test (all appended in `mod tests`).
-8. Rename second `D-6` → `D-12` in `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`.
+8. Rename second `D-6` â†’ `D-12` in `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`.
 9. Run full verification suite; update this HANDOFF with actual results.
 10. Commit and push to `kiro/s5-integration-review`. Keep S5 PARTIAL. Do not start S6.
 
 ---
 
-## Session 2026-12-27 — Kiro S1-S2 security hardening: restore recovery, path validation, rollback, audit tail-anchor
+## Session 2026-12-27 â€” Kiro S1-S2 security hardening: restore recovery, path validation, rollback, audit tail-anchor
 
 **Working branch:** `kiro/s5-integration-review` (continuing from prior commit `3bbe832`; `main`, `feature/unified-workspaces`, `kiro/review-s1-s4` and `deepseek/s5-spreadsheets` were not modified).
 
@@ -1862,13 +1862,13 @@ All five planned new/rewritten tests. The plan describes exact function signatur
 | # | Area | Defect | Fix |
 | --- | --- | --- | --- |
 | 1 | Restore recovery | `recover_interrupted_restores` swept orphan `.restore-*` staging directories **before** reading the journal. If a journal existed and its `staging` path was a `.restore-*` directory, that live staging was deleted before the journal could use it, leaving the profile unreachable. | Restructured to: (a) read and fully validate the journal first, (b) record the journal-owned staging path, (c) sweep orphans while **skipping** the journalled staging path, (d) execute journal recovery. |
-| 2 | Hyphenated profile IDs in rollback | `rollback_restore` derived the profile ID by calling `safety.file_name().split('-').next()`, which returns only the first segment. For a profile named `team-alpha`, the safety snapshot dir is `team-alpha-{timestamp}` and `split('-').next()` yields `team`, not `team-alpha`, so rollback would attempt to restore to the wrong directory. | Removed the filename-parsing approach entirely. `rollback_restore` now takes `profile_id: &str` as an explicit parameter — always sourced from the validated journal, never parsed from filesystem names. All six call sites updated. |
+| 2 | Hyphenated profile IDs in rollback | `rollback_restore` derived the profile ID by calling `safety.file_name().split('-').next()`, which returns only the first segment. For a profile named `team-alpha`, the safety snapshot dir is `team-alpha-{timestamp}` and `split('-').next()` yields `team`, not `team-alpha`, so rollback would attempt to restore to the wrong directory. | Removed the filename-parsing approach entirely. `rollback_restore` now takes `profile_id: &str` as an explicit parameter â€” always sourced from the validated journal, never parsed from filesystem names. All six call sites updated. |
 | 3 | Journal path security | The journal path check only verified `path_is_under(profiles_root)`. An attacker who can write the journal file could set `target` to any subdirectory of profiles, `staging` to a path inside another profile, or `safety` to an arbitrary location. | Added strict per-field checks: `target` must equal `profiles_root/profile_id` exactly; `staging` must be a direct child of `profiles_root` with the `.restore-` prefix; `safety` (when present) must be under `{data_root}/backups/restore-safety`. Invalid journals are rejected without touching any profile data. |
 | 4 | Audit tail authentication | `audit_anchor_hex` encoded only `profile_id` and the HMAC key. An attacker who can delete trailing keyed entries and re-compute the hash chain (SHA-256 is public) could truncate the audit log and the anchor would still match. | Changed the anchor to a **tail-anchor**: `HMAC-SHA256(audit_key, domain \|\| profile_id \|\| NUL \|\| last_keyed_seq \|\| NUL \|\| last_keyed_hash)`. The anchor is now updated after **every** keyed append (not only at migration time), so it always reflects the last keyed entry on disk. A new profile with no keyed entries yet uses `seq=0, hash="genesis"` as the tail. Verification rejects any chain whose tail diverges from the stored anchor. |
 
 ### Design notes for issue 4
 
-The old anchor domain was `hi.audit.anchor.v1|`; the new domain is `hi.audit.tail-anchor.v1|`. This is a breaking change for keystores created by earlier sessions — existing profiles will show an anchor mismatch on first verify after this upgrade because their anchor still uses the old domain and old tail encoding. The correct migration path is: on first successful `append_audit` (which writes the new tail-anchor), the keystore is updated and subsequent verifications use the new anchor. Profiles that are never written to will show the mismatch until the next write.
+The old anchor domain was `hi.audit.anchor.v1|`; the new domain is `hi.audit.tail-anchor.v1|`. This is a breaking change for keystores created by earlier sessions â€” existing profiles will show an anchor mismatch on first verify after this upgrade because their anchor still uses the old domain and old tail encoding. The correct migration path is: on first successful `append_audit` (which writes the new tail-anchor), the keystore is updated and subsequent verifications use the new anchor. Profiles that are never written to will show the mismatch until the next write.
 
 The practical impact for this test environment is that all existing tests create fresh profiles with the new code, so there are no migration-compatibility failures in the test suite. The open item D-6 (anchor domain migration for existing deployments) is documented in `docs/LIMITATIONS_AND_UNRESOLVED_DECISIONS.md`.
 
@@ -1878,9 +1878,9 @@ The practical impact for this test environment is that all existing tests create
 | --- | --- |
 | `journal_staging_not_deleted_as_orphan` | Recovery with both a live journal-owned staging dir and an unrelated orphan: orphan is removed, journalled staging is consumed by the commit, profile survives. |
 | `hyphenated_profile_id_survives_rollback` | Profile `team-alpha` (hyphenated ID) with distinct content; fail-point fires after removal; rollback uses validated `profile_id` from journal, not filename parsing; original content survives. |
-| `journal_path_validation_rejects_invalid_journals` | Three cases — wrong target path, staging outside profiles root, safety outside restore-safety dir — each is rejected without touching profile data; profile remains unlockable after all three rejections. |
+| `journal_path_validation_rejects_invalid_journals` | Three cases â€” wrong target path, staging outside profiles root, safety outside restore-safety dir â€” each is rejected without touching profile data; profile remains unlockable after all three rejections. |
 | `audit_tail_truncation_is_detected` | 3 keyed entries appended; last entry removed from chain file; `verify_audit` returns `valid: false` with an authentication/anchor failure message. |
-| `hyphenated_profile_distinct_content_survives_rollback_and_audit` | Profile `team-beta` modified after backup; restore aborted after safety snapshot; rollback reinstates the post-backup modification (old ≠ new content assertion); `verify_audit` valid after rollback. |
+| `hyphenated_profile_distinct_content_survives_rollback_and_audit` | Profile `team-beta` modified after backup; restore aborted after safety snapshot; rollback reinstates the post-backup modification (old â‰  new content assertion); `verify_audit` valid after rollback. |
 
 ### Verification executed this pass
 
@@ -1897,11 +1897,11 @@ The practical impact for this test environment is that all existing tests create
 
 - **D-6 (new):** Tail-anchor domain changed from `hi.audit.anchor.v1|` to `hi.audit.tail-anchor.v1|`. Profiles created before this commit will have a stale anchor that mismatches on `verify_audit` until their next keyed append rewrites the anchor. A one-time migration helper (verify-and-rewrite on first unlock after upgrade) is not yet implemented.
 - **D-2:** Argon2id parameter migration (raising memory cost for existing profiles) not implemented.
-- Audit chain remains hash-only in backup contexts (by design — no DEK in backup flow).
+- Audit chain remains hash-only in backup contexts (by design â€” no DEK in backup flow).
 - Native Windows desktop UI workflow not driven interactively.
 - All S5 capabilities remain `partial`; S6 not started.
 
-## Session 2026-12-27 — Kiro S5 integration review: cherry-pick hardening, security fixes and regression tests
+## Session 2026-12-27 â€” Kiro S5 integration review: cherry-pick hardening, security fixes and regression tests
 
 **Working branch:** `kiro/s5-integration-review` (created from `kiro/review-s1-s4` @ `bd0507ff`; `main`, `feature/unified-workspaces`, `kiro/review-s1-s4` and `deepseek/s5-spreadsheets` were not modified).
 
@@ -1915,17 +1915,17 @@ One conflict in `HANDOFF.md`: the kiro correction-pass session (HEAD) and the De
 
 | Area | Defect | Fix |
 | --- | --- | --- |
-| Rust: duplicate test helper | `alice_blob_path` was defined twice in `vault.rs` test block — once in the original tests section and again in the new keyed-audit helpers block added by the kiro pass that the S5 cherry-pick brought in unchanged. | Removed the second duplicate definition. |
-| Rust: `unicode_and_null_profile_ids_rejected` | Test listed `"cafe"` as an ID expected to be rejected. `validate_profile_id` correctly accepts plain ASCII `"cafe"` (letters, digits, dash, underscore only) so the test always failed. The test name says "unicode", meaning the intent was to test non-ASCII characters. | Replaced `"cafe"` with actual Unicode test ids (`"café"` with U+00E9 accent, `"user😀"` emoji, `"中文"` CJK) and added an explicit assertion that `"cafe"` is accepted. |
-| Rust: `audit_legacy_history_migrates_without_rewriting_entries` | `append_audit_inner` wrote the HMAC anchor to the keystore (`ensure_audit_anchor`) before running `verify_audit_file_keyed`. The verifier rejected the state "anchor present, 0 keyed entries" — which is exactly the migration state just before the first keyed entry is appended. | Reordered: verify the existing chain first (without passing the anchor, so legacy-only chains pass), then write the anchor, then append the first keyed entry. The verifier's "anchor present, 0 keyed" check still fires on the public `verify_audit` path (called outside of an append), protecting against an anchor being injected without matching keyed entries. |
-| TypeScript: print preview HTML injection | `renderPrintPreviewHtml` inserted cell display text with only partial escaping (`&` and `<` but not `>`), and inserted expanded header/footer strings with no escaping at all. If a sheet name, header template or cell contained `<script>…</script>`, it was injected verbatim into the returned HTML string which is rendered via `dangerouslySetInnerHTML`. | Added `escHtml` helper (escapes `&`, `<`, `>`, `"`, `'`); applied to cell display values, header strings and footer strings. |
+| Rust: duplicate test helper | `alice_blob_path` was defined twice in `vault.rs` test block â€” once in the original tests section and again in the new keyed-audit helpers block added by the kiro pass that the S5 cherry-pick brought in unchanged. | Removed the second duplicate definition. |
+| Rust: `unicode_and_null_profile_ids_rejected` | Test listed `"cafe"` as an ID expected to be rejected. `validate_profile_id` correctly accepts plain ASCII `"cafe"` (letters, digits, dash, underscore only) so the test always failed. The test name says "unicode", meaning the intent was to test non-ASCII characters. | Replaced `"cafe"` with actual Unicode test ids (`"cafÃ©"` with U+00E9 accent, `"userðŸ˜€"` emoji, `"ä¸­æ–‡"` CJK) and added an explicit assertion that `"cafe"` is accepted. |
+| Rust: `audit_legacy_history_migrates_without_rewriting_entries` | `append_audit_inner` wrote the HMAC anchor to the keystore (`ensure_audit_anchor`) before running `verify_audit_file_keyed`. The verifier rejected the state "anchor present, 0 keyed entries" â€” which is exactly the migration state just before the first keyed entry is appended. | Reordered: verify the existing chain first (without passing the anchor, so legacy-only chains pass), then write the anchor, then append the first keyed entry. The verifier's "anchor present, 0 keyed" check still fires on the public `verify_audit` path (called outside of an append), protecting against an anchor being injected without matching keyed entries. |
+| TypeScript: print preview HTML injection | `renderPrintPreviewHtml` inserted cell display text with only partial escaping (`&` and `<` but not `>`), and inserted expanded header/footer strings with no escaping at all. If a sheet name, header template or cell contained `<script>â€¦</script>`, it was injected verbatim into the returned HTML string which is rendered via `dangerouslySetInnerHTML`. | Added `escHtml` helper (escapes `&`, `<`, `>`, `"`, `'`); applied to cell display values, header strings and footer strings. |
 
 ### New regression tests
 
 | Test | File | What it verifies |
 | --- | --- | --- |
-| `OF-17: print preview HTML-escapes cell content, headers and footers to prevent injection` | `spreadsheet-features.test.ts` | Workbook with `<script>alert(1)</script>` as sheet name (substituted via `&A` header) and in cell content — rendered HTML must not contain bare `<script>` and must contain `&lt;script&gt;`. |
-| `OF-15: chart SVG escapes user data to prevent SVG injection` | `spreadsheet-features.test.ts` | Chart with `<script>alert(1)</script>` as title, series name and category — rendered SVG must not contain bare `<script>`. |
+| `OF-17: print preview HTML-escapes cell content, headers and footers to prevent injection` | `spreadsheet-features.test.ts` | Workbook with `<script>alert(1)</script>` as sheet name (substituted via `&A` header) and in cell content â€” rendered HTML must not contain bare `<script>` and must contain `&lt;script&gt;`. |
+| `OF-15: chart SVG escapes user data to prevent SVG injection` | `spreadsheet-features.test.ts` | Chart with `<script>alert(1)</script>` as title, series name and category â€” rendered SVG must not contain bare `<script>`. |
 | `OF-11: XLSX package size limit rejects oversized files before decompression` | `spreadsheet-io.test.ts` | 101 MB zero-filled byte array rejected with `WorkbookFormatError` matching "100 MB". |
 | `OF-11: ODS package size limit rejects oversized files before decompression` | `spreadsheet-io.test.ts` | Same for ODS. |
 
@@ -1970,7 +1970,7 @@ OF-11..OF-17 and OF-27..OF-29 remain `partial`. The implementation is functional
 - Audit chain remains hash-only for backup contexts (no DEK in backup flow, by design).
 - Native Windows desktop UI workflow not driven interactively (persistence covered at contract/codec layer).
 
-## Session 2026-12-27 — S5 Professional Spreadsheets sprint (OF-11..OF-17, OF-27..OF-29)
+## Session 2026-12-27 â€” S5 Professional Spreadsheets sprint (OF-11..OF-17, OF-27..OF-29)
 
 **Working branch:** `deepseek/s5-spreadsheets` (created from `1b98778e66c54cfa05ce30908ee8ccfdcc557ae7`; `main` and Kiro's branches were not modified).
 
@@ -1991,8 +1991,8 @@ OF-11..OF-17 and OF-27..OF-29 remain `partial`. The implementation is functional
 
 ### Files added or changed
 
-- `app/src/lib/spreadsheet/{model,formula-types,number-format,formula-functions,formula,xlsx-io,ods-io,conditional,charts,pivot,data-ops,print,relational}.ts` — pure TypeScript, HI-owned, no new dependencies.
-- `app/src/lib/office-sheets.ts` — facade delegates to the new model/IO; legacy CSV helpers preserved.
+- `app/src/lib/spreadsheet/{model,formula-types,number-format,formula-functions,formula,xlsx-io,ods-io,conditional,charts,pivot,data-ops,print,relational}.ts` â€” pure TypeScript, HI-owned, no new dependencies.
+- `app/src/lib/office-sheets.ts` â€” facade delegates to the new model/IO; legacy CSV helpers preserved.
 - `app/src/components/SpreadsheetEditor.tsx`, `RelationalDataTool.tsx`, `app/src/styles/spreadsheet.css`; `app/src/workspaces/Office.tsx` adds the Sheets editor and a Data tool (`.hidb` files).
 - `app/tests/spreadsheet-formula.test.ts` (10), `spreadsheet-io.test.ts` (5), `spreadsheet-features.test.ts` (9), `relational.test.ts` (7).
 - `scripts/generate_capability_manifest.py`: OF-11..17 and OF-27..29 evidence updated; manifest regenerated.
@@ -2015,7 +2015,7 @@ OF-11..OF-17 and OF-27..OF-29 remain `partial`. The implementation is functional
 
 Start S6 (OF-18..OF-26, OF-30..OF-34) on a new dedicated branch from this S5 commit: HI presentation engine, PDF parser/renderer/annotation/AcroForm/XFDF/flatten, diagram engine, calendar, tasks and external service links.
 
-## Session 2026-12-26 — Correction pass: session invalidation, crash-safe restore, keyed audit chain, backup resource limits
+## Session 2026-12-26 â€” Correction pass: session invalidation, crash-safe restore, keyed audit chain, backup resource limits
 
 **Working branch:** `kiro/review-s1-s4` (continuing from prior session, HEAD was `e453dae`). `main` and `feature/unified-workspaces` were not modified.
 
@@ -2032,13 +2032,13 @@ Start S6 (OF-18..OF-26, OF-30..OF-34) on a new dedicated branch from this S5 com
 
 | Test | What it verifies |
 | --- | --- |
-| `audit_keyed_authentication_blocks_forgery_strip_and_anchor_swap` | Strip MAC → rejects. Forge content with recalculated hash + stale MAC → rejects. Foreign anchor → rejects. Cross-profile chain swap → rejects. |
+| `audit_keyed_authentication_blocks_forgery_strip_and_anchor_swap` | Strip MAC â†’ rejects. Forge content with recalculated hash + stale MAC â†’ rejects. Foreign anchor â†’ rejects. Cross-profile chain swap â†’ rejects. |
 | `audit_legacy_history_migrates_without_rewriting_entries` | Unkeyed chain is accepted, migrated on unlock, legacy lines preserved byte-for-byte, legacy prefix still hash-protected after migration. |
 | `backup_resource_limits_reject_before_extraction` | Archive-size, entry-count, manifest-size, per-entry and aggregate caps all fire before memory is allocated. Zip-bomb-shaped entry rejected by declared size cap. |
 | `backup_malformed_and_unsafe_archives_are_rejected` | Truncated zip, entries outside the `profile/` prefix. |
 | `encrypted_profile_backup_restore_and_safety_snapshot_round_trip` | Full restore cycle with keyed audit chain; audit result confirms `keyed` detail; no journal leftover after clean commit. |
 | `restore_failure_injection_rolls_back_without_losing_the_profile` | 5 fail-point stages (after-staging, before-safety, after-safety, before-replacement, after-removal); old profile survives every rollback; staging and journal cleaned; safety snapshots removed after rollback; post-commit `after-rename` injection does not undo the committed restore. |
-| `restore_crash_recovery_completes_commit_and_restores_safety` | Scenario A: crash after removal, staging intact → recovery commits. Scenario B: crash after removal, staging lost → recovery reinstates from safety snapshot. Scenario C: orphan staging without journal → removed. Scenario D: no journal → clean no-op. |
+| `restore_crash_recovery_completes_commit_and_restores_safety` | Scenario A: crash after removal, staging intact â†’ recovery commits. Scenario B: crash after removal, staging lost â†’ recovery reinstates from safety snapshot. Scenario C: orphan staging without journal â†’ removed. Scenario D: no journal â†’ clean no-op. |
 
 ### Pagination and S4 (unchanged from prior session, documented gap)
 
@@ -2053,13 +2053,13 @@ The pagination improvement and multi-page preview from the prior session are pre
 | `npm run build` (app) | tsc clean, Vite production build clean |
 | `python scripts/verify_specs.py` | ALL STRUCTURAL CHECKS PASSED |
 
-**Remaining blockers (unchanged):** native Windows desktop create/edit/save/reopen end-to-end unverified; third-party Word/LibreOffice DOCX/ODT fixture testing pending; Argon2 parameter migration path not implemented; audit chain remains unkeyed for backup contexts (by design — backup does not have the DEK).
+**Remaining blockers (unchanged):** native Windows desktop create/edit/save/reopen end-to-end unverified; third-party Word/LibreOffice DOCX/ODT fixture testing pending; Argon2 parameter migration path not implemented; audit chain remains unkeyed for backup contexts (by design â€” backup does not have the DEK).
 
-## Session 2026-12-26 — Independent Kiro review: S1–S3 hardening and S4 completion pass
+## Session 2026-12-26 â€” Independent Kiro review: S1â€“S3 hardening and S4 completion pass
 
 **Working branch:** `kiro/review-s1-s4` (created from `agent/freebuff-foundation-burst` @ `1b98778e66c54cfa05ce30908ee8ccfdcc557ae7`; that branch, `main` and `feature/unified-workspaces` were not modified). Working-tree findings on branch creation: submodule content modifications under `projects/code/dotnet-sdk`, `projects/code/intellij-community`, `projects/design/krita` and untracked root files (`.vscode/`, `corrective-pass.patch`, `merge-workspace-sources.ps1`, `__pycache__` dirs, `.kiro/specs/hi-unified-ecosystem/.config.kiro`) were inspected and deliberately **left untouched and unstaged**; every commit below stages only explicitly named project files.
 
-### S1–S3 independent findings and fixes (Rust)
+### S1â€“S3 independent findings and fixes (Rust)
 
 | Area | Finding | Action taken |
 | --- | --- | --- |
@@ -2069,7 +2069,7 @@ The pagination improvement and multi-page preview from the prior session are pre
 | Capability manifest test | Count-math and per-ID checks existed but no dedicated `version_info` test. | Added `version_info_product_name_and_platform` asserting product, contracts version, non-empty app version and platform in {windows, macos, linux}. |
 | Vault audit chain (`vault.rs`) | `verify_audit_file` already anchors on `GENESIS_HASH`, but no regression test tampered entry 1's `prev_hash`. | Test `audit_genesis_hash_tamper_detected_at_entry_one` added (fails at seq 1). |
 | Vault audit chain | Deleting `audit/chain.jsonl` from an existing profile let `append_audit` silently restart the chain at seq 1. | `append_audit_inner` now returns `PersistenceFailure` when `profile.json` exists and the audit file does not (the `profile.created` bootstrap entry remains allowed); test `deleted_audit_file_blocks_subsequent_appends` added. |
-| Backup archives | Restore accepted any zip with a plausible manifest; no format marker, entry-count limit or per-entry decompression limit. | `create_backup` now writes the `HI-PROFILE-BACKUP-V1` archive comment (format identifier only — not an authenticity mechanism; authenticity rests on the AES-256-GCM blobs, keystore and manifest inside the archive); `restore_backup` enforces the comment, a 50 000-entry cap and a 256 MiB per-entry decompressed-size cap. Tests: `backup_magic_marker_checked_on_restore` and `backup_entry_count_limit_is_enforced`. |
+| Backup archives | Restore accepted any zip with a plausible manifest; no format marker, entry-count limit or per-entry decompression limit. | `create_backup` now writes the `HI-PROFILE-BACKUP-V1` archive comment (format identifier only â€” not an authenticity mechanism; authenticity rests on the AES-256-GCM blobs, keystore and manifest inside the archive); `restore_backup` enforces the comment, a 50 000-entry cap and a 256 MiB per-entry decompressed-size cap. Tests: `backup_magic_marker_checked_on_restore` and `backup_entry_count_limit_is_enforced`. |
 | Backup restore crash safety | Restore already staged into a temp dir, validated metadata/keystore/audit before replacing the profile, snapshotted the previous profile and rolled back on rename failure. | Behaviour retained and now covered by explicit limits above; no rework needed. |
 | Profile sessions (`lib.rs`) | `VaultSessions` never expires sessions (undocumented) and restore invalidated the session only after completion. | Documented the intentional desktop no-idle-timeout policy; restore session invalidation documented alongside the atomic staged-rename design. |
 | Profile id validation | Unicode/emoji/null-byte ids were not covered by tests (the validator already rejects non-ASCII). | Test `unicode_and_null_profile_ids_rejected` added. |
@@ -2082,7 +2082,7 @@ Rust result: **23 tests pass, 0 fail** (was 15).
 
 | Area | Finding | Action taken |
 | --- | --- | --- |
-| Pagination (OF-2/OF-7) | The paginator ignored `pageBreakBefore` paragraphs and inline page-break runs inside paragraphs. | `estimatePages` now counts both; regression test added (blank = 1 page, page-break block ≥ 2, inline break run ≥ 3). |
+| Pagination (OF-2/OF-7) | The paginator ignored `pageBreakBefore` paragraphs and inline page-break runs inside paragraphs. | `estimatePages` now counts both; regression test added (blank = 1 page, page-break block â‰¥ 2, inline break run â‰¥ 3). |
 | Preview pagination (OF-2) | Preview rendered a single continuous page box with `{page}` hardcoded to 1. | Preview now renders **one page box per page** from the paginator's `pageByBlock` map, with per-page header/footer resolution (first-page variants honoured, `{page}`/`{pages}` substituted per page), multi-column body via CSS columns and a visible "Page N of M" label per page. Remaining honest gap: tables/images are placed on the page where they start and are not split across pages (recorded in the limitations register under OF-2). |
 | XML parser hardening (`xml-lite.ts`) | No input-size cap, null-byte rejection, DOCTYPE/XXE block, nesting-depth cap or numeric-entity validation. | Added 50 MB size cap, null-byte rejection, DOCTYPE rejection (case-insensitive), 100-element depth cap, and surrogate/over-long numeric entity rejection. New test file `app/tests/xml-lite.test.ts` with 19 cases (guards, entity decoding, escaping, parser correctness, malformed input). |
 | Package hardening (DOCX/ODT) | Importers parsed zips without package or decompressed-size limits. | Both `importDocxBytes` and `importOdtBytes` now enforce a 100 MB compressed-package cap, a 50 MB per-XML-entry cap and a 200 MB total decompressed cap before parsing; rejection tests added for both formats. |
@@ -2108,7 +2108,7 @@ TypeScript result: **46 tests pass, 0 fail** (was 24); `npm run build` clean (ts
 | `node --test tests/*.test.ts` (app) | 46 passed, 0 failed |
 | `npm run build` (app) | tsc clean, Vite production build clean |
 | `python scripts/verify_specs.py` | ALL STRUCTURAL CHECKS PASSED (153 IDs covered; register/inventory limitation refs reconciled) |
-| Desktop smoke launch | `target/debug/hi-desktop.exe` launched and stayed alive for 8 s under observation, then was stopped. Interactive WebView2 editing (create → edit → save → close → reopen) was **not** driven end-to-end this session; persistence round-trip is covered at the contract layer (write/read/history/restore/rename tests) and codec layer, not yet by a scripted native UI workflow. |
+| Desktop smoke launch | `target/debug/hi-desktop.exe` launched and stayed alive for 8 s under observation, then was stopped. Interactive WebView2 editing (create â†’ edit â†’ save â†’ close â†’ reopen) was **not** driven end-to-end this session; persistence round-trip is covered at the contract layer (write/read/history/restore/rename tests) and codec layer, not yet by a scripted native UI workflow. |
 
 ### Remaining gaps and blockers (unchanged acceptance posture)
 
@@ -2122,9 +2122,9 @@ TypeScript result: **46 tests pass, 0 fail** (was 24); `npm run build` clean (ts
 - OF-10: context-menu spelling, advanced grammar.
 - SI-1: audit chain is unkeyed SHA-256 (tamper-evident, not tamper-resistant against an attacker who can rewrite the whole chain); keyed/MAC-protected chain design remains open.
 
-**Next task:** S5 — Professional Spreadsheets (OF-11..OF-17) has NOT been started; it must not begin until this review pass is independently approved.
+**Next task:** S5 â€” Professional Spreadsheets (OF-11..OF-17) has NOT been started; it must not begin until this review pass is independently approved.
 
-## Session 2026-12-26 — S4 Office Documents sprint (OF-1..OF-10)
+## Session 2026-12-26 â€” S4 Office Documents sprint (OF-1..OF-10)
 
 **Working branch:** `agent/freebuff-foundation-burst`; checkpoint `c666de354f7d2b8535a1ad29c2bbdefa63918858`; new commit `49be8424adb96f8bd97a85001d7acffdb778082a` (`feat: S4 document model, DOCX/ODT codecs and Documents editor`). `main` and `feature/unified-workspaces` were not modified.
 
@@ -2132,13 +2132,13 @@ TypeScript result: **46 tests pass, 0 fail** (was 24); `npm run build` clean (ts
 
 | ID | Status | What was built |
 | --- | --- | --- |
-| OF-1 | partial | `app/src/lib/document-model.ts`: HI document model with paragraph/character styles, inheritance, default styles, H1–H6 headings, ordered (decimal/alpha/roman) and unordered lists to 6 levels, direct marks, clear formatting, style create/delete/modify/apply. `app/src/components/DocumentEditor.tsx` ribbon, Styles panel and Write/Preview views. |
+| OF-1 | partial | `app/src/lib/document-model.ts`: HI document model with paragraph/character styles, inheritance, default styles, H1â€“H6 headings, ordered (decimal/alpha/roman) and unordered lists to 6 levels, direct marks, clear formatting, style create/delete/modify/apply. `app/src/components/DocumentEditor.tsx` ribbon, Styles panel and Write/Preview views. |
 | OF-2 | partial | Layout model + DOCX/ODT serialisation and Layout panel: page size (A4/A3/Letter/Legal/Custom), orientation, margins/gutter, columns + gutter, default and first-page headers/footers with `{page}`/`{pages}`, odd/even settings, vertical alignment, page borders. Per-section layout, mirrored margins and paper source are not implemented. |
-| OF-3 | partial | Table model with insert, row/column add/delete, horizontal/vertical merge, split, column widths, cell alignment/shading/borders, header repeat, in-cell formulas (`SUM`, `AVERAGE`, `COUNT`, `PRODUCT` over ranges), column sort and table↔text conversion. Editor exposes insert dialog, table bar, cell editing, merge/split, sort, header toggle, formula entry and shading. Drag resize, context menu and formula wizard are absent. |
+| OF-3 | partial | Table model with insert, row/column add/delete, horizontal/vertical merge, split, column widths, cell alignment/shading/borders, header repeat, in-cell formulas (`SUM`, `AVERAGE`, `COUNT`, `PRODUCT` over ranges), column sort and tableâ†”text conversion. Editor exposes insert dialog, table bar, cell editing, merge/split, sort, header toggle, formula entry and shading. Drag resize, context menu and formula wizard are absent. |
 | OF-4 | partial | Image model/editor with PNG/JPEG/GIF/WebP validation, width/height, aspect lock, wrap modes, crop, border, alt text, auto-numbered captions, inspector controls, DOCX/ODT roundtrip. Shapes (line/rectangle/ellipse/arrow/textbox) exist in the model with text editing in the editor; brightness/contrast/saturation, free positioning, group/ungroup UI and full ODT shape fidelity are partial/missing. |
 | OF-5 | partial | Comment threads (add anchored to selection, reply, resolve/reopen, delete), tracked insert/delete/format changes, accept/reject single and all, compare-with-saved as tracked changes, DOCX comment/revision roundtrip. ODT exports tracked changes as accepted text and flattens replies into the root annotation. Change navigation/display options and third-party Word verification remain open. |
 | OF-6 | partial | Mail merge parses CSV, inserts `{{Field}}` tokens, previews field names and generates per-row DOCX/ODT files in the workspace from the Tools panel. A merged-result preview step, concatenated/PDF batch output, SMTP email merge and envelope/label layouts are missing. |
-| OF-7 | partial | TOC from heading styles with 1–9 levels, list-of-figures/tables, indexes and cross-references with page/number/text formats; `updateFields` recalculates fields/pages; DOCX/ODT roundtrip tests. Dot-leader display and multiple-TOC options are partial. |
+| OF-7 | partial | TOC from heading styles with 1â€“9 levels, list-of-figures/tables, indexes and cross-references with page/number/text formats; `updateFields` recalculates fields/pages; DOCX/ODT roundtrip tests. Dot-leader display and multiple-TOC options are partial. |
 | OF-8 | partial | Footnotes, endnotes, bookmarks, internal/external hyperlinks, fields (page, pages, date, author, filename, word count, sequence) and index marks; insert dialogs and Notes/Bookmarks lists; DOCX/ODT codecs. ODT cross-references export as text; advanced field editing is partial. |
 | OF-9 | partial | Built-in templates (blank, letter, report, resume, invoice, meeting minutes, project brief), template serialisation and style management. Office start screen offers a template picker for new DOCX/ODT files. A custom template library UI/import-export is missing. |
 | OF-10 | partial | HI-owned dictionary (`dictionary.ts`), spell check + suggestions (`spelling.ts`), basic grammar rules, autocorrect, thesaurus lookup, word statistics and Tools panel with ignore-word list. Context-menu spelling and advanced grammar are missing. |
@@ -2160,7 +2160,7 @@ TypeScript result: **46 tests pass, 0 fail** (was 24); `npm run build` clean (ts
 - `cd app && npm run build`: passed (`tsc --noEmit` clean; Vite production build succeeded).
 - `cd app/src-tauri && cargo test`: **15 passed, 0 failed** (no Rust changes; manifest JSON still valid).
 - `python scripts/generate_capability_manifest.py --check`: current. `python scripts/verify_specs.py`: ALL STRUCTURAL CHECKS PASSED.
-- Browser preview (Vite dev server + Chrome via agent-browser, browser fallback storage, not Windows desktop): created `Report.docx` from the Report template, edited the title and body paragraph, saved, reloaded the page and reopened `Report.docx` — edited text persisted and Save returned to disabled; checked Preview rendering (headings, body, table); opened the Tools panel; inserted a 3×3 table from the dialog and saw the table action bar. No console/runtime errors appeared in these steps.
+- Browser preview (Vite dev server + Chrome via agent-browser, browser fallback storage, not Windows desktop): created `Report.docx` from the Report template, edited the title and body paragraph, saved, reloaded the page and reopened `Report.docx` â€” edited text persisted and Save returned to disabled; checked Preview rendering (headings, body, table); opened the Tools panel; inserted a 3Ã—3 table from the dialog and saw the table action bar. No console/runtime errors appeared in these steps.
 
 ### S4 gaps and honest limits
 
@@ -2170,7 +2170,7 @@ TypeScript result: **46 tests pass, 0 fail** (was 24); `npm run build` clean (ts
 - No new services or dependencies were added. No AI features were added. No reference-project code/engines/UI were used.
 - Browser preview test wrote to browser localStorage fallback; no workspace files in the repository were created by that test. `app/.tmp-editor.png` screenshot was removed.
 
-### S1–S3 dependencies for Kiro
+### S1â€“S3 dependencies for Kiro
 
 - S4 uses the existing S1 contracts/layout and stores documents through `workspaceStore.writeBinary`/`readBinary`; no new persistence path was invented. Native desktop verification still depends on the S1/S2 foundation pass.
 - Document author metadata defaults to `Author` for newly created templates; user identity integration belongs to the S2/S3 profile work.
@@ -2178,9 +2178,9 @@ TypeScript result: **46 tests pass, 0 fail** (was 24); `npm run build` clean (ts
 
 ### Next task
 
-S4 is delivered to a working, tested partial state; **S5 — Professional Spreadsheets has not been started**. Next task: start S5 with OF-11 (workbook/navigation model) and OF-12 (expanded HI-owned formula engine) on top of the existing `app/src/lib/office-sheets.ts`/`csv.ts` and the preserved XLSX work, then integrate a workbook UI for Sheets; preserve all existing XLSX behavior. See `docs/SPRINT_ROADMAP.md` S5 sequence.
+S4 is delivered to a working, tested partial state; **S5 â€” Professional Spreadsheets has not been started**. Next task: start S5 with OF-11 (workbook/navigation model) and OF-12 (expanded HI-owned formula engine) on top of the existing `app/src/lib/office-sheets.ts`/`csv.ts` and the preserved XLSX work, then integrate a workbook UI for Sheets; preserve all existing XLSX behavior. See `docs/SPRINT_ROADMAP.md` S5 sequence.
 
-## Session 2026-12-26 — Agent foundation burst (S1 completion, S2 vault slice, S3 version UI)
+## Session 2026-12-26 â€” Agent foundation burst (S1 completion, S2 vault slice, S3 version UI)
 
 **Working branch:** `agent/freebuff-foundation-burst` (created from `feature/unified-workspaces` at `0a87df1e986be6ba4b396b0e0ab5bb373295794e`; `feature/unified-workspaces` and `main` were not modified).
 
@@ -2231,11 +2231,11 @@ Verify the native Windows desktop workflow for the new typed commands (file roun
 
 ---
 
-**Status (prior session):** S0 committed and pushed; S1 XLSX work in progress (unstaged). **Branch:** `feature/unified-workspaces`. **S0 commit:** `6b473410d61e2cb6ed4b51d8f9828d16ca09c2d6` — pushed to `origin/feature/unified-workspaces`.
+**Status (prior session):** S0 committed and pushed; S1 XLSX work in progress (unstaged). **Branch:** `feature/unified-workspaces`. **S0 commit:** `6b473410d61e2cb6ed4b51d8f9828d16ca09c2d6` â€” pushed to `origin/feature/unified-workspaces`.
 
 ---
 
-## S0 Closure — What was verified (session 2026-12-24)
+## S0 Closure â€” What was verified (session 2026-12-24)
 
 ### Independent audit findings
 
@@ -2243,75 +2243,75 @@ All 21 specified files were read from disk. All prohibited items are absent; all
 
 | Check | Result |
 | --- | --- |
-| `monaco-editor` absent from package.json and imports | ✅ Absent |
-| `pdfjs-dist` absent from package.json and imports | ✅ Absent |
-| `tiny_http` absent from Cargo.toml | ✅ Absent |
-| `start_drawio_server`, draw.io iframe, `DrawioEmbed` | ✅ Absent |
-| `run_synthea` Tauri command | ✅ Absent |
-| `run_sculta` Tauri command | ✅ Absent |
-| `renderQuarto` / quarto render as Tauri command | ✅ Absent |
-| `ifcopenshell`, `rhino3dm` imports in Python engines | ✅ Absent |
-| `launch_app` / sidecar launch commands | ✅ Absent |
-| `cancel_engine_operation` Tauri command | ✅ Absent |
-| `restic` binary detection | ✅ Absent |
-| `gitea`, `syncthing`, `node-red` via `engine_from_binary` | ✅ Absent |
-| `.NET SDK` detection via `dotnet --version` | ✅ Present |
-| All 7 Git Tauri commands | ✅ Present |
-| `run_command` for terminal | ✅ Present |
-| Gitea, Syncthing, Node-RED in `SERVICE_CAPABILITIES` (URL only) | ✅ Present |
-| `mammoth`, `docx`, `jszip` in package.json | ✅ Present |
-| `dxf_prototype.py` preserved | ✅ Present |
-| `inspect_model.py` returns honest error for IFC/3DM, calls dxf_prototype for DXF | ✅ Present |
-| Clinical workspace: synthetic-only gate, no PHI | ✅ Present |
-| Honest unavailable states (PDF, editor, diagrams, models, Synthea, Sculta, Quarto) | ✅ Present |
-| `workspace_file_path`, `list_abs_dir`, `read_abs_text`, `write_abs_text` | ✅ Present |
-| All workspace CRUD commands | ✅ Present |
-| History commands | ✅ Present |
-| Import/export/transfer commands | ✅ Present |
-| Backup commands | ✅ Present |
-| `probe_url`, `http_request` | ✅ Present |
-| `uniqueScriptName` function GONE from Design.tsx | ✅ Absent |
-| `SCRIPT_EXTENSION` constant GONE from Design.tsx | ✅ Absent |
-| `SidecarEngineId`, `SyntheaResult`, `ScultaResult`, `ModelInspection`, `ModelCreateResult`, `ModelTakeoff` GONE from types.ts | ✅ Absent |
-| `createOperationId` export GONE from platform.ts | ✅ Absent |
-| `cancel` method GONE from engineAdapter | ✅ Absent |
-| draw.io dev server plugin GONE from vite.config.ts | ✅ Absent |
+| `monaco-editor` absent from package.json and imports | âœ… Absent |
+| `pdfjs-dist` absent from package.json and imports | âœ… Absent |
+| `tiny_http` absent from Cargo.toml | âœ… Absent |
+| `start_drawio_server`, draw.io iframe, `DrawioEmbed` | âœ… Absent |
+| `run_synthea` Tauri command | âœ… Absent |
+| `run_sculta` Tauri command | âœ… Absent |
+| `renderQuarto` / quarto render as Tauri command | âœ… Absent |
+| `ifcopenshell`, `rhino3dm` imports in Python engines | âœ… Absent |
+| `launch_app` / sidecar launch commands | âœ… Absent |
+| `cancel_engine_operation` Tauri command | âœ… Absent |
+| `restic` binary detection | âœ… Absent |
+| `gitea`, `syncthing`, `node-red` via `engine_from_binary` | âœ… Absent |
+| `.NET SDK` detection via `dotnet --version` | âœ… Present |
+| All 7 Git Tauri commands | âœ… Present |
+| `run_command` for terminal | âœ… Present |
+| Gitea, Syncthing, Node-RED in `SERVICE_CAPABILITIES` (URL only) | âœ… Present |
+| `mammoth`, `docx`, `jszip` in package.json | âœ… Present |
+| `dxf_prototype.py` preserved | âœ… Present |
+| `inspect_model.py` returns honest error for IFC/3DM, calls dxf_prototype for DXF | âœ… Present |
+| Clinical workspace: synthetic-only gate, no PHI | âœ… Present |
+| Honest unavailable states (PDF, editor, diagrams, models, Synthea, Sculta, Quarto) | âœ… Present |
+| `workspace_file_path`, `list_abs_dir`, `read_abs_text`, `write_abs_text` | âœ… Present |
+| All workspace CRUD commands | âœ… Present |
+| History commands | âœ… Present |
+| Import/export/transfer commands | âœ… Present |
+| Backup commands | âœ… Present |
+| `probe_url`, `http_request` | âœ… Present |
+| `uniqueScriptName` function GONE from Design.tsx | âœ… Absent |
+| `SCRIPT_EXTENSION` constant GONE from Design.tsx | âœ… Absent |
+| `SidecarEngineId`, `SyntheaResult`, `ScultaResult`, `ModelInspection`, `ModelCreateResult`, `ModelTakeoff` GONE from types.ts | âœ… Absent |
+| `createOperationId` export GONE from platform.ts | âœ… Absent |
+| `cancel` method GONE from engineAdapter | âœ… Absent |
+| draw.io dev server plugin GONE from vite.config.ts | âœ… Absent |
 
 ### Verification suite results
 
 ```
 python scripts/verify_specs.py
-  → ALL STRUCTURAL CHECKS PASSED (exit 0)
-  → 153 capability/GTR IDs covered; 3 passes; 0 failures
+  â†’ ALL STRUCTURAL CHECKS PASSED (exit 0)
+  â†’ 153 capability/GTR IDs covered; 3 passes; 0 failures
 
 npm ci  (c:\Users\earne\Downloads\HI\app)
-  → 122 packages installed, exit 0
-  → 3 high-severity audit warnings (pre-existing in xlsx package)
+  â†’ 122 packages installed, exit 0
+  â†’ 3 high-severity audit warnings (pre-existing in xlsx package)
 
 npm run build
-  → tsc --noEmit: 0 errors
-  → vite production build: ✓ 390 modules transformed
-  → exit 0
+  â†’ tsc --noEmit: 0 errors
+  â†’ vite production build: âœ“ 390 modules transformed
+  â†’ exit 0
 
 cargo check --manifest-path app/src-tauri/Cargo.toml
-  → Finished dev profile, exit 0
+  â†’ Finished dev profile, exit 0
 
 cargo test --manifest-path app/src-tauri/Cargo.toml
-  → 2 tests pass (safe_rel, workspace_ids), exit 0
+  â†’ 2 tests pass (safe_rel, workspace_ids), exit 0
 
 cargo fmt --manifest-path app/src-tauri/Cargo.toml -- --check
-  → exit 0 (no formatting differences)
+  â†’ exit 0 (no formatting differences)
 
 git diff --check
-  → exit 0 (LF/CRLF warnings only — not whitespace errors)
+  â†’ exit 0 (LF/CRLF warnings only â€” not whitespace errors)
 
 Prohibited-integration scan (all patterns)
-  → 0 hits
+  â†’ 0 hits
 ```
 
 ### Desktop launch result
 
-Binary `app/src-tauri/target/debug/hi-desktop.exe` existed (debug build from prior session). Launched via `Start-Process`; after 8 seconds `Get-Process -Name hi-desktop` returned PID 20948. Process was running. Stopped with `Stop-Process -Force`. Visual UI states were NOT verified — this agent cannot see the screen. No interactive UI workflow was driven in this session.
+Binary `app/src-tauri/target/debug/hi-desktop.exe` existed (debug build from prior session). Launched via `Start-Process`; after 8 seconds `Get-Process -Name hi-desktop` returned PID 20948. Process was running. Stopped with `Stop-Process -Force`. Visual UI states were NOT verified â€” this agent cannot see the screen. No interactive UI workflow was driven in this session.
 
 ### S0 commit and push record
 
@@ -2322,9 +2322,9 @@ S0 changes were committed and pushed in a subsequent session (2026-12-26).
 | Commit SHA | `6b473410d61e2cb6ed4b51d8f9828d16ca09c2d6` |
 | Commit message | `chore: complete S0 foundation cleanup` |
 | Branch | `feature/unified-workspaces` |
-| Remote | `origin` → `https://github.com/ernestkibz/HI` |
+| Remote | `origin` â†’ `https://github.com/ernestkibz/HI` |
 | Push result | `2523020..6b47341 feature/unified-workspaces -> feature/unified-workspaces` (fast-forward, no force) |
-| `main` | Untouched — still at `e805c1bd6ce4ff8a4c3e8474c39b5db599082a7a` |
+| `main` | Untouched â€” still at `e805c1bd6ce4ff8a4c3e8474c39b5db599082a7a` |
 | Files in commit | 30 files: 29 tracked S0 changes + `app/engines/dxf_prototype.py` (new) |
 | `git diff --cached --check` | Passed before commit |
 | Patch method | `git apply --cached` with LF-normalised patch; S1 working-tree changes kept unstaged throughout |
@@ -2333,14 +2333,14 @@ S0 changes were committed and pushed in a subsequent session (2026-12-26).
 
 ---
 
-## S1 — What was built
+## S1 â€” What was built
 
 ### XLSX multi-sheet import/export for Office Sheets
 
 **Files changed:**
-- `app/src/workspaces/Office.tsx` — SheetsTool replaced with multi-sheet workbook-aware implementation
-- `app/src/styles/office.css` — added `.sheet-tabs`, `.sheet-tab`, `.sheet-formula-notice` styles
-- `app/src-tauri/src/lib.rs` — added `workspace_file_path_resolver_rejects_traversal` Rust test
+- `app/src/workspaces/Office.tsx` â€” SheetsTool replaced with multi-sheet workbook-aware implementation
+- `app/src/styles/office.css` â€” added `.sheet-tabs`, `.sheet-tab`, `.sheet-formula-notice` styles
+- `app/src-tauri/src/lib.rs` â€” added `workspace_file_path_resolver_rejects_traversal` Rust test
 
 **What was connected:**
 1. `readWorkbookFromBytes` from `office-sheets.ts` now drives SheetsTool. Opening a `.xlsx` or `.ods` file reads binary via `workspaceStore.readBinary`, decodes base64, and passes the bytes to SheetJS for multi-sheet parsing (up to 12 sheets loaded, up to 8 shown in the tab bar).
@@ -2348,7 +2348,7 @@ S0 changes were committed and pushed in a subsequent session (2026-12-26).
 3. Import button (file input) accepts `.csv`, `.tsv`, `.xlsx`, `.xls`, `.ods`. On selection the file is parsed as a workbook, written to the workspace under its original filename, and the path selector advances to the new file.
 4. Export XLSX button calls `writeWorkbookBytes(workbook, 'xlsx')` and saves via the native file dialog (desktop) or `Blob` download (browser preview).
 5. CSV files continue to save as CSV text; XLSX/ODS files save as binary via `workspaceStore.writeBinary`.
-6. An honest notice banner appears for XLSX/ODS: "XLSX formula round-trip not guaranteed — HI uses its own formula engine."
+6. An honest notice banner appears for XLSX/ODS: "XLSX formula round-trip not guaranteed â€” HI uses its own formula engine."
 7. The existing `evaluateCell` formula engine (SUM, AVERAGE, MIN, MAX, COUNT, ROUND, ABS, PRODUCT, and more) is used unchanged for display. Raw formula strings are stored in XLSX output via SheetJS `{ t: 'n', f: ... }` cells.
 8. `toolForPath` updated to route `.xlsx`, `.xls`, `.ods` to the Sheets tool.
 
@@ -2364,16 +2364,16 @@ New test `workspace_file_path_resolver_rejects_traversal` in `platform_contract_
 ### Verification after S1 changes
 
 ```
-npm run build  → 0 TypeScript errors; 392 modules; exit 0
-cargo test     → 3 passed, 0 failed; exit 0
-cargo fmt      → exit 0
+npm run build  â†’ 0 TypeScript errors; 392 modules; exit 0
+cargo test     â†’ 3 passed, 0 failed; exit 0
+cargo fmt      â†’ exit 0
 ```
 
 ---
 
 ## Remaining limitations
 
-- CSS `.drawio-frame` dead class — harmless, not removed
+- CSS `.drawio-frame` dead class â€” harmless, not removed
 - DXF writer zero-length line defect (D-11, recorded in `dxf_prototype.py`)
 - Monaco/PDF viewer replacements are unavailable states, not working editors
 - Desktop UI was not interactively verified in this session
@@ -2401,7 +2401,7 @@ The typed contracts (`WorkspaceStore`, `EngineAdapter`, `ServiceAdapter`) alread
 
 ## Incoming handoff to Google Gemini
 
-The user's assessment is blunt: **“the current system UI and logic and product readiness is absolute garbage.”** Carry this assessment into the next review. Passing builds and a few successful workflows do not mean HI is cohesive, usable, or release-ready. Reassess the product from a user's perspective, challenge optimistic completion labels, and prioritize concrete UI, logic, integration, and reliability gaps. Treat the quoted sentence as the user's product assessment; verify each specific gap against the repository and observed behavior before describing it as a technical fact.
+The user's assessment is blunt: **â€œthe current system UI and logic and product readiness is absolute garbage.â€** Carry this assessment into the next review. Passing builds and a few successful workflows do not mean HI is cohesive, usable, or release-ready. Reassess the product from a user's perspective, challenge optimistic completion labels, and prioritize concrete UI, logic, integration, and reliability gaps. Treat the quoted sentence as the user's product assessment; verify each specific gap against the repository and observed behavior before describing it as a technical fact.
 
 Sprint 01 adds typed boundaries around existing storage, engines, and services, plus guarded sidecar launch and cancellable process helpers. It is infrastructure work, not a product-quality turnaround. The browser preview round-trip below used browser-local storage. In the Windows Tauri UI, a Markdown file was created, edited and saved; reopening it and native import/export, cancellation and sidecar workflows were not verified end to end.
 
@@ -2409,11 +2409,11 @@ Sprint 01 adds typed boundaries around existing storage, engines, and services, 
 
 - Branch: `feature/unified-workspaces` (created from `main` at
   `e805c1bd6ce4ff8a4c3e8474c39b5db599082a7a`)
-- Implementation commit: `fc806551dae83b2c9524bc75741d48fe82316255` — *Add HI
+- Implementation commit: `fc806551dae83b2c9524bc75741d48fe82316255` â€” *Add HI
   desktop app with seven integrated workspaces* (51 files; app, docs, README,
   `.gitignore`)
 - This handoff file is committed separately after that commit.
-- Remote: `origin` → `https://github.com/ernestkibz/HI`. Feature branch is
+- Remote: `origin` â†’ `https://github.com/ernestkibz/HI`. Feature branch is
   pushed to `origin/feature/unified-workspaces`; `main` is unchanged.
 - Existing upstream pins are retained; this increment adds Sculta under
   `projects/design/sculta`. The current catalog records 35 unique upstream
@@ -2421,7 +2421,7 @@ Sprint 01 adds typed boundaries around existing storage, engines, and services, 
 
 ## Strategy update
 
-The branch follows **COMBINE → REFACTOR → IMPROVE → UNIFY**: integrate suitable
+The branch follows **COMBINE â†’ REFACTOR â†’ IMPROVE â†’ UNIFY**: integrate suitable
 existing capabilities, adapt them behind HI-owned interfaces, improve connected
 workflows, and present them through the HI product. The license ledger and
 project strategy live in `docs/STRATEGY.md`, `ecosystem.json` and
@@ -2434,7 +2434,7 @@ No AI functionality is in scope.
 ## Office workspace increment (2026-12-24)
 
 - Branch: `feature/unified-workspaces`.
-- Office and workspace integration commit: `a0cca77` — `Integrate HI workspaces and Folio office documents`.
+- Office and workspace integration commit: `a0cca77` â€” `Integrate HI workspaces and Folio office documents`.
 - The catalog now records 35 unique upstream repositories across 36 workspace entries; Nextcloud is shared by Office and Shared Infrastructure, and Sculta is a separate Design submodule.
 - Folio Documents now creates, imports, edits, saves, reopens and exports DOCX and ODT files through HI's workspace file backend. The document editor remains in HI's Folio interface; upstream office branding is not shown in normal Office navigation.
 - DOCX import uses Mammoth (`mwilliamson/mammoth.js`, BSD-2-Clause), DOCX export uses `docx` (`dolanmiu/docx`, MIT), and ODT package import/export uses JSZip (`Stuk/jszip`, MIT option). These are library integrations, not copied ONLYOFFICE or LibreOffice source. Required package notices are included under `app/public/licenses/` and listed in `THIRD_PARTY_NOTICES.md`.
@@ -2474,7 +2474,7 @@ Start with a skeptical product-quality audit, consistent with the user's assessm
 
 ## Starting state and what was built
 
-The repository had no HI application code before this increment — only the
+The repository had no HI application code before this increment â€” only the
 workspace catalog (`workspace.txt`, `ecosystem.json`), `HI.code-workspace`,
 `sync.ps1`, README and 34 submodules. The new app lives in `app/`:
 
@@ -2513,7 +2513,7 @@ workspace catalog (`workspace.txt`, `ecosystem.json`), `HI.code-workspace`,
   is the only workspace limited to synthetic training records, and it states
   this.
 - **Services**: shown as Offline/Online only from a real HTTP probe; no
-  simulated “connected” states.
+  simulated â€œconnectedâ€ states.
 
 ## Verification performed
 
@@ -2524,14 +2524,14 @@ workspace catalog (`workspace.txt`, `ecosystem.json`), `HI.code-workspace`,
 | `cd app/src-tauri && cargo check` and `cargo build` | Passed (`target/debug/hi-desktop.exe` built) |
 | Model engine CLI: sample `.ifc`, `.3dm`, `.dxf` via `engines/inspect_model.py` | Passed (IFC4 walls/doors/spaces/storeys; rhino3dm 9.2.0 layers/curves; DXF entities + layers) |
 | Synthea CLI direct run (2 patients, seed 42) | Passed; CSVs created with expected headers |
-| Desktop app — engine detection | Passed: 6/21 engines available on this machine (drawio, pdfjs, monaco, synthea, ifcopenshell, rhino3dm) |
-| Desktop app — Office document save + history | Passed: file written to `%APPDATA%/com.hi.workspace/HI/workspaces/office`, `.history/Untitled.md/<timestamp>` created |
-| Desktop app — draw.io Diagrams | Passed: embedded editor loaded from `http://127.0.0.1:<port>/index.html?...embed=1...` and rendered (screenshot reviewed) |
-| Desktop app — Code terminal and Source control | Passed: `git log -1 --oneline` returned `e805c1b`; panel showed branch, one submodule state entry, commits |
-| Desktop app — Architecture Drawing | Passed: `.ifc`, `.3dm`, `.dxf` inspected in the desktop workspace via IfcOpenShell 0.9.0.post1, rhino3dm 9.2.0 and DXF reader |
-| Desktop app — Clinical Synthea generation + chart + notes + audit | Passed after fixing the Windows `\\?\` path bug: 2 patients generated from seed 42 into `synthea/run-.../csv`, encounters/diagnoses loaded, note saved, audit entries written (`generate_cohort`, `save_note`) |
-| Desktop app — Shared Infrastructure probe | Passed: real check against `http://localhost:8080/` showed **Offline** with connection error (no service running here) |
-| Browser preview — all seven workspaces UI (screenshots reviewed) | Passed: Home, Office docs/sheets/PDF/diagrams, Research refs/citations/writing, Code editor, Design asset preview, Clinical gate |
+| Desktop app â€” engine detection | Passed: 6/21 engines available on this machine (drawio, pdfjs, monaco, synthea, ifcopenshell, rhino3dm) |
+| Desktop app â€” Office document save + history | Passed: file written to `%APPDATA%/com.hi.workspace/HI/workspaces/office`, `.history/Untitled.md/<timestamp>` created |
+| Desktop app â€” draw.io Diagrams | Passed: embedded editor loaded from `http://127.0.0.1:<port>/index.html?...embed=1...` and rendered (screenshot reviewed) |
+| Desktop app â€” Code terminal and Source control | Passed: `git log -1 --oneline` returned `e805c1b`; panel showed branch, one submodule state entry, commits |
+| Desktop app â€” Architecture Drawing | Passed: `.ifc`, `.3dm`, `.dxf` inspected in the desktop workspace via IfcOpenShell 0.9.0.post1, rhino3dm 9.2.0 and DXF reader |
+| Desktop app â€” Clinical Synthea generation + chart + notes + audit | Passed after fixing the Windows `\\?\` path bug: 2 patients generated from seed 42 into `synthea/run-.../csv`, encounters/diagnoses loaded, note saved, audit entries written (`generate_cohort`, `save_note`) |
+| Desktop app â€” Shared Infrastructure probe | Passed: real check against `http://localhost:8080/` showed **Offline** with connection error (no service running here) |
+| Browser preview â€” all seven workspaces UI (screenshots reviewed) | Passed: Home, Office docs/sheets/PDF/diagrams, Research refs/citations/writing, Code editor, Design asset preview, Clinical gate |
 | UI fixes found during verification | BibTeX entry-body brace scanner fixed; Monaco workers + Node heap limit fixed; Windows verbatim path stripped for JVM engines; dead filter in Infrastructure save fixed |
 
 ### What was NOT verified (and why)
@@ -2564,7 +2564,7 @@ workspace catalog (`workspace.txt`, `ecosystem.json`), `HI.code-workspace`,
 
 ## Blockers and limitations
 
-1. **Synthea jar is not committed** — it is built from the pinned submodule
+1. **Synthea jar is not committed** â€” it is built from the pinned submodule
    (`cd projects/clinical/synthea && ./gradlew shadowJar`, ~197 MB) and ignored
    by upstream git. A fresh clone must run that command before clinical
    generation works; the UI disables generation and states the reason when the
@@ -2626,7 +2626,7 @@ sprint roadmap there instead.
    LibreOffice/AGPL project distribution policy before any bundling.
 7. Lazy-load workspaces and Monaco workers to cut startup time and bundle size.
 8. Add CI (type-check, cargo check, frontend build) and a small smoke test
-   checklist for the desktop flows listed under “not verified”.
+   checklist for the desktop flows listed under â€œnot verifiedâ€.
 
 ## Product roadmap update
 
@@ -2654,3 +2654,4 @@ Planning documents:
 - [`docs/LICENSING_AND_REUSE_PLAN.md`](docs/LICENSING_AND_REUSE_PLAN.md)
 - [`docs/SPRINT_ROADMAP.md`](docs/SPRINT_ROADMAP.md)
 - [`docs/PRODUCT_GAP_ANALYSIS.md`](docs/PRODUCT_GAP_ANALYSIS.md)
+

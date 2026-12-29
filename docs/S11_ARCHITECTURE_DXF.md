@@ -258,3 +258,22 @@ format, tolerance, alternate units and a new-style field.
 - Full suite passes; `tsc --noEmit` passes.
 - Remaining: associative dimensions and other dimension kinds (radial, angular,
   ordinate, chain, baseline), arrowhead styles, leader text.
+
+## Slice 13 - Paper-space persistence, plot window and SVG
+
+- `cad-layout.ts`: `plotWindow` on a layout plus `plotWindowRect` (intersection
+  of the plot window with the viewport model rectangle), `viewportPaperRect`
+  (the paper-space box actually plotted) and HI-owned persistence
+  `serializeLayouts` / `parseLayouts` (format `hi-layouts` v1, with validation
+  and sanitizing of restored values).
+- `plotLayoutPdf` clips each viewport to its paper-space plot rectangle, so the
+  plot window trims the plotted model content.
+- `cad-layout-svg.ts` renders paper space to SVG: each viewport is a nested SVG
+  positioned at its paper rectangle with a viewBox in the padded DXF coordinate
+  space, so viewport frames clip their content at the plot scale; viewport
+  layer overrides hide layers, and a dashed rectangle marks the plot window.
+- `CadEditor`: Save layouts / Load layouts (`.layouts.json` beside the DXF),
+  Layout SVG export, per-viewport visible-layer input and plot-window controls
+  (use drawing extents / clear).
+- Tests: `app/tests/cad-layout.test.ts` now has 9 tests (plot window geometry,
+  persistence round-trip and sanitizing, paper-space SVG output).

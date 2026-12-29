@@ -7,15 +7,20 @@ import {
   fitViewportToBounds,
   formatScale,
   paperSize,
+  parseLayouts,
   parseScale,
+  plotWindowRect,
   removeLayout,
   removeViewport,
   renameLayout,
   updateLayout,
   updateViewport,
+  serializeLayouts,
   viewportModelRect,
+  viewportPaperRect,
   viewportShowsLayer,
 } from '../src/lib/cad-layout.ts';
+import { renderLayoutSvg } from '../src/lib/cad-layout-svg.ts';
 import { addEntity, createDrawing } from '../src/lib/drawing.ts';
 import { plotLayoutPdf } from '../src/lib/drawing-pdf.ts';
 import { PDFDocument } from 'pdf-lib';
@@ -98,4 +103,81 @@ test('a layout plots a PDF page at its paper size', async () => {
   const page = pdf.getPage(0);
   assert.ok(Math.abs(page.getWidth() - 297 * (72 / 25.4)) < 0.01);
   assert.ok(Math.abs(page.getHeight() - 210 * (72 / 25.4)) < 0.01);
+});
+
+test('plot window intersects the viewport model rect and maps to paper', () => {
+  let layout = createLayout();
+  layout = addViewport(layout, {
+    x: 20, y: 20, width: 200, height: 120, centerX: 0, centerY: 0, scale: 50, locked: false, layers: null,
+  });
+  const viewport = layout.viewports[0];
+  assert.deepEqual(plotWindowRect(layout, viewport), viewportModelRect(viewport));
+
+  layout = { ...layout, plotWindow: { minX: -1000, minY: -500, maxX: 1000, maxY: 500 } };
+  assert.deepEqual(plotWindowRect(layout, viewport), { minX: -1000, minY: -500, maxX: 1000, maxY: 500 });
+  const paper = viewportPaperRect(layout, viewport);
+  assert.ok(paper);
+  assert.equal(Math.round((paper.maxX - paper.minX) * 100) / 100, 40);
+  assert.equal(Math.round((paper.maxY - paper.minY) * 100) / 100, 20);
+
+  layout = { ...layout, plotWindow: { minX: 9000, minY: 9000, maxX: 9500, maxY: 9500 } };
+  assert.equal(plotWindowRect(layout, viewport), null);
+  assert.equal(viewportPaperRect(layout, viewport), null);
+});
+
+test('layouts persist to JSON and restore with validation', () => {
+  let layout = createLayout('Sheet A');
+  layout = addViewport(layout, {
+    x: 20, y: 20, width: 200, height: 120, centerX: 2500, centerY: 0, scale: 50,
+    locked: true, layers: ['WALLS'],
+  });
+  layout = { ...layout, paper: 'A3', orientation: 'portrait', plotGreyscale: true, plotWindow: { minX: 0, minY: -500, maxX: 5000, maxY: 500 } };
+  const text = serializeLayouts([layout]);
+  const restored = parseLayouts(text);
+  assert.equal(restored.length, 1);
+  assert.equal(restored[0].name, 'Sheet A');
+  assert.equal(restored[0].paper, 'A3');
+  assert.equal(restored[0].orientation, 'portrait');
+  assert.equal(restored[0].plotGreyscale, true);
+  assert.deepEqual(restored[0].plotWindow, { minX: 0, minY: -500, maxX: 5000, maxY: 500 });
+  assert.equal(restored[0].viewports.length, 1);
+  assert.deepEqual(restored[0].viewports[0].layers, ['WALLS']);
+  assert.equal(restored[0].viewports[0].locked, true);
+  assert.equal(restored[0].viewports[0].scale, 50);
+
+  assert.deepEqual(parseLayouts('not json'), []);
+  assert.deepEqual(parseLayouts('{"layouts": "nope"}'), []);
+  const sanitized = parseLayouts(JSON.stringify({
+    layouts: [{ paper: 'B9', orientation: 'sideways', viewports: [{ width: -5, scale: 0, layers: 'x' }] }],
+  }));
+  assert.equal(sanitized.length, 1);
+  assert.equal(sanitized[0].paper, 'A4');
+  assert.equal(sanitized[0].orientation, 'landscape');
+  assert.equal(sanitized[0].viewports[0].width, 1);
+  assert.equal(sanitized[0].viewports[0].scale, 0.001);
+  assert.equal(sanitized[0].viewports[0].layers, null);
+});
+
+test('paper-space SVG embeds each viewport at its scale and honors layer overrides', () => {
+  let drawing = createDrawing();
+  drawing = addEntity(drawing, { type: 'line', layer: '0', points: [[0, 0], [5000, 0]] });
+  let layout = createLayout('Sheet A');
+  layout = addViewport(layout, {
+    x: 20, y: 20, width: 200, height: 120, centerX: 2500, centerY: 0, scale: 50, locked: false, layers: null,
+  });
+  const svg = renderLayoutSvg(drawing, layout);
+  assert.match(svg, /^<svg /);
+  assert.match(svg, /viewBox="0 0 297 210"/);
+  assert.match(svg, /HI layout - Sheet A/);
+  assert.match(svg, /<svg x="20\.000" y="70\.000" width="200\.000" height="120\.000"/);
+  assert.match(svg, /stroke="#94a3b8"/);
+
+  layout = updateViewport(layout, layout.viewports[0].id, { layers: ['NOTES'] });
+  const filtered = renderLayoutSvg(drawing, layout);
+  assert.match(filtered, /<svg x="20\.000"/);
+  assert.doesNotMatch(filtered, /#000000/);
+
+  layout = { ...layout, viewports: [], plotWindow: { minX: -1000, minY: -500, maxX: 1000, maxY: 500 } };
+  const empty = renderLayoutSvg(drawing, layout);
+  assert.match(empty, /<rect x="0" y="0" width="297" height="210"/);
 });

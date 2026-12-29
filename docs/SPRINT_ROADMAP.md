@@ -117,6 +117,7 @@ Withdrawn identifiers OF-35, CD-15, DS-17, DS-18, AR-13, and RS-12 define no pro
 - **Work:** CD-3, CD-8, CD-9, CD-10, CD-11, CD-12; LSP and DAP clients, memory inspection view, problem matchers, task runner, test parsers, .NET adapter, HTTP client.
 - **Acceptance:** LSP completions/hover/definition/rename; DAP conditional breakpoint/watch/memory view; build diagnostics navigation; test explorer pass/fail; .NET wizard/build/test; saved HTTP requests.
 - **Verification:** fixtures for each adapter; missing runtime guidance; process timeout/cancel; offline behavior.
+- **S8 checkpoint (2026-12-29):** Acceptance workflows implemented on `freepi/s8-code-intelligence`; see `docs/S8_CODE_INTELLIGENCE.md` for configuration, evidence and remaining PARTIAL scope. Next: S9.
 
 ### S9 — Design raster, painting, animation, assets
 

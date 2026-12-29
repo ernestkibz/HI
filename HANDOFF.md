@@ -1,5 +1,55 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## S8 checkpoint (2026-12-29) — Sprint branch `freepi/s8-code-intelligence`
+
+All S8 acceptance paths now have real implementations. Full setup and limitations are in
+`docs/S8_CODE_INTELLIGENCE.md`.
+
+### Delivered slices
+
+- **HTTP client (CD-12; PARTIAL)** — `a041cec`: saved named requests, headers/body,
+  Rust HTTP send, response view. Remaining: environments/variables, multipart/forms,
+  collections/history, OPTIONS, `.hi-http` import.
+- **Task runner and Problems (CD-9; PARTIAL)** — `0650e65`: `.hi/tasks.json` and manifest
+  detection, engine run/cancel, rustc/tsc/MSBuild/Python problem matchers, clickable
+  file/line navigation. Remaining: compound tasks and presentation settings.
+- **Test Explorer (CD-10; PARTIAL)** — `a489f73`: recursive discovery, test task runs,
+  Node TAP/Cargo/pytest/Jest/xUnit/TRX parsers, pass/fail/skip rows and navigation.
+  Remaining: per-test run/debug, coverage, rerun-failed.
+- **.NET (CD-11; PARTIAL)** — `3b8cd25`: SDK detection, .sln/.slnx/.csproj/.fsproj
+  discovery, template-based project creation, build/test/run, cancellation, MSBuild
+  problem navigation. Remaining: package browser, restore progress, publish/pack,
+  user-secrets and workload reporting.
+- **LSP (CD-3; PARTIAL)** — `4156ef4`: Rust managed-process bridge with Content-Length
+  framing and bounded buffers; Language module with `.hi/lsp.json`, initialize, document
+  sync, completion, hover, definition, references, workspace rename edits and push
+  diagnostics. Remaining: inline UX, code actions, formatting, inlay hints, semantic
+  tokens, pull diagnostics and automatic server discovery.
+- **DAP (CD-8; PARTIAL)** — `dc261ba`: Rust managed-process bridge; Debug module with
+  `.hi/dap.json`, launch/initialize, conditional line breakpoints, threads/stack,
+  scoped variables, watch evaluation, stepping, output and memory hex view. Remaining:
+  launch files, attach, exception/function/hit/logpoint breakpoints, inline values,
+  set-variable and console REPL.
+
+### Verification
+
+- `npx tsc --noEmit`: passed.
+- `npm test`: **188 passed, 0 failed**.
+- `npm run build`: passed using workspace-local TEMP.
+- `python scripts/verify_specs.py`: passed.
+- `cargo test --lib lsp_reader_parses_content_length_frames`: passed (shared LSP/DAP frame
+  reader).
+- Manifest: 153 IDs; 1 implemented, 78 partial, 60 planned, 8 unavailable, 6 withdrawn.
+
+### Honest boundary
+
+Process-backed tools require the HI desktop app and a user-installed LSP server, debug
+adapter, .NET SDK or test tool. No adapter was installed for a full end-to-end desktop
+session in this run; protocol parsing and pure helpers are tested. Capabilities stay
+PARTIAL until their remaining scope is implemented and exercised.
+
+---
+
 ## S8 (2026-12-29) — Sprint branch `freepi/s8-code-intelligence`
 
 S7 acceptance was recorded on `freepi/s7-code-workspace` (`f80cb4e`); S8 work starts

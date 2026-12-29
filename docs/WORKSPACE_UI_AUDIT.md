@@ -1,9 +1,8 @@
 # HI Workspace UI audit and upgrade log
 
-Baseline: 2026-12-29, checked in the browser preview (Vite dev server, 1440×900) —
-the only interface runtime that could be opened in this session. The native
-Tauri window could not create a WebView2 view (`HRESULT 0x800700AA`), so no
-native desktop claim is made here. Screenshots live in
+Baseline: 2026-12-29, checked in the browser preview (Vite dev server, 1440×900).
+Most increments below were verified in that preview only; the native Tauri
+window was verified once in Increment 18 (see that section). Screenshots live in
 `docs/screenshots/ui-upgrade/`.
 
 ## Acceptance standard
@@ -75,9 +74,10 @@ The earlier list here (Office/Code/Research/Clinical still on pre-upgrade
 shells; no reset-layout command) was superseded by Increments 2–13 and is kept
 only as a note. Open items now:
 
-- Native desktop verification: the Tauri window cannot start in this
-  environment (WebView2 `0x800700AA`), so every check so far is browser-preview
-  only. No native WebView2 pass has been performed.
+- Native desktop verification: performed once in Increment 18 after pointing
+  `WEBVIEW2_USER_DATA_FOLDER` at a fresh folder (the default WebView2 data
+  folder was locked). Startup, rendering and a mouse-driven module switch were
+  confirmed; deeper native interaction passes are still light.
 - Code's tab close control is still a nested `span role="button"` inside the
   tab button; only Enter closes from the keyboard. (Fixed in Increment 15.)
 - Overflow buttons on the module bar are pointer-only (the tabs themselves stay
@@ -385,3 +385,23 @@ the same project-folder picker as the explorer toolbar.
 
 - The table is static text; it does not reflect which pane dividers are
   currently visible in the active workspace.
+
+## Increment 18 — Native Tauri window verification (2026-12-29)
+
+The Tauri window had been failing to start with WebView2 `HRESULT 0x800700AA`
+("The requested resource is in use"). Diagnosis: the default WebView2 user
+data folder (`%LOCALAPPDATA%\com.hi.workspace\EBWebView`) is locked in this
+environment. Starting `app/src-tauri/target/debug/hi-desktop.exe` with
+`WEBVIEW2_USER_DATA_FOLDER` pointed at a fresh folder let the window start:
+
+- Window title `HI — Unified Professional Workspace`, process responding.
+- The UI rendered in the WebView2 window (no white page): top navigation,
+  workspace files list, Office Documents start surface with the template grid.
+  `native-window.png`.
+- A native mouse click on a module tab switched Office → Spreadsheets and the
+  start surface changed accordingly. `native-spreadsheets.png`.
+
+Not covered by this pass: keyboard interaction in the native window (synthetic
+Alt+3 via `WScript.Shell` did not reach the web view), drag-resize, persistence
+across app restarts, and the release build. Native verification therefore
+remains light compared with the browser-preview checks.

@@ -149,6 +149,16 @@
 - The Help panel now documents workspace, tab-strip, list and panel-divider
   keys. Screenshot `help-shortcuts.png`.
 
+### Increment 18 (same day): native Tauri window verification
+
+- Root cause of the WebView2 `0x800700AA` startup failure: the default WebView2
+  user-data folder is locked in this environment. Running the debug exe with
+  `WEBVIEW2_USER_DATA_FOLDER` set to a fresh folder starts the native window.
+- Verified natively: window title, rendered UI (`native-window.png`) and a
+  mouse-driven module switch Office → Spreadsheets (`native-spreadsheets.png`).
+- Not verified natively: keyboard input, drag-resize, persistence across
+  restarts, release build. Native verification remains light vs. browser preview.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

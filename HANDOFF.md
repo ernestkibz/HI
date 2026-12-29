@@ -2,7 +2,9 @@
 
 ## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
 
-S11 is **in progress** with an ASCII DXF viewer as slice 1.
+S11 is **in progress**. Slice 1 is an ASCII DXF viewer. Slice 2 adds an editable
+drawing model and Architecture → 2D CAD with DXF import and R2007 save; no
+external CAD engine is used.
 
 - `app/src/lib/dxf.ts` — HI-owned group-code parser, header/units, layer table,
   entity counts, extents and escaped SVG renderer.
@@ -11,11 +13,15 @@ S11 is **in progress** with an ASCII DXF viewer as slice 1.
   inspection.
 - `app/tests/dxf.test.ts` — 3 tests covering a R2007-style fixture, layer
   visibility/SVG escaping and malformed input.
+- **Slice 2:** `app/src/lib/drawing.ts`, `app/src/components/CadEditor.tsx` and
+  `app/tests/drawing.test.ts` add editable lines/polylines/circles/text,
+  layer-aware add/move/delete, DXF import and ASCII R2007 save; 3 tests cover
+  edits, export/reopen and curve conversion.
 - AR-10 is PARTIAL: HATCH/LEADER/DIMENSION/VIEWPORT are counted but not drawn,
-  blocks are not expanded, and DXF write/plot and 3DM codec remain.
-- Verification: 242 tests passed, typecheck passed, production build passed,
-  manifest/spec checks passed; manifest is 1 implemented / 93 partial /
-  46 planned / 7 unavailable / 6 withdrawn.
+  blocks are not expanded, DXF plot-to-PDF and 3DM codec remain.
+- Verification: 245 tests passed, typecheck passed, production build passed;
+  manifest/spec checks passed (1 implemented / 93 partial / 46 planned /
+  7 unavailable / 6 withdrawn).
 - See `docs/S11_ARCHITECTURE_DXF.md` for limits and the next slice.
 
 ---

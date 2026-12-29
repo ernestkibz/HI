@@ -38,6 +38,20 @@ inspection, but not the full AR-10 capability.
   93 partial, 46 planned, 7 unavailable, 6 withdrawn.
 - `python scripts/verify_specs.py` — all structural checks passed.
 
+## Slice 2 — editable 2D CAD and DXF R2007 save
+
+`app/src/lib/drawing.ts` adds an editable drawing model and import/export:
+DXF LINE, LWPOLYLINE, POLYLINE, CIRCLE, ARC (as a polyline),
+ELLIPSE (as a polyline), TEXT and MTEXT convert into editable HI entities.
+The writer emits ASCII DXF AC1021 (R2007), INSUNITS 4 (mm), layer records and
+LINE/LWPOLYLINE/CIRCLE/TEXT entities. `app/src/components/CadEditor.tsx` adds
+Architecture → 2D CAD with New, add line/polyline/circle/text, layer selection,
+entity selection, move/delete and Save DXF. The viewer and preview both use the
+HI parser/renderer; no external CAD engine is called.
+
+Verified: 245 tests passed; typecheck and production build passed. Manifest:
+1 implemented / 93 partial / 46 planned / 7 unavailable / 6 withdrawn.
+
 ## Remaining S11 work
 
 HI drawing kernel, layers/blocks/dimensions/hatches/modify tools, layouts and

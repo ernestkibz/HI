@@ -279,10 +279,10 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
     {
       id: 'cad',
       label: '2D CAD',
-      summary: 'Drawing kernel, layers, blocks, dimensions, hatches and plot.',
+      summary: 'Editable DXF subset: lines, polylines, circles, text and layers.',
       icon: 'architecture',
-      capabilities: ['AR-1', 'AR-2', 'AR-3', 'AR-4'],
-      surface: 'none',
+      capabilities: ['AR-10'],
+      surface: 'available',
     },
     {
       id: 'ifc',

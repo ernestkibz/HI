@@ -149,6 +149,7 @@ Withdrawn identifiers OF-35, CD-15, DS-17, DS-18, AR-13, and RS-12 define no pro
 - **Acceptance:** draw/edit/save DXF R2007 and reopen; DXFin import into editable model; DXF plot to PDF; 3DM layer/object edit and save; entity counts.
 - **S11 slice 1 (2026-12-29):** HI-owned ASCII DXF parser and SVG viewer in Architecture with layers, units, extents, entity counts, visibility toggles and basic entity inspection; AR-10 PARTIAL. See `docs/S11_ARCHITECTURE_DXF.md`.
 - **S11 slice 2 (2026-12-29):** editable drawing model and 2D CAD surface with add/move/delete, DXF import and R2007 (AC1021) save; AR-10 PARTIAL.
+- **S11 slice 3 (2026-12-29):** scaled A4-landscape vector PDF plot of model space with layer colours, text rotation and a bounds footer; AR-10 PARTIAL.
 - **Verification:** DXF fixtures; unit/coordinate checks; 3DM round-trip; malformed files.
 
 ### S12 — Architecture IFC, BIM coordination, 3D viewer

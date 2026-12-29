@@ -4,6 +4,8 @@ import {
   addEntity, createDrawing, deleteEntity, importDrawing, moveEntity, previewDrawing, writeDxf,
 } from '../src/lib/drawing.ts';
 import { parseDxf } from '../src/lib/dxf.ts';
+import { PDFDocument } from 'pdf-lib';
+import { plotDrawingPdf } from '../src/lib/drawing-pdf.ts';
 
 test('drawing edits add, move and delete entities on layers', () => {
   let drawing = createDrawing();
@@ -37,6 +39,17 @@ test('R2007 DXF export reopens with layers, units, counts and text', () => {
   const again = importDrawing(reopened);
   assert.equal(again.entities.length, 4);
   assert.equal(previewDrawing(drawing).entities.length, 4);
+});
+
+test('DXF plot produces a valid one-page PDF', async () => {
+  let drawing = createDrawing();
+  drawing = addEntity(drawing, { type: 'line', layer: 'WALLS', points: [[0, 0], [20, 0]] });
+  drawing = addEntity(drawing, { type: 'circle', layer: 'WALLS', points: [[10, 5]], radius: 2 });
+  drawing = addEntity(drawing, { type: 'text', layer: 'NOTES', points: [[2, 2]], text: 'Office', height: 2 });
+  const bytes = await plotDrawingPdf(drawing);
+  assert.equal(new TextDecoder().decode(bytes.slice(0, 5)), '%PDF-');
+  const parsed = await PDFDocument.load(bytes);
+  assert.equal(parsed.getPageCount(), 1);
 });
 
 test('DXF import converts arcs and ellipses into editable polylines', () => {

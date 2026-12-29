@@ -52,6 +52,18 @@ HI parser/renderer; no external CAD engine is called.
 Verified: 245 tests passed; typecheck and production build passed. Manifest:
 1 implemented / 93 partial / 46 planned / 7 unavailable / 6 withdrawn.
 
+## Slice 3 — DXF plot to PDF
+
+`app/src/lib/drawing-pdf.ts` plots the editable drawing as vector geometry on
+an A4-landscape page: line, closed polyline, circle and rotated text, with
+automatic aspect-preserving scale, centring, layer colour and a footer with
+entity count and drawing bounds. The CAD toolbar's **Plot PDF** writes the
+result beside the current `.dxf` file. This is a model-space plot only; it is
+not a paper-space layout or a plot-style editor.
+
+Verified: 246 tests passed (the new test reopens the plot with pdf-lib and
+confirms one valid page), typecheck and production build passed.
+
 ## Remaining S11 work
 
 HI drawing kernel, layers/blocks/dimensions/hatches/modify tools, layouts and

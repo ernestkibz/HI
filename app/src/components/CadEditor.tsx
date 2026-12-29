@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../lib/context';
-import { fileExt } from '../lib/backend';
+import { bytesToBase64, fileExt } from '../lib/backend';
+import { plotDrawingPdf } from '../lib/drawing-pdf';
 import { workspaceStore } from '../lib/platform';
 import { parseDxf, renderDxfSvg } from '../lib/dxf';
 import {
@@ -47,6 +48,18 @@ export function CadEditor() {
       notify('success', 'DXF saved', path);
     } catch (error) {
       notify('error', 'Could not save DXF', String(error));
+    }
+  };
+
+  const plot = async () => {
+    try {
+      const bytes = await plotDrawingPdf(drawing);
+      const pdfPath = path.replace(/\.dxf$/i, '') + '.pdf';
+      await workspaceStore.writeBinary('architecture-drawing', pdfPath, bytesToBase64(bytes));
+      await refreshWorkspaceFiles('architecture-drawing');
+      notify('success', 'DXF plot saved', pdfPath);
+    } catch (error) {
+      notify('error', 'Could not plot DXF', String(error));
     }
   };
 
@@ -98,6 +111,7 @@ export function CadEditor() {
         <button onClick={() => { setDrawing(createDrawing()); setSelected(''); }}>New drawing</button>
         <input value={path} onChange={(event) => setPath(event.target.value)} placeholder="Save as .dxf" />
         <button onClick={() => void save()}>Save DXF R2007</button>
+        <button onClick={() => void plot()}>Plot PDF</button>
       </div>
 
       <div className="cad-body">

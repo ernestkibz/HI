@@ -17,9 +17,12 @@ external CAD engine is used.
   `app/tests/drawing.test.ts` add editable lines/polylines/circles/text,
   layer-aware add/move/delete, DXF import and ASCII R2007 save; 3 tests cover
   edits, export/reopen and curve conversion.
+- **Slice 3:** `app/src/lib/drawing-pdf.ts` plots model space to a scaled A4
+  landscape vector PDF from the CAD toolbar; the plot test reopens it with
+  pdf-lib and checks one valid page.
 - AR-10 is PARTIAL: HATCH/LEADER/DIMENSION/VIEWPORT are counted but not drawn,
-  blocks are not expanded, DXF plot-to-PDF and 3DM codec remain.
-- Verification: 245 tests passed, typecheck passed, production build passed;
+  blocks are not expanded, paper-space layouts and the 3DM codec remain.
+- Verification: 246 tests passed, typecheck passed, production build passed;
   manifest/spec checks passed (1 implemented / 93 partial / 46 planned /
   7 unavailable / 6 withdrawn).
 - See `docs/S11_ARCHITECTURE_DXF.md` for limits and the next slice.

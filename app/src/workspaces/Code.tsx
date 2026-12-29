@@ -8,6 +8,7 @@ import { WORKSPACE_MODULES } from '../lib/workspaceModules';
 import { backend } from '../lib/backend';
 import { hasUnmergedChanges, hunkPatch, parseUnifiedDiff, type DiffHunk, type FileDiff } from '../lib/git-diff';
 import { HttpPanel } from '../components/HttpPanel';
+import { CodeTaskPanel } from '../components/CodeTaskPanel';
 import { newTerminalOperationId, terminalErrorMessage } from '../lib/terminal';
 import { engineAdapter } from '../lib/platform';
 import { useApp } from '../lib/context';
@@ -34,6 +35,7 @@ export default function Code() {
   const [tabs, setTabs] = useState<OpenTab[]>([]);
   const [activePath, setActivePath] = useState<string | null>(null);
   const [reloadTree, setReloadTree] = useState(0);
+  const [reveal, setReveal] = useState<{ path: string; line: number } | null>(null);
   const dark = prefs.theme === 'obsidian' || prefs.theme === 'evening' || prefs.theme === 'night';
   const activeTab = tabs.find((tab) => tab.path === activePath) || null;
   const editorSurface = moduleId === 'editor' || moduleId === 'project' || moduleId === 'dotnet';
@@ -133,6 +135,19 @@ export default function Code() {
     });
   };
 
+  const openProblem = useCallback(
+    (file: string, line: number) => {
+      if (!file) return;
+      const absolute = /^[A-Za-z]:[\\/]|^[\\/]/.test(file)
+        ? file
+        : `${projectPath.replace(/[\\/]+$/, '')}/${file.replace(/\\/g, '/')}`;
+      setModuleId('editor');
+      setReveal({ path: absolute, line: Math.max(1, line) });
+      void openFile(absolute);
+    },
+    [openFile, projectPath, setModuleId],
+  );
+
   const dotnet = engines.find((engine) => engine.id === 'dotnet');
 
   return (
@@ -231,12 +246,21 @@ export default function Code() {
               <GitPanel path={projectPath} />
             </div>
           )}
-          {!editorSurface && moduleId !== 'terminal' && moduleId !== 'git' && moduleId !== 'http' && (
-            <ModulePlaceholder workspace="code" module={activeModule} />
-          )}
+          {!editorSurface &&
+            moduleId !== 'terminal' &&
+            moduleId !== 'git' &&
+            moduleId !== 'http' &&
+            moduleId !== 'runner' && (
+              <ModulePlaceholder workspace="code" module={activeModule} />
+            )}
           {moduleId === 'http' && (
             <div className="module-dock">
               <HttpPanel />
+            </div>
+          )}
+          {moduleId === 'runner' && (
+            <div className="module-dock">
+              <CodeTaskPanel cwd={projectPath} onOpenProblem={openProblem} />
             </div>
           )}
           {editorSurface && moduleId === 'dotnet' && (
@@ -285,6 +309,7 @@ export default function Code() {
                 language={languageFromPath(activeTab.path)}
                 dark={dark}
                 fontSize={prefs.fontSize}
+                revealLine={reveal?.path === activeTab.path ? reveal.line : undefined}
                 onChange={(value) =>
                   setTabs((current) => current.map((tab) => (tab.path === activeTab.path ? { ...tab, content: value } : tab)))
                 }
@@ -295,7 +320,7 @@ export default function Code() {
         <div className="editor-status">
           <span>{activeTab ? activeTab.path : 'No open file'}</span>
           <span>{projectPath}</span>
-          <span>HI code editor (planned, Sprint S7) · terminal and git run locally in the desktop app</span>
+          <span>HI code editor, terminal, Git and task runner run locally in the desktop app</span>
         </div>
       </div>
     </div>

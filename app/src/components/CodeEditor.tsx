@@ -30,9 +30,11 @@ interface EditorProps {
   onChange: (value: string) => void;
   onSave?: () => void;
   readOnly?: boolean;
+  /** One-based source line requested by the Problems panel. */
+  revealLine?: number;
 }
 
-export function CodeEditor({ value, language, dark, fontSize, onChange, onSave, readOnly }: EditorProps) {
+export function CodeEditor({ value, language, dark, fontSize, onChange, onSave, readOnly, revealLine }: EditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const preRef = useRef<HTMLPreElement>(null);
   const queryRef = useRef<HTMLInputElement>(null);
@@ -49,6 +51,19 @@ export function CodeEditor({ value, language, dark, fontSize, onChange, onSave, 
   useEffect(() => {
     setMatchIndex(0);
   }, [query, matchCase]);
+
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea || !revealLine || revealLine < 1) return;
+    const lines = value.split('\n');
+    const lineIndex = Math.min(revealLine, lines.length) - 1;
+    const start = lines.slice(0, lineIndex).reduce((total, line) => total + line.length + 1, 0);
+    const lineHeight = Math.max(14, fontSize * 1.6);
+    textarea.focus();
+    textarea.setSelectionRange(start, start + (lines[lineIndex]?.length ?? 0));
+    textarea.scrollTop = Math.max(0, lineIndex * lineHeight - textarea.clientHeight / 3);
+    if (preRef.current) preRef.current.scrollTop = textarea.scrollTop;
+  }, [revealLine, value, fontSize]);
 
   const selectMatch = (index: number) => {
     const textarea = textareaRef.current;

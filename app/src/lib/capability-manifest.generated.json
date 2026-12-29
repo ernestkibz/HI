@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 74,
-    "planned": 64,
+    "partial": 75,
+    "planned": 63,
     "unavailable": 8,
     "withdrawn": 6,
     "total": 153
@@ -368,8 +368,8 @@
       "id": "CD-9",
       "title": "Task Runner",
       "environment": "code",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "Code workspace task runner reads .hi/tasks.json, detects Cargo/npm/.NET/Python tasks from project manifests, runs through the Rust engine command with operation-id cancellation, captures stdout/stderr and parses rustc/tsc/msbuild-like/python/generic diagnostics into a clickable Problems list that opens the file at the reported line; compound tasks and presentation settings remain.",
       "kind": "capability"
     },
     {

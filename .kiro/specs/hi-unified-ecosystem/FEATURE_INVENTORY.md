@@ -529,6 +529,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Code → Run menu → Run Task; command palette "Run Task"; status bar build button (Ctrl+Shift+B) |
 | **Backend / Processing** | `[ORIGINAL]` HI task runner and problem-matcher regex engine; process launch through EngineAdapter |
 | **Acceptance Test** | .NET project: Ctrl+Shift+B triggers build; compiler error shown as squiggle in editor and entry in Problems panel; click error — navigates to source line |
+| **Implementation (2026-12-29)** | **PARTIAL.** The Code workspace Runner module reads `.hi/tasks.json` or detects Cargo, npm, .NET project/solution and Python tasks. It runs the task through HI's Rust engine command with an operation id, can cancel it, shows output and exit status, and parses rustc, TypeScript, Python, ESLint-like and generic `file:line:column: error` diagnostics into a Problems list. Clicking a problem opens the source file at the reported line. Compound tasks, task presentation options and every built-in matcher remain. |
 
 ### CD-10: Test Explorer
 

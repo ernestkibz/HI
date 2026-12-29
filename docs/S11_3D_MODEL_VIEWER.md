@@ -34,6 +34,11 @@ HI-owned mesh pipeline, no third-party 3D library:
   one `Default` layer and one 420-vertex / 276-triangle mesh, with first-vertex
   values checked. Truncated archives report explicit limitations rather than
   throwing or fabricating geometry.
+- `app/src/components/ModelViewer3D.tsx` now accepts `.3dm` files: it shows the
+  archive version, producer, units and layer count, a layer tree with
+  visibility toggles (layer colour chip, hidden/locked markers), a flat object
+  list with a per-object inspector (name, type, layer, vertices, triangles,
+  bounds), and layer-based visibility filtering of the rendered scene.
 
 ### 3DM limitations (tracked)
 

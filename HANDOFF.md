@@ -11,15 +11,20 @@
   data with zlib-compressed vertex buffers. Validated against the real Rhino 8
   fixture: one `Default` layer, one 420-vertex / 276-triangle mesh. Truncated
   archives return explicit limitations instead of fabricating objects.
+- **3DM model-tree / object-inspector UI:** `ModelViewer3D.tsx` now accepts
+  `.3dm`: archive metadata (version, producer, units, layer count), layer tree
+  with visibility toggles and hidden/locked markers, layer-based scene
+  filtering, and a per-object inspector (name, type, layer, vertices,
+  triangles, bounds).
 - **Verification:** 365 tests passed, `tsc --noEmit` clean, production build
   passed (local temp dir after a transient esbuild temp permission error),
   `verify_specs.py` all structural checks passed.
 - **Manifest:** 1 implemented / 105 partial / 37 planned / 4 unavailable /
   6 withdrawn.
-- **Next exact step:** the Architecture 3DM model-tree/object-inspector UI on
-  top of `parse3dm`, then parse ON_3dmObjectAttributes and more geometry
-  classes (curves, NURBS surfaces, breps), then continue S9 and S10 remaining
-  slices, then S12/S13.
+- **Next exact step:** parse ON_3dmObjectAttributes (name, layer assignment,
+  colour, user strings) so the inspector shows real attribute records, then
+  more geometry classes (NURBS curves, surfaces, breps), then continue S9 and
+  S10 remaining slices, then S12/S13.
 
 ## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
 

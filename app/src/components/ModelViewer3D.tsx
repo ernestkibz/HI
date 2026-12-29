@@ -3,9 +3,25 @@ import { useApp } from '../lib/context';
 import { fileExt } from '../lib/backend';
 import { workspaceStore } from '../lib/platform';
 import { parseModelFile, type ModelScene } from '../lib/model-io';
+import { parse3dm, RhinocerosModelUnits, type Parsed3dm } from '../lib/model-3dm';
 import { DEFAULT_MODEL_VIEW, renderSceneSvg, sceneBounds, sceneStats, type SectionAxis } from '../lib/model-view';
 
-const MESH_EXTENSIONS = ['obj', 'stl', 'ply', 'glb', 'gltf'];
+const MESH_EXTENSIONS = ['obj', 'stl', 'ply', 'glb', 'gltf', '3dm'];
+
+const UNIT_NAMES: Record<number, string> = {
+  [RhinocerosModelUnits.None]: 'None',
+  [RhinocerosModelUnits.Millimeters]: 'Millimeters',
+  [RhinocerosModelUnits.Centimeters]: 'Centimeters',
+  [RhinocerosModelUnits.Meters]: 'Meters',
+  [RhinocerosModelUnits.Inches]: 'Inches',
+  [RhinocerosModelUnits.Feet]: 'Feet',
+  [RhinocerosModelUnits.Miles]: 'Miles',
+  [RhinocerosModelUnits.Microinches]: 'Microinches',
+  [RhinocerosModelUnits.Mils]: 'Mils',
+  [RhinocerosModelUnits.Micrometers]: 'Micrometers',
+  [RhinocerosModelUnits.Yards]: 'Yards',
+  [RhinocerosModelUnits.Custom]: 'Custom',
+};
 const BACKGROUNDS = ['#0f172a', '#1e293b', '#111111', '#f8fafc'];
 
 function base64ToBytes(base64: string): Uint8Array {
@@ -25,6 +41,9 @@ export function ModelViewer3D() {
   );
   const [path, setPath] = useState('');
   const [scene, setScene] = useState<ModelScene | null>(null);
+  const [model3dm, setModel3dm] = useState<Parsed3dm | null>(null);
+  const [hiddenLayers, setHiddenLayers] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<number | null>(null);
   const [view, setView] = useState(DEFAULT_MODEL_VIEW);
   const [loading, setLoading] = useState(false);
   const drag = useRef<{ x: number; y: number } | null>(null);
@@ -36,6 +55,8 @@ export function ModelViewer3D() {
   useEffect(() => {
     if (!path) {
       setScene(null);
+      setModel3dm(null);
+      setSelected(null);
       return;
     }
     let cancelled = false;
@@ -43,12 +64,23 @@ export function ModelViewer3D() {
     workspaceStore.readBinary('architecture-drawing', path)
       .then((base64) => {
         if (cancelled) return;
-        setScene(parseModelFile(path, base64ToBytes(base64)));
+        const bytes = base64ToBytes(base64);
+        if (path.toLowerCase().endsWith('.3dm')) {
+          const model = parse3dm(bytes);
+          setModel3dm(model);
+          setScene(model.scene);
+        } else {
+          setModel3dm(null);
+          setScene(parseModelFile(path, bytes));
+        }
+        setSelected(null);
+        setHiddenLayers(new Set());
         setView((current) => ({ ...current, zoom: 0, panX: 0, panY: 0 }));
       })
       .catch((error) => {
         if (!cancelled) {
           setScene(null);
+          setModel3dm(null);
           notify('error', 'Model could not be opened', String(error));
         }
       })
@@ -58,9 +90,28 @@ export function ModelViewer3D() {
     return () => { cancelled = true; };
   }, [path, notify]);
 
-  const bounds = useMemo(() => (scene ? sceneBounds(scene) : null), [scene]);
-  const stats = useMemo(() => (scene ? sceneStats(scene) : null), [scene]);
-  const svg = useMemo(() => (scene ? renderSceneSvg(scene, view) : ''), [scene, view]);
+  const visibleScene = useMemo(() => {
+    if (!scene || !model3dm || hiddenLayers.size === 0) return scene;
+    return {
+      ...scene,
+      objects: scene.objects.map((object, index) => ({
+        ...object,
+        visible: object.visible !== false &&
+          !hiddenLayers.has(model3dm.objects[index]?.attributes.layerId ?? ''),
+      })),
+    };
+  }, [scene, model3dm, hiddenLayers]);
+  const bounds = useMemo(() => (visibleScene ? sceneBounds(visibleScene) : null), [visibleScene]);
+  const stats = useMemo(() => (visibleScene ? sceneStats(visibleScene) : null), [visibleScene]);
+  const svg = useMemo(() => (visibleScene ? renderSceneSvg(visibleScene, view) : ''), [visibleScene, view]);
+
+  const toggleLayer = (layerId: string) => {
+    setHiddenLayers((current) => {
+      const next = new Set(current);
+      if (next.has(layerId)) next.delete(layerId); else next.add(layerId);
+      return next;
+    });
+  };
 
   const toggleObject = (index: number) => {
     setScene((current) => {
@@ -125,7 +176,7 @@ export function ModelViewer3D() {
       {!path ? (
         <div className="engine-unavailable">
           <strong>No mesh file in this workspace</strong>
-          <p>Import an OBJ, STL, PLY or GLB file in the Architecture workspace to inspect it here.</p>
+          <p>Import an OBJ, STL, PLY, GLB or 3DM file in the Architecture workspace to inspect it here.</p>
         </div>
       ) : loading ? (
         <div className="engine-unavailable">Reading mesh…</div>
@@ -211,6 +262,39 @@ export function ModelViewer3D() {
               />
             </div>
 
+            {model3dm && (
+              <>
+                <div className="eyebrow">3DM model</div>
+                <dl className="model-stats">
+                  <dt>Archive</dt><dd>v{model3dm.metadata.majorVersion} ({model3dm.metadata.archiveVersion})</dd>
+                  <dt>Producer</dt><dd>{model3dm.metadata.productName} {model3dm.metadata.productVersion}</dd>
+                  <dt>Units</dt><dd>{UNIT_NAMES[model3dm.metadata.units] ?? 'Unknown'}</dd>
+                  <dt>Layers</dt><dd>{model3dm.layers.length}</dd>
+                </dl>
+                <div className="eyebrow">Layers</div>
+                {model3dm.layers.length === 0 && <p className="muted small-text">No layers in this file.</p>}
+                {model3dm.layers.map((layer) => (
+                  <label key={layer.id} className="dxf-layer-row">
+                    <input
+                      type="checkbox"
+                      checked={!hiddenLayers.has(layer.id)}
+                      onChange={() => toggleLayer(layer.id)}
+                      aria-label={`Layer ${layer.name}`}
+                    />
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        display: 'inline-block', width: 10, height: 10, borderRadius: 2,
+                        background: `rgb(${layer.color[0]}, ${layer.color[1]}, ${layer.color[2]})`,
+                      }}
+                    />
+                    <span>{layer.name}</span>
+                    <small>{layer.visible ? '' : 'hidden '}{layer.locked ? 'locked' : ''}</small>
+                  </label>
+                ))}
+              </>
+            )}
+
             <div className="eyebrow">Objects</div>
             {scene.objects.map((object, index) => (
               <label key={`${object.name}-${index}`} className="dxf-layer-row">
@@ -219,10 +303,37 @@ export function ModelViewer3D() {
                   checked={object.visible !== false}
                   onChange={() => toggleObject(index)}
                 />
-                <span>{object.name}</span>
+                <button
+                  type="button"
+                  className="btn ghost small"
+                  onClick={() => setSelected(selected === index ? null : index)}
+                >
+                  {object.name}
+                </button>
                 <small>{object.mesh.triangles.length} tris</small>
               </label>
             ))}
+
+            {selected !== null && scene.objects[selected] && model3dm && model3dm.objects[selected] && (
+              <div className="model-inspector">
+                <div className="eyebrow">Object inspector</div>
+                <dl className="model-stats">
+                  <dt>Name</dt><dd>{model3dm.objects[selected].attributes.name}</dd>
+                  <dt>Type</dt><dd>{model3dm.objects[selected].typeName}</dd>
+                  <dt>Layer</dt>
+                  <dd>
+                    {model3dm.layers.find((layer) => layer.id === model3dm.objects[selected].attributes.layerId)?.name
+                      ?? model3dm.objects[selected].attributes.layerId}
+                  </dd>
+                  <dt>Vertices</dt><dd>{scene.objects[selected].mesh.vertices.length}</dd>
+                  <dt>Triangles</dt><dd>{scene.objects[selected].mesh.triangles.length}</dd>
+                  <dt>Bounds</dt>
+                  <dd>
+                    {(model3dm.objects[selected].bounds.max.x - model3dm.objects[selected].bounds.min.x).toFixed(2)} × {(model3dm.objects[selected].bounds.max.y - model3dm.objects[selected].bounds.min.y).toFixed(2)} × {(model3dm.objects[selected].bounds.max.z - model3dm.objects[selected].bounds.min.z).toFixed(2)}
+                  </dd>
+                </dl>
+              </div>
+            )}
 
             {stats && bounds && (
               <dl className="model-stats">

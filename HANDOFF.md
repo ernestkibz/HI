@@ -1,5 +1,28 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## Checkpoint (latest) — Branch `freepi/s10-design-vector`, HEAD `fa2e67e`
+
+- **Preserved carried-over uncommitted work:** DXF dimension kinds (aligned,
+  linear, radius, diameter, angular, ordinate) with DXF group 70 encoding,
+  measurement geometry, SVG rendering and round-trip tests — committed as
+  `7530e4c` and pushed.
+- **3DM (AR-9):** replaced an incorrect `AC3D`-magic assumption with a real
+  OpenNURBS container reader validated against an actual v8 sample file.
+  `app/src/lib/model-3dm.ts` validates the 32-byte header and two-digit version,
+  reads product metadata, provides typed object factories, affine
+  translate/scale/rotate transforms and versioned JSON snapshot persistence.
+  `model-io.ts` dispatches `.3dm`. A fake binary writer was deliberately removed;
+  `[LIMITATION]` documented in the inventory and limitations register.
+- **Verification:** 364 tests passed, typecheck passed, production build passed
+  (with a local temp dir after a transient esbuild temp-file permission error),
+  `verify_specs.py` all structural checks passed.
+- **Manifest:** 1 implemented / 105 partial / 37 planned / 4 unavailable /
+  6 withdrawn (AR-9 moved unavailable → partial with explicit limitations).
+- **Next exact step:** implement the S11 3DM compressed-archive body decoder
+  (layer/object tables, attributes, mesh geometry) against the fixture, then the
+  Architecture 3DM model-tree/object-inspector UI; after that continue S9 and S10
+  remaining slices, then S12/S13.
+
 ## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
 
 - AR-4 paper space (partial, expanded): plot window selection (model rectangle

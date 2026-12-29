@@ -351,6 +351,22 @@ export default function Clinical() {
     selectPatient(filteredPatients[next].id);
   };
 
+  const onChartTabKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    const index = CHART_TABS.findIndex((tab) => tab.id === chartTab);
+    let next = index < 0 ? 0 : index;
+    if (event.key === 'ArrowRight') next = (index + 1) % CHART_TABS.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + CHART_TABS.length) % CHART_TABS.length;
+    else if (event.key === 'Home') next = 0;
+    else next = CHART_TABS.length - 1;
+    const target = CHART_TABS[next];
+    if (!target) return;
+    setChartTab(target.id);
+    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    buttons[next]?.focus();
+  };
+
   if (!prefs[NOTICE_KEY]) {
     return (
       <div className="workspace">
@@ -599,16 +615,35 @@ export default function Clinical() {
               </div>
             </div>
 
-            <div className="tool-tabs chart-tabs">
+            <div
+              className="tool-tabs chart-tabs"
+              role="tablist"
+              aria-label="Patient chart sections"
+              onKeyDown={onChartTabKeyDown}
+            >
               {CHART_TABS.map((tab) => (
-                <button key={tab.id} className={`tool-tab ${chartTab === tab.id ? 'active' : ''}`} onClick={() => setChartTab(tab.id)}>
+                <button
+                  key={tab.id}
+                  role="tab"
+                  id={`chart-tab-${tab.id}`}
+                  aria-selected={chartTab === tab.id}
+                  aria-controls="chart-panel"
+                  tabIndex={chartTab === tab.id ? 0 : -1}
+                  className={`tool-tab ${chartTab === tab.id ? 'active' : ''}`}
+                  onClick={() => setChartTab(tab.id)}
+                >
                   {tab.label}
                   {tab.id === 'notes' && patientNotes.length > 0 && <span className="count-badge">{patientNotes.length}</span>}
                 </button>
               ))}
             </div>
 
-            <div className="chart-body">
+            <div
+              className="chart-body"
+              id="chart-panel"
+              role="tabpanel"
+              aria-labelledby={`chart-tab-${chartTab}`}
+            >
               {chartTab === 'overview' && (
                 <div className="chart-overview">
                   <div className="stat-grid">

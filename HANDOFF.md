@@ -124,6 +124,13 @@
   Home/End, with the chart following the selection. Screenshot
   `clinical-patient-listbox.png`.
 
+### Increment 14 (same day): Clinical chart section tabs
+
+- Chart section tabs are an ARIA tablist with roving tabIndex, Arrow/Home/End
+  switching and a labelled tabpanel. Screenshot `clinical-chart-tabs.png`.
+- Refreshed the "Remaining gaps" section of `docs/WORKSPACE_UI_AUDIT.md` to the
+  current open list.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

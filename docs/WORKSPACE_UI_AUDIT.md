@@ -69,11 +69,28 @@ with a visible horizontal scrollbar, mixed typographic scale, and prototype-like
 - `npx tsc --noEmit` clean; `node --test tests/*.test.ts` 372 passed.
 - Native Tauri window: not verified (WebView2 unavailable in this environment).
 
-## Remaining gaps
+## Remaining gaps (current at Increment 13)
 
-- Office, Code, Research and Clinical still use the pre-upgrade shells.
-- Native desktop verification of the new panels remains outstanding.
-- Panel-size reset is keyboard/double-click only; no "reset layout" command yet.
+The earlier list here (Office/Code/Research/Clinical still on pre-upgrade
+shells; no reset-layout command) was superseded by Increments 2–13 and is kept
+only as a note. Open items now:
+
+- Native desktop verification: the Tauri window cannot start in this
+  environment (WebView2 `0x800700AA`), so every check so far is browser-preview
+  only. No native WebView2 pass has been performed.
+- Code's tab close control is still a nested `span role="button"` inside the
+  tab button; only Enter closes from the keyboard.
+- Overflow buttons on the module bar are pointer-only (the tabs themselves stay
+  reachable by Tab + arrow keys).
+- Narrow-width caps for the Design studio are CSS-only; persisted widths return
+  when the window widens again.
+- Arrow navigation in the Research reference list and Clinical patient list
+  moves the selection but does not move focus into the detail area.
+- Deeper module surfaces inside Research (citations/publishing/review) and
+  Clinical (orders/labs, imaging, reports) were not re-audited for layout after
+  the shared changes.
+- The legacy `SheetsTool` in `Office.tsx` is dead code left in place; the live
+  spreadsheet UI is `components/SpreadsheetEditor.tsx`.
 
 ## Increment 2 — Office, Code, Research, Clinical (2026-12-29)
 
@@ -294,3 +311,16 @@ the same project-folder picker as the explorer toolbar.
 - The preview cohort was seeded into the browser's local workspace store just
   for this check; it is not committed test data.
 - List selection does not move focus into the chart; Tab does.
+
+## Increment 14 — Clinical chart section tabs and refreshed gap list (2026-12-29)
+
+- The patient chart's section tabs (Overview … Clinical notes) are now an ARIA
+  tablist with a labelled tabpanel: ArrowLeft / ArrowRight / Home / End switch
+  sections with focus following, and roving `tabIndex` keeps only the active
+  tab in the tab order.
+- Verified in the browser preview: from Overview, ArrowRight switched to
+  Encounters (focus and `aria-labelledby` followed), Home returned to Overview.
+- The stale "Remaining gaps" block in this document was replaced with the
+  current open list (native WebView2 verification still outstanding, nested
+  close control, CSS-only width caps, etc.).
+- After screenshot: `clinical-chart-tabs.png`.

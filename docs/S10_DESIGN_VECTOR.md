@@ -17,13 +17,27 @@ Branch: `freepi/s10-design-vector`
 - SVG export to the Design workspace and SVG import of HI-supported elements.
 - Selections, selected-object bounds, pointer hit-testing and an object list.
 
+## Slice 2 — Page layout and PDF export (DS-12; PARTIAL)
+
+`app/src/lib/layout.ts` adds a multi-page A3/A4/Letter layout model, page and
+frame constructors, linked text flow with measured line wrapping, overflow
+preflight and an SVG page preview. `app/src/components/LayoutEditor.tsx` exposes
+the Design → Layout surface with page thumbnails, add/delete/reorder, a master
+brand and page number, linked-frame controls, editable story, preflight results,
+layout JSON save/load and PDF export.
+
+`app/src/lib/layout-pdf.ts` uses pdf-lib for PDF serialisation, embeds a subset of
+the bundled DejaVu Sans font, and in PDF/X-3 mode writes the sRGB OutputIntent
+with ICC profile, PDF/X metadata, TrimBox/BleedBox and crop marks. PDF/X
+conformance is not certified here; verify with an external preflight tool.
+
 ## Verified
 
-- `npm test` — 222 passed, 0 failed (including 6 vector engine tests).
+- `npm test` — 226 passed, 0 failed (including 6 vector and 4 layout/PDF tests).
 - `npx tsc --noEmit` — passed.
 - `npm run build` — passed.
 - `python scripts/generate_capability_manifest.py` — 153 IDs: 1 implemented,
-  88 partial, 50 planned, 8 unavailable, 6 withdrawn.
+  89 partial, 49 planned, 8 unavailable, 6 withdrawn.
 - `python scripts/verify_specs.py` — all structural checks passed.
 
 ## Capability status
@@ -40,7 +54,9 @@ Branch: `freepi/s10-design-vector`
 
 ## Not yet implemented
 
-The following S10 work remains: page layout and PDF/X export (DS-12), interface
-design components/variants/tokens/prototype/inspect (DS-13), an optional
+The following S10 work remains: full desktop-publishing coverage for DS-12
+(image/shape frames, full master editing, paragraph/character styles, colour
+and spot management, additional exports), interface design
+components/variants/tokens/prototype/inspect (DS-13), an optional
 external-browser-only Penpot connector (DS-16), and a real solid modeller with
 subdivision, lighting and mesh export (DS-15).

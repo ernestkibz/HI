@@ -749,6 +749,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Layout → page canvas with frame tools toolbar |
 | **Backend / Processing** | `[ORIGINAL]` HI page layout engine (frame model, text flow, baseline grid); PDF export base via `[LIB: pdf-lib]`; `[LIMITATION]` CMYK output relies on an HI RGB→CMYK conversion with an ICC profile — native non-destructive CMYK editing is not supported in this phase; pdf-lib does not validate PDF/X conformance — HI writes the required PDF/X metadata and OutputIntent and recommends independent verification (e.g. veraPDF) |
 | **Acceptance Test** | A3 two-column layout: master page with page number and logo; linked text frames (3 frames, text flows through all); export PDF/X-3 — file contains embedded fonts, OutputIntent, TrimBox matching page size |
+| **Implementation (2026-12-29)** | **PARTIAL.** Design → Layout has a two-page landscape A3 demo, page add/delete/reorder, a brand/page-number master, linked text-frame flow, overflow preflight, save/load of HI layout JSON and PDF export. PDF export embeds a DejaVu Sans subset and in PDF/X-3 mode writes the sRGB ICC OutputIntent, PDF/X metadata, TrimBox and crop marks. PDF/X conformance is not independently certified; full DTP features (image/shape frames, paragraph/character styles, editable master objects, colour/spot management, EPS/PNG/TIFF/JPEG) remain. |
 
 ### DS-13: Interface Design Canvas
 

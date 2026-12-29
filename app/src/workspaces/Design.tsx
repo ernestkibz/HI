@@ -12,6 +12,7 @@ import { RasterEditor } from '../components/RasterEditor';
 import { PaintEditor } from '../components/PaintEditor';
 import { AnimationEditor } from '../components/AnimationEditor';
 import { VectorEditor } from '../components/VectorEditor';
+import { LayoutEditor } from '../components/LayoutEditor';
 import { paletteExport, paletteFileName, type PaletteFormat } from '../lib/palette';
 
 const VISUAL_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'];
@@ -68,7 +69,7 @@ export default function Design() {
   const { filesByWorkspace, openRequest, consumeOpenRequest, notify, refreshWorkspaceFiles } = useApp();
   const [moduleId, setModuleId] = useWorkspaceModule('design', 'assets');
   const activeModule = resolveModule('design', moduleId);
-  const tab: 'assets' | 'studio' | 'raster' | 'paint' | 'animation' | 'vector' | 'none' =
+  const tab: 'assets' | 'studio' | 'raster' | 'paint' | 'animation' | 'vector' | 'layout' | 'none' =
     moduleId === 'modeling'
       ? 'studio'
       : moduleId === 'assets'
@@ -81,7 +82,9 @@ export default function Design() {
               ? 'animation'
               : moduleId === 'vector'
                 ? 'vector'
-                : 'none';
+                : moduleId === 'layout'
+                  ? 'layout'
+                  : 'none';
   const setTab = (id: 'assets' | 'studio') => setModuleId(id === 'studio' ? 'modeling' : 'assets');
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedScript, setSelectedScript] = useState<string | null>(null);
@@ -256,6 +259,8 @@ export default function Design() {
                       ? selected || 'Blank animation'
                     : tab === 'vector'
                       ? 'Editable SVG'
+                    : tab === 'layout'
+                      ? 'A3 layout'
                   : tab === 'studio'
                     ? `${scripts.length} model script${scripts.length === 1 ? '' : 's'}`
                     : `${assets.length} assets · ${scripts.length} scripts`}
@@ -291,6 +296,10 @@ export default function Design() {
         ) : tab === 'vector' ? (
           <div className="tool-surface vector-surface">
             <VectorEditor />
+          </div>
+        ) : tab === 'layout' ? (
+          <div className="tool-surface layout-surface">
+            <LayoutEditor />
           </div>
         ) : tab === 'studio' ? (
           <div className="tool-surface studio-surface">

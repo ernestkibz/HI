@@ -224,7 +224,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       summary: 'Page layout with text flow and print output.',
       icon: 'layout',
       capabilities: ['DS-12'],
-      surface: 'none',
+      surface: 'available',
     },
     {
       id: 'interface',

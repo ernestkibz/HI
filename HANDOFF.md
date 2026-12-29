@@ -11,11 +11,14 @@ S10 is **in progress**. Slice 1 implements the HI-owned vector editor.
   SVG save/load.
 - `app/tests/vector.test.ts` — 6 tests for paths, node edits, booleans and
   SVG round-trip.
-- DS-9, DS-10 and DS-11 are PARTIAL. S10 page layout (DS-12), interface design
-  (DS-13), solid modelling (DS-15) and the external-only Penpot connector
-  (DS-16) remain.
-- Verification: 222 tests passed, typecheck passed, production build passed,
-  spec checks passed; manifest is 1 implemented / 88 partial / 50 planned /
+- **Slice 2:** `app/src/lib/layout.ts`, `layout-pdf.ts`,
+  `app/src/components/LayoutEditor.tsx` add a multi-page layout, linked text
+  flow, preflight, save/load and PDF/X-3 export with embedded DejaVu Sans and
+  sRGB OutputIntent/TrimBox; DS-12 is PARTIAL.
+- DS-9, DS-10, DS-11 and DS-12 are PARTIAL. S10 interface design (DS-13),
+  solid modelling (DS-15) and the external-only Penpot connector (DS-16) remain.
+- Verification: 226 tests passed, typecheck passed, production build passed,
+  spec checks passed; manifest is 1 implemented / 89 partial / 49 planned /
   8 unavailable / 6 withdrawn.
 
 See `docs/S10_DESIGN_VECTOR.md` for implemented scope and limitations.

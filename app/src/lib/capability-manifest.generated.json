@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 88,
-    "planned": 50,
+    "partial": 89,
+    "planned": 49,
     "unavailable": 8,
     "withdrawn": 6,
     "total": 153
@@ -512,8 +512,8 @@
       "id": "DS-12",
       "title": "Page Layout Editor",
       "environment": "design",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI Layout editor has multi-page A3/A4/Letter documents, add/delete/reorder pages with SVG thumbnails, a brand/page-number master on every page, linked text frames with measured word flow, overflow preflight, save/load of HI layout JSON and PDF export. PDF export embeds a DejaVu Sans subset and in PDF/X-3 mode writes sRGB OutputIntent + ICC profile, PDF/X metadata, TrimBox and crop marks. Image/shape frames, full master-item editing, paragraph/character styles, colour/spot management, full preflight, EPS/image export and independently certified PDF/X conformance remain.",
       "kind": "capability"
     },
     {

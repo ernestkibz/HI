@@ -136,6 +136,7 @@ Withdrawn identifiers OF-35, CD-15, DS-17, DS-18, AR-13, and RS-12 define no pro
 
 - **Work:** DS-9..DS-13, DS-15, DS-16; Bezier and booleans, text on path, page layout and PDF/X, interface design components/variants/tokens/prototype/inspect, solid modeller with subdivision and lighting, optional Penpot connector as an external system-browser link with SVG/PNG exchange only (no embedded editor or Penpot rendering/conversion engine).
 - **S10 slice 1 (2026-12-29):** HI vector editor with Bezier pen/node editing, rect/ellipse/text, rectangle booleans and SVG import/export; DS-9/DS-10/DS-11 PARTIAL. See `docs/S10_DESIGN_VECTOR.md`.
+- **S10 slice 2 (2026-12-29):** multi-page layout, master brand/page number, linked text flow, preflight and embedded-font PDF/X-3 export with sRGB OutputIntent/TrimBox; DS-12 PARTIAL.
 - **Acceptance:** SVG round-trip; boolean results; multi-frame text flow; PDF/X metadata and preflight; prototype interaction; CSG and subdivision preview, mesh export; inspect CSS.
 - **Verification:** geometry fixtures; PDF preflight; manifold validation; no reference-project design engine.
 

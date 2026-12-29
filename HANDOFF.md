@@ -101,6 +101,11 @@
   select a reference and the detail pane follows. Screenshot
   `research-library-keyboard.png`.
 
+### Increment 10 (same day): Design studio at narrower widths
+
+- Below 1150 px the design studio caps the library (200) and inspector (244) so
+  the stage stays usable; 1440 defaults unchanged. Screenshot `design-1024.png`.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

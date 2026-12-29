@@ -222,3 +222,21 @@ the same project-folder picker as the explorer toolbar.
 ### Honest limits of this increment
 
 - Arrow navigation does not auto-focus the detail pane; Tab does.
+
+## Increment 10 — Responsive check of the Design studio (2026-12-29)
+
+- At 1024 px wide the Design studio crushed the preview stage to roughly
+  130 px (the three fixed panes left no room). Below 1150 px the library now
+  narrows to 200 px and the inspector to 244 px, giving the stage ~290 px at
+  1024. Defaults at 1440 px are unchanged (library 264, inspector 336,
+  stage 551).
+- Verified with `agent-browser set viewport 1024 768` and a 1440 re-check;
+  screenshot `design-1024.png`.
+
+### Honest limits of this increment
+
+- The narrow-width rule is CSS-only: it caps what the user can drag the
+  library/inspector to at those widths, and the persisted width returns when
+  the window is widened again.
+- The module tab strip at 1024 still scrolls horizontally with a hidden
+  scrollbar (no overflow affordance yet).

@@ -460,6 +460,18 @@
   align-items: start;
 }
 
+@media (max-width: 1150px) {
+  /* Keep the preview stage usable on small laptop windows. */
+  .design-studio .asset-library-pane {
+    width: 200px !important;
+  }
+
+  .design-studio .asset-inspector {
+    width: 244px !important;
+    padding: 10px 10px 12px;
+  }
+}
+
 @media (max-width: 1100px) {
   .start-grid {
     grid-template-columns: 1fr;

@@ -18,6 +18,16 @@ export interface Adjustments {
 
 export type BlendMode = 'normal' | 'multiply' | 'screen' | 'overlay';
 export type MaskShape = 'none' | 'radial' | 'linear';
+export type SelectionShape = 'rectangle' | 'ellipse';
+
+export interface SelectionRegion {
+  shape: SelectionShape;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  feather: number;
+}
 
 export const DEFAULT_ADJUSTMENTS: Adjustments = {
   brightness: 0,
@@ -233,6 +243,56 @@ export function boxBlur(image: RgbaImage, radius: number): RgbaImage {
   return { width, height, data: out };
 }
 
+/** Build a white selection mask with soft edges; values are clipped to the image. */
+export function selectionMask(width: number, height: number, region: SelectionRegion): RgbaImage {
+  const data = new Uint8ClampedArray(width * height * 4);
+  const x0 = Math.min(region.x, region.x + region.width);
+  const y0 = Math.min(region.y, region.y + region.height);
+  const x1 = Math.max(region.x, region.x + region.width);
+  const y1 = Math.max(region.y, region.y + region.height);
+  const rx = Math.max(0.5, (x1 - x0) / 2);
+  const ry = Math.max(0.5, (y1 - y0) / 2);
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  const feather = Math.max(0, region.feather);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const px = x + 0.5;
+      const py = y + 0.5;
+      let signedDistance: number;
+      if (region.shape === 'ellipse') {
+        const distance = Math.hypot((px - cx) / rx, (py - cy) / ry);
+        signedDistance = (1 - distance) * Math.min(rx, ry);
+      } else {
+        signedDistance = Math.min(px - x0, x1 - px, py - y0, y1 - py);
+      }
+      const value =
+        feather > 0
+          ? Math.max(0, Math.min(1, signedDistance / feather + 0.5))
+          : signedDistance >= 0
+            ? 1
+            : 0;
+      const index = (y * width + x) * 4;
+      data[index] = Math.round(value * 255);
+      data[index + 1] = Math.round(value * 255);
+      data[index + 2] = Math.round(value * 255);
+      data[index + 3] = 255;
+    }
+  }
+  return { width, height, data };
+}
+
+export function invertMask(mask: RgbaImage): RgbaImage {
+  const out = imageFrom(mask.data, mask.width, mask.height);
+  for (let index = 0; index < out.data.length; index += 4) {
+    const value = 255 - out.data[index];
+    out.data[index] = value;
+    out.data[index + 1] = value;
+    out.data[index + 2] = value;
+  }
+  return out;
+}
+
 export function fillLayer(width: number, height: number, color: string): RgbaImage {
   const [r, g, b, a] = hexToRgba(color);
   const data = new Uint8ClampedArray(width * height * 4);
@@ -321,9 +381,10 @@ export function flattenPipeline(
   adjustments: Adjustments,
   geometry: { rotate: 0 | 90 | 180 | 270; flipHorizontal: boolean; flipVertical: boolean },
   layer: { enabled: boolean; color: string; opacity: number; blend: BlendMode; mask: MaskShape } | null,
+  selection: SelectionRegion | null = null,
 ): RgbaImage {
-  let out = transformImage(image, geometry);
-  out = applyAdjustments(out, adjustments);
+  const base = transformImage(image, geometry);
+  let out = applyAdjustments(base, adjustments);
   if (adjustments.blur > 0) out = boxBlur(out, adjustments.blur);
   if (layer && layer.enabled) {
     out = compositeLayer(out, fillLayer(out.width, out.height, layer.color), {
@@ -331,6 +392,10 @@ export function flattenPipeline(
       blend: layer.blend,
       mask: layer.mask === 'none' ? null : shapeMask(out.width, out.height, layer.mask),
     });
+  }
+  if (selection) {
+    const mask = selectionMask(out.width, out.height, selection);
+    out = compositeLayer(base, out, { opacity: 1, blend: 'normal', mask });
   }
   return out;
 }

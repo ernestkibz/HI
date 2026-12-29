@@ -84,6 +84,17 @@ paths. A two-frame fixture was additionally opened with Pillow and decoded as 8�
 Onion skin, frame reordering, per-frame durations, layer visibility, audio,
 WebP/APNG/PNG-sequence and MP4 export remain.
 
+## Slice 5 — Selection tools (DS-4; PARTIAL)
+
+The Raster editor now supports drag-created rectangular and elliptical selections.
+Select all, clear, 0–40px feathering and a dashed selection outline are available.
+The non-destructive adjustment/layer pipeline is constrained to the selected region,
+so changes outside the selection stay untouched. A grayscale selection mask can be
+exported as `<asset>-selection-mask.png`.
+
+Magic wand, lassos, quick selection, inverse/reselect, grow/shrink, selection
+transforms and save/load-to-channels remain.
+
 ## Remaining S9 scope
 
 DS-4 selections/channels, DS-5 painting and brushes, DS-6 filters, DS-7 vector tools,
@@ -94,10 +105,10 @@ service is used. The prohibited Sculta integration remains removed.
 ## Verification (2026-12-29)
 
 - `npx tsc --noEmit` — passed.
-- `npm test` — **204 passed, 0 failed**.
+- `npm test` — **206 passed, 0 failed**.
 - `npm run build` — passed (workspace-local TEMP).
 - `python scripts/generate_capability_manifest.py` — 153 IDs: 1 implemented,
-  83 partial, 55 planned, 8 unavailable, 6 withdrawn.
+  84 partial, 54 planned, 8 unavailable, 6 withdrawn.
 - `python scripts/verify_specs.py` — all structural checks passed.
 - `app/tests/raster.test.ts`, `app/tests/brush.test.ts`, `app/tests/palette.test.ts` and
   `app/tests/gif.test.ts` — 16 targeted tests passed.

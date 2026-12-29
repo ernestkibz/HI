@@ -19,10 +19,12 @@ S9 is **in progress**. Slice 1 adds the HI-owned raster editor (DS-1/DS-2/DS-3 p
   frame timeline, brush painting, 1–24fps playback and HI-owned GIF89a/LZW export;
   DS-8 is PARTIAL. A two-frame fixture decoded in Pillow with the expected frames and
   delay.
-- DS-1/DS-2/DS-3/DS-5/DS-8/DS-14 are PARTIAL in the manifest; DS-4 selection/channels
-  and the remaining S9 filters and asset-link work are not yet built.
-- Verification: 204 frontend tests passed, typecheck passed, production build passed,
-  spec checks passed; manifest is 1 implemented / 83 partial / 55 planned / 8
+- **Slice 5:** rectangle/ellipse selections with feathering, select-all/clear, selection-
+  constrained adjustments and mask PNG export; DS-4 is PARTIAL.
+- DS-1/DS-2/DS-3/DS-4/DS-5/DS-8/DS-14 are PARTIAL in the manifest; remaining S9 work
+  includes the broader filter tools and linked assets.
+- Verification: 206 frontend tests passed, typecheck passed, production build passed,
+  spec checks passed; manifest is 1 implemented / 84 partial / 54 planned / 8
   unavailable / 6 withdrawn.
 
 See `docs/S9_DESIGN.md` for setup, limitations and remaining scope.

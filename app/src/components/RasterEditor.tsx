@@ -5,11 +5,14 @@ import {
   DEFAULT_ADJUSTMENTS,
   flattenPipeline,
   imageFrom,
+  selectionMask,
   shapeMask,
   type Adjustments,
   type BlendMode,
   type MaskShape,
   type RgbaImage,
+  type SelectionRegion,
+  type SelectionShape,
 } from '../lib/raster';
 
 const MAX_EDIT_DIMENSION = 1200;
@@ -64,6 +67,10 @@ export function RasterEditor({
   const [error, setError] = useState<string | null>(null);
   const [output, setOutput] = useState<RgbaImage | null>(null);
   const [busy, setBusy] = useState(false);
+  const [selection, setSelection] = useState<SelectionRegion | null>(null);
+  const [selectionShape, setSelectionShape] = useState<SelectionShape>('rectangle');
+  const [feather, setFeather] = useState(0);
+  const dragRef = useRef<{ x: number; y: number } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -92,6 +99,7 @@ export function RasterEditor({
         setOriginal(imageFrom(pixels.data, width, height));
         setAdjustments(DEFAULT_ADJUSTMENTS);
         setGeometry({ rotate: 0, flipHorizontal: false, flipVertical: false });
+        setSelection(null);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -108,13 +116,13 @@ export function RasterEditor({
     if (!original) return;
     const timer = window.setTimeout(() => {
       try {
-        setOutput(flattenPipeline(original, adjustments, geometry, layer));
+        setOutput(flattenPipeline(original, adjustments, geometry, layer, selection));
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       }
     }, 80);
     return () => window.clearTimeout(timer);
-  }, [original, adjustments, geometry, layer]);
+  }, [original, adjustments, geometry, layer, selection]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -122,14 +130,51 @@ export function RasterEditor({
     canvas.width = output.width;
     canvas.height = output.height;
     const context = canvas.getContext('2d');
-    if (context) context.putImageData(toImageData(output), 0, 0);
-  }, [output]);
+    if (!context) return;
+    context.putImageData(toImageData(output), 0, 0);
+    if (selection) {
+      context.save();
+      context.strokeStyle = '#ffffff';
+      context.lineWidth = 2;
+      context.setLineDash([6, 4]);
+      context.beginPath();
+      if (selection.shape === 'ellipse') {
+        context.ellipse(
+          selection.x + selection.width / 2,
+          selection.y + selection.height / 2,
+          Math.abs(selection.width) / 2,
+          Math.abs(selection.height) / 2,
+          0,
+          0,
+          Math.PI * 2,
+        );
+      } else {
+        context.rect(selection.x, selection.y, selection.width, selection.height);
+      }
+      context.stroke();
+      context.restore();
+    }
+  }, [output, selection]);
+
+  useEffect(() => {
+    setSelection(null);
+  }, [geometry]);
+
+  const pointerPoint = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = event.currentTarget;
+    const bounds = canvas.getBoundingClientRect();
+    return {
+      x: ((event.clientX - bounds.left) * canvas.width) / Math.max(1, bounds.width),
+      y: ((event.clientY - bounds.top) * canvas.height) / Math.max(1, bounds.height),
+    };
+  };
 
   const saveEdited = async () => {
     if (!assetPath || !original) return;
     setBusy(true);
     try {
-      const rendered = output || flattenPipeline(original, adjustments, geometry, layer);
+      const rendered =
+        output || flattenPipeline(original, adjustments, geometry, layer, selection);
       const b64 = canvasBase64(rendered.width, rendered.height, rendered);
       const target = `${assetPath.replace(/\.[^.]+$/, '')}-edited.png`;
       await workspaceStore.writeBinary('design', target, b64);
@@ -159,6 +204,23 @@ export function RasterEditor({
     }
   };
 
+  const exportSelection = async () => {
+    if (!assetPath || !output || !selection) return;
+    setBusy(true);
+    try {
+      const mask = selectionMask(output.width, output.height, selection);
+      const b64 = canvasBase64(mask.width, mask.height, mask);
+      const target = `${assetPath.replace(/\.[^.]+$/, '')}-selection-mask.png`;
+      await workspaceStore.writeBinary('design', target, b64);
+      notify('success', 'Selection mask exported', target);
+      onSaved?.();
+    } catch (err) {
+      notify('error', 'Could not export selection mask', String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!assetPath) {
     return (
       <div className="raster-empty">
@@ -179,7 +241,52 @@ export function RasterEditor({
         )}
         {!loading && original && (
           <>
-            <canvas ref={canvasRef} className="raster-canvas" aria-label="Raster editor preview" />
+            <canvas
+              ref={canvasRef}
+              className="raster-canvas"
+              aria-label="Raster editor preview"
+              onPointerDown={(event) => {
+                event.currentTarget.setPointerCapture(event.pointerId);
+                const point = pointerPoint(event);
+                dragRef.current = point;
+                setSelection({
+                  shape: selectionShape,
+                  x: point.x,
+                  y: point.y,
+                  width: 0,
+                  height: 0,
+                  feather,
+                });
+              }}
+              onPointerMove={(event) => {
+                const start = dragRef.current;
+                if (!start) return;
+                const point = pointerPoint(event);
+                const x = Math.min(start.x, point.x);
+                const y = Math.min(start.y, point.y);
+                setSelection({
+                  shape: selectionShape,
+                  x,
+                  y,
+                  width: Math.abs(point.x - start.x),
+                  height: Math.abs(point.y - start.y),
+                  feather,
+                });
+              }}
+              onPointerUp={(event) => {
+                const start = dragRef.current;
+                dragRef.current = null;
+                if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                  event.currentTarget.releasePointerCapture(event.pointerId);
+                }
+                if (!start || !selection || selection.width < 2 || selection.height < 2) {
+                  setSelection(null);
+                }
+              }}
+              onPointerCancel={() => {
+                dragRef.current = null;
+              }}
+            />
             <div className="raster-canvas-meta">
               <span>{assetPath}</span>
               {output && (
@@ -315,6 +422,65 @@ export function RasterEditor({
         </section>
 
         <section>
+          <div className="eyebrow">Selection</div>
+          <p className="muted small-text">Drag on the canvas to select a region.</p>
+          <div className="raster-row">
+            <select
+              value={selectionShape}
+              onChange={(event) => setSelectionShape(event.target.value as SelectionShape)}
+              aria-label="Selection shape"
+            >
+              <option value="rectangle">Rectangle</option>
+              <option value="ellipse">Ellipse</option>
+            </select>
+            <label className="raster-toggles">
+              <span>Feather</span>
+              <input
+                type="range"
+                min={0}
+                max={40}
+                value={feather}
+                onChange={(event) => setFeather(Number(event.target.value))}
+              />
+              <output>{feather}px</output>
+            </label>
+          </div>
+          <div className="raster-button-grid">
+            <button
+              className="btn ghost small"
+              disabled={!output}
+              onClick={() =>
+                output &&
+                setSelection({
+                  shape: 'rectangle',
+                  x: 0,
+                  y: 0,
+                  width: output.width,
+                  height: output.height,
+                  feather: 0,
+                })
+              }
+            >
+              Select all
+            </button>
+            <button
+              className="btn ghost small"
+              disabled={!selection}
+              onClick={() => setSelection(null)}
+            >
+              Clear
+            </button>
+            <button
+              className="btn ghost small"
+              disabled={!selection || busy}
+              onClick={() => void exportSelection()}
+            >
+              Export selection mask
+            </button>
+          </div>
+        </section>
+
+        <section>
           <div className="eyebrow">Hi layer · fill + mask</div>
           <label className="raster-toggles">
             <input
@@ -384,6 +550,8 @@ export function RasterEditor({
               setAdjustments(DEFAULT_ADJUSTMENTS);
               setGeometry({ rotate: 0, flipHorizontal: false, flipVertical: false });
               setLayer({ enabled: true, color: '#4f8cff', opacity: 0.35, blend: 'normal', mask: 'radial' });
+              setSelection(null);
+              setFeather(0);
             }}
           >
             Reset pipeline

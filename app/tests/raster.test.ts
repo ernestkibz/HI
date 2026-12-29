@@ -12,6 +12,8 @@ import {
   imageFrom,
   rgbaToHex,
   shapeMask,
+  selectionMask,
+  invertMask,
   transformImage,
 } from '../src/lib/raster.ts';
 
@@ -72,6 +74,58 @@ test('radial mask fades toward the edge and gates compositing', () => {
   });
   assert.ok(composite.data[12] > 200);
   assert.ok(composite.data[3] < 10);
+});
+
+test('rectangle and ellipse selections carve and feather a mask', () => {
+  const rectangle = selectionMask(10, 10, {
+    shape: 'rectangle',
+    x: 2,
+    y: 2,
+    width: 6,
+    height: 6,
+    feather: 0,
+  });
+  assert.equal(rectangle.data[(5 * 10 + 5) * 4], 255);
+  assert.equal(rectangle.data[(0 * 10 + 0) * 4], 0);
+  const ellipse = selectionMask(11, 11, {
+    shape: 'ellipse',
+    x: 2,
+    y: 2,
+    width: 7,
+    height: 7,
+    feather: 0,
+  });
+  assert.equal(ellipse.data[(5 * 11 + 5) * 4], 255);
+  assert.equal(ellipse.data[(2 * 11 + 2) * 4], 0);
+  const soft = selectionMask(10, 10, {
+    shape: 'rectangle',
+    x: 2,
+    y: 2,
+    width: 6,
+    height: 6,
+    feather: 4,
+  });
+  const inside = soft.data[(5 * 10 + 5) * 4];
+  const edge = soft.data[(2 * 10 + 5) * 4];
+  assert.ok(inside > edge && edge > 0);
+  assert.equal(invertMask(rectangle).data[0], 255);
+});
+
+test('selection constrains the pipeline while leaving the outside unchanged', () => {
+  const image = imageFrom(
+    Uint8ClampedArray.from([0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255]),
+    2,
+    2,
+  );
+  const result = flattenPipeline(
+    image,
+    { ...DEFAULT_ADJUSTMENTS, invert: true },
+    { rotate: 0, flipHorizontal: false, flipVertical: false },
+    null,
+    { shape: 'rectangle', x: 0, y: 0, width: 1, height: 2, feather: 0 },
+  );
+  assert.equal(result.data[0], 255);
+  assert.equal(result.data[4], 0);
 });
 
 test('box blur and full pipeline return valid images', () => {

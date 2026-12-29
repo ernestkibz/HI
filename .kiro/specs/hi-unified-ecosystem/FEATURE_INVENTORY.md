@@ -654,6 +654,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Raster → selection toolbar; Select menu; Channels panel |
 | **Backend / Processing** | `[ORIGINAL]` HI selection model (per-pixel bitmask) and marching-ants renderer; `[LIMITATION]` select subject uses a rule-based edge-detection heuristic rather than a machine-learned segmentation model |
 | **Acceptance Test** | Use magic wand on solid background, refine edge (feather 2px), inverse, copy to new layer — foreground object isolated with soft edge; save as channel; load channel as selection — selection restored |
+| **Implementation (2026-12-29)** | **PARTIAL.** The Design Raster editor supports drag-created rectangle/ellipse regions, select-all, clear, 0–40px feathering, constrained preview/PNG export within the selection, and grayscale selection-mask PNG export. The selection overlay is a dashed canvas outline. Magic wand, lasso/subject tools, invert/reselect, grow/shrink, transform, channels and loading a channel remain. |
 
 ### DS-5: Raster Editor — Painting and Retouching Tools
 

@@ -1593,6 +1593,38 @@ fn probe_url(request: ServiceProbeRequest) -> Result<ServiceProbeResponse, HiErr
 }
 
 #[tauri::command]
+fn open_external_url(url: String) -> Result<(), HiError> {
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return Err(HiError::malformed_input(
+            "external.open",
+            "Only http:// and https:// URLs can be opened externally.",
+        ));
+    }
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut command = Command::new("rundll32");
+        command.arg("url.dll,FileProtocolHandler").arg(&url);
+        command
+    };
+    #[cfg(target_os = "macos")]
+    let mut command = {
+        let mut command = Command::new("open");
+        command.arg(&url);
+        command
+    };
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut command = {
+        let mut command = Command::new("xdg-open");
+        command.arg(&url);
+        command
+    };
+    command
+        .spawn()
+        .map_err(|e| HiError::backend_failure("external.open", format!("Could not launch the system browser: {e}")))?;
+    Ok(())
+}
+
+#[tauri::command]
 fn http_request(request: ServiceRequest) -> Result<HttpResult, HiError> {
     if !(request.url.starts_with("http://") || request.url.starts_with("https://")) {
         return Err(HiError::malformed_input(
@@ -1620,6 +1652,11 @@ fn http_request(request: ServiceRequest) -> Result<HttpResult, HiError> {
     }
     let response = if verb == "GET" || verb == "HEAD" {
         req.call()
+    } else if let Some(encoded) = request.body_base64.as_deref() {
+        let bytes = B64.decode(encoded).map_err(|_| {
+            HiError::malformed_input("service.request", "Request body is not valid base64.")
+        })?;
+        req.send_bytes(&bytes)
     } else {
         match request.body.as_deref() {
             Some(text) if !text.is_empty() => req.send_string(text),
@@ -2986,6 +3023,7 @@ pub fn run() {
             version_info,
             probe_url,
             http_request,
+            open_external_url,
             create_backup,
             restore_backup,
             profile_create,

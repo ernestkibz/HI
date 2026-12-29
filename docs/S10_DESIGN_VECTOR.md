@@ -51,13 +51,33 @@ GLB bytes to binary STL, and generates a top/front/side blueprint SVG.
 saves PNG/GLB/STL/SVG into the Design workspace. The modeller is a constrained
 plate builder, not yet the full declarative CSG studio described by DS-15.
 
+## Slice 5 — Penpot external connector (DS-16; PARTIAL)
+
+`app/src/lib/penpot.ts` adds a purpose-built client for the documented Penpot
+HTTP methods: teams, project listing, project files, file creation and
+multipart SVG/PNG media upload. `PenpotPanel.tsx` exposes the connector under
+Design → Penpot. The install URL is validated as HTTP(S) and the access token is
+kept in component state for the current session only. The UI lists teams,
+projects and files, creates a file, uploads a Design-workspace SVG/PNG, and
+opens the chosen project in the system browser with an explicit external-service
+label. HI does not embed or load a Penpot editor and does not call Penpot for
+HI rendering or conversion.
+
+The native bridge now supports an optional base64 binary request body for media
+uploads, plus a validated `open_external_url` command. Tests cover URL
+normalisation, authorisation headers, request shapes, file creation, upload
+multipart fields and external labelling. No live Penpot instance was
+available, so authentication, permissions, server-version compatibility and
+actual upload responses remain unverified.
+
 ## Verified
 
-- `npm test` — 234 passed, 0 failed (including 6 vector, 4 layout/PDF, 4 interface and 4 solid tests).
+- `npm test` — 239 passed, 0 failed (including 6 vector, 4 layout/PDF, 4 interface, 4 solid and 5 Penpot tests).
 - `npx tsc --noEmit` — passed.
+- `cargo check` — passed (three pre-existing `vault.rs` dead-code warnings).
 - `npm run build` — passed.
 - `python scripts/generate_capability_manifest.py` — 153 IDs: 1 implemented,
-  91 partial, 48 planned, 7 unavailable, 6 withdrawn.
+  92 partial, 47 planned, 7 unavailable, 6 withdrawn.
 - `python scripts/verify_specs.py` — all structural checks passed.
 
 ## Capability status
@@ -77,6 +97,6 @@ plate builder, not yet the full declarative CSG studio described by DS-15.
 The following S10 work remains: full desktop-publishing coverage for DS-12
 (image/shape frames, full master editing, paragraph/character styles, colour
 and spot management, additional exports), interface design
-components/variants/tokens/prototype/inspect (DS-13), an optional
-external-browser-only Penpot connector (DS-16), and a real solid modeller with
-subdivision, lighting and mesh export (DS-15).
+components/variants/tokens/prototype/inspect (DS-13), further Penpot
+compatibility checks and download/import support (DS-16), and a real solid
+modeller with subdivision, lighting and mesh export (DS-15).

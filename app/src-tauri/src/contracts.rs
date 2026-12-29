@@ -401,6 +401,8 @@ pub struct ServiceRequest {
     #[serde(default)]
     pub headers: Vec<HttpHeader>,
     pub body: Option<String>,
+    #[serde(default)]
+    pub body_base64: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

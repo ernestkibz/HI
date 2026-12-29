@@ -140,6 +140,7 @@ export const SERVICE_CAPABILITIES: Readonly<Record<string, readonly ServiceCapab
   gitea: ['repository'],
   onlyoffice: ['documents'],
   grist: ['relational-data'],
+  penpot: ['files'],
 };
 
 function describeEngine(info: Awaited<ReturnType<typeof backend.detectEngines>>[number]): EngineDescriptor {
@@ -179,6 +180,8 @@ export const engineAdapter: EngineAdapter = {
 export const serviceAdapter: ServiceAdapter = {
   probe: (url) => boundary('service.probe', () => backend.probeUrl(url)),
   request: (method, url, headers, body) => boundary('service.request', () => backend.httpRequest(method, url, headers, body)),
+  requestBinary: (method, url, headers, bodyBase64) =>
+    boundary('service.request', () => backend.httpRequestBinary(method, url, headers, bodyBase64)),
 };
 
 export const profileVault: ProfileVaultAdapter = {

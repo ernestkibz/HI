@@ -798,6 +798,8 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **Backend / Processing** | `[SERVICE: Penpot MPL-2.0]` HI ServiceAdapter → Penpot REST API for external file exchange and project listing only; system browser opens the service UI; no embedded surface; no Penpot engine delivers HI capabilities |
 | **Acceptance Test** | Configure Penpot URL and token — project list loads and "Open Penpot in system browser (external)" opens the default browser with an external-service label; no Penpot editor is embedded in HI; HI performs no Penpot conversion or rendering for design output; HI design canvas works without Penpot configured |
 
+| **Implementation (2026-12-29)** | **PARTIAL.** Design → Penpot is a session-only external connector. It configures a validated HTTP(S) install URL and access token, lists teams/projects/files, creates a file in a project, uploads a Design-workspace SVG or PNG through the media endpoint, and opens the selected project with the system browser labelled "Open Penpot in system browser (external)". Penpot is listed in Settings → Services. There is no iframe/editor/rendering dependency. API methods and multipart upload are covered by tests with a mock transport; no live Penpot instance was exercised, so version compatibility, permissions and real upload responses remain unverified. Downloading Penpot files back into HI is not implemented. |
+
 ### DS-17: Withdrawn — GIMP, Krita, Inkscape, Scribus Application Handoffs
 
 | Field | Value |

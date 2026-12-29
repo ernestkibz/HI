@@ -483,6 +483,43 @@ export const backend = {
     return invoke<HttpResult>('http_request', { request: { method, url, headers, body: body ?? null } });
   },
 
+  async httpRequestBinary(
+    method: string,
+    url: string,
+    headers: { name: string; value: string }[],
+    bodyBase64: string,
+  ): Promise<HttpResult> {
+    if (!isTauri) {
+      const started = performance.now();
+      const binary = atob(bodyBase64);
+      const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+      const response = await fetch(url, {
+        method,
+        headers: Object.fromEntries(headers.map((h) => [h.name, h.value])),
+        body: bytes,
+      });
+      const text = await response.text();
+      return {
+        status: response.status,
+        headers: Array.from(response.headers.entries()).map(([name, value]) => ({ name, value })),
+        body: text.slice(0, 2_000_000),
+        truncated: text.length > 2_000_000,
+        durationMs: Math.round(performance.now() - started),
+      };
+    }
+    return invoke<HttpResult>('http_request', {
+      request: { method, url, headers, body: null, bodyBase64 },
+    });
+  },
+
+  async openExternalUrl(url: string): Promise<void> {
+    if (!isTauri) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    await invoke('open_external_url', { url });
+  },
+
   async gitStageAll(path: string): Promise<void> {
     if (!isTauri) throw new Error('Git actions run in the HI desktop app.');
     await invoke<WorkspaceAckResponse>('git_stage_all', { request: { path } });

@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 91,
-    "planned": 48,
+    "partial": 92,
+    "planned": 47,
     "unavailable": 7,
     "withdrawn": 6,
     "total": 153
@@ -544,8 +544,8 @@
       "id": "DS-16",
       "title": "Optional Service — Penpot External Connector",
       "environment": "design",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI Design has a session-only Penpot URL/token connector which lists teams, projects and files, creates a file in a project, uploads a Design-workspace SVG or PNG through the media API, and opens a project in the system browser with an explicit external-service label. HI never embeds a Penpot editor or uses Penpot for rendering/conversion. The connector was unit-tested with mock transport only; live authentication, permissions, server-version compatibility and real upload responses were not exercised, and file download/import back into HI is not implemented.",
       "kind": "capability"
     },
     {

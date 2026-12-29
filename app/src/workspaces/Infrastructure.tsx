@@ -25,6 +25,7 @@ const DEFAULT_SERVICES: ServiceEntry[] = [
   { id: 'gitea', name: 'Gitea', project: 'Gitea', url: 'http://localhost:3000', note: 'Repositories, issues and code review.' },
   { id: 'onlyoffice', name: 'ONLYOFFICE DocumentServer', project: 'ONLYOFFICE', url: 'http://localhost:8000', note: 'Collaborative document editing.' },
   { id: 'grist', name: 'Grist', project: 'Grist', url: 'http://localhost:8484', note: 'Relational spreadsheets and reporting.' },
+  { id: 'penpot', name: 'Penpot', project: 'Penpot', url: 'https://design.penpot.app', note: 'External design-service connector; no embedded editor.' },
 ];
 
 type ProbeState = { state: 'idle' | 'checking' | 'done'; result?: ProbeResult };

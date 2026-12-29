@@ -23,11 +23,17 @@ S10 is **in progress**. Slice 1 implements the HI-owned vector editor.
   `app/src/components/SolidModelEditor.tsx` provide a parametric corner-cut
   plate, manifold/volume/surface inspection, GLB export, GLB→STL conversion,
   PNG preview and dimensioned blueprint SVG; DS-15 is PARTIAL.
-- DS-9, DS-10, DS-11, DS-12, DS-13 and DS-15 are PARTIAL. S10's external-only
-  Penpot connector (DS-16) remains.
-- Verification: 234 tests passed, typecheck passed, production build passed,
-  spec checks passed; manifest is 1 implemented / 91 partial / 48 planned /
-  7 unavailable / 6 withdrawn.
+- **Slice 5:** `app/src/lib/penpot.ts`, `app/src/components/PenpotPanel.tsx`,
+  a binary HTTP bridge mode and validated native `open_external_url` command
+  add the session-only external Penpot connector: teams/projects/files, file
+  creation, SVG/PNG media upload and explicit system-browser project opening.
+  Penpot is listed in Settings → Services; no editor is embedded. DS-16 is
+  PARTIAL because live Penpot authentication/upload responses and download back
+  into HI remain unverified.
+- DS-9, DS-10, DS-11, DS-12, DS-13, DS-15 and DS-16 are PARTIAL.
+- Verification: 239 tests passed, typecheck passed, cargo check passed,
+  production build passed, spec checks passed; manifest is 1 implemented /
+  92 partial / 47 planned / 7 unavailable / 6 withdrawn.
 
 See `docs/S10_DESIGN_VECTOR.md` for implemented scope and limitations.
 

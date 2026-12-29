@@ -102,6 +102,7 @@ export interface EngineAdapter {
 export interface ServiceAdapter {
   probe(url: string): Promise<ProbeResult>;
   request(method: string, url: string, headers: { name: string; value: string }[], body?: string): Promise<HttpResult>;
+  requestBinary(method: string, url: string, headers: { name: string; value: string }[], bodyBase64: string): Promise<HttpResult>;
 }
 
 export interface ProbeResult {

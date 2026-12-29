@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileExplorer, formatSize } from '../components/FileExplorer';
 import { EmptyState, StatusPill } from '../components/Common';
 import { Icon } from '../components/Icon';
@@ -15,6 +15,7 @@ import { VectorEditor } from '../components/VectorEditor';
 import { LayoutEditor } from '../components/LayoutEditor';
 import { InterfaceDesignEditor } from '../components/InterfaceDesignEditor';
 import { SolidModelEditor } from '../components/SolidModelEditor';
+import { PenpotPanel } from '../components/PenpotPanel';
 import { paletteExport, paletteFileName, type PaletteFormat } from '../lib/palette';
 
 const VISUAL_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'];
@@ -71,9 +72,11 @@ export default function Design() {
   const { filesByWorkspace, openRequest, consumeOpenRequest, notify, refreshWorkspaceFiles } = useApp();
   const [moduleId, setModuleId] = useWorkspaceModule('design', 'assets');
   const activeModule = resolveModule('design', moduleId);
-  const tab: 'assets' | 'solid' | 'raster' | 'paint' | 'animation' | 'vector' | 'layout' | 'interface' | 'none' =
+  const tab: 'assets' | 'solid' | 'penpot' | 'raster' | 'paint' | 'animation' | 'vector' | 'layout' | 'interface' | 'none' =
     moduleId === 'modeling'
       ? 'solid'
+      : moduleId === 'penpot'
+        ? 'penpot'
       : moduleId === 'assets'
         ? 'assets'
         : moduleId === 'raster'
@@ -260,6 +263,8 @@ export default function Design() {
                       ? 'Components'
                     : tab === 'solid'
                       ? 'Solid modeller'
+                    : tab === 'penpot'
+                      ? 'External service'
                     : `${assets.length} assets`}
             </span>
           }
@@ -305,6 +310,10 @@ export default function Design() {
         ) : tab === 'solid' ? (
           <div className="tool-surface solid-surface">
             <SolidModelEditor />
+          </div>
+        ) : tab === 'penpot' ? (
+          <div className="tool-surface penpot-surface">
+            <PenpotPanel />
           </div>
         ) : (
           <div className="design-layout tool-surface">

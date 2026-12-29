@@ -250,6 +250,14 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       capabilities: ['DS-15'],
       surface: 'available',
     },
+    {
+      id: 'penpot',
+      label: 'Penpot',
+      summary: 'External Penpot projects, files and SVG/PNG exchange. No embedded editor.',
+      icon: 'layout',
+      capabilities: ['DS-16'],
+      surface: 'available',
+    },
   ],
   'architecture-drawing': [
     {

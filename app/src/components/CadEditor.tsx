@@ -5,7 +5,7 @@ import { plotDrawingPdf } from '../lib/drawing-pdf';
 import { workspaceStore } from '../lib/platform';
 import { parseDxf, renderDxfSvg } from '../lib/dxf';
 import {
-  addEntity, createDrawing, deleteEntity, importDrawing, moveEntity, previewDrawing, writeDxf,
+  addEntity, createDrawing, deleteEntity, flattenDrawing, importDrawing, moveEntity, previewDrawing, writeDxf,
   type DrawingDocument, type DrawingEntity,
 } from '../lib/drawing';
 
@@ -53,7 +53,7 @@ export function CadEditor() {
 
   const plot = async () => {
     try {
-      const bytes = await plotDrawingPdf(drawing);
+      const bytes = await plotDrawingPdf(flattenDrawing(drawing));
       const pdfPath = path.replace(/\.dxf$/i, '') + '.pdf';
       await workspaceStore.writeBinary('architecture-drawing', pdfPath, bytesToBase64(bytes));
       await refreshWorkspaceFiles('architecture-drawing');

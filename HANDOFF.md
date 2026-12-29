@@ -25,12 +25,13 @@ external CAD engine is used.
   dimension-style or pattern-hatch engine.
 - **Slice 5:** the parser retains BLOCKS and `INSERT` references expand with
   base point, X/Y scale, rotation, translation and nesting up to 8 levels for
-  rendering, extents and flattening editable import. CAD writes flatten imports;
-  block definitions/attributes/arrays are not written.
+  rendering, extents and editable import. Imported block definitions and INSERT
+  references are now preserved in the editable model and DXF save; block
+  editing, attributes and arrays remain unimplemented.
 - AR-10 is PARTIAL: LEADER/VIEWPORT are counted but not drawn, block-based
   dimensions and pattern hatches are not implemented, and paper-space layouts
   and the 3DM codec remain.
-- Verification: 248 tests passed, typecheck passed, production build passed;
+- Verification: 249 tests passed, typecheck passed, production build passed;
   manifest/spec checks passed (1 implemented / 93 partial / 46 planned /
   7 unavailable / 6 withdrawn).
 - See `docs/S11_ARCHITECTURE_DXF.md` for limits and the next slice.

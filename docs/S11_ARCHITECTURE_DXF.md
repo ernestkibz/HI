@@ -88,6 +88,18 @@ current CAD writer flattens imports rather than writing block definitions.
 Verified: 248 tests passed, including block scale/rotation/translation and
 extent checks; typecheck and production build passed.
 
+## Slice 6 — block-preserving editable model and DXF save
+
+Imported BLOCKS now become `DrawingBlock` records and top-level `INSERT`
+references become editable `insert` entities. The CAD surface moves/deletes an
+insert as a whole. `writeDxf` emits a BLOCKS section (base point plus child
+entities) and INSERT records with X/Y scale and rotation; PDF plotting flattens
+a copy for page layout. Block editing, attributes, and arrays remain out of
+scope.
+
+Verified: 249 tests passed, including block import → move → DXF save →
+re-parse round-trip; typecheck and production build passed.
+
 ## Remaining S11 work
 
 HI drawing kernel, layers/blocks/dimensions/hatches/modify tools, layouts and

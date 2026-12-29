@@ -41,6 +41,27 @@ test('R2007 DXF export reopens with layers, units, counts and text', () => {
   assert.equal(previewDrawing(drawing).entities.length, 4);
 });
 
+test('block definitions and INSERT references survive editing and save', () => {
+  const fixture = [
+    '0','SECTION','2','BLOCKS',
+    '0','BLOCK','2','MARK','10','0','20','0',
+    '0','LINE','8','0','10','0','20','0','11','10','21','0',
+    '0','ENDBLK','0','ENDSEC',
+    '0','SECTION','2','ENTITIES',
+    '0','INSERT','8','0','2','MARK','10','100','20','50','41','2','42','2','50','90',
+    '0','ENDSEC','0','EOF',
+  ].join('\n');
+  const drawing = importDrawing(parseDxf(fixture));
+  assert.equal(drawing.blocks.MARK.entities.length, 1);
+  const insert = drawing.entities[0];
+  assert.equal(insert.type, 'insert');
+  const moved = moveEntity(drawing, insert.id, 5, 0);
+  assert.deepEqual(moved.entities[0].points, [[105, 50]]);
+  const reopened = parseDxf(writeDxf(moved));
+  assert.equal(reopened.counts.INSERT, 1);
+  assert.equal(reopened.blocks.MARK.entities.length, 1);
+});
+
 test('dimension and hatch entities survive DXF export and import', () => {
   let drawing = createDrawing();
   drawing = addEntity(drawing, { type: 'dimension', layer: 'A-ANNO', points: [[0, 0], [10, 0]], offset: 5 });

@@ -39,6 +39,16 @@
 - These four still need deeper surface work (start surfaces, inspectors, status
   bars) — the centred empty states remain the visible weakness.
 
+### Increment 3 (same day): Office and Research start surfaces
+
+- Office · Documents now opens on a start surface: the real built-in template
+  gallery (selectable, applied to DOCX/ODT creation), create actions, and this
+  workspace's documents with click-to-open.
+- Research · Writing uses the same start surface (New note + note list).
+- Shared styles in `app/src/styles/workbench.css`; screenshots
+  `office-start.png`, `research-writing-start.png`.
+- `tsc --noEmit` clean; 372 frontend tests pass; build succeeds.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

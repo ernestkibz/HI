@@ -1276,21 +1276,41 @@ function WritingTool({
 
   if (!path) {
     return (
-      <div className="writing-empty">
-        <EmptyState icon="edit" title="Start writing" text="Create a Markdown note or select a Markdown file. Add references from your library, then export to HTML. Document rendering to PDF and Word is planned for a later sprint.">
-          <button className="btn primary" onClick={create}>
-            <Icon name="plus" size={14} /> New note
-          </button>
-        </EmptyState>
-        {writables.length > 0 && (
-          <div className="chip-row">
-            {writables.slice(0, 8).map((file) => (
-              <button key={file.path} className="chip" onClick={() => onPick(file.path)}>
-                {file.name}
-              </button>
-            ))}
+      <div className="start-surface">
+        <header className="start-head">
+          <div>
+            <div className="eyebrow">Research · Writing</div>
+            <h2>Start writing</h2>
+            <p className="muted small-text">Create a Markdown note or reopen one from this workspace.</p>
           </div>
-        )}
+        </header>
+        <div className="start-grid">
+          <section className="start-card">
+            <div className="eyebrow">New note</div>
+            <p className="muted small-text">Write in Markdown, cite from your library and export to HTML.</p>
+            <div className="document-create-actions">
+              <button className="btn primary" onClick={create}>
+                <Icon name="plus" size={14} /> New note
+              </button>
+            </div>
+          </section>
+          <section className="start-card">
+            <div className="eyebrow">Notes in this workspace</div>
+            {writables.length === 0 ? (
+              <p className="muted small-text">No notes yet — create one.</p>
+            ) : (
+              <div className="start-list">
+                {writables.map((file) => (
+                  <button key={file.path} className="start-row" onClick={() => onPick(file.path)}>
+                    <Icon name="file" size={14} />
+                    <span className="start-row-name">{file.name}</span>
+                    <span className="start-row-meta">{fileExt(file.path).toUpperCase()}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       </div>
     );
   }

@@ -99,3 +99,23 @@ the same project-folder picker as the explorer toolbar.
 - Clinical's start gate and Research's reference library were left as they were.
 - Verification in this increment was browser preview at 1440×900 plus
   `tsc --noEmit`; native desktop was not verified.
+
+## Increment 3 — Office and Research start surfaces (2026-12-29)
+
+- **Office · Documents** no longer shows a centred hero. The start surface has a
+  template gallery (Blank, Letter, Report, Resume, Invoice, Meeting Minutes,
+  Project Brief — the real `listBuiltinTemplates()` list, selectable, applied to
+  DOCX/ODT creation), the three create actions, and a list of the workspace's
+  Markdown/DOCX/ODT documents that opens them on click.
+- **Research · Writing** uses the same start surface: "New note" plus a list of
+  the workspace's writable notes that opens them.
+- New shared styles `.start-surface`, `.start-head`, `.start-grid`,
+  `.start-card`, `.template-grid`, `.template-card`, `.start-list`, `.start-row`
+  in `app/src/styles/workbench.css` (single column below 1100 px).
+- After screenshots: `office-start.png`, `research-writing-start.png`.
+
+### Honest limits of this increment
+
+- The blank content area below the start cards is intentional (empty workspace),
+  but the surface does not yet offer a "recent" list across other modules.
+- Clinical and Code surfaces were unchanged in this increment.

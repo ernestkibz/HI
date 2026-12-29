@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FileExplorer } from '../components/FileExplorer';
+import { FileExplorer, formatSize } from '../components/FileExplorer';
 import { PdfViewer } from '../components/PdfViewer';
 import { DocumentEditor } from '../components/DocumentEditor';
 import { SpreadsheetEditor } from '../components/SpreadsheetEditor';
@@ -382,24 +382,60 @@ function DocumentsTool({
   };
 
   if (!path) {
+    const templates = listBuiltinTemplates();
+    const documents = files.filter((file) => ['md', 'docx', 'odt'].includes(fileExt(file.path)));
     return (
-      <EmptyState icon="file" title="Start a document" text="Create a Markdown, DOCX or ODT file from a built-in template, or open a document from the workspace file list.">
-        <div className="document-create-panel">
-          <label className="document-template-picker">
-            <span>Template for DOCX / ODT</span>
-            <select value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
-              {listBuiltinTemplates().map((template) => (
-                <option key={template.id} value={template.id}>{template.name} — {template.description}</option>
-              ))}
-            </select>
-          </label>
-          <div className="document-create-actions">
-            <button className="btn primary" onClick={() => create('md')}><Icon name="plus" size={14} /> New Markdown</button>
-            <button className="btn ghost" onClick={() => create('docx')}><Icon name="file" size={14} /> New DOCX</button>
-            <button className="btn ghost" onClick={() => create('odt')}><Icon name="file" size={14} /> New ODT</button>
+      <div className="start-surface">
+        <header className="start-head">
+          <div>
+            <div className="eyebrow">Office · Documents</div>
+            <h2>Start a document</h2>
+            <p className="muted small-text">Choose a template, create a file, or reopen one from this workspace.</p>
           </div>
+        </header>
+        <div className="start-grid">
+          <section className="start-card">
+            <div className="eyebrow">Templates</div>
+            <div className="template-grid" role="listbox" aria-label="Document templates">
+              {templates.map((template) => (
+                <button
+                  key={template.id}
+                  role="option"
+                  aria-selected={templateId === template.id}
+                  className={`template-card ${templateId === template.id ? 'active' : ''}`}
+                  onClick={() => setTemplateId(template.id)}
+                >
+                  <strong>{template.name}</strong>
+                  <span>{template.description}</span>
+                </button>
+              ))}
+            </div>
+            <div className="document-create-actions">
+              <button className="btn primary" onClick={() => create('md')}><Icon name="plus" size={14} /> New Markdown</button>
+              <button className="btn ghost" onClick={() => create('docx')}><Icon name="file" size={14} /> New DOCX</button>
+              <button className="btn ghost" onClick={() => create('odt')}><Icon name="file" size={14} /> New ODT</button>
+            </div>
+          </section>
+          <section className="start-card">
+            <div className="eyebrow">Documents in this workspace</div>
+            {documents.length === 0 ? (
+              <p className="muted small-text">No documents yet — create one from a template.</p>
+            ) : (
+              <div className="start-list">
+                {documents.map((doc) => (
+                  <button key={doc.path} className="start-row" onClick={() => onPick(doc.path)}>
+                    <Icon name="file" size={14} />
+                    <span className="start-row-name">{doc.name}</span>
+                    <span className="start-row-meta">
+                      {fileExt(doc.path).toUpperCase()} · {formatSize(doc.size)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
-      </EmptyState>
+      </div>
     );
   }
 

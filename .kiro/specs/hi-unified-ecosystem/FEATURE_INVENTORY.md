@@ -953,6 +953,8 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **Backend / Processing** | `[ORIGINAL]` HI DXF group-code parser — no third-party DXF library dependency; `[LIMITATION]` 3D solids (BODY, 3DSOLID, REGION) are reported as unsupported entity types and not rendered; binary DXF (.dxb) is not supported |
 | **Acceptance Test** | Open DXF with layers A-WALLS (lines), A-DOORS (arcs), A-ANNOT (text, dimensions); layer list shows 3 layers with correct colours; entity counts for LINE, ARC, TEXT, DIMENSION match file content; toggle A-WALLS off — wall lines disappear from view |
 
+| **Implementation (2026-12-29)** | **PARTIAL.** Architecture → DXF viewer parses ASCII group-code DXF, detects header version/INSUNITS and layer records, counts all entity types, and renders LINE, CIRCLE, ARC, ELLIPSE, LWPOLYLINE, POLYLINE, SPLINE point chains, TEXT, MTEXT, POINT, SOLID, FACE3D and INSERT markers as escaped SVG. It reports extents, lets the user hide layers and lists entities with basic properties. HATCH, LEADER, DIMENSION and VIEWPORT are counted but not drawn; blocks/arrays and curves beyond the supported approximations are not expanded; binary DXB and DXF write/plot are not implemented. |
+
 ### AR-11: 3D Model Viewer
 
 | Field | Value |

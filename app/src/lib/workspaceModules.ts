@@ -263,10 +263,18 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
     {
       id: 'models',
       label: 'Model review',
-      summary: 'Open IFC, 3DM and DXF files stored in the workspace.',
+      summary: 'Open IFC and 3DM files stored in the workspace.',
       icon: 'eye',
-      capabilities: ['AR-5', 'AR-9', 'AR-10', 'AR-11'],
+      capabilities: ['AR-5', 'AR-9', 'AR-11'],
       surface: 'none',
+    },
+    {
+      id: 'dxf',
+      label: 'DXF viewer',
+      summary: 'Read ASCII DXF, inspect layers and entity counts, and render in SVG.',
+      icon: 'architecture',
+      capabilities: ['AR-10'],
+      surface: 'available',
     },
     {
       id: 'cad',

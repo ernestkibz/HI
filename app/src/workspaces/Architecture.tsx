@@ -6,6 +6,7 @@ import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModul
 import { WORKSPACE_MODULES } from '../lib/workspaceModules';
 import { fileExt } from '../lib/backend';
 import { useApp } from '../lib/context';
+import { DxfViewer } from '../components/DxfViewer';
 
 const MODEL_EXTENSIONS = ['ifc', '3dm', 'dxf'];
 
@@ -59,7 +60,7 @@ export default function Architecture() {
           onSelect={setModuleId}
           meta={<span className="tool-tabs-info">{models.length} model files in workspace</span>}
         />
-        {moduleId !== 'models' && (
+        {moduleId !== 'models' && moduleId !== 'dxf' && (
           <div className="tool-surface model-surface">
             <ModulePlaceholder
               workspace="architecture-drawing"
@@ -71,6 +72,11 @@ export default function Architecture() {
                 </p>
               }
             />
+          </div>
+        )}
+        {moduleId === 'dxf' && (
+          <div className="tool-surface model-surface dxf-surface">
+            <DxfViewer />
           </div>
         )}
         {moduleId === 'models' && <div className="tool-surface model-surface">

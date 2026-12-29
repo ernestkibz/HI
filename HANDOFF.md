@@ -1,5 +1,25 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+
+S11 is **in progress** with an ASCII DXF viewer as slice 1.
+
+- `app/src/lib/dxf.ts` — HI-owned group-code parser, header/units, layer table,
+  entity counts, extents and escaped SVG renderer.
+- `app/src/components/DxfViewer.tsx` — Architecture → DXF viewer with file
+  selection, layer visibility, count chips, SVG canvas and basic entity
+  inspection.
+- `app/tests/dxf.test.ts` — 3 tests covering a R2007-style fixture, layer
+  visibility/SVG escaping and malformed input.
+- AR-10 is PARTIAL: HATCH/LEADER/DIMENSION/VIEWPORT are counted but not drawn,
+  blocks are not expanded, and DXF write/plot and 3DM codec remain.
+- Verification: 242 tests passed, typecheck passed, production build passed,
+  manifest/spec checks passed; manifest is 1 implemented / 93 partial /
+  46 planned / 7 unavailable / 6 withdrawn.
+- See `docs/S11_ARCHITECTURE_DXF.md` for limits and the next slice.
+
+---
+
 ## S10 checkpoint (2026-12-29) — Sprint branch `freepi/s10-design-vector`
 
 S10 is **in progress**. Slice 1 implements the HI-owned vector editor.

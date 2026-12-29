@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 92,
-    "planned": 47,
+    "partial": 93,
+    "planned": 46,
     "unavailable": 7,
     "withdrawn": 6,
     "total": 153
@@ -648,8 +648,8 @@
       "id": "AR-10",
       "title": "DXF File Viewer",
       "environment": "architecture-drawing",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI Architecture has an ASCII DXF group-code parser and SVG viewer for LINE, CIRCLE, ARC, ELLIPSE, LWPOLYLINE, POLYLINE, SPLINE (as a point chain), TEXT, MTEXT, POINT, SOLID, FACE3D and basic INSERT markers. It reports version, INSUNITS, layers with colours/visibility, per-type counts, unsupported types and extents; layers can be hidden. HATCH, LEADER, DIMENSION and VIEWPORT are counted but not rendered, blocks/arrays are not expanded, binary DXB and DXF writing are not implemented.",
       "kind": "capability"
     },
     {

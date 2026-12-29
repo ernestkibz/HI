@@ -144,6 +144,11 @@
 - Added global Alt+0..6 workspace shortcuts plus tooltip hints; verified in
   browser preview. Screenshot `workspace-shortcut.png`.
 
+### Increment 17 (same day): shortcut reference in Help
+
+- The Help panel now documents workspace, tab-strip, list and panel-divider
+  keys. Screenshot `help-shortcuts.png`.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

@@ -123,6 +123,10 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 export const SHORTCUTS: { keys: string; action: string }[] = [
   { keys: 'Ctrl + K', action: 'Open command palette and file search' },
   { keys: 'F1', action: 'Open contextual help' },
+  { keys: 'Alt + 0 … 6', action: 'Switch workspace — 0 Home, 1 Office, 2 Code, 3 Design, 4 Architecture, 5 Research, 6 Clinical' },
+  { keys: '← / → / Home / End', action: 'Move between tabs in the active tab strip (modules, open files, chart sections)' },
+  { keys: '↑ / ↓ / Home / End', action: 'Move through focused lists such as the asset library, references or patients' },
+  { keys: 'Tab then ← / →', action: 'Resize a focused panel divider; Enter or double-click restores its default width' },
   { keys: 'Ctrl + S', action: 'Save the current document, sheet or file' },
   { keys: 'Esc', action: 'Close the active panel' },
   { keys: 'Ctrl + Z / Ctrl + Y', action: 'Undo and redo inside editors' },

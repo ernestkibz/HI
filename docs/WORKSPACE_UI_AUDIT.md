@@ -371,3 +371,17 @@ the same project-folder picker as the explorer toolbar.
 
 - Shortcuts are not listed in the in-app Help panel.
 - The shortcuts use Alt+digit because Ctrl+digit is reserved by browsers.
+
+## Increment 17 — Shortcut reference in Help (2026-12-29)
+
+- The Help panel's Keyboard shortcuts table now documents the workspace
+  shortcuts (Alt+0…6), tab-strip keys (←/→/Home/End), list keys
+  (↑/↓/Home/End), and the panel-divider keys (Tab to the divider, ←/→ to
+  resize, Enter to reset) alongside the existing Ctrl+K / F1 / Ctrl+S rows.
+- Verified in the browser preview: pressing F1 opened Help and the new rows
+  rendered in the table. Screenshot `help-shortcuts.png`.
+
+### Honest limits of this increment
+
+- The table is static text; it does not reflect which pane dividers are
+  currently visible in the active workspace.

@@ -649,7 +649,7 @@
       "title": "DXF File Viewer",
       "environment": "architecture-drawing",
       "status": "partial",
-      "evidence": "HI Architecture has an ASCII DXF parser and SVG viewer for the common line/polyline/circle/arc/ellipse/text subset, with INSUNITS, layers, visibility, counts, extents and basic entity inspection. A separate 2D CAD surface creates a new drawing, adds lines/polylines/circles/text, moves or deletes selected entities, imports DXF into the editable subset, saves ASCII DXF AC1021 (R2007) with unit code 4 and plots the current drawing to a scaled A4-landscape vector PDF. HATCH, LEADER, DIMENSION and VIEWPORT are counted but not rendered; blocks/arrays are not expanded; binary DXB, block editing, hatches/dimensions and scaled paper-space layouts are not implemented.",
+      "evidence": "HI Architecture has an ASCII DXF parser and SVG viewer for the common line/polyline/circle/arc/ellipse/text subset, with INSUNITS, layers, visibility, counts, extents and basic entity inspection. A separate 2D CAD surface creates a new drawing, adds lines/polylines/circles/text, moves or deletes selected entities, imports DXF into the editable subset, saves ASCII DXF AC1021 (R2007) with unit code 4 and plots the current drawing to a scaled A4-landscape vector PDF. The viewer/renderer draws simplified aligned DIMENSION entities from their extension origins and offset and fills HATCH boundary polygons; the CAD surface creates those types and saves them back to DXF. LEADER and VIEWPORT are counted but not rendered; block-based and associative dimensions, pattern hatches, block arrays, binary DXB, block editing and scaled paper-space layouts are not implemented.",
       "kind": "capability"
     },
     {

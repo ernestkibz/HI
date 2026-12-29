@@ -17,7 +17,7 @@ export function CadEditor() {
   const [drawing, setDrawing] = useState<DrawingDocument>(() => createDrawing());
   const [path, setPath] = useState('draft.dxf');
   const [selected, setSelected] = useState('');
-  const [shape, setShape] = useState<'line' | 'circle' | 'text' | 'polyline'>('line');
+  const [shape, setShape] = useState<'line' | 'circle' | 'text' | 'polyline' | 'dimension' | 'hatch'>('line');
   const [a, setA] = useState('0,0');
   const [b, setB] = useState('10,0');
   const [label, setLabel] = useState('Room');
@@ -75,10 +75,16 @@ export function CadEditor() {
         const [x, y] = a.split(',').map(Number);
         if (!Number.isFinite(x) || !Number.isFinite(y) || !label.trim()) throw new Error('Text needs x,y and content');
         entity = { type: 'text', layer, points: [[x, y]], text: label, height: 2.5 };
+      } else if (shape === 'dimension') {
+        const points = a.split(/\s+/).filter(Boolean).map((pair) => pair.split(',').map(Number) as [number, number]);
+        const offset = Number(b);
+        if (points.length !== 2 || !Number.isFinite(offset) || points.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) throw new Error('Dimension needs two x,y points and a numeric offset');
+        entity = { type: 'dimension', layer, points, offset, text: label };
       } else {
         const points = a.split(/\s+/).filter(Boolean).map((pair) => pair.split(',').map(Number) as [number, number]);
-        if (points.length < 2 || points.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) throw new Error('Use at least two coordinates formatted x,y');
-        entity = { type: shape, layer, points, closed: shape === 'polyline' };
+        const minimum = shape === 'hatch' ? 3 : 2;
+        if (points.length < minimum || points.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) throw new Error(`Use at least ${minimum} coordinates formatted x,y`);
+        entity = { type: shape, layer, points, closed: shape !== 'line' };
       }
       setDrawing((current) => addEntity(current, entity!));
       notify('success', `${shape} added` , layer);
@@ -122,6 +128,8 @@ export function CadEditor() {
             <option value="polyline">Polyline</option>
             <option value="circle">Circle</option>
             <option value="text">Text</option>
+            <option value="dimension">Dimension</option>
+            <option value="hatch">Hatch</option>
           </select>
           <select value={layer} onChange={(event) => setLayer(event.target.value)}>
             {drawing.layers.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
@@ -129,8 +137,8 @@ export function CadEditor() {
           <input value={a} onChange={(event) => setA(event.target.value)} placeholder={shape === 'circle' ? 'cx,cy' : shape === 'text' ? 'x,y' : 'x,y x,y'} />
           {shape === 'circle' ? (
             <input value={b} onChange={(event) => setB(event.target.value)} placeholder="radius" />
-          ) : shape === 'text' ? (
-            <input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="Text" />
+          ) : shape === 'text' || shape === 'dimension' ? (
+            <input value={label} onChange={(event) => setLabel(event.target.value)} placeholder={shape === 'text' ? 'Text' : 'Dimension override (optional)'} />
           ) : null}
           <button onClick={add}>Add {shape}</button>
 
@@ -160,7 +168,7 @@ export function CadEditor() {
               <span>{item.name}</span>
             </div>
           ))}
-          <p className="muted small-text">Export uses ASCII DXF AC1021 (R2007) with unit code 4 (mm). Lines, polylines, circles and text round-trip; arcs and ellipses import as polylines.</p>
+          <p className="muted small-text">Export uses ASCII DXF AC1021 (R2007) with unit code 4 (mm). Lines, polylines, circles, text, aligned dimensions and solid hatch boundaries round-trip; arcs and ellipses import as polylines.</p>
         </aside>
       </div>
     </div>

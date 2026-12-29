@@ -41,6 +41,20 @@ test('R2007 DXF export reopens with layers, units, counts and text', () => {
   assert.equal(previewDrawing(drawing).entities.length, 4);
 });
 
+test('dimension and hatch entities survive DXF export and import', () => {
+  let drawing = createDrawing();
+  drawing = addEntity(drawing, { type: 'dimension', layer: 'A-ANNO', points: [[0, 0], [10, 0]], offset: 5 });
+  drawing = addEntity(drawing, { type: 'hatch', layer: 'A-FILL', points: [[0, 0], [4, 0], [4, 3]], closed: true });
+  const reopened = parseDxf(writeDxf(drawing));
+  assert.equal(reopened.counts.DIMENSION, 1);
+  assert.equal(reopened.counts.HATCH, 1);
+  const editable = importDrawing(reopened);
+  const dimension = editable.entities.find((entity) => entity.type === 'dimension');
+  const hatch = editable.entities.find((entity) => entity.type === 'hatch');
+  assert.equal(dimension?.offset, 5);
+  assert.deepEqual(hatch?.points, [[0, 0], [4, 0], [4, 3]]);
+});
+
 test('DXF plot produces a valid one-page PDF', async () => {
   let drawing = createDrawing();
   drawing = addEntity(drawing, { type: 'line', layer: 'WALLS', points: [[0, 0], [20, 0]] });

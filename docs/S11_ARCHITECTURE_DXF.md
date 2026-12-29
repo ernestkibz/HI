@@ -64,6 +64,18 @@ not a paper-space layout or a plot-style editor.
 Verified: 246 tests passed (the new test reopens the plot with pdf-lib and
 confirms one valid page), typecheck and production build passed.
 
+## Slice 4 — dimensions and solid hatch boundaries
+
+The DXF entity model now reads a simplified aligned `DIMENSION` (extension-line
+origins plus the dimension-line offset; text override optional) and a `HATCH`
+boundary polygon. Both render in the SVG viewer, plot as vector PDF geometry,
+and convert to editable HI entities. Architecture → 2D CAD can add them and
+writes them back as `DIMENSION`/`HATCH` records. This is deliberately not a
+full dimension style engine or a pattern-hatch implementation.
+
+Verified: 247 tests passed, including a dimension/hatch export-import
+round-trip; typecheck and production build passed.
+
 ## Remaining S11 work
 
 HI drawing kernel, layers/blocks/dimensions/hatches/modify tools, layouts and

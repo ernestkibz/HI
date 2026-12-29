@@ -7,7 +7,7 @@ export interface DrawingLayer {
 
 export interface DrawingEntity {
   id: string;
-  type: 'line' | 'polyline' | 'circle' | 'text';
+  type: 'line' | 'polyline' | 'circle' | 'text' | 'dimension' | 'hatch';
   layer: string;
   points: [number, number][];
   closed?: boolean;
@@ -15,6 +15,7 @@ export interface DrawingEntity {
   text?: string;
   height?: number;
   rotation?: number;
+  offset?: number;
 }
 
 export interface DrawingDocument {
@@ -106,6 +107,10 @@ export function importDrawing(document: DxfDocument): DrawingDocument {
       entities.push({ ...base, type: 'polyline', points: ellipsePoints(entity), closed: true });
     } else if ((entity.type === 'TEXT' || entity.type === 'MTEXT') && entity.text !== undefined) {
       entities.push({ ...base, type: 'text', points: [[entity.x ?? 0, entity.y ?? 0]], text: entity.text, height: entity.height, rotation: entity.rotation });
+    } else if (entity.type === 'DIMENSION' && entity.points.length >= 2) {
+      entities.push({ ...base, type: 'dimension', points: [entity.points[0], entity.points[1]], offset: entity.offset ?? 0, text: entity.text });
+    } else if (entity.type === 'HATCH' && entity.points.length >= 3) {
+      entities.push({ ...base, type: 'hatch', points: entity.points, closed: true });
     }
   }
   return { layers, entities };
@@ -139,6 +144,21 @@ export function writeDxf(drawing: DrawingDocument): string {
     } else if (entity.type === 'circle' && entity.points.length) {
       output += pair(0, 'CIRCLE') + pair(8, entity.layer);
       output += pair(10, entity.points[0][0]) + pair(20, entity.points[0][1]) + pair(40, entity.radius ?? 1);
+    } else if (entity.type === 'dimension' && entity.points.length >= 2) {
+      const [p1, p2] = entity.points;
+      const length = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1;
+      const offset = entity.offset ?? 0;
+      const nx = -(p2[1] - p1[1]) / length;
+      const ny = (p2[0] - p1[0]) / length;
+      output += pair(0, 'DIMENSION') + pair(8, entity.layer) + pair(70, 1);
+      output += pair(13, p1[0]) + pair(23, p1[1]) + pair(14, p2[0]) + pair(24, p2[1]);
+      output += pair(10, p2[0] + nx * offset) + pair(20, p2[1] + ny * offset);
+      output += pair(11, (p1[0] + p2[0]) / 2 + nx * offset) + pair(21, (p1[1] + p2[1]) / 2 + ny * offset);
+      output += pair(1, entity.text ?? '');
+    } else if (entity.type === 'hatch' && entity.points.length >= 3) {
+      output += pair(0, 'HATCH') + pair(8, entity.layer) + pair(70, 1) + pair(91, 1) + pair(92, 1) + pair(72, 0) + pair(93, entity.points.length);
+      for (const [x, y] of entity.points) output += pair(10, x) + pair(20, y);
+      output += pair(75, 0);
     } else if (entity.type === 'text' && entity.points.length) {
       output += pair(0, 'TEXT') + pair(8, entity.layer);
       output += pair(10, entity.points[0][0]) + pair(20, entity.points[0][1]);

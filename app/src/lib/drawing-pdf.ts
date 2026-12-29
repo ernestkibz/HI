@@ -27,6 +27,16 @@ function boundsOf(drawing: DrawingDocument): { minX: number; minY: number; maxX:
       const h = entity.height ?? 2.5;
       minX = Math.min(minX, x); maxX = Math.max(maxX, x + (entity.text?.length ?? 0) * h * 0.55);
       minY = Math.min(minY, y - h * 0.2); maxY = Math.max(maxY, y + h);
+    } else if (entity.type === 'dimension' && entity.points.length >= 2) {
+      const [p1, p2] = entity.points;
+      const length = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1;
+      const nx = -(p2[1] - p1[1]) / length;
+      const ny = (p2[0] - p1[0]) / length;
+      const offset = entity.offset ?? 0;
+      for (const [x, y] of [p1, p2, [p1[0] + nx * offset, p1[1] + ny * offset], [p2[0] + nx * offset, p2[1] + ny * offset]] as [number, number][]) {
+        minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+      }
     } else {
       for (const [x, y] of entity.points) {
         minX = Math.min(minX, x); maxX = Math.max(maxX, x);
@@ -66,6 +76,24 @@ function drawEntity(
   } else if (entity.type === 'circle') {
     const [x, y] = entity.points[0] ?? [0, 0];
     page.drawCircle({ x: mapX(x), y: mapY(y), size: (entity.radius ?? 1) * scale, borderColor: color, borderWidth: thickness });
+  } else if (entity.type === 'dimension' && entity.points.length >= 2) {
+    const [p1, p2] = entity.points;
+    const length = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1;
+    const nx = -(p2[1] - p1[1]) / length;
+    const ny = (p2[0] - p1[0]) / length;
+    const offset = entity.offset ?? 0;
+    const q1: [number, number] = [p1[0] + nx * offset, p1[1] + ny * offset];
+    const q2: [number, number] = [p2[0] + nx * offset, p2[1] + ny * offset];
+    for (const [start, end] of [[p1, q1], [q1, q2], [p2, q2]] as [[number, number], [number, number]][]) {
+      page.drawLine({ start: { x: mapX(start[0]), y: mapY(start[1]) }, end: { x: mapX(end[0]), y: mapY(end[1]) }, thickness, color });
+    }
+    const middle: [number, number] = [(q1[0] + q2[0]) / 2, (q1[1] + q2[1]) / 2];
+    page.drawText(entity.text || length.toFixed(2), {
+      x: mapX(middle[0]), y: mapY(middle[1]) + 3, size: Math.max(5, Math.min(16, length * 0.08 * scale)), font, color,
+    });
+  } else if (entity.type === 'hatch' && entity.points.length >= 3) {
+    const path = entity.points.map(([x, y], index) => `${index ? 'L' : 'M'} ${mapX(x)} ${mapY(y)}`).join(' ') + ' Z';
+    page.drawSvgPath(path, { x: 0, y: 0, color, opacity: 0.22, borderColor: color, borderWidth: thickness });
   } else if (entity.type === 'text') {
     const [x, y] = entity.points[0] ?? [0, 0];
     const size = Math.max(4, Math.min(48, (entity.height ?? 2.5) * scale));

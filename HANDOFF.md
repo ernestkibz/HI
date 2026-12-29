@@ -20,9 +20,13 @@ external CAD engine is used.
 - **Slice 3:** `app/src/lib/drawing-pdf.ts` plots model space to a scaled A4
   landscape vector PDF from the CAD toolbar; the plot test reopens it with
   pdf-lib and checks one valid page.
-- AR-10 is PARTIAL: HATCH/LEADER/DIMENSION/VIEWPORT are counted but not drawn,
-  blocks are not expanded, paper-space layouts and the 3DM codec remain.
-- Verification: 246 tests passed, typecheck passed, production build passed;
+- **Slice 4:** simplified aligned `DIMENSION` and solid `HATCH` boundaries now
+  parse, render, plot, edit and save through the CAD surface. This is not a
+  dimension-style or pattern-hatch engine.
+- AR-10 is PARTIAL: LEADER/VIEWPORT are counted but not drawn, block-based
+  dimensions and pattern hatches are not implemented, blocks are not expanded,
+  and paper-space layouts and the 3DM codec remain.
+- Verification: 247 tests passed, typecheck passed, production build passed;
   manifest/spec checks passed (1 implemented / 93 partial / 46 planned /
   7 unavailable / 6 withdrawn).
 - See `docs/S11_ARCHITECTURE_DXF.md` for limits and the next slice.

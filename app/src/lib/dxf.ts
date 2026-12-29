@@ -1,4 +1,4 @@
-﻿export interface DxfLayer {
+export interface DxfLayer {
   name: string;
   color: number;
   linetype: string;
@@ -25,6 +25,7 @@ export interface DxfEntity {
   height?: number;
   rotation?: number;
   name?: string;
+  offset?: number;
 }
 
 export interface DxfDocument {
@@ -177,6 +178,26 @@ function parseEntity(record: DxfRecord, layers: Map<string, DxfLayer>, records: 
     entity.name = value(groups, 2) ?? '';
     return [entity];
   }
+  if (record.type === 'DIMENSION') {
+    const x1 = numberValue(groups, 13) ?? 0;
+    const y1 = numberValue(groups, 23) ?? 0;
+    const x2 = numberValue(groups, 14) ?? x1;
+    const y2 = numberValue(groups, 24) ?? y1;
+    const lineX = numberValue(groups, 10) ?? x2;
+    const lineY = numberValue(groups, 20) ?? y2;
+    const length = Math.hypot(x2 - x1, y2 - y1) || 1;
+    const normalX = -(y2 - y1) / length;
+    const normalY = (x2 - x1) / length;
+    entity.points = [[x1, y1], [x2, y2]];
+    entity.offset = (lineX - x2) * normalX + (lineY - y2) * normalY;
+    entity.text = value(groups, 1) ?? '';
+    return [entity];
+  }
+  if (record.type === 'HATCH') {
+    entity.points = allNumbers(groups, 10).map((x, index) => [x, allNumbers(groups, 20)[index] ?? 0] as [number, number]);
+    entity.closed = true;
+    return [entity];
+  }
   if (record.type === 'SOLID' || record.type === 'FACE3D') {
     for (let corner = 0; corner < 4; corner += 1) {
       const x = numberValue(groups, 10 + corner);
@@ -209,6 +230,14 @@ function pointsForExtents(entity: DxfEntity): [number, number][] {
     return [[entity.x! - entity.radius!, entity.y! - entity.radius!], [entity.x! + entity.radius!, entity.y! + entity.radius!]];
   }
   if (entity.type === 'ARC') return approximateArcPoints(entity);
+  if (entity.type === 'DIMENSION' && entity.points.length >= 2) {
+    const [p1, p2] = entity.points;
+    const length = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1;
+    const nx = -(p2[1] - p1[1]) / length;
+    const ny = (p2[0] - p1[0]) / length;
+    const offset = entity.offset ?? 0;
+    return [p1, p2, [p1[0] + nx * offset, p1[1] + ny * offset], [p2[0] + nx * offset, p2[1] + ny * offset]];
+  }
   if (entity.type === 'ELLIPSE') {
     const rx = Math.hypot(entity.majorX ?? 0, entity.majorY ?? 0);
     const ry = rx * Math.abs(entity.ratio ?? 1);
@@ -381,6 +410,20 @@ export function renderDxfSvg(document: DxfDocument, hiddenLayers: string[] = [])
       const x = mapX(entity.x ?? 0);
       const y = mapY(entity.y ?? 0);
       parts.push(`<path d="M ${x - 3} ${y} L ${x + 3} ${y} M ${x} ${y - 3} L ${x} ${y + 3}" ${stroke}/>`);
+    } else if (entity.type === 'DIMENSION' && entity.points.length >= 2) {
+      const [p1, p2] = entity.points;
+      const length = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1;
+      const nx = -(p2[1] - p1[1]) / length;
+      const ny = (p2[0] - p1[0]) / length;
+      const offset = entity.offset ?? 0;
+      const q1: [number, number] = [p1[0] + nx * offset, p1[1] + ny * offset];
+      const q2: [number, number] = [p2[0] + nx * offset, p2[1] + ny * offset];
+      parts.push(`<path d="${path([p1, q1])} M ${mapX(q1[0])} ${mapY(q1[1])} L ${mapX(q2[0])} ${mapY(q2[1])} M ${mapX(p2[0])} ${mapY(p2[1])} L ${mapX(q2[0])} ${mapY(q2[1])}" ${stroke}/>`);
+      const middle = [(q1[0] + q2[0]) / 2, (q1[1] + q2[1]) / 2];
+      parts.push(`<text x="${mapX(middle[0])}" y="${mapY(middle[1])}" font-size="${Math.max(1.2, length * 0.08)}" fill="${color}" text-anchor="middle">${escapeXml(entity.text || length.toFixed(2))}</text>`);
+    } else if (entity.type === 'HATCH') {
+      const polygon = entity.points.map(([x, y]) => `${mapX(x)},${mapY(y)}`).join(' ');
+      parts.push(`<polygon points="${polygon}" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-width="${Math.max(width, height) / 600}"/>`);
     } else if (entity.type === 'SOLID' || entity.type === 'FACE3D') {
       const polygon = entity.points.map(([x, y]) => `${mapX(x)},${mapY(y)}`).join(' ');
       parts.push(`<polygon points="${polygon}" fill="${color}" fill-opacity="0.15" stroke="${color}" stroke-width="${Math.max(width, height) / 600}"/>`);

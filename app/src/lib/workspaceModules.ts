@@ -240,7 +240,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       summary: 'Animation timeline and frame playback.',
       icon: 'play',
       capabilities: ['DS-8'],
-      surface: 'none',
+      surface: 'available',
     },
     {
       id: 'modeling',

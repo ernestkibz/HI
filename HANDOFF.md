@@ -15,10 +15,14 @@ S9 is **in progress**. Slice 1 adds the HI-owned raster editor (DS-1/DS-2/DS-3 p
   `.hi/brushes.json` preset reload; DS-5 is PARTIAL.
 - **Slice 3:** `app/src/lib/palette.ts` and `app/tests/palette.test.ts` add JSON,
   CSS-variable and SCSS palette export from the asset inspector; DS-14 is PARTIAL.
-- DS-1/DS-2/DS-3/DS-5/DS-14 are PARTIAL in the manifest; DS-4 selection/channels and
-  the remaining S9 filters, animation and asset-link work are not yet built.
-- Verification: 201 frontend tests passed, typecheck passed, production build passed,
-  spec checks passed; manifest is 1 implemented / 82 partial / 56 planned / 8
+- **Slice 4:** `app/src/lib/gif.ts` and `app/src/components/AnimationEditor.tsx` add a
+  frame timeline, brush painting, 1–24fps playback and HI-owned GIF89a/LZW export;
+  DS-8 is PARTIAL. A two-frame fixture decoded in Pillow with the expected frames and
+  delay.
+- DS-1/DS-2/DS-3/DS-5/DS-8/DS-14 are PARTIAL in the manifest; DS-4 selection/channels
+  and the remaining S9 filters and asset-link work are not yet built.
+- Verification: 204 frontend tests passed, typecheck passed, production build passed,
+  spec checks passed; manifest is 1 implemented / 83 partial / 55 planned / 8
   unavailable / 6 withdrawn.
 
 See `docs/S9_DESIGN.md` for setup, limitations and remaining scope.

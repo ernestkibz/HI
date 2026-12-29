@@ -699,6 +699,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Paint → Timeline panel (bottom dock) |
 | **Backend / Processing** | `[ORIGINAL]` HI animation frame model; GIF encoding via `[LIB: gifenc MIT]`; MP4 export via `[ENGINE: ffmpeg LGPL-2.1+]` as a general-purpose media codec when the user has it installed — subject to licensing review of the exact binary; `[LIMITATION]` audio is preview-only in canvas; MP4 requires the user-installed ffmpeg binary |
 | **Acceptance Test** | Create 8-frame animation at 12fps, enable onion skin — previous and next frames visible; export as animated GIF — file plays at 12fps with correct frame order |
+| **Implementation (2026-12-29)** | **PARTIAL.** Design → Animation loads a selected image or a blank canvas, paints soft brush dabs into individual frames, adds/duplicates/deletes and selects frames, and plays/stops at 1–24fps. GIF89a export uses HI's own 216-colour web palette and LZW encoder; a generated two-frame fixture was decoded by Pillow with the expected dimensions, frame count, 100ms duration and colours. Onion skin, reordering, per-frame timing, layer visibility, audio and WebP/APNG/PNG-sequence/MP4 export remain. |
 
 ### DS-9: Vector Editor — Drawing Tools and Paths
 

@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 82,
-    "planned": 56,
+    "partial": 83,
+    "planned": 55,
     "unavailable": 8,
     "withdrawn": 6,
     "total": 153
@@ -480,8 +480,8 @@
       "id": "DS-8",
       "title": "Digital Painting — Animation Timeline",
       "environment": "design",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI Animation module paints editable frames from a blank or selected image, adds/duplicates/deletes frames, selects and plays them at 1-24fps, and exports an animated GIF89a through HI's own 216-colour palette and LZW encoder. Onion skin, reordering, per-frame duration, layer visibility, audio, WebP/APNG/PNG-sequence and MP4 export remain.",
       "kind": "capability"
     },
     {

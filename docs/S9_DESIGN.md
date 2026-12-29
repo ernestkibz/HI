@@ -68,6 +68,22 @@ conversions, all three serializers and that traversal-like file names stay insid
 palette folder. Saved colour libraries, applying swatches to shapes, gradients and ASE
 import/export remain.
 
+## Slice 4 — Animation and GIF export (DS-8; PARTIAL)
+
+**Design → Animation** loads a selected image or a blank 480×360 canvas. Each frame is
+independently painted with a soft brush; frames can be added, duplicated, deleted and
+selected. Play/pause/stop loops through the frame list at 1–24fps.
+
+`app/src/lib/gif.ts` is HI's own GIF89a writer: a 216-colour global palette, LZW
+compression, Netscape loop extension, per-frame delays and transparency/disposal
+control. `app/tests/gif.test.ts` checks the header, palette, frame markers and error
+paths. A two-frame fixture was additionally opened with Pillow and decoded as 8×8,
+2 frames, 100ms delay, with the expected red then green colours. The module exports
+`<asset>-animation.gif` or `animation.gif` into the Design workspace.
+
+Onion skin, frame reordering, per-frame durations, layer visibility, audio,
+WebP/APNG/PNG-sequence and MP4 export remain.
+
 ## Remaining S9 scope
 
 DS-4 selections/channels, DS-5 painting and brushes, DS-6 filters, DS-7 vector tools,
@@ -78,13 +94,14 @@ service is used. The prohibited Sculta integration remains removed.
 ## Verification (2026-12-29)
 
 - `npx tsc --noEmit` — passed.
-- `npm test` — **201 passed, 0 failed**.
+- `npm test` — **204 passed, 0 failed**.
 - `npm run build` — passed (workspace-local TEMP).
 - `python scripts/generate_capability_manifest.py` — 153 IDs: 1 implemented,
-  82 partial, 56 planned, 8 unavailable, 6 withdrawn.
+  83 partial, 55 planned, 8 unavailable, 6 withdrawn.
 - `python scripts/verify_specs.py` — all structural checks passed.
-- `app/tests/raster.test.ts`, `app/tests/brush.test.ts` and `app/tests/palette.test.ts` —
-  13 targeted tests passed.
+- `app/tests/raster.test.ts`, `app/tests/brush.test.ts`, `app/tests/palette.test.ts` and
+  `app/tests/gif.test.ts` — 16 targeted tests passed.
+- A generated GIF fixture decoded successfully with Pillow (2 frames, 8×8, 100ms).
 
 No native desktop screenshot session was available in this run; the browser preview
 and production bundle compile, and the raster math is unit-tested. DS-1, DS-2 and

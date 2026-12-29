@@ -126,7 +126,8 @@ Withdrawn identifiers OF-35, CD-15, DS-17, DS-18, AR-13, and RS-12 define no pro
 - **Verification:** image fixture corpus; 16-bit TIFF; memory/large-image check; file round-trip.
 - **S9 slice 1 (2026-12-29):** HI-owned raster adjustments, geometry, fill-layer/mask compositing and PNG export on `freepi/s9-design`; DS-1..DS-3 PARTIAL. See `docs/S9_DESIGN.md`.
 - **S9 slice 2 (2026-12-29):** HI dab brush/eraser painting, undo/redo, PNG export and reloadable `.hi/brushes.json` presets; DS-5 PARTIAL.
-- **S9 slice 3 (2026-12-29):** palette export to `.hi/palettes` as JSON, CSS custom properties or SCSS variables; DS-14 PARTIAL. Remaining S9 scope: selections/channels, filters, animation and linked assets.
+- **S9 slice 3 (2026-12-29):** palette export to `.hi/palettes` as JSON, CSS custom properties or SCSS variables; DS-14 PARTIAL.
+- **S9 slice 4 (2026-12-29):** frame painting, timeline playback and HI-owned GIF89a/LZW export; DS-8 PARTIAL. Remaining S9 scope: selections/channels, filters and linked assets.
 
 ### S10 — Design vector, layout, interface design, 3D
 

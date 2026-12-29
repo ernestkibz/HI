@@ -10,6 +10,7 @@ import { useApp } from '../lib/context';
 import type { FileEntry } from '../lib/types';
 import { RasterEditor } from '../components/RasterEditor';
 import { PaintEditor } from '../components/PaintEditor';
+import { AnimationEditor } from '../components/AnimationEditor';
 import { paletteExport, paletteFileName, type PaletteFormat } from '../lib/palette';
 
 const VISUAL_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'];
@@ -66,7 +67,7 @@ export default function Design() {
   const { filesByWorkspace, openRequest, consumeOpenRequest, notify, refreshWorkspaceFiles } = useApp();
   const [moduleId, setModuleId] = useWorkspaceModule('design', 'assets');
   const activeModule = resolveModule('design', moduleId);
-  const tab: 'assets' | 'studio' | 'raster' | 'paint' | 'none' =
+  const tab: 'assets' | 'studio' | 'raster' | 'paint' | 'animation' | 'none' =
     moduleId === 'modeling'
       ? 'studio'
       : moduleId === 'assets'
@@ -75,7 +76,9 @@ export default function Design() {
           ? 'raster'
           : moduleId === 'paint'
             ? 'paint'
-            : 'none';
+            : moduleId === 'animation'
+              ? 'animation'
+              : 'none';
   const setTab = (id: 'assets' | 'studio') => setModuleId(id === 'studio' ? 'modeling' : 'assets');
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedScript, setSelectedScript] = useState<string | null>(null);
@@ -246,6 +249,8 @@ export default function Design() {
                   ? selected || 'Select an asset in Assets'
                   : tab === 'paint'
                     ? selected || 'Blank painting'
+                    : tab === 'animation'
+                      ? selected || 'Blank animation'
                   : tab === 'studio'
                     ? `${scripts.length} model script${scripts.length === 1 ? '' : 's'}`
                     : `${assets.length} assets · ${scripts.length} scripts`}
@@ -267,6 +272,13 @@ export default function Design() {
         ) : tab === 'paint' ? (
           <div className="tool-surface raster-surface">
             <PaintEditor
+              assetPath={selected}
+              onSaved={() => void refreshWorkspaceFiles('design')}
+            />
+          </div>
+        ) : tab === 'animation' ? (
+          <div className="tool-surface raster-surface">
+            <AnimationEditor
               assetPath={selected}
               onSaved={() => void refreshWorkspaceFiles('design')}
             />

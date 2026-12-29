@@ -95,6 +95,12 @@
 - Keyboard + persistence verified in browser preview; screenshot
   `research-library-resizable.png`.
 
+### Increment 9 (same day): reference list keyboard listbox
+
+- The Research reference list is now an ARIA listbox; ArrowUp/ArrowDown/Home/End
+  select a reference and the detail pane follows. Screenshot
+  `research-library-keyboard.png`.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

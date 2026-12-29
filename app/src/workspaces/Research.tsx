@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { FileExplorer } from '../components/FileExplorer';
 import { PdfViewer } from '../components/PdfViewer';
 import { HistoryMenu } from '../components/HistoryMenu';
@@ -477,6 +477,19 @@ function ReferencesTool({ workspace }: { workspace: string }) {
     notify('success', 'References merged', `${duplicateKey} → ${primaryKey}`);
   };
 
+  const onListKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!filtered.length) return;
+    const currentIndex = filtered.findIndex((ref) => ref.key === selectedKey);
+    let next = currentIndex;
+    if (event.key === 'ArrowDown') next = Math.min(filtered.length - 1, currentIndex + 1);
+    else if (event.key === 'ArrowUp') next = Math.max(0, currentIndex <= 0 ? 0 : currentIndex - 1);
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = filtered.length - 1;
+    else return;
+    event.preventDefault();
+    setSelectedKey(filtered[next].key);
+  };
+
   if (!loaded) return <div className="pane-message">Opening reference library…</div>;
 
   return (
@@ -631,7 +644,13 @@ function ReferencesTool({ workspace }: { workspace: string }) {
               ))}
             </div>
           )}
-          <div className="list-scroll">
+          <div
+            className="list-scroll"
+            role="listbox"
+            aria-label="References"
+            tabIndex={0}
+            onKeyDown={onListKeyDown}
+          >
             {filtered.length === 0 && (
               <div className="list-empty">
                 {refs.length === 0 ? 'No references yet. Import a .bib file or add a reference.' : 'No references match this search.'}
@@ -641,6 +660,8 @@ function ReferencesTool({ workspace }: { workspace: string }) {
               <button
                 key={ref.key}
                 className={`list-item ${selectedKey === ref.key ? 'active' : ''}`}
+                role="option"
+                aria-selected={selectedKey === ref.key}
                 onClick={() => setSelectedKey(ref.key)}
               >
                 <span className="list-item-title">{ref.title || 'Untitled reference'}</span>

@@ -209,3 +209,16 @@ the same project-folder picker as the explorer toolbar.
 
 - The list pane still has no keyboard listbox navigation (rows are plain
   buttons in tab order).
+
+## Increment 9 — Reference list keyboard listbox (2026-12-29)
+
+- The reference list is a real listbox: `role="listbox"` on the scroll region
+  (focusable), `role="option"` + `aria-selected` on rows, and ArrowUp /
+  ArrowDown / Home / End move the selection (the detail pane follows it).
+- Verified in the browser preview: two ArrowDown presses selected the second
+  reference ("Evidence and Archives") and the detail pane showed it.
+- After screenshot: `research-library-keyboard.png`.
+
+### Honest limits of this increment
+
+- Arrow navigation does not auto-focus the detail pane; Tab does.

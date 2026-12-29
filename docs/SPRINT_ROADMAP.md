@@ -138,6 +138,7 @@ Withdrawn identifiers OF-35, CD-15, DS-17, DS-18, AR-13, and RS-12 define no pro
 - **S10 slice 1 (2026-12-29):** HI vector editor with Bezier pen/node editing, rect/ellipse/text, rectangle booleans and SVG import/export; DS-9/DS-10/DS-11 PARTIAL. See `docs/S10_DESIGN_VECTOR.md`.
 - **S10 slice 2 (2026-12-29):** multi-page layout, master brand/page number, linked text flow, preflight and embedded-font PDF/X-3 export with sRGB OutputIntent/TrimBox; DS-12 PARTIAL.
 - **S10 slice 3 (2026-12-29):** interface artboards, component/state variants, instances, overrides and copyable inspect CSS; DS-13 PARTIAL.
+- **S10 slice 4 (2026-12-29):** HI solid modeller with corner-cut plate mesh, manifold/volume inspection, canvas PNG preview, GLB, GLB→STL and dimensioned blueprint SVG; DS-15 PARTIAL.
 - **Acceptance:** SVG round-trip; boolean results; multi-frame text flow; PDF/X metadata and preflight; prototype interaction; CSG and subdivision preview, mesh export; inspect CSS.
 - **Verification:** geometry fixtures; PDF preflight; manifold validation; no reference-project design engine.
 

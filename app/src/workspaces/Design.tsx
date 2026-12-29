@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FileExplorer, formatSize } from '../components/FileExplorer';
 import { EmptyState, StatusPill } from '../components/Common';
 import { Icon } from '../components/Icon';
@@ -14,6 +14,7 @@ import { AnimationEditor } from '../components/AnimationEditor';
 import { VectorEditor } from '../components/VectorEditor';
 import { LayoutEditor } from '../components/LayoutEditor';
 import { InterfaceDesignEditor } from '../components/InterfaceDesignEditor';
+import { SolidModelEditor } from '../components/SolidModelEditor';
 import { paletteExport, paletteFileName, type PaletteFormat } from '../lib/palette';
 
 const VISUAL_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'];
@@ -70,9 +71,9 @@ export default function Design() {
   const { filesByWorkspace, openRequest, consumeOpenRequest, notify, refreshWorkspaceFiles } = useApp();
   const [moduleId, setModuleId] = useWorkspaceModule('design', 'assets');
   const activeModule = resolveModule('design', moduleId);
-  const tab: 'assets' | 'studio' | 'raster' | 'paint' | 'animation' | 'vector' | 'layout' | 'interface' | 'none' =
+  const tab: 'assets' | 'solid' | 'raster' | 'paint' | 'animation' | 'vector' | 'layout' | 'interface' | 'none' =
     moduleId === 'modeling'
-      ? 'studio'
+      ? 'solid'
       : moduleId === 'assets'
         ? 'assets'
         : moduleId === 'raster'
@@ -90,7 +91,7 @@ export default function Design() {
                     : 'none';
   const setTab = (id: 'assets' | 'studio') => setModuleId(id === 'studio' ? 'modeling' : 'assets');
   const [selected, setSelected] = useState<string | null>(null);
-  const [selectedScript, setSelectedScript] = useState<string | null>(null);
+
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<string>('');
   const [dimensions, setDimensions] = useState<{ w: number; h: number } | null>(null);
@@ -104,19 +105,13 @@ export default function Design() {
     () => files.filter((f) => !f.isDir && VISUAL_EXTENSIONS.includes(fileExt(f.path))),
     [files],
   );
-  const scripts = useMemo(
-    () => files.filter((f) => !f.isDir && fileExt(f.path) === 'sculta'),
-    [files],
-  );
+
   const selectedEntry = assets.find((asset) => asset.path === selected) || null;
 
   useEffect(() => {
     if (openRequest && openRequest.workspace === 'design') {
       const path = openRequest.path;
-      if (path && fileExt(path) === 'sculta') {
-        setTab('studio');
-        setSelectedScript(path);
-      } else if (path && VISUAL_EXTENSIONS.includes(fileExt(path))) {
+      if (path && VISUAL_EXTENSIONS.includes(fileExt(path))) {
         setTab('assets');
         setSelected(path);
       }
@@ -220,10 +215,7 @@ export default function Design() {
   };
 
   const openFromExplorer = (path: string) => {
-    if (fileExt(path) === 'sculta') {
-      setTab('studio');
-      setSelectedScript(path);
-    } else if (VISUAL_EXTENSIONS.includes(fileExt(path))) {
+    if (VISUAL_EXTENSIONS.includes(fileExt(path))) {
       setTab('assets');
       setSelected(path);
     }
@@ -235,13 +227,13 @@ export default function Design() {
         <FileExplorer
           workspace="design"
           onOpen={openFromExplorer}
-          activePath={tab === 'studio' ? selectedScript : selected}
-          fileFilter={(entry: FileEntry) => !entry.isDir && (VISUAL_EXTENSIONS.includes(fileExt(entry.path)) || fileExt(entry.path) === 'sculta')}
+          activePath={selected}
+          fileFilter={(entry: FileEntry) => !entry.isDir && VISUAL_EXTENSIONS.includes(fileExt(entry.path))}
           title="Creative assets"
         />
         <div className="ws-sidebar-note">
           <div className="eyebrow">Design engines</div>
-          <p>HI-owned raster operations run in the Raster module. Painting, vector, page-layout, interface-design and 3D engines remain in progress. Reference suites are study material only.</p>
+          <p>HI-owned raster, paint, animation, vector, layout, interface-design and solid-modelling surfaces are available. Remaining gaps are recorded per capability in the feature inventory. Reference suites are study material only.</p>
         </div>
       </div>
       <div className="ws-main">
@@ -266,9 +258,9 @@ export default function Design() {
                       ? 'A3 layout'
                     : tab === 'interface'
                       ? 'Components'
-                  : tab === 'studio'
-                    ? `${scripts.length} model script${scripts.length === 1 ? '' : 's'}`
-                    : `${assets.length} assets · ${scripts.length} scripts`}
+                    : tab === 'solid'
+                      ? 'Solid modeller'
+                    : `${assets.length} assets`}
             </span>
           }
         />
@@ -310,9 +302,9 @@ export default function Design() {
           <div className="tool-surface interface-surface">
             <InterfaceDesignEditor />
           </div>
-        ) : tab === 'studio' ? (
-          <div className="tool-surface studio-surface">
-            <ModelStudio scripts={scripts} active={selectedScript} onActive={setSelectedScript} />
+        ) : tab === 'solid' ? (
+          <div className="tool-surface solid-surface">
+            <SolidModelEditor />
           </div>
         ) : (
           <div className="design-layout tool-surface">
@@ -384,7 +376,7 @@ export default function Design() {
                     {dimensions && (
                       <div>
                         <dt>Dimensions</dt>
-                        <dd>{dimensions.w} × {dimensions.h}</dd>
+                        <dd>{dimensions.w} Ã— {dimensions.h}</dd>
                       </div>
                     )}
                   </dl>
@@ -397,7 +389,7 @@ export default function Design() {
                           <button
                             key={hex}
                             className="swatch"
-                            title={`${hex} — click to copy`}
+                            title={`${hex} â€” click to copy`}
                             style={{ background: hex }}
                             onClick={async () => {
                               try {
@@ -410,7 +402,7 @@ export default function Design() {
                           />
                         ))}
                       </div>
-                      <div className="swatch-labels">{palette.slice(0, 5).join(' · ')}</div>
+                      <div className="swatch-labels">{palette.slice(0, 5).join(' Â· ')}</div>
                       <div className="raster-row">
                         <select
                           value={paletteFormat}
@@ -429,11 +421,11 @@ export default function Design() {
                   )}
 
                   <div className="sidecar-block">
-                    <div className="eyebrow">Design engines — planned</div>
+                    <div className="eyebrow">Design engines â€” planned</div>
                     <div className="sidecar-row">
                       <div>
                         <strong>HI solid modeller</strong>
-                        <span className="engine-project">DS-15 · Sprint S10</span>
+                        <span className="engine-project">DS-15 Â· Sprint S10</span>
                         <span className="engine-detail">3D modelling is not yet available. The Sculta CLI integration was a prohibited reference-project dependency and has been removed in Sprint S0.</span>
                       </div>
                       <StatusPill ok={false} label="Not yet available" />
@@ -441,7 +433,7 @@ export default function Design() {
                     <div className="sidecar-row">
                       <div>
                         <strong>HI raster and paint engines</strong>
-                        <span className="engine-project">DS-1..DS-5 · Raster and Paint modules</span>
+                        <span className="engine-project">DS-1..DS-5 Â· Raster and Paint modules</span>
                         <span className="engine-detail">Raster adjustments, transforms, fill-layer compositing and export are available, along with brush/eraser painting and cached presets. Selections, filters, vector and layout engines remain in progress.</span>
                       </div>
                       <StatusPill ok label="Available" />
@@ -457,132 +449,3 @@ export default function Design() {
   );
 }
 
-function ModelStudio({
-  scripts,
-  active,
-  onActive,
-}: {
-  scripts: FileEntry[];
-  active: string | null;
-  onActive: (path: string | null) => void;
-}) {
-  const [text, setText] = useState('');
-  const [dirty, setDirty] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!active) {
-      setText('');
-      setDirty(false);
-      return;
-    }
-    (async () => {
-      try {
-        const content = await workspaceStore.readText('design', active);
-        if (cancelled) return;
-        setText(content);
-        setDirty(false);
-      } catch {
-        if (!cancelled) {
-          setText('');
-          setDirty(false);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active]);
-
-  useEffect(() => {
-    if (!active && scripts.length) onActive(scripts[0].path);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scripts, active]);
-
-  const save = async () => {
-    if (!active) return;
-    try {
-      await workspaceStore.writeText('design', active, text);
-      setDirty(false);
-    } catch {
-      /* the unavailable state below explains the engine status */
-    }
-  };
-
-  return (
-    <div className="studio-layout">
-      <div className="studio-list">
-        <div className="pane-heading compact">
-          <div>
-            <h3>Model scripts</h3>
-            <span className="muted small-text">3D studio · .sculta</span>
-          </div>
-        </div>
-        {scripts.length === 0 ? (
-          <p className="muted small-text">No model scripts in this workspace yet.</p>
-        ) : (
-          <div className="studio-scripts">
-            {scripts.map((script) => (
-              <button
-                key={script.path}
-                className={`studio-script ${active === script.path ? 'active' : ''}`}
-                onClick={() => onActive(script.path)}
-                title={script.path}
-              >
-                <Icon name="cube" size={13} />
-                <span>{script.path}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="studio-engine">
-          <div className="eyebrow">Engine</div>
-          <div className="sidecar-row">
-            <div>
-              <strong>HI solid modeller</strong>
-              <span className="engine-project">DS-15 · Sprint S10</span>
-              <span className="engine-detail">
-                3D modelling is not yet available. The Sculta CLI integration was a prohibited
-                reference-project dependency and has been removed in Sprint S0.
-              </span>
-            </div>
-            <StatusPill ok={false} label="Not yet available" />
-          </div>
-        </div>
-      </div>
-
-      <div className="studio-work">
-        {!active ? (
-          <EmptyState
-            icon="cube"
-            title="3D studio"
-            text="3D modelling is not yet available. The HI-owned solid modeller (DS-15) is planned for Sprint S10."
-          />
-        ) : (
-          <>
-            <div className="pane-heading compact">
-              <div>
-                <h3>{active}</h3>
-                <span className="muted small-text">{dirty ? 'Unsaved changes' : 'Saved in the Design workspace'}</span>
-              </div>
-              <div className="studio-actions">
-                <button className="btn ghost small" onClick={save} disabled={!dirty}>
-                  <Icon name="save" size={13} /> Save
-                </button>
-              </div>
-            </div>
-            <div className="engine-unavailable">
-              <strong>3D modelling — not yet available</strong>
-              <p>
-                The HI-owned solid modeller (DS-15) is planned for Sprint S10. The Sculta CLI
-                build integration was a prohibited reference-project dependency and has been
-                removed in Sprint S0. Existing script files remain readable above.
-              </p>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}

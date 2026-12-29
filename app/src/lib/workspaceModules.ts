@@ -248,7 +248,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       summary: 'HI solid modeller (DS-15) with a script-based studio preview.',
       icon: 'cube',
       capabilities: ['DS-15'],
-      surface: 'partial',
+      surface: 'available',
     },
   ],
   'architecture-drawing': [

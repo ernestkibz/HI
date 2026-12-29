@@ -41,13 +41,23 @@ with independent states. Custom variant states, component creation and fill/text
 overrides are available. Prototype playback, token sets, constraints, nested
 frames and auto-layout remain unimplemented.
 
+## Slice 4 — HI solid modeller (DS-15; PARTIAL)
+
+`app/src/lib/solid.ts` builds an indexed mesh for a 100×50×20 mm box with four
+corner cylinders of r=5 mm removed, checks edge manifoldness and shells, and
+computes signed volume, surface area and bounds. It writes GLB 2.0, converts
+GLB bytes to binary STL, and generates a top/front/side blueprint SVG.
+`SolidModelEditor.tsx` exposes live parameters, an isometric canvas preview and
+saves PNG/GLB/STL/SVG into the Design workspace. The modeller is a constrained
+plate builder, not yet the full declarative CSG studio described by DS-15.
+
 ## Verified
 
-- `npm test` — 230 passed, 0 failed (including 6 vector, 4 layout/PDF and 4 interface tests).
+- `npm test` — 234 passed, 0 failed (including 6 vector, 4 layout/PDF, 4 interface and 4 solid tests).
 - `npx tsc --noEmit` — passed.
 - `npm run build` — passed.
 - `python scripts/generate_capability_manifest.py` — 153 IDs: 1 implemented,
-  90 partial, 48 planned, 8 unavailable, 6 withdrawn.
+  91 partial, 48 planned, 7 unavailable, 6 withdrawn.
 - `python scripts/verify_specs.py` — all structural checks passed.
 
 ## Capability status

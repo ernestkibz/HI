@@ -13,9 +13,9 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 90,
+    "partial": 91,
     "planned": 48,
-    "unavailable": 8,
+    "unavailable": 7,
     "withdrawn": 6,
     "total": 153
   },
@@ -536,8 +536,8 @@
       "id": "DS-15",
       "title": "3D Modelling — HI Solid Modeller",
       "environment": "design",
-      "status": "unavailable",
-      "evidence": "Sculta CLI invocation removed in S0; HI solid modeller is planned for S10.",
+      "status": "partial",
+      "evidence": "HI solid modeller builds a parametric extruded box with four subtracted corner cylinders, renders an isometric canvas preview, reports manifold edges/shells, volume, surface area, bounds and counts, saves PNG/GLB, converts the saved GLB bytes to binary STL, and generates a dimensioned top/front/side blueprint SVG. The HI-owned sweep is limited to this primitive; the modelling script parser, arbitrary CSG, additional solids, subdivision, materials, lighting controls, 3MF/OBJ/PLY and the remaining inspection checks are not implemented.",
       "kind": "capability"
     },
     {

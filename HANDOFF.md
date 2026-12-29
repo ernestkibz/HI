@@ -19,11 +19,15 @@ S10 is **in progress**. Slice 1 implements the HI-owned vector editor.
   `app/src/components/InterfaceDesignEditor.tsx` provide device artboards,
   components, state variants, instances, overrides and copyable CSS; DS-13 is
   PARTIAL.
-- DS-9, DS-10, DS-11, DS-12 and DS-13 are PARTIAL. S10 solid modelling (DS-15)
-  and the external-only Penpot connector (DS-16) remain.
-- Verification: 230 tests passed, typecheck passed, production build passed,
-  spec checks passed; manifest is 1 implemented / 90 partial / 48 planned /
-  8 unavailable / 6 withdrawn.
+- **Slice 4:** `app/src/lib/solid.ts` and
+  `app/src/components/SolidModelEditor.tsx` provide a parametric corner-cut
+  plate, manifold/volume/surface inspection, GLB export, GLB→STL conversion,
+  PNG preview and dimensioned blueprint SVG; DS-15 is PARTIAL.
+- DS-9, DS-10, DS-11, DS-12, DS-13 and DS-15 are PARTIAL. S10's external-only
+  Penpot connector (DS-16) remains.
+- Verification: 234 tests passed, typecheck passed, production build passed,
+  spec checks passed; manifest is 1 implemented / 91 partial / 48 planned /
+  7 unavailable / 6 withdrawn.
 
 See `docs/S10_DESIGN_VECTOR.md` for implemented scope and limitations.
 

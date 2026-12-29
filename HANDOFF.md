@@ -1,6 +1,23 @@
 # HI Handoff — Unified Professional Workspace Integration
 
-## S14 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
+## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
+
+S11 is **in progress**.
+
+- 2D CAD geometry kernel (`app/src/lib/cad-geometry.ts`): coordinate entry
+  (absolute/relative Cartesian and polar), ortho and polar tracking, grid and
+  object snaps (endpoint, midpoint, centre, intersection), 2-point/3-point
+  circle, 3-point arc, polygon, parallel offset, perpendicular, angle bisector
+  and line intersection.
+- `CadEditor` command bar with snap/ortho/polar/grid toggles and the new
+  constructors. AR-1 is now partial (was planned).
+- Verification: 306 tests passed, typecheck passed, production build passed.
+- Manifest: 1 implemented / 98 partial / 42 planned / 6 unavailable / 6 withdrawn.
+- Next S11 slices: on-canvas cursor drawing, constrained line tools, arc
+  polylines, splines, construction lines, hatch boundaries, fillet/trim/extend,
+  then the HI-owned 3DM codec and layouts/plotting.
+
+## S14 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
 
 S14 is **in progress**.
 

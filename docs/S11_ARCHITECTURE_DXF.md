@@ -105,3 +105,36 @@ re-parse round-trip; typecheck and production build passed.
 HI drawing kernel, layers/blocks/dimensions/hatches/modify tools, layouts and
 plot, DXF write/plot, and 3DM read/write editing remain. The next S11 slice
 should add DXF entity creation and R2007 save, or the HI-owned 3DM codec.
+
+## Slice 7 - 2D CAD geometry kernel and command bar (AR-1)
+
+**Status:** AR-1 moved from planned to PARTIAL.
+
+`app/src/lib/cad-geometry.ts` is the HI 2D geometry kernel used by the CAD
+surface:
+
+- coordinate entry: absolute `x,y`, relative `@dx,dy`, absolute polar
+  `dist<angle`, relative polar `@dist<angle`;
+- ortho and 15-degree polar tracking constraints;
+- grid snapping and object snaps for endpoint, midpoint, centre and segment
+  intersections within a 1.5 mm tolerance;
+- constructors: 2-point diameter circle, 3-point circle, 3-point arc (as
+  polyline), regular inscribed/circumscribed polygon, parallel line offset,
+  perpendicular through a point, angle bisector and line/line intersection.
+
+`CadEditor` now has a command bar accepting the coordinate entry forms, a snap
+toolbar (object snap, ortho, polar, grid snap with configurable grid size) and
+new constructors: circle (centre+radius, 2-point, 3-point), 3-point arc,
+polygon and parallel line.
+
+### Verification
+
+- `app/tests/cad-geometry.test.ts`: coordinate entry, ortho/polar projection,
+  intersection/offset/perpendicular/bisector, circle/arc/polygon construction and
+  object-snap kinds.
+- Full suite: 306 tests passed; typecheck and production build passed.
+- Remaining: on-canvas cursor drawing, constrained line tools (angle,
+  horizontal, vertical, tangent, perpendicular), arc-segment polylines,
+  splines, construction lines, ellipse tools, hatch boundary detection and
+  custom patterns, fillet/trim/extend, full R12-2018 DXF coverage, dynamic
+  input.

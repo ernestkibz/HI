@@ -5307,3 +5307,27 @@ kbd {
   flex: 1 1 160px;
   min-width: 160px;
 }
+
+/* CAD command bar */
+.cad-statusbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.cad-statusbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cad-grid-input {
+  width: 48px;
+  padding: 2px 4px;
+  font-size: 12px;
+}
+.cad-hint {
+  line-height: 1.4;
+}

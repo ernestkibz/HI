@@ -8,6 +8,19 @@ import {
   addEntity, createDrawing, deleteEntity, flattenDrawing, importDrawing, moveEntity, previewDrawing, writeDxf,
   type DrawingDocument, type DrawingEntity,
 } from '../lib/drawing';
+import {
+  arcFromThreePoints,
+  circleFromThreePoints,
+  circleFromTwoPoints,
+  collectSnapCandidates,
+  offsetLine,
+  orthoConstrain,
+  parsePointInput,
+  polarConstrain,
+  polygonPoints,
+  snapPoint,
+  type Point,
+} from '../lib/cad-geometry';
 
 export function CadEditor() {
   const { filesByWorkspace, notify, refreshWorkspaceFiles } = useApp();
@@ -17,13 +30,21 @@ export function CadEditor() {
   const [drawing, setDrawing] = useState<DrawingDocument>(() => createDrawing());
   const [path, setPath] = useState('draft.dxf');
   const [selected, setSelected] = useState('');
-  const [shape, setShape] = useState<'line' | 'circle' | 'text' | 'polyline' | 'dimension' | 'hatch'>('line');
+  const [shape, setShape] = useState<
+    'line' | 'circle' | 'circle2' | 'circle3' | 'arc3' | 'polygon' | 'text' | 'polyline' | 'dimension' | 'hatch' | 'parallel'
+  >('line');
   const [a, setA] = useState('0,0');
   const [b, setB] = useState('10,0');
   const [label, setLabel] = useState('Room');
   const [dx, setDx] = useState('1');
   const [dy, setDy] = useState('0');
   const [layer, setLayer] = useState('0');
+  const [snapOn, setSnapOn] = useState(true);
+  const [orthoOn, setOrthoOn] = useState(false);
+  const [polarOn, setPolarOn] = useState(false);
+  const [gridSnap, setGridSnap] = useState(true);
+  const [gridSize, setGridSize] = useState('5');
+  const [sides, setSides] = useState('6');
 
   useEffect(() => {
     if (!drawing.layers.some((item) => item.name === layer)) setLayer(drawing.layers[0]?.name ?? '0');
@@ -63,31 +84,87 @@ export function CadEditor() {
     }
   };
 
+  const snapCandidates = useMemo(() => collectSnapCandidates(drawing), [drawing]);
+
+  const resolveTokens = (text: string): Point[] => {
+    const out: Point[] = [];
+    for (const token of text.trim().split(/\s+/).filter(Boolean)) {
+      const base = out[out.length - 1] ?? { x: 0, y: 0 };
+      let point = parsePointInput(token, base);
+      if (!point) throw new Error(`Bad coordinate "${token}" — use x,y, @dx,dy, dist<angle or @dist<angle`);
+      if (out.length) {
+        if (orthoOn) point = orthoConstrain(base, point);
+        else if (polarOn) point = polarConstrain(base, point, 15);
+      }
+      if (snapOn) {
+        const snapped = snapPoint(point, snapCandidates, {
+          tolerance: 1.5,
+          kinds: gridSnap ? ['endpoint', 'midpoint', 'center', 'intersection', 'grid'] : ['endpoint', 'midpoint', 'center', 'intersection'],
+          grid: Number(gridSize) || 5,
+        });
+        if (snapped) point = snapped.point;
+      }
+      out.push(point);
+    }
+    return out;
+  };
+
+  const toPairs = (points: Point[]): [number, number][] => points.map((point) => [point.x, point.y]);
+
   const add = () => {
     let entity: Omit<DrawingEntity, 'id'> | null = null;
+    const points = resolveTokens(a);
+    const pair = (index: number): Point => {
+      if (!points[index]) throw new Error(`Use at least ${index + 1} coordinates formatted x,y`);
+      return points[index];
+    };
+    const numericB = (): number => {
+      const value = Number(b);
+      if (!Number.isFinite(value)) throw new Error('Enter a number in the second field');
+      return value;
+    };
     try {
       if (shape === 'circle') {
-        const [cx, cy] = a.split(',').map(Number);
-        const radius = Number(b);
-        if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(radius) || radius <= 0) throw new Error('Circle needs cx,cy and a positive radius');
-        entity = { type: 'circle', layer, points: [[cx, cy]], radius };
+        const radius = numericB();
+        if (radius <= 0) throw new Error('Circle needs a positive radius');
+        entity = { type: 'circle', layer, points: toPairs([pair(0)]), radius };
+      } else if (shape === 'circle2') {
+        const circle = circleFromTwoPoints(pair(0), pair(1));
+        entity = { type: 'circle', layer, points: toPairs([circle.center]), radius: circle.radius };
+      } else if (shape === 'circle3') {
+        const circle = circleFromThreePoints(pair(0), pair(1), pair(2));
+        if (!circle) throw new Error('Those three points are collinear');
+        entity = { type: 'circle', layer, points: toPairs([circle.center]), radius: circle.radius };
+      } else if (shape === 'arc3') {
+        const arc = arcFromThreePoints(pair(0), pair(1), pair(2));
+        if (!arc) throw new Error('Those three points are collinear');
+        entity = { type: 'polyline', layer, points: arc };
+      } else if (shape === 'polygon') {
+        const count = Number(sides);
+        if (!Number.isInteger(count) || count < 3) throw new Error('Polygon needs 3 or more sides');
+        const radius = points[1]
+          ? Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y)
+          : numericB();
+        entity = { type: 'polyline', layer, points: polygonPoints(pair(0), count, radius), closed: true };
+      } else if (shape === 'parallel') {
+        const [p1, p2] = offsetLine(pair(0), pair(1), numericB());
+        entity = { type: 'line', layer, points: toPairs([p1, p2]) };
       } else if (shape === 'text') {
-        const [x, y] = a.split(',').map(Number);
-        if (!Number.isFinite(x) || !Number.isFinite(y) || !label.trim()) throw new Error('Text needs x,y and content');
-        entity = { type: 'text', layer, points: [[x, y]], text: label, height: 2.5 };
+        if (!label.trim()) throw new Error('Text needs content');
+        entity = { type: 'text', layer, points: toPairs([pair(0)]), text: label, height: 2.5 };
       } else if (shape === 'dimension') {
-        const points = a.split(/\s+/).filter(Boolean).map((pair) => pair.split(',').map(Number) as [number, number]);
-        const offset = Number(b);
-        if (points.length !== 2 || !Number.isFinite(offset) || points.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) throw new Error('Dimension needs two x,y points and a numeric offset');
-        entity = { type: 'dimension', layer, points, offset, text: label };
+        entity = { type: 'dimension', layer, points: toPairs([pair(0), pair(1)]), offset: numericB(), text: label };
+      } else if (shape === 'hatch') {
+        if (points.length < 3) throw new Error('Hatch needs at least three coordinates');
+        entity = { type: 'hatch', layer, points: toPairs(points), closed: true };
+      } else if (shape === 'line') {
+        entity = { type: 'line', layer, points: toPairs([pair(0), pair(1)]) };
       } else {
-        const points = a.split(/\s+/).filter(Boolean).map((pair) => pair.split(',').map(Number) as [number, number]);
-        const minimum = shape === 'hatch' ? 3 : 2;
-        if (points.length < minimum || points.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) throw new Error(`Use at least ${minimum} coordinates formatted x,y`);
-        entity = { type: shape, layer, points, closed: shape !== 'line' };
+        if (points.length < 2) throw new Error('Use at least 2 coordinates formatted x,y');
+        entity = { type: 'polyline', layer, points: toPairs(points), closed: true };
       }
       setDrawing((current) => addEntity(current, entity!));
-      notify('success', `${shape} added` , layer);
+      notify('success', `${shape} added`, layer);
     } catch (error) {
       notify('error', 'Could not add entity', String(error));
     }
@@ -120,13 +197,46 @@ export function CadEditor() {
         <button onClick={() => void plot()}>Plot PDF</button>
       </div>
 
+      <div className="cad-statusbar">
+        <label>
+          <input type="checkbox" checked={snapOn} onChange={(event) => setSnapOn(event.target.checked)} /> Object snap
+        </label>
+        <label>
+          <input type="checkbox" checked={orthoOn} onChange={(event) => setOrthoOn(event.target.checked)} /> Ortho
+        </label>
+        <label>
+          <input type="checkbox" checked={polarOn} onChange={(event) => setPolarOn(event.target.checked)} /> Polar 15°
+        </label>
+        <label>
+          <input type="checkbox" checked={gridSnap} onChange={(event) => setGridSnap(event.target.checked)} /> Grid snap
+        </label>
+        <label>
+          Grid
+          <input
+            className="cad-grid-input"
+            value={gridSize}
+            onChange={(event) => setGridSize(event.target.value)}
+            aria-label="Grid size"
+          />
+          mm
+        </label>
+        <span className="muted small-text">
+          Snaps to endpoints, midpoints, centres, intersections; {snapCandidates.length} snap points loaded
+        </span>
+      </div>
+
       <div className="cad-body">
         <aside className="cad-panel">
           <div className="eyebrow">Draw</div>
           <select value={shape} onChange={(event) => setShape(event.target.value as typeof shape)}>
             <option value="line">Line</option>
             <option value="polyline">Polyline</option>
-            <option value="circle">Circle</option>
+            <option value="circle">Circle (centre + radius)</option>
+            <option value="circle2">Circle (2-point diameter)</option>
+            <option value="circle3">Circle (3-point)</option>
+            <option value="arc3">Arc (3-point)</option>
+            <option value="polygon">Polygon</option>
+            <option value="parallel">Parallel line (offset)</option>
             <option value="text">Text</option>
             <option value="dimension">Dimension</option>
             <option value="hatch">Hatch</option>
@@ -134,13 +244,33 @@ export function CadEditor() {
           <select value={layer} onChange={(event) => setLayer(event.target.value)}>
             {drawing.layers.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
           </select>
-          <input value={a} onChange={(event) => setA(event.target.value)} placeholder={shape === 'circle' ? 'cx,cy' : shape === 'text' ? 'x,y' : 'x,y x,y'} />
+          <input
+            value={a}
+            onChange={(event) => setA(event.target.value)}
+            placeholder={shape === 'circle' ? 'cx,cy' : shape === 'text' ? 'x,y' : 'x,y @dx,dy dist<angle …'}
+          />
           {shape === 'circle' ? (
             <input value={b} onChange={(event) => setB(event.target.value)} placeholder="radius" />
           ) : shape === 'text' || shape === 'dimension' ? (
             <input value={label} onChange={(event) => setLabel(event.target.value)} placeholder={shape === 'text' ? 'Text' : 'Dimension override (optional)'} />
           ) : null}
+          {shape === 'dimension' && (
+            <input value={b} onChange={(event) => setB(event.target.value)} placeholder="Offset" />
+          )}
+          {shape === 'polygon' && (
+            <>
+              <input value={sides} onChange={(event) => setSides(event.target.value)} placeholder="Sides" aria-label="Polygon sides" />
+              <input value={b} onChange={(event) => setB(event.target.value)} placeholder="Radius (or add a 2nd point)" />
+            </>
+          )}
+          {shape === 'parallel' && (
+            <input value={b} onChange={(event) => setB(event.target.value)} placeholder="Offset distance (left)" />
+          )}
           <button onClick={add}>Add {shape}</button>
+          <div className="cad-hint muted small-text">
+            Entry: <code>x,y</code> absolute, <code>@dx,dy</code> relative, <code>dist&lt;angle</code> polar,
+            separate points with spaces. 1 unit = 1 mm.
+          </div>
 
           <div className="eyebrow cad-gap">Edit selected</div>
           <div className="cad-inline">

@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 97,
-    "planned": 43,
+    "partial": 98,
+    "planned": 42,
     "unavailable": 6,
     "withdrawn": 6,
     "total": 153
@@ -576,8 +576,8 @@
       "id": "AR-1",
       "title": "2D CAD — Drawing Kernel and Tools",
       "environment": "architecture-drawing",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI 2D drafting has an editable drawing model (layers; line/polyline/circle/text/dimension/hatch/insert entities; blocks), a DXF AC1021 read/write codec and a CAD surface. The geometry kernel adds coordinate entry (absolute/relative Cartesian and polar), ortho and 15-degree polar tracking, grid and object snaps (endpoint, midpoint, centre, intersection), 2-point and 3-point circle, 3-point arc, regular polygon, parallel offset, perpendicular and angle bisector, line intersection, and a command bar with snap toggles. On-canvas cursor drawing, constrained line tools (angle/horizontal/vertical/tangent/perpendicular), arc-segment polylines, splines, construction lines, ellipse tools, hatch boundary detection and custom patterns, fillet/trim/extend and full R12-2018 DXF coverage remain.",
       "kind": "capability"
     },
     {

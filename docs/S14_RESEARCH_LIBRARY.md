@@ -30,7 +30,29 @@ skipped, and malformed JSON is rejected.
 
 - BibLaTeX extended fields, EndNote, MEDLINE/NBIB, MARC and MARCXML imports.
 - Identifier lookup and duplicate merge UX; manual duplicate resolution.
-- Collections, tags, saved searches, full-text attachment search and XFDF exchange.
+- Collections, tags, saved searches and full-text attachment search.
+
+## Slice 3 — XFDF annotation exchange
+
+**Status:** S14 in progress; RS-5 and RS-11 remain PARTIAL.
+
+`app/src/lib/xfdf.ts` reads and writes XFDF (ISO 19444-1) annotation sets. Export
+writes one `<text>` annotation per page note with the 0-based PDF page, the note
+contents, the HI annotation id as `name` and — when the note is quote-anchored —
+the anchor quote as `contents-richtext`. Import accepts text, highlight, underline,
+strikeout, squiggly, square, circle and ink annotations, converts pages to HI's
+1-based numbering, deduplicates annotation names per file and rejects documents
+that are not XFDF.
+
+The Research PDF annotation panel has **Import XFDF** and **Export XFDF** buttons.
+Imported notes merge into the current `annotations.json` without overwriting an
+existing id; conflicting ids get a timestamp suffix.
+
+### Verification
+
+- `app/tests/xfdf.test.ts`: export/import round-trip with escaped text, page
+  conversion, name deduplication, malformed XML rejection and empty-note skipping.
+- Full suite: 261 tests passed; TypeScript check passed.
 
 ## Slice 2 — Quote anchoring and orphan detection
 

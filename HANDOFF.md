@@ -1,5 +1,17 @@
 # HI Handoff — Unified Professional Workspace Integration
 
+## S14 checkpoint (2026-12-29, later) — Branch `freepi/s10-design-vector`
+
+S14 is **in progress**.
+
+- XFDF annotation exchange: `app/src/lib/xfdf.ts` reads/writes ISO 19444-1
+  annotation sets (page notes, anchor quotes, deduplicated names) and the
+  Research PDF annotation panel gained **Import XFDF** / **Export XFDF**.
+- `app/tests/xfdf.test.ts` — 3 tests (round-trip, dedup, malformed rejection).
+- Verification: 261 tests passed, typecheck passed.
+- Manifest: 1 implemented / 93 partial / 46 planned / 7 unavailable / 6 withdrawn.
+- See `docs/S14_RESEARCH_LIBRARY.md` slice 3. Next S14 slice: collections and tags.
+
 ## S14 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
 
 S14 is **in progress** while S11 remains PARTIAL. The Research reference library

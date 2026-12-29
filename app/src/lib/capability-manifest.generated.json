@@ -737,7 +737,7 @@
       "title": "PDF Annotation System",
       "environment": "research",
       "status": "partial",
-      "evidence": "Research PDF reader stores page notes and quote-anchored notes with offset/context selectors. PDF selection creates the anchor, reopen resolves it within three pages and flags orphans. Highlight/ink annotation types, replies and XFDF export are missing from the Research surface.",
+      "evidence": "Research PDF reader stores page notes and quote-anchored notes with offset/context selectors. PDF selection creates the anchor, reopen resolves it within three pages and flags orphans. The annotation panel imports and exports XFDF (ISO 19444-1) text notes with page numbers and deduplicated names. Highlight/underline/ink annotation types, replies, tags, per-annotation edit and Markdown export are missing from the Research surface.",
       "kind": "capability"
     },
     {
@@ -785,7 +785,7 @@
       "title": "Annotation Anchoring — Local Engine",
       "environment": "research",
       "status": "partial",
-      "evidence": "HI anchoring engine records quote, prefix/suffix context, page and character offsets; re-anchor searches the original page plus three pages either side, falls back to case/whitespace normalisation and marks orphans. Edit-distance fuzzy matching and XFDF exchange are missing.",
+      "evidence": "HI anchoring engine records quote, prefix/suffix context, page and character offsets; re-anchor searches the original page plus three pages either side, falls back to case/whitespace normalisation and marks orphans. XFDF exchange carries page number, note text and the anchor quote, and imports deduplicate annotation names. Edit-distance fuzzy matching is missing.",
       "kind": "capability"
     },
     {

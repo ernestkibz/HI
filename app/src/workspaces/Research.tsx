@@ -19,6 +19,7 @@ import {
 } from '../lib/bibtex';
 import { parseCslJson, parseRis, toCslJson, toRis } from '../lib/references';
 import { anchorFromText, reanchor, type AnnotationAnchor } from '../lib/annotation-anchor';
+import { parseXfdf, toXfdf } from '../lib/xfdf';
 import { readPdfDocument } from '../lib/pdf-engine';
 import type { FileEntry } from '../lib/types';
 
@@ -498,6 +499,7 @@ function PdfLibraryTool({
   const [loading, setLoading] = useState(false);
   const [anchor, setAnchor] = useState<AnnotationAnchor | null>(null);
   const [pageTexts, setPageTexts] = useState<string[]>([]);
+  const xfdfInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!path && pdfs.length) onPick(pdfs[0].path);
@@ -584,6 +586,51 @@ function PdfLibraryTool({
     await persistAnnotations(annotations.filter((item) => item.id !== id));
   };
 
+  const importXfdf = async (event: ChangeEvent<HTMLInputElement>) => {
+    const input = event.target.files?.[0];
+    event.target.value = '';
+    if (!input || !path) return;
+    try {
+      const incoming = parseXfdf(await input.text(), path);
+      if (!incoming.length) {
+        notify('info', 'Nothing imported', 'No XFDF notes were found in that file.');
+        return;
+      }
+      const ids = new Set(annotations.map((item) => item.id));
+      const merged = [...incoming.map((item) => {
+        if (!ids.has(item.id)) return item;
+        let id = `${item.id}-${Date.now()}`;
+        while (ids.has(id)) id = `${id}-1`;
+        return { ...item, id };
+      }), ...annotations];
+      await persistAnnotations(merged);
+      notify('success', 'XFDF notes imported', `${incoming.length} notes added to ${path}`);
+    } catch (err) {
+      notify('error', 'XFDF import failed', String(err));
+    }
+  };
+
+  const exportXfdf = async () => {
+    const content = toXfdf(annotations);
+    if (isTauri) {
+      const dest = await backend.saveDialog('annotations.xfdf');
+      if (!dest) return;
+      await workspaceStore.writeText(workspace, 'exports/annotations.xfdf', content, false);
+      await workspaceStore.exportFile(workspace, 'exports/annotations.xfdf', dest);
+      await refreshWorkspaceFiles(workspace);
+      notify('success', 'Annotations exported', dest);
+    } else {
+      const blob = new Blob([content], { type: 'application/vnd.adobe.xfdf' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'annotations.xfdf';
+      link.click();
+      URL.revokeObjectURL(url);
+      notify('success', 'Annotations exported', 'annotations.xfdf');
+    }
+  };
+
   const openAnnotation = (item: Annotation) => {
     if (item.file !== path) onPick(item.file);
     setGotoPage(resolutions.get(item.id)?.page ?? item.page);
@@ -632,6 +679,13 @@ function PdfLibraryTool({
         <div className="pane-heading compact">
           <h3>Annotations</h3>
           <span className="muted small-text">{annotations.length}</span>
+          <button className="btn ghost small" disabled={!path} onClick={() => xfdfInputRef.current?.click()}>
+            Import XFDF
+          </button>
+          <button className="btn ghost small" disabled={!annotations.length} onClick={() => void exportXfdf()}>
+            Export XFDF
+          </button>
+          <input ref={xfdfInputRef} type="file" accept=".xfdf,application/xml,text/xml" hidden onChange={importXfdf} />
         </div>
         {path && (
           <div className="annotation-form">

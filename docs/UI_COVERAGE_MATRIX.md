@@ -77,7 +77,7 @@ the manifest status is the product truth for implementation.
 - **DS-19** | Shared Design Asset Library | status: **partial** | surface: design / Assets (available)
 - **AR-1** | 2D CAD — Drawing Kernel and Tools | status: **partial** | surface: none
 - **AR-2** | 2D CAD — Layers, Blocks, Dimensions, and Hatches | status: **partial** | surface: none
-- **AR-3** | 2D CAD — Modify and Edit Tools | status: **planned** | surface: none
+- **AR-3** | 2D CAD — Modify and Edit Tools | status: **partial** | surface: none
 - **AR-4** | 2D CAD — Views, Layouts, and Plot | status: **planned** | surface: none
 - **AR-5** | IFC Model Viewer — Full Inspection | status: **unavailable** | surface: design / Model review (none)
 - **AR-6** | IFC Model Authoring | status: **planned** | surface: design / IFC / BIM (none)

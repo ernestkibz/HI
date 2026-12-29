@@ -43,7 +43,7 @@ export default function Architecture() {
         />
         <div className="ws-sidebar-note">
           <div className="eyebrow">Model exchange</div>
-          <p>HI-owned IFC, 3DM and DXF engines are planned for Sprints S11–S12. Import model files to keep them in the workspace.</p>
+          <p>HI-owned DXF viewing (open the DXF file) and the 2D CAD editor (Drafting → CAD editor) are available now. HI-owned IFC and 3DM engines are still planned.</p>
           {models.length > 0 && (
             <div className="chip-row">
               {models.slice(0, 5).map((model) => (
@@ -89,7 +89,8 @@ export default function Architecture() {
           <div className="engine-unavailable">
             <strong>Model inspection — not yet available</strong>
             <p>
-              HI-owned IFC/3DM/DXF engines (AR-5..AR-11) are planned for Sprints S11–S12.{' '}
+              The HI-owned DXF viewer and 2D CAD editor handle DXF files now; HI-owned IFC and 3DM
+              inspection engines are still planned.{' '}
               <code>ifcopenshell</code> and <code>rhino3dm</code> are prohibited reference-project
               libraries and have been removed in Sprint S0. You can import and store model files in
               this workspace now; inspection will work once the HI engines are built.

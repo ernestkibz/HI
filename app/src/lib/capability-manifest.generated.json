@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 100,
-    "planned": 40,
+    "partial": 101,
+    "planned": 39,
     "unavailable": 6,
     "withdrawn": 6,
     "total": 153
@@ -592,8 +592,8 @@
       "id": "AR-3",
       "title": "2D CAD — Modify and Edit Tools",
       "environment": "architecture-drawing",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI 2D CAD modify kernel (app/src/lib/cad-modify.ts): rotate, uniform scale, mirror across an axis, offset (line, circle and mitred polyline), rectangular arrays, line trim against a cutting line and a tangent line/line fillet construction. CadEditor exposes rotate, scale, mirror, offset, array and trim controls for the selected entity with snap-aware coordinate fields. Remaining: move/copy via grips, stretch, extend, break at point, join, chamfer, fillet/blend applied in the editor canvas, scale non-uniform and by reference, trim for arcs/polylines, group/ungroup and selection window/crossing.",
       "kind": "capability"
     },
     {

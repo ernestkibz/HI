@@ -2,6 +2,19 @@
 
 ## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
 
+- Modify tools (`app/src/lib/cad-modify.ts`): rotate, uniform scale, mirror,
+  offset (line/circle/mitred polyline), rectangular arrays, line trim and a
+  tangent line/line fillet construction. `CadEditor` exposes rotate/scale/
+  mirror/offset/array/trim controls. AR-3 moved from planned to partial.
+- Reconciled the stale Architecture placeholder text now that the DXF viewer
+  and 2D CAD editor are available.
+- Verification: 319 tests passed, typecheck passed, production build passed.
+- Manifest: 1 implemented / 101 partial / 39 planned / 6 unavailable / 6 withdrawn.
+- Next: AR-4 layouts/plot, AR-2 remainder (dimension styles, pattern hatches),
+  AR-11 3D viewer / 3DM codec.
+
+## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+
 - Layers and blocks (`app/src/lib/drawing.ts`): add, ACI colour, on/off
   visibility, rename, delete (entities move to layer 0); hidden layers are
   filtered from preview and written as frozen flags that round-trip. Block

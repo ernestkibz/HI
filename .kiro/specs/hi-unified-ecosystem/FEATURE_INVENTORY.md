@@ -878,6 +878,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Architecture Drawing → Drafting → Modify toolbar |
 | **Backend / Processing** | `[ORIGINAL]` HI CAD modify engine — geometric transformations on entity objects |
 | **Acceptance Test** | Draw 5 lines; trim to intersection; polar array of a circle (8 copies, 360°); fillet two perpendicular lines (r=50mm); mirror a block — DXF output contains all expected entities |
+| **Status (2026-12-29)** | **PARTIAL** — `app/src/lib/cad-modify.ts`: rotate, uniform scale, mirror across an axis, offset (line, circle, mitred polyline), rectangular arrays, line trim against a cutting line and a tangent line/line fillet construction. `CadEditor` expose rotate/scale/mirror/offset/array/trim for the selected entity. Verified by `app/tests/cad-modify.test.ts` (5 tests). **Remaining:** grip editing, copy with toggle, stretch, extend, break, join, chamfer, fillet in the editor canvas, polar arrays, explode, reference scaling, arc/polyline trim, undo stack. |
 
 ### AR-4: 2D CAD — Views, Layouts, and Plot
 

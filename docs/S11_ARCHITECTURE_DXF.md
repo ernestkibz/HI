@@ -165,3 +165,26 @@ rename, delete) that hides invisible layers in the preview, and a block panel
 - Remaining: linetypes/lineweights/lock, dimension styles and other dimension
   types, pattern hatches and boundary detection, block attributes, redefine
   and the block library panel.
+
+## Slice 9 - Modify tools (AR-3)
+
+**Status:** AR-3 moved from planned to PARTIAL.
+
+`app/src/lib/cad-modify.ts` provides HI-owned entity transformations:
+
+- `rotateEntity`, `scaleEntity`, `mirrorEntity` and `offsetEntity`
+  (line, circle and mitred polyline);
+- `arrayEntity` for rectangular arrays;
+- `trimLine` (pick the side to remove) and `filletLines` (tangent arc
+  construction between two lines).
+
+`CadEditor` exposes rotate, scale, mirror, offset, rectangular array and trim
+controls for the selected entity; coordinates accept the CAD entry forms.
+
+### Verification
+
+- `app/tests/cad-modify.test.ts`: transforms, offsets, arrays, trim and fillet.
+- `tsc --noEmit` and the full test suite pass.
+- Remaining: copy toggles, stretch, extend, break/join, chamfer, in-canvas
+  fillet, polar arrays, explode, reference scaling, arc/polyline trim and the
+  per-drawing undo stack.

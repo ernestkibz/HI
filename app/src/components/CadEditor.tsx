@@ -10,6 +10,14 @@ import {
   type DrawingDocument, type DrawingEntity,
 } from '../lib/drawing';
 import {
+  arrayEntity,
+  mirrorEntity,
+  offsetEntity,
+  rotateEntity,
+  scaleEntity,
+  trimLine,
+} from '../lib/cad-modify';
+import {
   arcFromThreePoints,
   circleFromThreePoints,
   circleFromTwoPoints,
@@ -52,6 +60,17 @@ export function CadEditor() {
   const [blockName, setBlockName] = useState('BLOCK1');
   const [blockPoint, setBlockPoint] = useState('0,0');
   const [blockPick, setBlockPick] = useState('');
+  const [modBase, setModBase] = useState('0,0');
+  const [modAngle, setModAngle] = useState('90');
+  const [modFactor, setModFactor] = useState('2');
+  const [modMirror, setModMirror] = useState('10,0');
+  const [modOffset, setModOffset] = useState('2');
+  const [arrayRows, setArrayRows] = useState('2');
+  const [arrayCols, setArrayCols] = useState('2');
+  const [arrayX, setArrayX] = useState('10');
+  const [arrayY, setArrayY] = useState('10');
+  const [cutterId, setCutterId] = useState('');
+  const [trimPick, setTrimPick] = useState('0,0');
 
   useEffect(() => {
     const names = Object.keys(drawing.blocks);
@@ -195,6 +214,89 @@ export function CadEditor() {
     setSelected('');
   };
 
+  const modifySelected = (kind: 'rotate' | 'scale' | 'mirror' | 'offset') => {
+    if (!selected) {
+      notify('info', 'Select an entity first', 'Choose an entity in the Edit selected list');
+      return;
+    }
+    try {
+      const base = resolveTokens(modBase)[0] ?? { x: 0, y: 0 };
+      setDrawing((current) => {
+        const entity = current.entities.find((item) => item.id === selected);
+        if (!entity) return current;
+        let patch = null;
+        if (kind === 'rotate') patch = rotateEntity(entity, base, Number(modAngle));
+        else if (kind === 'scale') patch = scaleEntity(entity, base, Number(modFactor));
+        else if (kind === 'mirror') {
+          const target = resolveTokens(modMirror)[0] ?? { x: 10, y: 0 };
+          patch = mirrorEntity(entity, base, target);
+        } else patch = offsetEntity(entity, Number(modOffset));
+        if (!patch) throw new Error('This entity cannot be offset');
+        return {
+          ...current,
+          entities: current.entities.map((item) => (item.id === selected ? { ...item, ...patch } : item)),
+        };
+      });
+    } catch (error) {
+      notify('error', `Could not ${kind}`, String(error));
+    }
+  };
+
+  const applyArray = () => {
+    if (!selected) {
+      notify('info', 'Select an entity first', 'Choose an entity in the Edit selected list');
+      return;
+    }
+    setDrawing((current) => {
+      const entity = current.entities.find((item) => item.id === selected);
+      if (!entity) return current;
+      const copies = arrayEntity(entity, {
+        rows: Number(arrayRows) || 1,
+        columns: Number(arrayCols) || 1,
+        spacingX: Number(arrayX) || 0,
+        spacingY: Number(arrayY) || 0,
+      });
+      return copies.reduce((next, copy) => addEntity(next, copy), current);
+    });
+  };
+
+  const trimSelected = () => {
+    if (!selected || !cutterId) {
+      notify('info', 'Choose the entity and a cutting entity', '');
+      return;
+    }
+    try {
+      const pick = resolveTokens(trimPick)[0] ?? { x: 0, y: 0 };
+      setDrawing((current) => {
+        const target = current.entities.find((item) => item.id === selected);
+        const cutter = current.entities.find((item) => item.id === cutterId);
+        if (!target || !cutter || target.type !== 'line' || cutter.type !== 'line') {
+          throw new Error('Trim needs two line entities');
+        }
+        const [start, end] = target.points;
+        const [cutStart, cutEnd] = cutter.points;
+        const trimmed = trimLine(
+          { x: start[0], y: start[1] },
+          { x: end[0], y: end[1] },
+          { x: cutStart[0], y: cutStart[1] },
+          { x: cutEnd[0], y: cutEnd[1] },
+          pick,
+        );
+        if (!trimmed) throw new Error('The lines do not intersect');
+        return {
+          ...current,
+          entities: current.entities.map((item) =>
+            item.id === selected
+              ? { ...item, points: [[trimmed[0].x, trimmed[0].y], [trimmed[1].x, trimmed[1].y]] }
+              : item,
+          ),
+        };
+      });
+    } catch (error) {
+      notify('error', 'Could not trim', String(error));
+    }
+  };
+
   const addNewLayer = () => {
     const name = newLayerName.trim();
     if (!name) return;
@@ -332,6 +434,42 @@ export function CadEditor() {
               <option key={entity.id} value={entity.id}>{entity.type} {index + 1} ({entity.layer})</option>
             ))}
           </select>
+
+          <div className="eyebrow cad-gap">Modify selected</div>
+          <div className="cad-inline">
+            <input value={modBase} onChange={(event) => setModBase(event.target.value)} placeholder="Base x,y" aria-label="Modify base point" />
+            <input value={modAngle} onChange={(event) => setModAngle(event.target.value)} aria-label="Rotation angle" />
+            <button disabled={!selected} onClick={() => modifySelected('rotate')}>Rotate</button>
+            <input value={modFactor} onChange={(event) => setModFactor(event.target.value)} aria-label="Scale factor" />
+            <button disabled={!selected} onClick={() => modifySelected('scale')}>Scale</button>
+          </div>
+          <div className="cad-inline">
+            <input value={modMirror} onChange={(event) => setModMirror(event.target.value)} placeholder="Axis 2nd point x,y" aria-label="Mirror axis second point" />
+            <button disabled={!selected} onClick={() => modifySelected('mirror')}>Mirror</button>
+            <input value={modOffset} onChange={(event) => setModOffset(event.target.value)} aria-label="Offset distance" />
+            <button disabled={!selected} onClick={() => modifySelected('offset')}>Offset</button>
+          </div>
+          <div className="cad-inline">
+            <span className="muted small-text">Array</span>
+            <input value={arrayRows} onChange={(event) => setArrayRows(event.target.value)} aria-label="Array rows" />
+            <input value={arrayCols} onChange={(event) => setArrayCols(event.target.value)} aria-label="Array columns" />
+            <input value={arrayX} onChange={(event) => setArrayX(event.target.value)} aria-label="Column spacing" />
+            <input value={arrayY} onChange={(event) => setArrayY(event.target.value)} aria-label="Row spacing" />
+            <button disabled={!selected} onClick={applyArray}>Array</button>
+          </div>
+          <div className="cad-inline">
+            <span className="muted small-text">Trim</span>
+            <select value={cutterId} onChange={(event) => setCutterId(event.target.value)} aria-label="Cutting entity">
+              <option value="">Cutting line</option>
+              {drawing.entities
+                .filter((entity) => entity.type === 'line' && entity.id !== selected)
+                .map((entity, index) => (
+                  <option key={entity.id} value={entity.id}>line {index + 1}</option>
+                ))}
+            </select>
+            <input value={trimPick} onChange={(event) => setTrimPick(event.target.value)} placeholder="Remove side x,y" aria-label="Trim pick point" />
+            <button disabled={!selected || !cutterId} onClick={trimSelected}>Trim</button>
+          </div>
         </aside>
 
         <div className="cad-canvas" dangerouslySetInnerHTML={{ __html: renderDxfSvg(document) }} />

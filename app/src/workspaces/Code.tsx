@@ -10,6 +10,7 @@ import { hasUnmergedChanges, hunkPatch, parseUnifiedDiff, type DiffHunk, type Fi
 import { HttpPanel } from '../components/HttpPanel';
 import { CodeTaskPanel } from '../components/CodeTaskPanel';
 import { TestPanel } from '../components/TestPanel';
+import { DotnetPanel } from '../components/DotnetPanel';
 import { newTerminalOperationId, terminalErrorMessage } from '../lib/terminal';
 import { engineAdapter } from '../lib/platform';
 import { useApp } from '../lib/context';
@@ -271,19 +272,13 @@ export default function Code() {
             </div>
           )}
           {editorSurface && moduleId === 'dotnet' && (
-            <div className="module-note-panel">
-              <div className="eyebrow">.NET SDK integration · partial</div>
-              <h3>{dotnet ? dotnet.name : '.NET SDK'}</h3>
-              <p>
-                {dotnet
-                  ? dotnet.available
-                    ? `Detected on this device${dotnet.version ? `: ${dotnet.version}` : ''}. Run build and test commands in the terminal module; the task and test explorer interfaces arrive with the task-runner work.`
-                    : 'Not detected on this device. Install the .NET SDK, then refresh Engine readiness.'
-                  : 'Engine readiness has not reported the .NET SDK yet.'}
-              </p>
-              <p className="muted small-text">
-                The SDK is a local developer toolchain. HI does not bundle it and does not call a hosted build service.
-              </p>
+            <div className="module-dock">
+              <DotnetPanel
+                cwd={projectPath}
+                sdkAvailable={!!dotnet?.available}
+                sdkVersion={dotnet?.version}
+                onOpenProblem={openProblem}
+              />
             </div>
           )}
           {editorSurface && moduleId !== 'dotnet' && !activeTab && (

@@ -478,3 +478,10 @@
 .test-item.is-failed .test-status { color: #f85149; }
 .test-item.is-skipped .test-status { color: #d29922; }
 .test-item.is-unknown .test-status { color: var(--text-muted, #8b949e); }
+
+/* .NET SDK integration (S8 CD-11) */
+.dotnet-panel { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; overflow: auto; min-height: 0; }
+.dotnet-create, .dotnet-projects { display: flex; flex-direction: column; gap: 6px; }
+.dotnet-create-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dotnet-create-row input { flex: 1 1 180px; min-width: 140px; padding: 5px 8px; }
+.dotnet-projects select { padding: 5px 8px; max-width: 520px; }

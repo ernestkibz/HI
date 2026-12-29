@@ -553,6 +553,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Code → .NET panel; command palette .NET commands; task profiles auto-generated from detected projects |
 | **Backend / Processing** | `[ENGINE: .NET SDK MIT]` — the dotnet toolchain is invoked as a general-purpose compiler/build tool, the same way HI invokes git; HI owns all project detection, task generation, output parsing, and UI; `[LIMITATION]` the .NET SDK must be installed — HI provides install guidance when missing |
 | **Acceptance Test** | Create new console project via wizard; run build — binary produced; add NuGet package via browser — package appears in restored dependencies; run tests — result appears in Test Explorer |
+| **Implementation (2026-12-29)** | **PARTIAL.** Code workspace .NET module detects the local SDK, lists `.sln/.slnx/.csproj/.fsproj`, creates console/classlib/xUnit/NUnit/MSTest projects with a validated name, and runs build/test/run through HI's Rust engine with cancellation, output, exit code and clickable MSBuild problems. Package browser, restore progress, publish/pack, user-secrets and workload/version reporting remain. |
 
 ### CD-12: REST/HTTP Client
 

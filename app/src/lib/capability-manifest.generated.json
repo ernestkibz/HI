@@ -385,7 +385,7 @@
       "title": ".NET SDK Integration",
       "environment": "code",
       "status": "partial",
-      "evidence": ".NET SDK detection only; build/test wizard and diagnostics are missing.",
+      "evidence": "Code workspace .NET module detects the SDK, discovers .sln/.slnx/.csproj/.fsproj files, creates console/classlib/xUnit/NUnit/MSTest projects from installed SDK templates, and runs build/test/run through HI's engine with cancellation, captured output and clickable MSBuild problems; package browser, restore progress, publish/pack, user-secrets and workload/version reporting remain.",
       "kind": "capability"
     },
     {

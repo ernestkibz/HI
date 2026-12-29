@@ -144,3 +144,28 @@ No native desktop screenshot session was available in this run; the browser prev
 and production bundle compile, and the raster math is unit-tested. DS-1, DS-2 and
 DS-3 remain PARTIAL until their remaining operations and a desktop interaction pass
 are complete.
+
+## Slice - Brush dynamics (DS-7)
+
+**Status:** DS-7 moved from planned to PARTIAL.
+
+`app/src/lib/brush.ts` gained a dab-dynamics model on top of the existing
+preset serialisation:
+
+- tip types `round-soft`, `round-hard`, `flat`, `fan`;
+- flow, angle, roundness, scatter amount and scatter dab count;
+- opacity, hue and brightness jitter with a HSL colour pipeline;
+- weighted-average stabilizer (`stabilizePoint`) and seeded PRNG
+  (`mulberry32`) so dab sequences are reproducible;
+- `brushDabsAt` and `strokeDabs` produce the scattered/jittered dabs for a
+  pointer step.
+
+`PaintEditor` renders the new dab list (rotated/scaled ellipses, fan bristles),
+applies the stabilizer to pointer points and exposes tip, flow, angle,
+roundness, scatter, scatter dab count, opacity jitter, hue jitter, brightness
+jitter, stabilizer and preset name controls, plus New preset and Delete preset.
+
+Verified: `app/tests/brush.test.ts` 9 tests passed (defaults, clamping, scatter
+bounds, deterministic stroke, colour jitter, stabilizer). Remaining DS-7 work:
+custom bitmap tips and `.abr` import, texture patterns, pressure/velocity
+transfer, wet edges, airbrush and noise.

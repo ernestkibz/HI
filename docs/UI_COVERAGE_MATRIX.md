@@ -64,7 +64,7 @@ the manifest status is the product truth for implementation.
 - **DS-4** | Raster Editor — Selection Tools and Channels | status: **partial** | surface: design / Raster (available)
 - **DS-5** | Raster Editor — Painting and Retouching Tools | status: **partial** | surface: design / Paint (available)
 - **DS-6** | Raster Editor — Filters | status: **partial** | surface: design / Raster (available)
-- **DS-7** | Digital Painting — Brush Engine | status: **planned** | surface: design / Paint (available)
+- **DS-7** | Digital Painting — Brush Engine | status: **partial** | surface: design / Paint (available)
 - **DS-8** | Digital Painting — Animation Timeline | status: **partial** | surface: design / Animation (available)
 - **DS-9** | Vector Editor — Drawing Tools and Paths | status: **partial** | surface: design / Vector (available)
 - **DS-10** | Vector Editor — Shapes, Text, and Typography | status: **partial** | surface: design / Vector (available)

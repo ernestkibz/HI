@@ -5331,3 +5331,18 @@ kbd {
 .cad-hint {
   line-height: 1.4;
 }
+
+/* Brush engine controls */
+.raster-select {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.raster-select select,
+.raster-select input {
+  width: 100%;
+  padding: 3px 6px;
+  font-size: 12px;
+}

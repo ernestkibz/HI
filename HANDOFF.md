@@ -1,6 +1,18 @@
 # HI Handoff — Unified Professional Workspace Integration
 
-## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
+## S9 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
+
+- Brush dynamics (`app/src/lib/brush.ts`): tip types (round soft, round hard,
+  flat, fan), flow, angle, roundness, scatter amount/count, opacity/hue/
+  brightness jitter, stabilizer, seeded PRNG, `brushDabsAt`/`strokeDabs`.
+- `PaintEditor` renders the dynamic dabs and exposes the new controls plus
+  preset rename/new/delete. DS-7 moved from planned to partial.
+- Verification: 311 tests passed, typecheck passed, production build passed.
+- Manifest: 1 implemented / 99 partial / 41 planned / 6 unavailable / 6 withdrawn.
+- Next: brush texture patterns and `.abr` import, then S10/S11 remaining slices
+  (DS-7 remainder, AR-1 remainder, 3DM codec).
+
+## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
 
 S11 is **in progress**.
 

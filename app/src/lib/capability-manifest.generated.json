@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 98,
-    "planned": 42,
+    "partial": 99,
+    "planned": 41,
     "unavailable": 6,
     "withdrawn": 6,
     "total": 153
@@ -457,7 +457,7 @@
       "title": "Raster Editor — Painting and Retouching Tools",
       "environment": "design",
       "status": "partial",
-      "evidence": "HI-owned raster Paint module renders soft/hard radial stamp dabs with size, hardness, opacity, spacing, colour and eraser modes over a blank or selected workspace image, with an eight-state undo/redo history and PNG export. Built-in and saved brush presets load from .hi/brushes.json. Clone/heal/retouch, gradients, fill, text, dynamics and the remaining brush controls remain.",
+      "evidence": "HI-owned raster Paint module renders soft/hard radial stamp dabs with size, hardness, opacity, spacing, colour and eraser modes over a blank or selected workspace image, with an eight-state undo/redo history and PNG export. Built-in and saved brush presets load from .hi/brushes.json. Clone/heal/retouch, gradients, fill and text remain.",
       "kind": "capability"
     },
     {
@@ -472,8 +472,8 @@
       "id": "DS-7",
       "title": "Digital Painting — Brush Engine",
       "environment": "design",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI dab-based brush engine (app/src/lib/brush.ts): tip types (round soft, round hard, flat, fan), size, opacity, flow, hardness, spacing, angle, roundness, scatter amount and scatter dab count, opacity/hue/brightness jitter, a weighted-average stabilizer, seeded PRNG and stroke interpolation. Paint panel exposes tip/flow/angle/roundness/scatter/jitter/stabilizer controls, preset rename, new and delete, and saves presets to .hi/brushes.json. Remaining: custom bitmap tips and .abr import, texture patterns (scale/depth/blend), transfer curves from pen pressure or velocity, wet edges, airbrush, noise, foreground/background colour dynamics, smoothing algorithms and tip bitmap rendering.",
       "kind": "capability"
     },
     {

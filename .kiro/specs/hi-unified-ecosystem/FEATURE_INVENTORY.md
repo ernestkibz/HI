@@ -690,6 +690,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Paint → Brush engine panel; Tool Options bar |
 | **Backend / Processing** | `[ORIGINAL]` HI dab-based brush engine with parameter system; `[LIMITATION]` hardware pen pressure requires Windows Ink; simulated from velocity for mouse; .abr import supports basic round/hard tips — complex dynamics presets may not transfer faithfully |
 | **Acceptance Test** | Create custom brush preset (scattered round, opacity jitter on velocity), save preset, reload — brush behaves identically in a new session; import a simple .abr file — round brush tip renders correctly |
+| **Status (2026-12-29)** | **PARTIAL** — `app/src/lib/brush.ts` now carries a dab-based dynamics model: tip types (round soft, round hard, flat, fan), flow, angle, roundness, scatter amount and dab count, opacity/hue/brightness jitter, weighted-average stabilizer, seeded PRNG and stroke interpolation; `PaintEditor` renders scattered/jittered dabs and exposes the new controls plus preset rename/new/delete. Verified by `app/tests/brush.test.ts` (9 tests). **Remaining:** custom bitmap tips and `.abr` import, texture patterns, pressure/velocity transfer, wet edges, airbrush, noise, foreground/background colour dynamics. |
 
 ### DS-8: Digital Painting — Animation Timeline
 

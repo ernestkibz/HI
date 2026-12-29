@@ -5,11 +5,16 @@ import { hexToRgba } from '../lib/raster';
 import {
   BRUSH_CONFIG_PATH,
   DEFAULT_BRUSHES,
+  brushDabsAt,
+  mulberry32,
   parseBrushPresets,
   serializeBrushPresets,
+  stabilizePoint,
   stampPoints,
+  type BrushDab,
   type BrushPoint,
   type BrushPreset,
+  type BrushTip,
 } from '../lib/brush';
 
 const MAX_PAINT_DIMENSION = 1200;
@@ -28,6 +33,7 @@ export function PaintEditor({ assetPath, onSaved }: { assetPath: string | null; 
   const lastPointRef = useRef<BrushPoint | null>(null);
   const historyRef = useRef<ImageData[]>([]);
   const historyIndexRef = useRef(-1);
+  const rngRef = useRef(mulberry32(Math.floor(Date.now() % 2147483647)));
   const [historyState, setHistoryState] = useState({ index: -1, count: 0 });
   const [presets, setPresets] = useState<BrushPreset[]>(DEFAULT_BRUSHES);
   const [selectedId, setSelectedId] = useState(DEFAULT_BRUSHES[0].id);
@@ -127,35 +133,61 @@ export function PaintEditor({ assetPath, onSaved }: { assetPath: string | null; 
     };
   };
 
-  const dab = (point: BrushPoint) => {
+  const dab = (dabs: BrushDab[]) => {
     const canvas = canvasRef.current;
     const context = canvas?.getContext('2d');
     if (!context) return;
-    const radius = Math.max(0.5, brush.size / 2);
-    context.save();
-    context.globalAlpha = brush.opacity;
-    context.globalCompositeOperation = brush.erase ? 'destination-out' : 'source-over';
-    const gradient = context.createRadialGradient(point.x, point.y, 0, point.x, point.y, radius);
-    gradient.addColorStop(0, rgbaString(brush.color, 1));
-    gradient.addColorStop(Math.min(0.999, Math.max(0, brush.hardness)), rgbaString(brush.color, 1));
-    gradient.addColorStop(1, rgbaString(brush.color, 0));
-    context.fillStyle = gradient;
-    context.beginPath();
-    context.arc(point.x, point.y, radius, 0, Math.PI * 2);
-    context.fill();
-    context.restore();
+    for (const item of dabs) {
+      context.save();
+      context.globalAlpha = item.alpha;
+      context.globalCompositeOperation = item.erase ? 'destination-out' : 'source-over';
+      const hardness = item.tip === 'round-hard' ? Math.max(0.9, item.hardness) : item.hardness;
+      if (item.tip === 'fan') {
+        // Fan tip: a row of bristles fanned out along the brush angle.
+        const bristles = 5;
+        const spread = (item.radius * 2) / bristles;
+        for (let index = 0; index < bristles; index += 1) {
+          const offset = (index - (bristles - 1) / 2) * spread;
+          const radians = (item.angle * Math.PI) / 180;
+          const bx = item.x + Math.cos(radians) * offset;
+          const by = item.y + Math.sin(radians) * offset;
+          context.globalAlpha = item.alpha / bristles + item.alpha * 0.4;
+          context.fillStyle = rgbaString(item.color, 1);
+          context.beginPath();
+          context.arc(bx, by, Math.max(0.5, item.radius / 2.4), 0, Math.PI * 2);
+          context.fill();
+        }
+      } else {
+        context.translate(item.x, item.y);
+        context.rotate((item.angle * Math.PI) / 180);
+        context.scale(1, item.roundness);
+        const gradient = context.createRadialGradient(0, 0, 0, 0, 0, item.radius);
+        gradient.addColorStop(0, rgbaString(item.color, 1));
+        gradient.addColorStop(Math.min(0.999, Math.max(0, hardness)), rgbaString(item.color, 1));
+        gradient.addColorStop(1, rgbaString(item.color, 0));
+        context.fillStyle = gradient;
+        context.beginPath();
+        context.arc(0, 0, item.radius, 0, Math.PI * 2);
+        context.fill();
+      }
+      context.restore();
+    }
   };
 
   const drawTo = (point: BrushPoint) => {
     const previous = lastPointRef.current;
+    const stabilized = stabilizePoint(previous, point, brush.stabilizer);
+    const rng = rngRef.current;
     if (!previous) {
-      dab(point);
-      lastPointRef.current = point;
+      dab(brushDabsAt(brush, stabilized, rng));
+      lastPointRef.current = stabilized;
       return;
     }
-    const points = stampPoints(previous, point, brush.size, brush.spacing);
-    for (const next of points) dab(next);
-    lastPointRef.current = point;
+    const points = stampPoints(previous, stabilized, brush.size, brush.spacing);
+    const dabs: BrushDab[] = [];
+    for (const next of points) dabs.push(...brushDabsAt(brush, next, rng));
+    dab(dabs);
+    lastPointRef.current = stabilized;
   };
 
   const savePng = async () => {
@@ -200,6 +232,21 @@ export function PaintEditor({ assetPath, onSaved }: { assetPath: string | null; 
   const choosePreset = (preset: BrushPreset) => {
     setSelectedId(preset.id);
     setBrush({ ...preset });
+  };
+
+  const newPreset = () => {
+    const id = `brush-${Date.now().toString(36)}`;
+    const preset = { ...brush, id, label: brush.label.trim() || 'Custom brush' };
+    setPresets((current) => [...current, preset]);
+    setSelectedId(id);
+    setBrush(preset);
+  };
+
+  const deletePreset = () => {
+    if (presets.length <= 1) return;
+    const updated = presets.filter((preset) => preset.id !== selectedId);
+    setPresets(updated);
+    choosePreset(updated[0]);
   };
 
   return (
@@ -309,6 +356,124 @@ export function PaintEditor({ assetPath, onSaved }: { assetPath: string | null; 
             />
             <output>{Math.round(brush.spacing * 100)}%</output>
           </label>
+          <label className="raster-select">
+            <span>Tip</span>
+            <select
+              value={brush.tip}
+              onChange={(event) => setBrush((current) => ({ ...current, tip: event.target.value as BrushTip }))}
+            >
+              <option value="round-soft">Round soft</option>
+              <option value="round-hard">Round hard</option>
+              <option value="flat">Flat</option>
+              <option value="fan">Fan</option>
+            </select>
+          </label>
+          <label className="raster-slider">
+            <span>Flow</span>
+            <input
+              type="range"
+              min={1}
+              max={100}
+              value={Math.round(brush.flow * 100)}
+              onChange={(event) => setBrush((current) => ({ ...current, flow: Number(event.target.value) / 100 }))}
+            />
+            <output>{Math.round(brush.flow * 100)}%</output>
+          </label>
+          <label className="raster-slider">
+            <span>Angle</span>
+            <input
+              type="range"
+              min={-180}
+              max={180}
+              value={Math.round(brush.angle)}
+              onChange={(event) => setBrush((current) => ({ ...current, angle: Number(event.target.value) }))}
+            />
+            <output>{Math.round(brush.angle)}°</output>
+          </label>
+          <label className="raster-slider">
+            <span>Roundness</span>
+            <input
+              type="range"
+              min={5}
+              max={100}
+              value={Math.round(brush.roundness * 100)}
+              onChange={(event) => setBrush((current) => ({ ...current, roundness: Number(event.target.value) / 100 }))}
+            />
+            <output>{Math.round(brush.roundness * 100)}%</output>
+          </label>
+          <label className="raster-slider">
+            <span>Scatter</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round(brush.scatter * 100)}
+              onChange={(event) => setBrush((current) => ({ ...current, scatter: Number(event.target.value) / 100 }))}
+            />
+            <output>{Math.round(brush.scatter * 100)}%</output>
+          </label>
+          <label className="raster-slider">
+            <span>Scatter dabs</span>
+            <input
+              type="range"
+              min={1}
+              max={8}
+              value={brush.scatterCount}
+              onChange={(event) => setBrush((current) => ({ ...current, scatterCount: Number(event.target.value) }))}
+            />
+            <output>{brush.scatterCount}</output>
+          </label>
+          <label className="raster-slider">
+            <span>Opacity jitter</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round(brush.opacityJitter * 100)}
+              onChange={(event) => setBrush((current) => ({ ...current, opacityJitter: Number(event.target.value) / 100 }))}
+            />
+            <output>{Math.round(brush.opacityJitter * 100)}%</output>
+          </label>
+          <label className="raster-slider">
+            <span>Hue jitter</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round(brush.hueJitter * 100)}
+              onChange={(event) => setBrush((current) => ({ ...current, hueJitter: Number(event.target.value) / 100 }))}
+            />
+            <output>{Math.round(brush.hueJitter * 100)}%</output>
+          </label>
+          <label className="raster-slider">
+            <span>Brightness jitter</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round(brush.brightnessJitter * 100)}
+              onChange={(event) => setBrush((current) => ({ ...current, brightnessJitter: Number(event.target.value) / 100 }))}
+            />
+            <output>{Math.round(brush.brightnessJitter * 100)}%</output>
+          </label>
+          <label className="raster-slider">
+            <span>Stabilizer</span>
+            <input
+              type="range"
+              min={0}
+              max={95}
+              value={Math.round(brush.stabilizer * 100)}
+              onChange={(event) => setBrush((current) => ({ ...current, stabilizer: Number(event.target.value) / 100 }))}
+            />
+            <output>{Math.round(brush.stabilizer * 100)}%</output>
+          </label>
+          <label className="raster-select">
+            <span>Preset name</span>
+            <input
+              value={brush.label}
+              onChange={(event) => setBrush((current) => ({ ...current, label: event.target.value }))}
+            />
+          </label>
           <div className="raster-row">
             <input
               type="color"
@@ -345,6 +510,12 @@ export function PaintEditor({ assetPath, onSaved }: { assetPath: string | null; 
           </button>
           <button className="btn ghost small" disabled={busy} onClick={() => void savePresets()}>
             Save preset
+          </button>
+          <button className="btn ghost small" disabled={busy} onClick={newPreset}>
+            New preset
+          </button>
+          <button className="btn ghost small" disabled={busy || presets.length <= 1} onClick={deletePreset}>
+            Delete preset
           </button>
           <button className="btn primary small" disabled={busy} onClick={() => void savePng()}>
             {busy ? 'Saving…' : 'Save PNG'}

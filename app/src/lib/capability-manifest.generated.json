@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 84,
-    "planned": 54,
+    "partial": 85,
+    "planned": 53,
     "unavailable": 8,
     "withdrawn": 6,
     "total": 153
@@ -464,8 +464,8 @@
       "id": "DS-6",
       "title": "Raster Editor — Filters",
       "environment": "design",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI Filter gallery applies Gaussian blur, unsharp mask, motion blur, median, deterministic add-noise (mono/colour), Sobel edge detection, posterize and solarize as non-destructive stages with live Raster preview and the same output on PNG export. Selections restrict the filter. Radius is capped for responsiveness; the remaining blur/sharpen/noise/distort/stylize/artistic/render/texture families, a Rust filter path and GPU acceleration remain.",
       "kind": "capability"
     },
     {

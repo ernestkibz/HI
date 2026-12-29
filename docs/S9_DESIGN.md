@@ -109,6 +109,18 @@ rejected. Named asset collections, full metadata and version browsing, other Off
 consumers, Research/Architecture/Clinical insertion and linked-image round-trip export
 remain.
 
+## Slice 7 — Filter gallery (DS-6; PARTIAL)
+
+`app/src/lib/filters.ts` adds HI-owned pixel filters: Gaussian blur, unsharp mask
+(amount/radius/threshold), motion blur (angle/distance), median, deterministic
+monochrome or colour noise, Sobel edge detection, posterize and solarize. The Raster
+editor exposes them as a non-destructive live stage with the same output on PNG
+export; an active selection restricts the filter.
+
+The filter diameter/distance is capped at 30px for responsiveness, median radius at
+3px, and Gaussian uses a separable kernel. The remaining photographic filter families,
+Rust-side processing and GPU acceleration remain.
+
 ## Remaining S9 scope
 
 DS-4 selections/channels, DS-5 painting and brushes, DS-6 filters, DS-7 vector tools,
@@ -119,10 +131,10 @@ service is used. The prohibited Sculta integration remains removed.
 ## Verification (2026-12-29)
 
 - `npx tsc --noEmit` — passed.
-- `npm test` — **209 passed, 0 failed**.
+- `npm test` — **216 passed, 0 failed**.
 - `npm run build` — passed (workspace-local TEMP).
 - `python scripts/generate_capability_manifest.py` — 153 IDs: 1 implemented,
-  84 partial, 54 planned, 8 unavailable, 6 withdrawn.
+  85 partial, 53 planned, 8 unavailable, 6 withdrawn.
 - `python scripts/verify_specs.py` — all structural checks passed.
 - `app/tests/raster.test.ts`, `app/tests/brush.test.ts`, `app/tests/palette.test.ts` and
   `app/tests/gif.test.ts` — 16 targeted tests passed.

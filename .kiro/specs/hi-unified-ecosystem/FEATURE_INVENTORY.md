@@ -678,6 +678,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Raster → Filters menu; Filter Gallery dialog with preview |
 | **Backend / Processing** | `[ORIGINAL]` HI filter pipeline — convolution kernels and pixel operations in the Rust backend; `[LIMITATION]` GPU acceleration is not implemented in this phase; liquefy uses a simplified warp heuristic |
 | **Acceptance Test** | Apply Gaussian blur (radius 10), then unsharp mask (120%, 1px, 0 threshold) — preview matches output; apply motion blur — directional blur visible in export |
+| **Implementation (2026-12-29)** | **PARTIAL.** The Design Raster editor's Filter gallery offers Gaussian blur, unsharp mask with amount and threshold, motion blur with angle, median, deterministic monochrome/colour noise, Sobel edge detection, posterize and solarize. The active filter is a live non-destructive stage; preview and PNG export share one pipeline and selections restrict its application. Radius/distance are capped at 30px for responsiveness. The broader blur, distortion, stylize, artistic, render and texture families, Rust-side filtering and GPU acceleration remain. |
 
 ### DS-7: Digital Painting — Brush Engine
 

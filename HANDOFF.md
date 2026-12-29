@@ -23,10 +23,12 @@ S9 is **in progress**. Slice 1 adds the HI-owned raster editor (DS-1/DS-2/DS-3 p
   constrained adjustments and mask PNG export; DS-4 is PARTIAL.
 - **Slice 6:** Office presentations link Design images by version without duplication,
   with stale/missing source indicators and Refresh link; DS-19 is PARTIAL.
-- DS-1/DS-2/DS-3/DS-4/DS-5/DS-8/DS-14/DS-19 are PARTIAL in the manifest; remaining S9
-  work includes the broader filter tools and asset-library metadata.
-- Verification: 209 frontend tests passed, typecheck passed, production build passed,
-  spec checks passed; manifest is 1 implemented / 84 partial / 54 planned / 8
+- **Slice 7:** live filter gallery with Gaussian/unsharp/motion/median/noise/edge/
+  posterize/solarize stages and export parity; DS-6 is PARTIAL.
+- DS-1/DS-2/DS-3/DS-4/DS-5/DS-6/DS-8/DS-14/DS-19 are PARTIAL in the manifest; remaining
+  S9 work includes the broader filter families and asset-library metadata.
+- Verification: 216 frontend tests passed, typecheck passed, production build passed,
+  spec checks passed; manifest is 1 implemented / 85 partial / 53 planned / 8
   unavailable / 6 withdrawn.
 
 See `docs/S9_DESIGN.md` for setup, limitations and remaining scope.

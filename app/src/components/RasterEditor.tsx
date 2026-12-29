@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { workspaceStore } from '../lib/platform';
 import { useApp } from '../lib/context';
 import {
+  DEFAULT_FILTER,
+  FILTER_GALLERY,
+  type FilterSettings,
+} from '../lib/filters';
+import {
   DEFAULT_ADJUSTMENTS,
   flattenPipeline,
   imageFrom,
@@ -67,6 +72,7 @@ export function RasterEditor({
   const [error, setError] = useState<string | null>(null);
   const [output, setOutput] = useState<RgbaImage | null>(null);
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState<FilterSettings>(DEFAULT_FILTER);
   const [selection, setSelection] = useState<SelectionRegion | null>(null);
   const [selectionShape, setSelectionShape] = useState<SelectionShape>('rectangle');
   const [feather, setFeather] = useState(0);
@@ -99,6 +105,7 @@ export function RasterEditor({
         setOriginal(imageFrom(pixels.data, width, height));
         setAdjustments(DEFAULT_ADJUSTMENTS);
         setGeometry({ rotate: 0, flipHorizontal: false, flipVertical: false });
+        setFilter(DEFAULT_FILTER);
         setSelection(null);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -116,13 +123,13 @@ export function RasterEditor({
     if (!original) return;
     const timer = window.setTimeout(() => {
       try {
-        setOutput(flattenPipeline(original, adjustments, geometry, layer, selection));
+        setOutput(flattenPipeline(original, adjustments, geometry, layer, selection, filter));
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       }
     }, 80);
     return () => window.clearTimeout(timer);
-  }, [original, adjustments, geometry, layer, selection]);
+  }, [original, adjustments, geometry, layer, selection, filter]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -174,7 +181,7 @@ export function RasterEditor({
     setBusy(true);
     try {
       const rendered =
-        output || flattenPipeline(original, adjustments, geometry, layer, selection);
+        output || flattenPipeline(original, adjustments, geometry, layer, selection, filter);
       const b64 = canvasBase64(rendered.width, rendered.height, rendered);
       const target = `${assetPath.replace(/\.[^.]+$/, '')}-edited.png`;
       await workspaceStore.writeBinary('design', target, b64);
@@ -422,6 +429,134 @@ export function RasterEditor({
         </section>
 
         <section>
+          <div className="eyebrow">Filter gallery · live preview</div>
+          <select
+            aria-label="Filter"
+            value={filter.kind}
+            onChange={(event) =>
+              setFilter({ ...filter, kind: event.target.value as FilterSettings['kind'] })
+            }
+          >
+            {FILTER_GALLERY.map((entry) => (
+              <option key={entry.id} value={entry.id}>{entry.label}</option>
+            ))}
+          </select>
+          <p className="muted small-text">
+            {FILTER_GALLERY.find((entry) => entry.id === filter.kind)?.detail}
+          </p>
+          {(filter.kind === 'gaussian' ||
+            filter.kind === 'unsharp' ||
+            filter.kind === 'motion' ||
+            filter.kind === 'median') && (
+            <label className="raster-slider">
+              <span>{filter.kind === 'motion' ? 'Distance' : 'Radius'}</span>
+              <input
+                type="range"
+                min={filter.kind === 'motion' ? 1 : 0.5}
+                max={filter.kind === 'median' ? 3 : 30}
+                step={filter.kind === 'median' ? 1 : 0.5}
+                value={filter.radius}
+                onChange={(event) => setFilter({ ...filter, radius: Number(event.target.value) })}
+              />
+              <output>{filter.radius}</output>
+            </label>
+          )}
+          {filter.kind === 'unsharp' && (
+            <>
+              <label className="raster-slider">
+                <span>Amount</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={3}
+                  step={0.1}
+                  value={filter.amount}
+                  onChange={(event) => setFilter({ ...filter, amount: Number(event.target.value) })}
+                />
+                <output>{Math.round(filter.amount * 100)}%</output>
+              </label>
+              <label className="raster-slider">
+                <span>Threshold</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={255}
+                  value={filter.threshold}
+                  onChange={(event) => setFilter({ ...filter, threshold: Number(event.target.value) })}
+                />
+                <output>{filter.threshold}</output>
+              </label>
+            </>
+          )}
+          {filter.kind === 'motion' && (
+            <label className="raster-slider">
+              <span>Angle</span>
+              <input
+                type="range"
+                min={0}
+                max={179}
+                value={filter.angle}
+                onChange={(event) => setFilter({ ...filter, angle: Number(event.target.value) })}
+              />
+              <output>{filter.angle}°</output>
+            </label>
+          )}
+          {filter.kind === 'noise' && (
+            <>
+              <label className="raster-slider">
+                <span>Strength</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={128}
+                  value={filter.amount}
+                  onChange={(event) => setFilter({ ...filter, amount: Number(event.target.value) })}
+                />
+                <output>{filter.amount}</output>
+              </label>
+              <label className="raster-toggles">
+                <input
+                  type="checkbox"
+                  checked={filter.monochrome}
+                  onChange={(event) => setFilter({ ...filter, monochrome: event.target.checked })}
+                />
+                <span>Monochromatic</span>
+              </label>
+            </>
+          )}
+          {filter.kind === 'posterize' && (
+            <label className="raster-slider">
+              <span>Levels</span>
+              <input
+                type="range"
+                min={2}
+                max={16}
+                value={filter.levels}
+                onChange={(event) => setFilter({ ...filter, levels: Number(event.target.value) })}
+              />
+              <output>{filter.levels}</output>
+            </label>
+          )}
+          {filter.kind === 'solarize' && (
+            <label className="raster-slider">
+              <span>Threshold</span>
+              <input
+                type="range"
+                min={0}
+                max={255}
+                value={filter.threshold}
+                onChange={(event) => setFilter({ ...filter, threshold: Number(event.target.value) })}
+              />
+              <output>{filter.threshold}</output>
+            </label>
+          )}
+          <p className="muted small-text">
+            Preview and PNG export use the same pure filter pipeline; selections restrict the
+            filter to their soft-edged mask.
+          </p>
+        </section>
+
+        <section>
           <div className="eyebrow">Selection</div>
           <p className="muted small-text">Drag on the canvas to select a region.</p>
           <div className="raster-row">
@@ -550,6 +685,7 @@ export function RasterEditor({
               setAdjustments(DEFAULT_ADJUSTMENTS);
               setGeometry({ rotate: 0, flipHorizontal: false, flipVertical: false });
               setLayer({ enabled: true, color: '#4f8cff', opacity: 0.35, blend: 'normal', mask: 'radial' });
+              setFilter(DEFAULT_FILTER);
               setSelection(null);
               setFeather(0);
             }}

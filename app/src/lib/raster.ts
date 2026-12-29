@@ -1,4 +1,5 @@
 /** HI-owned raster pixel operations (S9 DS-1..DS-4). No external image engine. */
+import { applyFilter, DEFAULT_FILTER, type FilterSettings } from './filters.ts';
 
 export interface RgbaImage {
   width: number;
@@ -382,6 +383,7 @@ export function flattenPipeline(
   geometry: { rotate: 0 | 90 | 180 | 270; flipHorizontal: boolean; flipVertical: boolean },
   layer: { enabled: boolean; color: string; opacity: number; blend: BlendMode; mask: MaskShape } | null,
   selection: SelectionRegion | null = null,
+  filter: FilterSettings = DEFAULT_FILTER,
 ): RgbaImage {
   const base = transformImage(image, geometry);
   let out = applyAdjustments(base, adjustments);
@@ -393,6 +395,7 @@ export function flattenPipeline(
       mask: layer.mask === 'none' ? null : shapeMask(out.width, out.height, layer.mask),
     });
   }
+  if (filter.kind !== 'none') out = applyFilter(out, filter);
   if (selection) {
     const mask = selectionMask(out.width, out.height, selection);
     out = compositeLayer(base, out, { opacity: 1, blend: 'normal', mask });

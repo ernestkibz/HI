@@ -30,6 +30,7 @@ interface Props {
   fileKey?: string;
   gotoPage?: number;
   onPageChange?: (page: number, total: number) => void;
+  onTextSelect?: (page: number, start: number, end: number, quote: string) => void;
   onSavePdf?: (bytes: Uint8Array) => Promise<void> | void;
   annotations?: PdfAnnotation[];
   onAddHighlight?: (page: number, rect: PdfRect, note: string) => void;
@@ -67,7 +68,7 @@ function highlighted(
   return nodes;
 }
 
-export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, annotations = [], onAddHighlight, onAddInk }: Props) {
+export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onTextSelect, onSavePdf, annotations = [], onAddHighlight, onAddInk }: Props) {
   const [model, setModel] = useState<PdfDocumentModel | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -692,7 +693,23 @@ export function PdfViewer({ base64, fileKey, gotoPage, onPageChange, onSavePdf, 
                 </div>
               )
             ) : page.hasText ? (
-              <div className="pdf-page-text" style={{ fontSize: `${zoom}em` }}>
+              <div
+                className="pdf-page-text"
+                style={{ fontSize: `${zoom}em` }}
+                onMouseUp={(event) => {
+                  const selection = window.getSelection();
+                  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+                  const range = selection.getRangeAt(0);
+                  const container = event.currentTarget;
+                  if (!container.contains(range.startContainer) || !container.contains(range.endContainer)) return;
+                  const before = document.createRange();
+                  before.selectNodeContents(container);
+                  before.setEnd(range.startContainer, range.startOffset);
+                  const start = before.toString().length;
+                  const quote = range.toString();
+                  if (quote.trim()) onTextSelect?.(page.index + 1, start, start + quote.length, quote);
+                }}
+              >
                 {highlighted(
                   page.text,
                   query,

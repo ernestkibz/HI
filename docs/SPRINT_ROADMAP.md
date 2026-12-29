@@ -171,6 +171,7 @@ Withdrawn identifiers OF-35, CD-15, DS-17, DS-18, AR-13, and RS-12 define no pro
 
 - **Work:** RS-1..RS-6, RS-11; reference import/export, identifier resolution, collections, tags, saved searches, library full-text search, PDF reader, annotations, XFDF, anchoring, writing editor. Withdrawn RS-12 adds no work and no handoff.
 - **S14 slice 1 (2026-12-29):** HI-owned RIS and CSL JSON parsers/writers and Research library toolbar import/export for BibTeX, RIS and CSL JSON; RS-1/RS-3 PARTIAL. See `docs/S14_RESEARCH_LIBRARY.md`.
+- **S14 slice 2 (2026-12-29):** PDF text selection creates quote context/offsets; reopen re-anchors within ±3 pages and flags orphans; RS-5/RS-11 PARTIAL.
 - **Acceptance:** import BibTeX/RIS/MARC/CSL JSON; DOI resolution offline failure handling; duplicate merge; library full-text search; annotation survives PDF page insertion; export BibTeX/RIS/XFDF.
 - **Verification:** reference fixtures; malformed identifiers; annotation re-anchor; missing attachment.
 

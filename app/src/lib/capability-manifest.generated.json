@@ -13,9 +13,9 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 93,
-    "planned": 46,
-    "unavailable": 7,
+    "partial": 95,
+    "planned": 45,
+    "unavailable": 6,
     "withdrawn": 6,
     "total": 153
   },
@@ -736,8 +736,8 @@
       "id": "RS-5",
       "title": "PDF Annotation System",
       "environment": "research",
-      "status": "unavailable",
-      "evidence": "PDF viewer is unavailable after S0; annotation helper has no working surface.",
+      "status": "partial",
+      "evidence": "Research PDF reader stores page notes and quote-anchored notes with offset/context selectors. PDF selection creates the anchor, reopen resolves it within three pages and flags orphans. Highlight/ink annotation types, replies and XFDF export are missing from the Research surface.",
       "kind": "capability"
     },
     {
@@ -784,8 +784,8 @@
       "id": "RS-11",
       "title": "Annotation Anchoring — Local Engine",
       "environment": "research",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI anchoring engine records quote, prefix/suffix context, page and character offsets; re-anchor searches the original page plus three pages either side, falls back to case/whitespace normalisation and marks orphans. Edit-distance fuzzy matching and XFDF exchange are missing.",
       "kind": "capability"
     },
     {

@@ -133,11 +133,12 @@ OVERRIDES: dict[str, tuple[str, str]] = {
     "RS-1": ("partial", "reference library imports BibTeX, RIS and CSL JSON with manual metadata editing; DOI/ISBN/URL resolution, MARC and MEDLINE import are missing."),
     "RS-3": ("partial", "BibTeX, RIS and CSL JSON export work in the browser-verified library; RDF, MEDLINE and formatted bibliography exports are missing."),
     "RS-4": ("unavailable", "PDF.js dependency removed in S0; PDF reader is unavailable. HI PDF engine is planned for S14/S6."),
-    "RS-5": ("unavailable", "PDF viewer is unavailable after S0; annotation helper has no working surface."),
+    "RS-5": ("partial", "Research PDF reader stores page notes and quote-anchored notes with offset/context selectors. PDF selection creates the anchor, reopen resolves it within three pages and flags orphans. Highlight/ink annotation types, replies and XFDF export are missing from the Research surface."),
     "RS-6": ("partial", "Markdown writing surface with citation insertion and HTML export; full editor features are missing."),
     "RS-7": ("partial", "APA, Vancouver and author-year citation formatting implemented; CSL 1.0.2 processor and other styles missing."),
     "RS-8": ("unavailable", "Quarto CLI render removed in S0; HI document renderer is planned for S15."),
     "RS-10": ("partial", "stats.ts helper implements summary statistics; no Data tool interface."),
+    "RS-11": ("partial", "HI anchoring engine records quote, prefix/suffix context, page and character offsets; re-anchor searches the original page plus three pages either side, falls back to case/whitespace normalisation and marks orphans. Edit-distance fuzzy matching and XFDF exchange are missing."),
     # Clinical (synthetic training only)
     "CL-1": ("unavailable", "Synthea jar invocation removed in S0; existing synthetic CSV files still load. HI synthetic generator is planned for S16."),
     "CL-3": ("partial", "Clinical chart loads encounters from existing synthetic CSV files; local encounter authoring missing."),

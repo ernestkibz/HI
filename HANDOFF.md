@@ -3,7 +3,8 @@
 ## S14 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
 
 S14 is **in progress** while S11 remains PARTIAL. The Research reference library
-now imports and exports BibTeX, RIS and CSL JSON. See
+imports and exports BibTeX, RIS and CSL JSON, and PDF page notes can now carry
+quote/offset anchors with re-anchoring and orphan detection. See
 `docs/S14_RESEARCH_LIBRARY.md`.
 
 ## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`

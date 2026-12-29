@@ -18,6 +18,8 @@ import {
   type Reference,
 } from '../lib/bibtex';
 import { parseCslJson, parseRis, toCslJson, toRis } from '../lib/references';
+import { anchorFromText, reanchor, type AnnotationAnchor } from '../lib/annotation-anchor';
+import { readPdfDocument } from '../lib/pdf-engine';
 import type { FileEntry } from '../lib/types';
 
 type ResearchTool = 'references' | 'pdf' | 'writing';
@@ -31,6 +33,7 @@ interface Annotation {
   page: number;
   note: string;
   created: number;
+  anchor?: AnnotationAnchor;
 }
 
 const REFERENCES_FILE = 'references.json';
@@ -493,6 +496,8 @@ function PdfLibraryTool({
   const [gotoPage, setGotoPage] = useState<number | undefined>(undefined);
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(false);
+  const [anchor, setAnchor] = useState<AnnotationAnchor | null>(null);
+  const [pageTexts, setPageTexts] = useState<string[]>([]);
 
   useEffect(() => {
     if (!path && pdfs.length) onPick(pdfs[0].path);
@@ -519,6 +524,8 @@ function PdfLibraryTool({
     let cancelled = false;
     setLoading(true);
     setGotoPage(undefined);
+    setAnchor(null);
+    setPageTexts([]);
     backend
       .readWorkspaceBinary(workspace, path)
       .then((data) => !cancelled && setBase64(data))
@@ -528,6 +535,23 @@ function PdfLibraryTool({
       cancelled = true;
     };
   }, [workspace, path, notify]);
+
+  useEffect(() => {
+    if (!base64) return;
+    let cancelled = false;
+    readPdfDocument(base64)
+      .then((model) => !cancelled && setPageTexts(model.pages.map((page) => page.text)))
+      .catch(() => !cancelled && setPageTexts([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [base64]);
+
+  const resolutions = useMemo(() => new Map(
+    annotations
+      .filter((item) => item.anchor && item.file === path)
+      .map((item) => [item.id, reanchor(item.anchor as AnnotationAnchor, pageTexts)]),
+  ), [annotations, pageTexts, path]);
 
   const persistAnnotations = async (next: Annotation[]) => {
     setAnnotations(next);
@@ -547,9 +571,12 @@ function PdfLibraryTool({
       page: currentPage,
       note: note.trim(),
       created: Date.now(),
+      ...(anchor ? { anchor } : {}),
     };
     await persistAnnotations([entry, ...annotations]);
     setNote('');
+    setAnchor(null);
+    window.getSelection()?.removeAllRanges();
     notify('success', 'Page note saved', `${path} · page ${currentPage}`);
   };
 
@@ -559,7 +586,7 @@ function PdfLibraryTool({
 
   const openAnnotation = (item: Annotation) => {
     if (item.file !== path) onPick(item.file);
-    setGotoPage(item.page);
+    setGotoPage(resolutions.get(item.id)?.page ?? item.page);
   };
 
   return (
@@ -591,6 +618,11 @@ function PdfLibraryTool({
                 fileKey={path}
                 gotoPage={gotoPage}
                 onPageChange={(page) => setCurrentPage(page)}
+                onTextSelect={(page, start, end, quote) => {
+                  const source = pageTexts[page - 1] ?? quote;
+                  const next = anchorFromText(source, page, start, end);
+                  if (next) setAnchor(next);
+                }}
               />
             )}
           </>
@@ -604,6 +636,11 @@ function PdfLibraryTool({
         {path && (
           <div className="annotation-form">
             <div className="annotation-target">Page {currentPage} · {path.split('/').pop()}</div>
+            <div className="annotation-target">
+              {anchor
+                ? `Quote on page ${anchor.page}: “${anchor.quote.slice(0, 120)}${anchor.quote.length > 120 ? '…' : ''}”`
+                : 'Select text in Text view to anchor this note to a quotation.'}
+            </div>
             <textarea
               rows={3}
               value={note}
@@ -624,6 +661,16 @@ function PdfLibraryTool({
                   {item.file.split('/').pop()} · page {item.page}
                 </span>
                 <span className="annotation-note">{item.note}</span>
+                {item.anchor && item.file === path && (
+                  <span className="annotation-meta">
+                    “{item.anchor.quote.slice(0, 80)}{item.anchor.quote.length > 80 ? '…' : ''}”
+                    {resolutions.get(item.id)?.status === 'orphan'
+                      ? ' · quote no longer found'
+                      : resolutions.get(item.id) && resolutions.get(item.id)?.page !== item.page
+                        ? ` · moved to page ${resolutions.get(item.id)?.page}`
+                        : ''}
+                  </span>
+                )}
               </button>
               <button className="icon-btn tiny" onClick={() => removeAnnotation(item.id)} title="Delete annotation">
                 <Icon name="trash" size={12} />

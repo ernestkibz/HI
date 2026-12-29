@@ -30,5 +30,27 @@ skipped, and malformed JSON is rejected.
 
 - BibLaTeX extended fields, EndNote, MEDLINE/NBIB, MARC and MARCXML imports.
 - Identifier lookup and duplicate merge UX; manual duplicate resolution.
-- Collections, tags, saved searches, full-text attachment search and PDF
-  annotation re-anchoring/XFDF exchange.
+- Collections, tags, saved searches, full-text attachment search and XFDF exchange.
+
+## Slice 2 — Quote anchoring and orphan detection
+
+**Status:** S14 in progress; RS-5 and RS-11 are PARTIAL.
+
+`app/src/lib/annotation-anchor.ts` is an independent HI anchoring engine. It
+captures the selected quote, 40 characters of prefix/suffix context, the page
+and UTF-16 character offsets. On reopen it searches the original page and three
+pages either side. Case and whitespace differences fall back to a normalised
+match; a quote that cannot be found is marked as an orphan.
+
+The Research PDF reader now accepts text selections in Text view. Selecting a
+passage and adding a note stores the anchor in `annotations.json`. Notes show
+their quote, report a moved page after insertion, flag quotes that no longer
+match, and jump to the resolved page. Existing page-only notes continue to load
+unchanged. This is not edit-distance fuzzy matching, and XFDF is not yet
+implemented.
+
+### Verification
+
+- `app/tests/annotation-anchor.test.ts` covers context capture, exact match,
+  page insertion, normalised match, orphans and clamped/empty selections.
+- TypeScript check passed; the focused tests passed.

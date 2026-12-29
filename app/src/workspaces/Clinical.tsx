@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '../components/Common';
+import { PaneResizer, usePersistedSize } from '../components/Workbench';
 import { Icon } from '../components/Icon';
 import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
 import { WORKSPACE_MODULES } from '../lib/workspaceModules';
@@ -222,6 +223,7 @@ const CHART_TABS: { id: ChartTab; label: string }[] = [
 ];
 
 export default function Clinical() {
+  const [sidebarWidth, setSidebarWidth, resetSidebarWidth] = usePersistedSize('clinical.sidebar', 300, 220, 480);
   const { prefs, updatePrefs, notify, refreshWorkspaceFiles } = useApp();
   const [moduleId, setModuleId] = useWorkspaceModule('clinical', 'patients');
   const activeModule = resolveModule('clinical', moduleId);
@@ -381,7 +383,7 @@ export default function Clinical() {
 
   return (
     <div className="workspace">
-      <div className="ws-sidebar clinical-sidebar">
+      <div className="ws-sidebar clinical-sidebar" style={{ width: sidebarWidth }}>
         <div className="explorer-head">
           <span className="eyebrow">Synthetic cohort</span>
           <button className="icon-btn" title="Reload cohort from workspace files" onClick={() => reload(true)}>
@@ -425,6 +427,14 @@ export default function Clinical() {
         <div className="list-foot">{cohort ? `${cohort.patients.length} synthetic patients · ${cohort.dir}` : 'Synthetic CSV output'}</div>
       </div>
 
+      <PaneResizer
+        label="Resize cohort panel"
+        value={sidebarWidth}
+        min={220}
+        max={480}
+        onChange={setSidebarWidth}
+        onReset={resetSidebarWidth}
+      />
       <div className="ws-main clinical-main">
         <div className="training-banner">
           <Icon name="shield" size={14} />

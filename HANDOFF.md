@@ -26,6 +26,19 @@
 - **Next:** apply the same workbench grammar to Office, Code, Research and
   Clinical, then run a native desktop pass where WebView2 starts.
 
+### Increment 2 (same day): Office, Code, Research, Clinical sidebars
+
+- The file/project/cohort sidebar in all four workspaces is now resizable and
+  persisted (`hi.workbench.v1.{office,code,research,clinical}.sidebar`), reusing
+  `PaneResizer` exactly as Design and Architecture do.
+- Code's empty editor state gained an **Open folder** action wired to the same
+  folder picker as the explorer toolbar.
+- Browser-preview after screenshots for the four are stored alongside the
+  before screenshots. `tsc --noEmit` clean; production build and frontend tests
+  re-run after the change.
+- These four still need deeper surface work (start surfaces, inspectors, status
+  bars) — the centred empty states remain the visible weakness.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

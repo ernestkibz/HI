@@ -12,6 +12,7 @@ import { HistoryMenu } from '../components/HistoryMenu';
 import { WorkspaceModuleBar, useWorkspaceModule } from '../components/WorkspaceFrame';
 import { WORKSPACE_MODULES } from '../lib/workspaceModules';
 import { EmptyState } from '../components/Common';
+import { PaneResizer, usePersistedSize } from '../components/Workbench';
 import { Icon } from '../components/Icon';
 import { backend, base64ToBytes, bytesToBase64, fileExt } from '../lib/backend';
 import { workspaceStore } from '../lib/platform';
@@ -62,6 +63,7 @@ function uniqueName(files: FileEntry[], base: string, ext: string): string {
 }
 
 export default function Office() {
+  const [sidebarWidth, setSidebarWidth, resetSidebarWidth] = usePersistedSize('office.sidebar', 268, 200, 460);
   const { filesByWorkspace, refreshWorkspaceFiles, openRequest, consumeOpenRequest, notify, openFile, openOverlay } = useApp();
   const [moduleId, selectModule] = useWorkspaceModule('office');
   const tool = moduleId as OfficeTool;
@@ -117,7 +119,7 @@ export default function Office() {
 
   return (
     <div className="workspace">
-      <div className="ws-sidebar">
+      <div className="ws-sidebar" style={{ width: sidebarWidth }}>
         <FileExplorer workspace="office" onOpen={(path) => openPath(path)} activePath={activePath(tool, { docPath, sheetPath, slidePath, calendarPath, taskPath, pdfPath, dataPath, diagramPath })} />
         <div className="ws-sidebar-note">
           <div className="eyebrow">Connected services</div>
@@ -127,6 +129,14 @@ export default function Office() {
           </button>
         </div>
       </div>
+      <PaneResizer
+        label="Resize file panel"
+        value={sidebarWidth}
+        min={200}
+        max={460}
+        onChange={setSidebarWidth}
+        onReset={resetSidebarWidth}
+      />
       <div className="ws-main">
         <WorkspaceModuleBar
           workspace="office"

@@ -3,6 +3,7 @@ import { FileExplorer } from '../components/FileExplorer';
 import { PdfViewer } from '../components/PdfViewer';
 import { HistoryMenu } from '../components/HistoryMenu';
 import { EmptyState } from '../components/Common';
+import { PaneResizer, usePersistedSize } from '../components/Workbench';
 import { Icon } from '../components/Icon';
 import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
 import { WORKSPACE_MODULES, moduleIdForTool } from '../lib/workspaceModules';
@@ -113,6 +114,7 @@ function uniqueName(files: FileEntry[], base: string, ext: string): string {
 }
 
 export default function Research() {
+  const [sidebarWidth, setSidebarWidth, resetSidebarWidth] = usePersistedSize('research.sidebar', 268, 200, 460);
   const { filesByWorkspace, openRequest, consumeOpenRequest, openFile } = useApp();
   const [moduleId, setModuleId] = useWorkspaceModule('research', 'references');
   const activeModule = resolveModule('research', moduleId);
@@ -153,7 +155,7 @@ export default function Research() {
 
   return (
     <div className="workspace">
-      <div className="ws-sidebar">
+      <div className="ws-sidebar" style={{ width: sidebarWidth }}>
         <FileExplorer
           workspace="research"
           onOpen={(path, forcedTool) => {
@@ -178,6 +180,14 @@ export default function Research() {
           </button>
         </div>
       </div>
+      <PaneResizer
+        label="Resize file panel"
+        value={sidebarWidth}
+        min={200}
+        max={460}
+        onChange={setSidebarWidth}
+        onReset={resetSidebarWidth}
+      />
       <div className="ws-main">
         <WorkspaceModuleBar
           workspace="research"

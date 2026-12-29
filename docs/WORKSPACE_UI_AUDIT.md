@@ -74,3 +74,28 @@ with a visible horizontal scrollbar, mixed typographic scale, and prototype-like
 - Office, Code, Research and Clinical still use the pre-upgrade shells.
 - Native desktop verification of the new panels remains outstanding.
 - Panel-size reset is keyboard/double-click only; no "reset layout" command yet.
+
+## Increment 2 — Office, Code, Research, Clinical (2026-12-29)
+
+All four workspaces now use the shared resizable panel: the file / project /
+cohort sidebar is sized by `usePersistedSize` and can be dragged or moved with
+the keyboard; the width persists per workspace.
+
+| Workspace | Persistence key | Default | Range |
+| --- | --- | --- | --- |
+| Office | `hi.workbench.v1.office.sidebar` | 268 | 200–460 |
+| Code | `hi.workbench.v1.code.sidebar` | 300 | 220–520 |
+| Research | `hi.workbench.v1.research.sidebar` | 268 | 200–460 |
+| Clinical | `hi.workbench.v1.clinical.sidebar` | 300 | 220–480 |
+
+Code's empty editor state also gained a real **Open folder** action that calls
+the same project-folder picker as the explorer toolbar.
+
+### Honest limits of this increment
+
+- The four workspaces still show centred empty states; their surface-level
+  layout (document tabs, inspector, stage chrome) is materially less developed
+  than Design and Architecture and is the next work item.
+- Clinical's start gate and Research's reference library were left as they were.
+- Verification in this increment was browser preview at 1440×900 plus
+  `tsc --noEmit`; native desktop was not verified.

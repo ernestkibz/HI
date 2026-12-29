@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CodeEditor, DiffEditor, languageFromPath } from '../components/CodeEditor';
 import { NotebookViewer } from '../components/NotebookViewer';
 import { EmptyState } from '../components/Common';
+import { PaneResizer, usePersistedSize } from '../components/Workbench';
 import { Icon } from '../components/Icon';
 import { ModulePlaceholder, WorkspaceModuleBar, resolveModule, useWorkspaceModule } from '../components/WorkspaceFrame';
 import { WORKSPACE_MODULES } from '../lib/workspaceModules';
@@ -32,6 +33,7 @@ function baseName(path: string): string {
 }
 
 export default function Code() {
+  const [sidebarWidth, setSidebarWidth, resetSidebarWidth] = usePersistedSize('code.sidebar', 300, 220, 520);
   const { paths, prefs, notify, addRecent, engines } = useApp();
   const [moduleId, setModuleId] = useWorkspaceModule('code', 'editor');
   const activeModule = resolveModule('code', moduleId);
@@ -157,7 +159,7 @@ export default function Code() {
 
   return (
     <div className="workspace">
-      <div className="ws-sidebar code-sidebar">
+      <div className="ws-sidebar code-sidebar" style={{ width: sidebarWidth }}>
         <div className="explorer-head">
           <span className="eyebrow">Project</span>
           <div className="explorer-actions">
@@ -179,6 +181,14 @@ export default function Code() {
           {projectPath && <TreeNode key={`${projectPath}-${reloadTree}`} entry={{ path: projectPath, name: baseName(projectPath), isDir: true, size: 0, modified: 0 }} depth={0} onOpenFile={openFile} activePath={activePath} root />}
         </div>
       </div>
+      <PaneResizer
+        label="Resize project panel"
+        value={sidebarWidth}
+        min={220}
+        max={520}
+        onChange={setSidebarWidth}
+        onReset={resetSidebarWidth}
+      />
       <div className="ws-main code-main">
         <WorkspaceModuleBar
           workspace="code"
@@ -317,6 +327,11 @@ export default function Code() {
               <div className="chip-row">
                 <span className="chip static">Project: {projectPath || '—'}</span>
                 {dotnet && <span className="chip static">.NET SDK: {dotnet.available ? dotnet.version || 'detected' : 'not detected'}</span>}
+              </div>
+              <div className="document-create-actions">
+                <button className="btn primary" onClick={openFolder}>
+                  <Icon name="folder-open" size={14} /> Open folder
+                </button>
               </div>
             </EmptyState>
           )}

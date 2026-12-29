@@ -665,6 +665,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Raster → tool palette; Tool Options bar |
 | **Backend / Processing** | `[ORIGINAL]` HI dab-based brush renderer; `[LIMITATION]` hardware pen pressure requires the OS tablet driver (Windows Ink) — simulated from cursor velocity for mouse input |
 | **Acceptance Test** | Soft paintbrush stroke; clone stamp copies region; healing brush removes blemish; gradient across canvas — all visible in export PNG |
+| **Implementation (2026-12-29)** | **PARTIAL.** The Design Paint module loads a blank or selected image canvas, renders radial stamp dabs with adjustable size, hardness, opacity, spacing and colour, supports eraser dabs, keeps eight undo snapshots, and exports a new PNG (or `painting.png`). Brush presets load from and save to `.hi/brushes.json`. Clone stamp, healing, retouching, gradient, bucket fill, text and other tools remain. |
 
 ### DS-6: Raster Editor — Filters
 

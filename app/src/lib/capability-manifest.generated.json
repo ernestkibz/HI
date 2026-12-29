@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 81,
-    "planned": 57,
+    "partial": 82,
+    "planned": 56,
     "unavailable": 8,
     "withdrawn": 6,
     "total": 153
@@ -456,8 +456,8 @@
       "id": "DS-5",
       "title": "Raster Editor — Painting and Retouching Tools",
       "environment": "design",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI-owned raster Paint module renders soft/hard radial stamp dabs with size, hardness, opacity, spacing, colour and eraser modes over a blank or selected workspace image, with an eight-state undo/redo history and PNG export. Built-in and saved brush presets load from .hi/brushes.json. Clone/heal/retouch, gradients, fill, text, dynamics and the remaining brush controls remain.",
       "kind": "capability"
     },
     {

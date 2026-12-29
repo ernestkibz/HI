@@ -208,7 +208,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       summary: 'Brush engine and digital painting.',
       icon: 'brush',
       capabilities: ['DS-5', 'DS-7'],
-      surface: 'none',
+      surface: 'available',
     },
     {
       id: 'vector',

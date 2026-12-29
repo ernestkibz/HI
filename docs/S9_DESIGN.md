@@ -42,6 +42,23 @@ the Design workspace and builds in the production bundle.
   set, editable masks/selections, clipping, layer styles and merge operations. Only a
   single fill layer with a generated mask is present.
 
+## Slice 2 — Paint and brush presets (DS-5; PARTIAL)
+
+Open **Design → Paint** after selecting an image, or use **Paint** from the asset
+inspector. A blank 1000×700 canvas is available when no asset is selected.
+
+- HI dab renderer: soft/hard radial stamps with size, hardness, opacity, spacing and
+  colour, plus an eraser that clears existing pixels.
+- Undo/redo keeps up to eight canvas snapshots; a new stroke truncates redo history.
+- Built-in presets and the currently edited preset persist in `.hi/brushes.json`.
+- Exports a new `<name>-paint.png` or `painting.png` into the Design workspace.
+- The pointer is mapped into canvas coordinates so strokes remain aligned when the
+  preview is CSS-scaled. The source asset is not overwritten.
+
+`app/tests/brush.test.ts` verifies configuration round-trip/clamping, malformed-file
+fallback, duplicate ID handling and dab spacing. Clone/heal/retouch tools, gradients,
+bucket fill, text, dynamics and the rest of DS-5 remain.
+
 ## Remaining S9 scope
 
 DS-4 selections/channels, DS-5 painting and brushes, DS-6 filters, DS-7 vector tools,
@@ -52,11 +69,12 @@ service is used. The prohibited Sculta integration remains removed.
 ## Verification (2026-12-29)
 
 - `npx tsc --noEmit` — passed.
-- `npm test` — **194 passed, 0 failed**.
+- `npm test` — **198 passed, 0 failed**.
 - `npm run build` — passed (workspace-local TEMP).
 - `python scripts/generate_capability_manifest.py` — 153 IDs: 1 implemented,
-  81 partial, 57 planned, 8 unavailable, 6 withdrawn.
+  82 partial, 56 planned, 8 unavailable, 6 withdrawn.
 - `python scripts/verify_specs.py` — all structural checks passed.
+- `app/tests/raster.test.ts` and `app/tests/brush.test.ts` — 10 targeted tests passed.
 
 No native desktop screenshot session was available in this run; the browser preview
 and production bundle compile, and the raster math is unit-tested. DS-1, DS-2 and

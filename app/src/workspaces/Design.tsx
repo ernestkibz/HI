@@ -9,6 +9,7 @@ import { workspaceStore } from '../lib/platform';
 import { useApp } from '../lib/context';
 import type { FileEntry } from '../lib/types';
 import { RasterEditor } from '../components/RasterEditor';
+import { PaintEditor } from '../components/PaintEditor';
 
 const VISUAL_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg'];
 
@@ -64,14 +65,16 @@ export default function Design() {
   const { filesByWorkspace, openRequest, consumeOpenRequest, notify, refreshWorkspaceFiles } = useApp();
   const [moduleId, setModuleId] = useWorkspaceModule('design', 'assets');
   const activeModule = resolveModule('design', moduleId);
-  const tab: 'assets' | 'studio' | 'raster' | 'none' =
+  const tab: 'assets' | 'studio' | 'raster' | 'paint' | 'none' =
     moduleId === 'modeling'
       ? 'studio'
       : moduleId === 'assets'
         ? 'assets'
         : moduleId === 'raster'
           ? 'raster'
-          : 'none';
+          : moduleId === 'paint'
+            ? 'paint'
+            : 'none';
   const setTab = (id: 'assets' | 'studio') => setModuleId(id === 'studio' ? 'modeling' : 'assets');
   const [selected, setSelected] = useState<string | null>(null);
   const [selectedScript, setSelectedScript] = useState<string | null>(null);
@@ -223,6 +226,8 @@ export default function Design() {
                 ? `${assets.length} visual assets`
                 : tab === 'raster'
                   ? selected || 'Select an asset in Assets'
+                  : tab === 'paint'
+                    ? selected || 'Blank painting'
                   : tab === 'studio'
                     ? `${scripts.length} model script${scripts.length === 1 ? '' : 's'}`
                     : `${assets.length} assets · ${scripts.length} scripts`}
@@ -237,6 +242,13 @@ export default function Design() {
         ) : tab === 'raster' ? (
           <div className="tool-surface raster-surface">
             <RasterEditor
+              assetPath={selected}
+              onSaved={() => void refreshWorkspaceFiles('design')}
+            />
+          </div>
+        ) : tab === 'paint' ? (
+          <div className="tool-surface raster-surface">
+            <PaintEditor
               assetPath={selected}
               onSaved={() => void refreshWorkspaceFiles('design')}
             />
@@ -294,6 +306,9 @@ export default function Design() {
                     <div className="toolbar-group">
                       <button className="btn ghost small" onClick={() => setModuleId('raster')}>
                         Edit in raster
+                      </button>
+                      <button className="btn ghost small" onClick={() => setModuleId('paint')}>
+                        Paint
                       </button>
                       <button className="btn ghost small" onClick={exportAsset} disabled={busy}>
                         <Icon name="download" size={13} /> Export
@@ -354,9 +369,9 @@ export default function Design() {
                     </div>
                     <div className="sidecar-row">
                       <div>
-                        <strong>HI raster engine</strong>
-                        <span className="engine-project">DS-1..DS-4 · Raster module</span>
-                        <span className="engine-detail">Image adjustments, geometry transforms, fill layers with masks and PNG export are available. Painting, vector and layout engines remain in progress.</span>
+                        <strong>HI raster and paint engines</strong>
+                        <span className="engine-project">DS-1..DS-5 · Raster and Paint modules</span>
+                        <span className="engine-detail">Raster adjustments, transforms, fill-layer compositing and export are available, along with brush/eraser painting and cached presets. Selections, filters, vector and layout engines remain in progress.</span>
                       </div>
                       <StatusPill ok label="Available" />
                     </div>

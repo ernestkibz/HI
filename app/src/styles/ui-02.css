@@ -508,9 +508,11 @@
 
 /* HI raster editor (S9) */
 .raster-surface { overflow: hidden; }
-.raster-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; min-height: 0; height: 100%; }
-.raster-canvas-pane { display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 12px; overflow: auto; background: repeating-conic-gradient(rgba(127, 127, 127, 0.08) 0% 25%, transparent 0% 50%) 50% / 20px 20px; }
-.raster-canvas { max-width: 100%; max-height: calc(100vh - 260px); object-fit: contain; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); }
+.raster-layout, .paint-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; min-height: 0; height: 100%; }
+.raster-canvas-pane, .paint-canvas-pane { display: flex; flex-direction: column; gap: 8px; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 12px; overflow: auto; background: repeating-conic-gradient(rgba(127, 127, 127, 0.08) 0% 25%, transparent 0% 50%) 50% / 20px 20px; }
+.raster-canvas, .paint-canvas { max-width: 100%; max-height: calc(100vh - 260px); object-fit: contain; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); touch-action: none; }
+.paint-presets { display: flex; flex-wrap: wrap; gap: 5px; }
+.paint-presets .btn.active { outline: 2px solid var(--accent, #4f8cff); }
 .raster-canvas-meta { display: flex; gap: 12px; justify-content: space-between; width: 100%; max-width: 900px; font-size: 11px; color: var(--text-muted, #8b949e); }
 .raster-controls { display: flex; flex-direction: column; gap: 12px; padding: 12px; overflow: auto; border-left: 1px solid var(--border, rgba(127, 127, 127, 0.2)); }
 .raster-controls section { display: flex; flex-direction: column; gap: 7px; }
@@ -524,6 +526,6 @@
 .raster-actions { flex-direction: row !important; flex-wrap: wrap; align-items: center; }
 .raster-empty { display: flex; flex-direction: column; gap: 6px; padding: 24px; }
 @media (max-width: 900px) {
-  .raster-layout { grid-template-columns: 1fr; }
+  .raster-layout, .paint-layout { grid-template-columns: 1fr; }
   .raster-controls { border-left: none; border-top: 1px solid var(--border, rgba(127, 127, 127, 0.2)); }
 }

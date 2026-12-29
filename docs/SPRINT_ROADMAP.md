@@ -124,7 +124,8 @@ Withdrawn identifiers OF-35, CD-15, DS-17, DS-18, AR-13, and RS-12 define no pro
 - **Work:** DS-1..DS-8, DS-14, DS-19; raster transforms, colour adjustments, layers/masks/blend modes, selections/channels, retouching, filters, brush engine, timeline, palette extraction, asset library and linked assets. Withdrawn DS-17 and DS-18 add no work and no handoff.
 - **Acceptance:** layer compositing and mask export; filter output; brush preset reload; animation GIF; palette export; asset link update across environments.
 - **Verification:** image fixture corpus; 16-bit TIFF; memory/large-image check; file round-trip.
-- **S9 slice 1 (2026-12-29):** HI-owned raster adjustments, geometry, fill-layer/mask compositing and PNG export on `freepi/s9-design`; DS-1..DS-3 PARTIAL. See `docs/S9_DESIGN.md`. Remaining S9 scope: selections/channels, paint/brushes, filters, animation, palette export and linked assets.
+- **S9 slice 1 (2026-12-29):** HI-owned raster adjustments, geometry, fill-layer/mask compositing and PNG export on `freepi/s9-design`; DS-1..DS-3 PARTIAL. See `docs/S9_DESIGN.md`.
+- **S9 slice 2 (2026-12-29):** HI dab brush/eraser painting, undo/redo, PNG export and reloadable `.hi/brushes.json` presets; DS-5 PARTIAL. Remaining S9 scope: selections/channels, filters, animation, palette export and linked assets.
 
 ### S10 — Design vector, layout, interface design, 3D
 

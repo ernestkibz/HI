@@ -16,15 +16,18 @@
   with visibility toggles and hidden/locked markers, layer-based scene
   filtering, and a per-object inspector (name, type, layer, vertices,
   triangles, bounds).
+- **3DM object attributes:** ON_3dmObjectAttributes (version 2.x) is parsed for
+  object id, layer index, name, colour source/colour, visibility, mode,
+  material and linetype index, and group list. Unknown item tags stop the parse
+  and keep what was read; "object attribute records" no longer blocks the AR-9
+  status line.
 - **Verification:** 365 tests passed, `tsc --noEmit` clean, production build
   passed (local temp dir after a transient esbuild temp permission error),
   `verify_specs.py` all structural checks passed.
 - **Manifest:** 1 implemented / 105 partial / 37 planned / 4 unavailable /
   6 withdrawn.
-- **Next exact step:** parse ON_3dmObjectAttributes (name, layer assignment,
-  colour, user strings) so the inspector shows real attribute records, then
-  more geometry classes (NURBS curves, surfaces, breps), then continue S9 and
-  S10 remaining slices, then S12/S13.
+- **Next exact step:** decode more 3DM geometry classes (NURBS curves, surfaces,
+  breps, SubD), then continue S9 and S10 remaining slices, then S12/S13.
 
 ## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
 

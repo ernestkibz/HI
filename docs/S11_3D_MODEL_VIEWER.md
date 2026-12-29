@@ -39,6 +39,11 @@ HI-owned mesh pipeline, no third-party 3D library:
   visibility toggles (layer colour chip, hidden/locked markers), a flat object
   list with a per-object inspector (name, type, layer, vertices, triangles,
   bounds), and layer-based visibility filtering of the rendered scene.
+- Object attributes: the ON_3dmObjectAttributes record (version 2.x) is parsed
+  for object id, layer index, name, colour source/colour, visibility, mode,
+  material and linetype index and group list; items with an unknown layout stop
+  the parse and keep the values already read, which are reported as remaining
+  limits. The inspector therefore shows the object's real layer and colour.
 
 ### 3DM limitations (tracked)
 

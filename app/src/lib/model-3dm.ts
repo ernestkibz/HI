@@ -33,6 +33,7 @@ const TCODE_SETTINGS_UNITSANDTOLS = 0x20008031;
 const TCODE_LAYER_RECORD = 0x20008050;
 const TCODE_OBJECT_RECORD = 0x20008070;
 const TCODE_OBJECT_RECORD_TYPE = 0x82000071;
+const TCODE_OBJECT_RECORD_ATTRIBUTES = 0x02008072;
 const TCODE_OPENNURBS_CLASS = 0x00027ffa;
 const TCODE_OPENNURBS_CLASS_UUID = 0x0002fffb;
 const TCODE_OPENNURBS_CLASS_DATA = 0x0002fffc;
@@ -89,7 +90,7 @@ export interface DmSectionHeader {
 
 export const DM_UNIMPLEMENTED = [
   'Geometry classes other than triangle meshes (NURBS, B-rep, surfaces, SubD, hatches, annotations, point clouds)',
-  'Object attribute records (name, layer assignment, colour, user strings)',
+  'Object attribute fields outside name, layer, colour, visibility, lock, material/linetype index and group indices',
   'OpenNURBS-compatible binary 3DM writer',
 ] as const;
 
@@ -488,6 +489,95 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+interface OnObjectAttributes {
+  name: string;
+  layerIndex: number;
+  colorSource: 'byLayer' | 'byColor' | 'byMaterial';
+  directColor: [number, number, number] | null;
+  visible: boolean;
+  mode: number;
+  linetypeIndex: number;
+  materialIndex: number;
+  groupIndices: number[];
+}
+
+function colorSourceName(source: number): OnObjectAttributes['colorSource'] {
+  if (source === 1) return 'byColor';
+  if (source === 2 || source === 3) return 'byMaterial';
+  return 'byLayer';
+}
+
+function readColor(cursor: Cursor): [number, number, number] {
+  const bytes = cursor.bytes(4);
+  return [bytes[0], bytes[1], bytes[2]];
+}
+
+/**
+ * Parse the ON_3dmObjectAttributes record (chunk version 2.x) that precedes an
+ * object's class chunk: id, layer index and tagged items. Items with a known
+ * layout are read; an item HI cannot size stops the parse and the values read
+ * so far are kept.
+ */
+function parseObjectAttributes(view: DataView, attributeChunk: RawChunk, valueBytes: 4 | 8): OnObjectAttributes {
+  const cursor = new Cursor(view, attributeChunk.bodyStart, attributeChunk.bodyEnd, valueBytes);
+  const version = cursor.u8();
+  if (version >> 4 !== 2) throw new Error(`Unsupported object attribute version ${version >> 4}.${version & 0x0f}`);
+  cursor.bytes(16); // object id
+  const attributes: OnObjectAttributes = {
+    name: '',
+    layerIndex: cursor.i32(),
+    colorSource: 'byLayer',
+    directColor: null,
+    visible: true,
+    mode: 0,
+    linetypeIndex: -1,
+    materialIndex: -1,
+    groupIndices: [],
+  };
+  for (;;) {
+    if (cursor.remaining <= 4) break; // only the trailing CRC remains
+    const item = cursor.u8();
+    if (item === 0) break;
+    try {
+      switch (item) {
+        case 1: attributes.name = cursor.utf16String(); break;
+        case 2: cursor.utf16String(); break; // url
+        case 3: attributes.linetypeIndex = cursor.i32(); break;
+        case 4: attributes.materialIndex = cursor.i32(); break;
+        case 6: attributes.directColor = readColor(cursor); break;
+        case 7: readColor(cursor); break; // plot colour
+        case 8: cursor.f64(); break; // plot weight
+        case 9: cursor.u8(); break; // decoration
+        case 10: cursor.i32(); break; // wire density
+        case 11: attributes.visible = cursor.u8() !== 0; break;
+        case 12: attributes.mode = cursor.u8(); break;
+        case 13: attributes.colorSource = colorSourceName(cursor.u8()); break;
+        case 14: case 15: case 16: case 17: case 19: cursor.u8(); break;
+        case 18: {
+          const count = cursor.i32();
+          if (count < 0 || count > 1_000_000) throw new Error('invalid group count');
+          for (let i = 0; i < count; i += 1) attributes.groupIndices.push(cursor.i32());
+          break;
+        }
+        case 20: cursor.bytes(16); break; // viewport id
+        case 21: {
+          const count = cursor.i32();
+          if (count < 0 || count > 1_000_000) throw new Error('invalid display material count');
+          cursor.skip(count * 32);
+          break;
+        }
+        case 22: cursor.i32(); break; // display order
+        default:
+          // An item HI cannot size: stop and keep the attributes read so far.
+          return attributes;
+      }
+    } catch {
+      return attributes;
+    }
+  }
+  return attributes;
+}
+
 /** Read a 3DM file into the parts HI currently supports, with explicit limits. */
 export function parse3dm(buffer: Uint8Array): Parsed3dm {
   const metadata = read3dmHeader(buffer);
@@ -553,9 +643,21 @@ export function parse3dm(buffer: Uint8Array): Parsed3dm {
             limitations.push(`Object geometry with class id ${classId} is not a mesh and was not imported`);
             continue;
           }
+          let onAttributes: OnObjectAttributes | null = null;
+          for (const part of iterateChunks(view, chunk.bodyStart, chunk.bodyEnd, valueBytes)) {
+            if (part.typecode === TCODE_OBJECT_RECORD_ATTRIBUTES) {
+              try {
+                onAttributes = parseObjectAttributes(view, part, valueBytes);
+              } catch (error) {
+                limitations.push(`Object attributes could not be read: ${messageOf(error)}`);
+              }
+              break;
+            }
+          }
           const mesh = parseOnMeshClassData(view, data, valueBytes);
           const objectId = `3dm-mesh-${objectCounter}`;
           objectCounter += 1;
+          const layer = (onAttributes && layers[onAttributes.layerIndex]) || layers[0];
           objects.push({
             objectId,
             type: DmObjectType.Mesh,
@@ -563,16 +665,16 @@ export function parse3dm(buffer: Uint8Array): Parsed3dm {
             bounds: computeBounds(mesh.vertices),
             attributes: {
               objectId,
-              name: `Mesh ${objectCounter}`,
-              layerId: layers[0]?.id ?? '',
-              colorSource: 'byLayer',
-              directColor: layers[0]?.color ?? [150, 150, 150],
-              materialIndex: -1,
+              name: onAttributes?.name || `Mesh ${objectCounter}`,
+              layerId: layer?.id ?? '',
+              colorSource: onAttributes?.colorSource ?? 'byLayer',
+              directColor: onAttributes?.directColor ?? layer?.color ?? [150, 150, 150],
+              materialIndex: onAttributes?.materialIndex ?? -1,
               linetype: '',
               groupId: '',
               userString: {},
-              hidden: false,
-              locked: false,
+              hidden: onAttributes ? onAttributes.mode === 1 || !onAttributes.visible : false,
+              locked: onAttributes ? onAttributes.mode === 2 : false,
             },
             mesh,
           });

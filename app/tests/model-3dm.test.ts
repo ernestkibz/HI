@@ -46,6 +46,10 @@ test('parse3dm decodes the layer table and mesh geometry from a real v8 archive'
   assert.equal(model.layers[0].visible, true);
   assert.equal(model.layers[0].locked, false);
   assert.equal(model.objects.length, 1);
+  assert.equal(model.objects[0].attributes.layerId, model.layers[0].id);
+  assert.equal(model.objects[0].attributes.hidden, false);
+  assert.equal(model.objects[0].attributes.locked, false);
+  assert.equal(model.objects[0].attributes.colorSource, 'byLayer');
   const mesh = model.objects[0].mesh;
   assert.ok(mesh, 'the archive mesh should be decoded');
   assert.equal(mesh.vertices.length, 420);

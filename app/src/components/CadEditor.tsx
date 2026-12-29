@@ -23,10 +23,14 @@ import { workspaceStore } from '../lib/platform';
 import { parseDxf, renderDxfSvg } from '../lib/dxf';
 import { HATCH_PATTERNS } from '../lib/cad-hatch';
 import {
-  addEntity, addLayer, createDrawing, defineBlock, deleteEntity, deleteLayer, flattenDrawing, importDrawing,
-  insertBlock, moveEntity, previewDrawing, renameLayer, setLayerColor, setLayerVisible, writeDxf,
+  addDimStyle, addEntity, addLayer, createDrawing, defineBlock, deleteEntity, deleteLayer, flattenDrawing,
+  importDrawing, insertBlock, moveEntity, previewDrawing, renameLayer, setCurrentDimStyle, setDimStyle,
+  setLayerColor, setLayerVisible, writeDxf,
   type DrawingDocument, type DrawingEntity,
 } from '../lib/drawing';
+import {
+  DEFAULT_DIMENSION_STYLE, DIMENSION_UNIT_FORMATS, type DimensionUnitFormat,
+} from '../lib/cad-dimension';
 import {
   arrayEntity,
   mirrorEntity,
@@ -92,6 +96,8 @@ export function CadEditor() {
   const [hatchPattern, setHatchPattern] = useState<'SOLID' | 'ANSI31' | 'ANSI37' | 'GRID' | 'DOTS'>('SOLID');
   const [hatchScale, setHatchScale] = useState('1');
   const [hatchAngle, setHatchAngle] = useState('0');
+  const [dimStyleName, setDimStyleName] = useState('STANDARD');
+  const [newDimStyleName, setNewDimStyleName] = useState('');
   const [layouts, setLayouts] = useState<CadLayout[]>(() => [createLayout('Layout 1')]);
   const [activeLayoutId, setActiveLayoutId] = useState('');
   const [newLayoutName, setNewLayoutName] = useState('');
@@ -113,6 +119,11 @@ export function CadEditor() {
   useEffect(() => {
     if (!layouts.some((item) => item.id === activeLayoutId)) setActiveLayoutId(layouts[0]?.id ?? '');
   }, [layouts, activeLayoutId]);
+
+  useEffect(() => {
+    const names = Object.keys(drawing.dimStyles ?? {});
+    if (names.length && !names.includes(dimStyleName)) setDimStyleName(names[0]);
+  }, [drawing.dimStyles, dimStyleName]);
 
   const load = async (nextPath: string) => {
     try {
@@ -309,7 +320,10 @@ export function CadEditor() {
         if (!label.trim()) throw new Error('Text needs content');
         entity = { type: 'text', layer, points: toPairs([pair(0)]), text: label, height: 2.5 };
       } else if (shape === 'dimension') {
-        entity = { type: 'dimension', layer, points: toPairs([pair(0), pair(1)]), offset: numericB(), text: label };
+        entity = {
+          type: 'dimension', layer, points: toPairs([pair(0), pair(1)]), offset: numericB(), text: label,
+          dimStyle: dimStyleName,
+        };
       } else if (shape === 'hatch') {
         if (points.length < 3) throw new Error('Hatch needs at least three coordinates');
         entity = {
@@ -680,6 +694,85 @@ export function CadEditor() {
               />
             </>
           )}
+          {shape === 'dimension' && (() => {
+            const styles = drawing.dimStyles ?? { STANDARD: DEFAULT_DIMENSION_STYLE };
+            const style = styles[dimStyleName] ?? DEFAULT_DIMENSION_STYLE;
+            return (
+              <>
+                <select
+                  value={dimStyleName}
+                  aria-label="Dimension style"
+                  onChange={(event) => {
+                    setDimStyleName(event.target.value);
+                    setDrawing((current) => setCurrentDimStyle(current, event.target.value));
+                  }}
+                >
+                  {Object.keys(styles).map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+                <input
+                  value={style.precision}
+                  aria-label="Dimension precision"
+                  onChange={(event) =>
+                    setDrawing((current) => setDimStyle(current, dimStyleName, { precision: Number(event.target.value) }))
+                  }
+                />
+                <select
+                  value={style.unitFormat}
+                  aria-label="Dimension unit format"
+                  onChange={(event) =>
+                    setDrawing((current) =>
+                      setDimStyle(current, dimStyleName, { unitFormat: event.target.value as DimensionUnitFormat }),
+                    )
+                  }
+                >
+                  {DIMENSION_UNIT_FORMATS.map((format) => (
+                    <option key={format} value={format}>{format}</option>
+                  ))}
+                </select>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={style.tolerance === 'symmetrical'}
+                    onChange={(event) =>
+                      setDrawing((current) =>
+                        setDimStyle(current, dimStyleName, {
+                          tolerance: event.target.checked ? 'symmetrical' : 'none',
+                        }),
+                      )
+                    }
+                  /> Tolerance
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={style.alternateUnits}
+                    onChange={(event) =>
+                      setDrawing((current) =>
+                        setDimStyle(current, dimStyleName, { alternateUnits: event.target.checked }),
+                      )
+                    }
+                  /> Alternate units
+                </label>
+                <input
+                  value={newDimStyleName}
+                  onChange={(event) => setNewDimStyleName(event.target.value)}
+                  placeholder="New style name"
+                  aria-label="New dimension style name"
+                />
+                <button
+                  onClick={() => {
+                    setDrawing((current) => addDimStyle(current, newDimStyleName));
+                    setDimStyleName(newDimStyleName.trim().toUpperCase() || dimStyleName);
+                    setNewDimStyleName('');
+                  }}
+                >
+                  Add style
+                </button>
+              </>
+            );
+          })()}
           <button onClick={add}>Add {shape}</button>
           <div className="cad-hint muted small-text">
             Entry: <code>x,y</code> absolute, <code>@dx,dy</code> relative, <code>dist&lt;angle</code> polar,

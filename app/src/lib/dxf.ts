@@ -34,6 +34,8 @@ export interface DxfEntity {
   pattern?: string;
   patternScale?: number;
   patternAngle?: number;
+  /** Dimension style name from group 3 of a DIMENSION entity. */
+  dimStyleName?: string;
 }
 
 export interface DxfBlock {
@@ -211,6 +213,7 @@ function parseEntity(record: DxfRecord, layers: Map<string, DxfLayer>, records: 
     entity.points = [[x1, y1], [x2, y2]];
     entity.offset = (lineX - x2) * normalX + (lineY - y2) * normalY;
     entity.text = value(groups, 1) ?? '';
+    entity.dimStyleName = value(groups, 3) ?? 'STANDARD';
     return [entity];
   }
   if (record.type === 'HATCH') {

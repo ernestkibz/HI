@@ -1,4 +1,7 @@
 import { expandDxfBlocks, parseDxf, type DxfDocument, type DxfEntity } from './dxf.ts';
+import {
+  DEFAULT_DIMENSION_STYLE, formatDimensionLabel, normalizeDimensionStyle, type DimensionStyle,
+} from './cad-dimension.ts';
 
 export interface DrawingLayer {
   name: string;
@@ -25,6 +28,8 @@ export interface DrawingEntity {
   pattern?: string;
   patternScale?: number;
   patternAngle?: number;
+  /** Dimension style name from DrawingDocument.dimStyles. */
+  dimStyle?: string;
 }
 
 export interface DrawingBlock {
@@ -38,6 +43,8 @@ export interface DrawingDocument {
   layers: DrawingLayer[];
   entities: DrawingEntity[];
   blocks: Record<string, DrawingBlock>;
+  dimStyles?: Record<string, DimensionStyle>;
+  currentDimStyle?: string;
 }
 
 export function createDrawing(): DrawingDocument {
@@ -45,7 +52,28 @@ export function createDrawing(): DrawingDocument {
     layers: [{ name: '0', color: 7 }],
     entities: [],
     blocks: {},
+    dimStyles: { STANDARD: { ...DEFAULT_DIMENSION_STYLE } },
+    currentDimStyle: 'STANDARD',
   };
+}
+
+/** Adds a named dimension style; existing names are returned unchanged. */
+export function addDimStyle(drawing: DrawingDocument, name: string): DrawingDocument {
+  const style = normalizeDimensionStyle({ ...DEFAULT_DIMENSION_STYLE, name });
+  if (drawing.dimStyles?.[style.name]) return drawing;
+  return { ...drawing, dimStyles: { ...(drawing.dimStyles ?? {}), [style.name]: style } };
+}
+
+/** Patches a named dimension style (clamped and normalised). */
+export function setDimStyle(drawing: DrawingDocument, name: string, patch: Partial<DimensionStyle>): DrawingDocument {
+  const current = drawing.dimStyles?.[name] ?? { ...DEFAULT_DIMENSION_STYLE, name };
+  const next = normalizeDimensionStyle({ ...current, ...patch, name: current.name });
+  return { ...drawing, dimStyles: { ...(drawing.dimStyles ?? {}), [next.name]: next } };
+}
+
+export function setCurrentDimStyle(drawing: DrawingDocument, name: string): DrawingDocument {
+  if (!drawing.dimStyles?.[name]) return drawing;
+  return { ...drawing, currentDimStyle: name };
 }
 
 let idCounter = 0;
@@ -218,7 +246,10 @@ function convertEntities(source: DxfEntity[], blockNames: Set<string>): DrawingE
     } else if ((entity.type === 'TEXT' || entity.type === 'MTEXT') && entity.text !== undefined) {
       entities.push({ ...base, type: 'text', points: [[entity.x ?? 0, entity.y ?? 0]], text: entity.text, height: entity.height, rotation: entity.rotation });
     } else if (entity.type === 'DIMENSION' && entity.points.length >= 2) {
-      entities.push({ ...base, type: 'dimension', points: [entity.points[0], entity.points[1]], offset: entity.offset ?? 0, text: entity.text });
+      entities.push({
+        ...base, type: 'dimension', points: [entity.points[0], entity.points[1]], offset: entity.offset ?? 0,
+        text: entity.text, dimStyle: entity.dimStyleName ?? 'STANDARD',
+      });
     } else if (entity.type === 'HATCH' && entity.points.length >= 3) {
       entities.push({
         ...base, type: 'hatch', points: entity.points, closed: true,
@@ -250,7 +281,10 @@ export function importDrawing(document: DxfDocument): DrawingDocument {
       entities: convertEntities(block.entities, blockNames),
     };
   }
-  return { layers, entities: convertEntities(document.entities, blockNames), blocks };
+  return {
+    layers, entities: convertEntities(document.entities, blockNames), blocks,
+    dimStyles: { STANDARD: { ...DEFAULT_DIMENSION_STYLE } }, currentDimStyle: 'STANDARD',
+  };
 }
 
 export function flattenDrawing(drawing: DrawingDocument): DrawingDocument {
@@ -264,7 +298,7 @@ export function flattenDrawing(drawing: DrawingDocument): DrawingDocument {
 
 const pair = (code: number, value: string | number): string => `${code}\n${value}\n`;
 
-function writeEntity(entity: DrawingEntity): string {
+function writeEntity(entity: DrawingEntity, styles?: Record<string, DimensionStyle>): string {
   let output = '';
   if (entity.type === 'line' && entity.points.length >= 2) {
     const [start, end] = entity.points;
@@ -287,7 +321,10 @@ function writeEntity(entity: DrawingEntity): string {
     output += pair(13, p1[0]) + pair(23, p1[1]) + pair(14, p2[0]) + pair(24, p2[1]);
     output += pair(10, p2[0] + nx * offset) + pair(20, p2[1] + ny * offset);
     output += pair(11, (p1[0] + p2[0]) / 2 + nx * offset) + pair(21, (p1[1] + p2[1]) / 2 + ny * offset);
-    output += pair(1, entity.text ?? '');
+    const styleName = entity.dimStyle ?? 'STANDARD';
+    const style = styles?.[styleName] ?? DEFAULT_DIMENSION_STYLE;
+    output += pair(3, styleName);
+    output += pair(1, entity.text?.trim() ? entity.text : formatDimensionLabel(length, style));
   } else if (entity.type === 'hatch' && entity.points.length >= 3) {
     const pattern = entity.pattern ?? 'SOLID';
     output += pair(0, 'HATCH') + pair(8, entity.layer) + pair(2, pattern) + pair(70, 1)
@@ -321,19 +358,32 @@ export function writeDxf(drawing: DrawingDocument): string {
     const frozen = layer.visible === false ? 1 : 0;
     output += pair(0, 'LAYER') + pair(2, layer.name) + pair(70, frozen) + pair(62, layer.color) + pair(6, 'Continuous');
   }
+  output += pair(0, 'ENDTAB');
+  const styles = drawing.dimStyles ?? { STANDARD: DEFAULT_DIMENSION_STYLE };
+  const formatCode: Record<string, number> = {
+    decimal: 2, scientific: 1, engineering: 3, architectural: 4, fractional: 5,
+  };
+  output += pair(0, 'TABLE') + pair(2, 'DIMSTYLE') + pair(70, Object.keys(styles).length);
+  for (const style of Object.values(styles)) {
+    output += pair(0, 'DIMSTYLE') + pair(2, style.name) + pair(70, 0);
+    output += pair(40, 1) + pair(41, style.arrowSize) + pair(42, 1) + pair(44, 1);
+    output += pair(140, style.textHeight) + pair(147, 1);
+    output += pair(271, style.precision) + pair(277, formatCode[style.unitFormat] ?? 2);
+    output += pair(279, style.tolerance === 'symmetrical' ? 1 : 0);
+  }
   output += pair(0, 'ENDTAB') + pair(0, 'ENDSEC');
   if (Object.keys(drawing.blocks).length) {
     output += pair(0, 'SECTION') + pair(2, 'BLOCKS');
     for (const block of Object.values(drawing.blocks)) {
       output += pair(0, 'BLOCK') + pair(8, '0') + pair(2, block.name) + pair(70, 0);
       output += pair(10, block.baseX) + pair(20, block.baseY) + pair(30, 0) + pair(3, block.name) + pair(1, '');
-      for (const entity of block.entities) output += writeEntity(entity);
+      for (const entity of block.entities) output += writeEntity(entity, drawing.dimStyles);
       output += pair(0, 'ENDBLK') + pair(8, '0');
     }
     output += pair(0, 'ENDSEC');
   }
   output += pair(0, 'SECTION') + pair(2, 'ENTITIES');
-  for (const entity of drawing.entities) output += writeEntity(entity);
+  for (const entity of drawing.entities) output += writeEntity(entity, drawing.dimStyles);
   output += pair(0, 'ENDSEC') + pair(0, 'EOF');
   return output;
 }

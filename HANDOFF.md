@@ -2,6 +2,17 @@
 
 ## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
 
+- Dimension styles (AR-2): `app/src/lib/cad-dimension.ts` with precision,
+  unit formats (decimal/architectural/engineering/scientific/fractional),
+  tolerance and alternate units; DIMSTYLE table + group 3 round-trip; CadEditor
+  dimension style controls.
+- Verification: 335 tests passed, typecheck passed, production build passed.
+- Manifest: 1 implemented / 102 partial / 38 planned / 6 unavailable / 6 withdrawn.
+- Next: AR-11 3D viewer, 3DM codec, remaining AR-2 (associative dimensions,
+  other dimension kinds), S12/S13.
+
+## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+
 - Hatch patterns (AR-2 remainder, partial): `app/src/lib/cad-hatch.ts`
   (SOLID, ANSI31, ANSI37, GRID, DOTS with scale and angle, even-odd clipping),
   pattern-aware SVG preview and PDF plot, DXF HATCH pattern fields round-trip,

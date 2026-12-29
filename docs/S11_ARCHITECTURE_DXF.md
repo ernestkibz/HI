@@ -231,3 +231,30 @@ an angle (degrees) and a scale multiplier.
 - Full suite passes; `tsc --noEmit` passes.
 - Remaining: boundary detection/associative hatch, hatch preview in DXF import
   from other CAD tools, custom pattern definition files.
+
+## Slice 12 - Dimension styles (AR-2)
+
+`app/src/lib/cad-dimension.ts` holds the HI dimension style model:
+
+- precision 0-8, unit formats decimal, architectural, engineering,
+  scientific and fractional, symmetric tolerance, alternate units;
+- `formatDimensionBase` / `formatDimensionLabel` produce the measurement text
+  (millimetres by default, imperial conversions for the imperial formats).
+
+`drawing.ts` stores `dimStyles` (STANDARD plus named styles) and the current
+style; `addDimStyle`, `setDimStyle`, `setCurrentDimStyle` mutate them. Dimension
+entities carry a `dimStyle` name, written as DXF group 3, and a DIMSTYLE table
+is written with arrow, text, precision, unit-format and tolerance codes. The
+measured label is written as the dimension text when no override is present.
+
+`CadEditor` dimension controls expose the style selector, precision, unit
+format, tolerance, alternate units and a new-style field.
+
+### Verification
+
+- `app/tests/cad-dimension.test.ts`: decimal/scientific precision, imperial
+  formats, tolerance and alternate labels, normalisation clamps, DIMSTYLE table
+  and DXF round-trip, explicit text override.
+- Full suite passes; `tsc --noEmit` passes.
+- Remaining: associative dimensions and other dimension kinds (radial, angular,
+  ordinate, chain, baseline), arrowhead styles, leader text.

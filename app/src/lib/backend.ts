@@ -15,6 +15,7 @@ import type {
   TerminalSessionInfo,
   LspReadResponse,
   LspSessionInfo,
+  DapSessionInfo,
   EngineDiscoveryResponse,
   EngineInfo,
   EnginePreflightResponse,
@@ -664,6 +665,27 @@ export const backend = {
   async lspClose(id: string): Promise<void> {
     if (!isTauri) throw new Error('Language servers run in the HI desktop app.');
     await invoke<void>('lsp_close', { request: { id } });
+  },
+
+  /* Debug Adapter Protocol sessions (S8 CD-8). */
+  async dapOpen(cwd: string, command: string, args: string[]): Promise<DapSessionInfo> {
+    if (!isTauri) throw new Error('Debug adapters run in the HI desktop app.');
+    return invoke<DapSessionInfo>('dap_open', { request: { cwd, command, args } });
+  },
+
+  async dapWrite(id: string, message: string): Promise<void> {
+    if (!isTauri) throw new Error('Debug adapters run in the HI desktop app.');
+    await invoke<void>('dap_write', { request: { id, message } });
+  },
+
+  async dapRead(id: string): Promise<LspReadResponse> {
+    if (!isTauri) throw new Error('Debug adapters run in the HI desktop app.');
+    return invoke<LspReadResponse>('dap_read', { request: { id } });
+  },
+
+  async dapClose(id: string): Promise<void> {
+    if (!isTauri) throw new Error('Debug adapters run in the HI desktop app.');
+    await invoke<void>('dap_close', { request: { id } });
   },
 
   async terminalWrite(id: string, data: string): Promise<void> {

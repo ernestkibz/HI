@@ -496,3 +496,12 @@
 .completion-list { display: flex; flex-direction: column; max-height: 240px; overflow: auto; border: 1px solid var(--border, rgba(127, 127, 127, 0.25)); border-radius: 6px; }
 .completion-row { display: flex; gap: 8px; align-items: baseline; padding: 4px 8px; border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.15)); }
 .completion-row:last-child { border-bottom: none; }
+
+/* Debug adapter integration (S8 CD-8) */
+.debug-panel { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; overflow: auto; min-height: 0; }
+.debug-launch { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.debug-launch input { flex: 1 1 180px; min-width: 140px; padding: 5px 8px; }
+.debug-breakpoints, .debug-watch { display: flex; flex-direction: column; gap: 6px; }
+.debug-watch textarea { width: 100%; padding: 6px 8px; resize: vertical; }
+.breakpoint-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.variable-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }

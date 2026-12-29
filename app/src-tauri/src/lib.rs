@@ -1354,6 +1354,204 @@ fn lsp_close(request: LspSessionRequest) -> Result<(), HiError> {
     Ok(())
 }
 
+/* -------------------------------------------------------------------------- */
+/* Debug Adapter Protocol sessions (S8 CD-8)                                  */
+/* -------------------------------------------------------------------------- */
+
+struct DapSession {
+    child: Child,
+    stdin: Arc<Mutex<ChildStdin>>,
+    messages: Arc<Mutex<Vec<serde_json::Value>>>,
+    stderr: Arc<Mutex<Vec<u8>>>,
+}
+
+static DAP_SESSIONS: OnceLock<Mutex<HashMap<String, DapSession>>> = OnceLock::new();
+static DAP_COUNTER: AtomicU64 = AtomicU64::new(0);
+const DAP_MAX_SESSIONS: usize = 4;
+
+fn dap_sessions() -> &'static Mutex<HashMap<String, DapSession>> {
+    DAP_SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn dap_lock() -> Result<std::sync::MutexGuard<'static, HashMap<String, DapSession>>, HiError> {
+    dap_sessions()
+        .lock()
+        .map_err(|_| HiError::backend_failure("dap", "Debug adapter sessions are locked."))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DapOpenRequest {
+    cwd: String,
+    command: String,
+    args: Option<Vec<String>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DapSessionInfo {
+    id: String,
+    command: String,
+    cwd: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DapWriteRequest {
+    id: String,
+    message: String,
+}
+
+#[tauri::command]
+fn dap_open(request: DapOpenRequest) -> Result<DapSessionInfo, HiError> {
+    let cwd = PathBuf::from(request.cwd.trim());
+    if !cwd.is_dir() {
+        return Err(HiError::not_found("dap.open", "Project folder not found."));
+    }
+    let program = request.command.trim();
+    if program.is_empty() || program.len() > 1024 {
+        return Err(HiError::malformed_input(
+            "dap.open",
+            "A debug adapter command is required.",
+        ));
+    }
+    let args = request.args.unwrap_or_default();
+    if args.len() > 64 || args.iter().any(|arg| arg.len() > 2048) {
+        return Err(HiError::malformed_input(
+            "dap.open",
+            "The debug adapter argument list is too large.",
+        ));
+    }
+    let mut map = dap_lock()?;
+    if map.len() >= DAP_MAX_SESSIONS {
+        return Err(HiError::conflict(
+            "dap.open",
+            format!("Close a debug session before opening more than {DAP_MAX_SESSIONS}."),
+        ));
+    }
+    let mut command = Command::new(program);
+    command
+        .args(&args)
+        .current_dir(&cwd)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000);
+    }
+    let mut child = command.spawn().map_err(|e| {
+        HiError::backend_failure("dap.open", format!("Could not start {program}: {e}"))
+    })?;
+    let stdin = match child.stdin.take() {
+        Some(stdin) => Arc::new(Mutex::new(stdin)),
+        None => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(HiError::backend_failure(
+                "dap.open",
+                "The debug adapter did not provide a stdin pipe.",
+            ));
+        }
+    };
+    let messages = Arc::new(Mutex::new(Vec::new()));
+    let stderr = Arc::new(Mutex::new(Vec::new()));
+    if let Some(pipe) = child.stdout.take() {
+        lsp_reader(pipe, messages.clone());
+    }
+    if let Some(pipe) = child.stderr.take() {
+        lsp_stderr_reader(pipe, stderr.clone());
+    }
+    let id = format!(
+        "dap-{}-{}",
+        now_ms(),
+        DAP_COUNTER.fetch_add(1, Ordering::SeqCst)
+    );
+    map.insert(
+        id.clone(),
+        DapSession {
+            child,
+            stdin,
+            messages,
+            stderr,
+        },
+    );
+    Ok(DapSessionInfo {
+        id,
+        command: program.to_string(),
+        cwd: cwd.display().to_string(),
+    })
+}
+
+#[tauri::command]
+fn dap_write(request: DapWriteRequest) -> Result<(), HiError> {
+    if request.message.len() > LSP_MAX_MESSAGE_BYTES {
+        return Err(HiError::malformed_input(
+            "dap.write",
+            "The debug adapter message is too large.",
+        ));
+    }
+    let value: serde_json::Value = serde_json::from_str(&request.message)
+        .map_err(|_| HiError::malformed_input("dap.write", "The message is not valid JSON."))?;
+    let body = serde_json::to_vec(&value).map_err(|e| {
+        HiError::backend_failure("dap.write", format!("Could not encode the message: {e}"))
+    })?;
+    let stdin = {
+        let map = dap_lock()?;
+        let session = map
+            .get(&request.id)
+            .ok_or_else(|| HiError::not_found("dap.write", "This debug adapter has ended."))?;
+        session.stdin.clone()
+    };
+    let mut stdin = stdin
+        .lock()
+        .map_err(|_| HiError::backend_failure("dap.write", "The debug adapter pipe is locked."))?;
+    write!(stdin, "Content-Length: {}\r\n\r\n", body.len())
+        .and_then(|_| stdin.write_all(&body))
+        .and_then(|_| stdin.flush())
+        .map_err(|e| {
+            HiError::backend_failure(
+                "dap.write",
+                format!("Could not write to the debug adapter: {e}"),
+            )
+        })
+}
+
+#[tauri::command]
+fn dap_read(request: LspSessionRequest) -> Result<LspReadResponse, HiError> {
+    let mut map = dap_lock()?;
+    let session = map
+        .get_mut(&request.id)
+        .ok_or_else(|| HiError::not_found("dap.read", "This debug adapter has ended."))?;
+    let messages = session
+        .messages
+        .lock()
+        .map(|mut queue| std::mem::take(&mut *queue))
+        .unwrap_or_default();
+    let stderr = session
+        .stderr
+        .lock()
+        .map(|mut buffer| String::from_utf8_lossy(&std::mem::take(&mut *buffer)).to_string())
+        .unwrap_or_default();
+    let running = matches!(session.child.try_wait(), Ok(None));
+    Ok(LspReadResponse {
+        messages,
+        stderr,
+        running,
+    })
+}
+
+#[tauri::command]
+fn dap_close(request: LspSessionRequest) -> Result<(), HiError> {
+    let mut map = dap_lock()?;
+    if let Some(mut session) = map.remove(&request.id) {
+        let _ = session.child.kill();
+        let _ = session.child.wait();
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn version_info() -> Result<VersionInfo, HiError> {
     contracts::version_info()
@@ -2774,6 +2972,10 @@ pub fn run() {
             lsp_write,
             lsp_read,
             lsp_close,
+            dap_open,
+            dap_write,
+            dap_read,
+            dap_close,
             git_branches,
             git_create_branch,
             git_switch_branch,

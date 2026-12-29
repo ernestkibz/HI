@@ -142,7 +142,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
       summary: 'Debug adapter: breakpoints, stepping, watch and memory views.',
       icon: 'bug',
       capabilities: ['CD-8'],
-      surface: 'none',
+      surface: 'partial',
     },
     {
       id: 'runner',

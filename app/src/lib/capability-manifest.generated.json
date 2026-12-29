@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 77,
-    "planned": 61,
+    "partial": 78,
+    "planned": 60,
     "unavailable": 8,
     "withdrawn": 6,
     "total": 153
@@ -360,8 +360,8 @@
       "id": "CD-8",
       "title": "Debug Adapter Protocol Client",
       "environment": "code",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI-owned Rust DAP process bridge with Content-Length JSON-RPC framing and bounded queues; debugger module launches a configured local adapter, sets conditional line breakpoints and stops before launch, lists threads and stack frames, loads variables from scopes, evaluates watch expressions, steps/continues, streams debug output and reads adapter-reported memory as a hex dump. Launch-file variants, attach, hit counts/logpoints/function and exception breakpoints, inline values, expandable objects, setting variables and a debug console REPL remain.",
       "kind": "capability"
     },
     {

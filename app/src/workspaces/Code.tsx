@@ -12,6 +12,7 @@ import { CodeTaskPanel } from '../components/CodeTaskPanel';
 import { TestPanel } from '../components/TestPanel';
 import { DotnetPanel } from '../components/DotnetPanel';
 import { LanguagePanel } from '../components/LanguagePanel';
+import { DapPanel } from '../components/DapPanel';
 import { newTerminalOperationId, terminalErrorMessage } from '../lib/terminal';
 import { engineAdapter } from '../lib/platform';
 import { useApp } from '../lib/context';
@@ -256,7 +257,8 @@ export default function Code() {
             moduleId !== 'http' &&
             moduleId !== 'runner' &&
             moduleId !== 'tests' &&
-            moduleId !== 'language' && (
+            moduleId !== 'language' &&
+            moduleId !== 'debug' && (
               <ModulePlaceholder workspace="code" module={activeModule} />
             )}
           {moduleId === 'http' && (
@@ -281,6 +283,16 @@ export default function Code() {
                 filePath={activeTab?.path || null}
                 content={activeTab?.content || ''}
                 languageId={activeTab ? languageFromPath(activeTab.path) : 'plaintext'}
+                cursor={cursor}
+                onOpenProblem={openProblem}
+              />
+            </div>
+          )}
+          {moduleId === 'debug' && (
+            <div className="module-dock">
+              <DapPanel
+                cwd={projectPath}
+                filePath={activeTab?.path || null}
                 cursor={cursor}
                 onOpenProblem={openProblem}
               />

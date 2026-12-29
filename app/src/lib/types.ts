@@ -293,6 +293,12 @@ export interface LspReadResponse {
   running: boolean;
 }
 
+export interface DapSessionInfo {
+  id: string;
+  command: string;
+  cwd: string;
+}
+
 export interface AbsReadResponse {
   content: string;
 }

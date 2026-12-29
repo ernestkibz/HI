@@ -56,13 +56,15 @@ export function sceneBounds(scene: ModelScene): ModelBounds {
   let min: Vec3 = { x: Infinity, y: Infinity, z: Infinity };
   let max: Vec3 = { x: -Infinity, y: -Infinity, z: -Infinity };
   let found = false;
+  const include = (vertex: Vec3) => {
+    found = true;
+    min = { x: Math.min(min.x, vertex.x), y: Math.min(min.y, vertex.y), z: Math.min(min.z, vertex.z) };
+    max = { x: Math.max(max.x, vertex.x), y: Math.max(max.y, vertex.y), z: Math.max(max.z, vertex.z) };
+  };
   for (const object of scene.objects) {
     if (object.visible === false) continue;
-    for (const vertex of object.mesh.vertices) {
-      found = true;
-      min = { x: Math.min(min.x, vertex.x), y: Math.min(min.y, vertex.y), z: Math.min(min.z, vertex.z) };
-      max = { x: Math.max(max.x, vertex.x), y: Math.max(max.y, vertex.y), z: Math.max(max.z, vertex.z) };
-    }
+    for (const vertex of object.mesh.vertices) include(vertex);
+    for (const polyline of object.polylines ?? []) for (const vertex of polyline) include(vertex);
   }
   if (!found) return emptyBounds();
   const size = { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z };
@@ -199,9 +201,23 @@ export function renderSceneSvg(scene: ModelScene, view: ModelView = DEFAULT_MODE
     const pointText = face.points.map((point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(' ');
     return `<polygon points="${pointText}" fill="${face.fill}" stroke="${face.stroke}" stroke-width="${face.lineWidth}" stroke-linejoin="round" />`;
   }).join('');
+  const curves = scene.objects.flatMap((object) => {
+    if (object.visible === false) return [];
+    const stroke = shadeColor(object.color ?? DEFAULT_COLOR, 1.15);
+    return (object.polylines ?? []).map((polyline) => {
+      if (polyline.length === 0) return '';
+      if (polyline.length === 1) {
+        const point = projectPoint(polyline[0], view, bounds);
+        return `<circle cx="${point.x.toFixed(2)}" cy="${point.y.toFixed(2)}" r="3" fill="${stroke}" />`;
+      }
+      const points = polyline.map((point) => projectPoint(point, view, bounds));
+      const text = points.map((point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(' ');
+      return `<polyline points="${text}" fill="none" stroke="${stroke}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" />`;
+    }).join('');
+  }).join('');
   const box = view.showBoundingBox ? boundsLines(bounds, view) : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${view.width}" height="${view.height}" viewBox="0 0 ${view.width} ${view.height}">` +
-    `<rect width="${view.width}" height="${view.height}" fill="${view.background}" />${box}${body}</svg>`;
+    `<rect width="${view.width}" height="${view.height}" fill="${view.background}" />${box}${body}${curves}</svg>`;
 }
 
 /** Triangle and vertex counts for the status bar. */
@@ -211,6 +227,7 @@ export function sceneStats(scene: ModelScene): { objects: number; vertices: numb
   for (const object of scene.objects) {
     vertices += object.mesh.vertices.length;
     triangles += object.mesh.triangles.length;
+    for (const polyline of object.polylines ?? []) vertices += polyline.length;
   }
   return { objects: scene.objects.length, vertices, triangles };
 }

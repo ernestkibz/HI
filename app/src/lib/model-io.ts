@@ -7,6 +7,8 @@ import type { TriangleMesh, Vec3 } from './solid.ts';
 export interface ModelObject {
   name: string;
   mesh: TriangleMesh;
+  /** Curve geometry (3DM curves, points) drawn as polylines over the mesh. */
+  polylines?: Vec3[][];
   color?: [number, number, number];
   visible?: boolean;
 }

@@ -146,3 +146,128 @@ test('snapshot reader rejects unsupported schema and malformed data', () => {
   assert.throws(() => read3dmSnapshot('{"schemaVersion":99,"objects":[],"layers":[]}'), /Unsupported 3DM snapshot version/);
   assert.throws(() => read3dmSnapshot('{"schemaVersion":1,"objects":{}}'), /Invalid 3DM snapshot/);
 });
+
+// ── Synthetic archives for the curve, point and surface classes ────────────
+
+function chunk3dm(type: number, body: Buffer): Buffer {
+  const header = Buffer.alloc(12);
+  header.writeUInt32LE(type, 0);
+  header.writeBigInt64LE(BigInt(body.length), 4);
+  return Buffer.concat([header, body]);
+}
+
+function short3dm(type: number, value: number): Buffer {
+  const header = Buffer.alloc(12);
+  header.writeUInt32LE(type, 0);
+  header.writeBigInt64LE(BigInt(value), 4);
+  return header;
+}
+
+function uuid3dm(id: string): Buffer {
+  const hex = id.replace(/-/g, '');
+  const byte = (i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return Buffer.from([
+    byte(6), byte(4), byte(2), byte(0),
+    byte(10), byte(8),
+    byte(14), byte(12),
+    byte(16), byte(18), byte(20), byte(22), byte(24), byte(26), byte(28), byte(30),
+  ]);
+}
+
+function class3dm(id: string, data: Buffer): Buffer {
+  return chunk3dm(0x00027ffa, Buffer.concat([
+    chunk3dm(0x0002fffb, uuid3dm(id)),
+    chunk3dm(0x0002fffc, data),
+  ]));
+}
+
+function archive3dm(classes: Buffer[]): Uint8Array {
+  const header = Buffer.alloc(32, 0x20);
+  header.write('3D Geometry File Format', 0);
+  header.write('      80', 24);
+  const comment = chunk3dm(0x00000001, Buffer.from('HI Test (8.0)', 'ascii'));
+  const records = classes.map((cls) => chunk3dm(0x20008070, Buffer.concat([
+    short3dm(0x82000071, 32),
+    cls,
+    short3dm(0x8200007f, 0),
+  ])));
+  return new Uint8Array(Buffer.concat([header, comment, chunk3dm(0x10000013, Buffer.concat(records))]));
+}
+
+function doubles(values: number[]): Buffer {
+  const out = Buffer.alloc(values.length * 8);
+  values.forEach((value, index) => out.writeDoubleLE(value, index * 8));
+  return out;
+}
+
+const LINE_CURVE_ID = '4ed7d4db-e947-11d3-bfe5-0010830122f0';
+const POLYLINE_CURVE_ID = '4ed7d4e6-e947-11d3-bfe5-0010830122f0';
+const POINT_ID = 'c3101a1d-f157-11d3-bfe7-0010830122f0';
+const PLANE_SURFACE_ID = '4ed7d4df-e947-11d3-bfe5-0010830122f0';
+
+function lineCurveData(): Buffer {
+  return Buffer.concat([
+    Buffer.from([0x10]),
+    doubles([0, 0, 0, 1, 2, 3]),
+    doubles([0, 1]),
+    Buffer.from([3, 0, 0, 0]),
+  ]);
+}
+
+function polylineCurveData(): Buffer {
+  const head = Buffer.alloc(5);
+  head.writeUInt8(0x10, 0);
+  head.writeInt32LE(3, 1);
+  return Buffer.concat([
+    head,
+    doubles([0, 0, 0, 1, 0, 0, 1, 1, 0]),
+    Buffer.from([3, 0, 0, 0]),
+    doubles([0, 1, 2]),
+    Buffer.from([3, 0, 0, 0]),
+  ]);
+}
+
+function pointData(): Buffer {
+  return Buffer.concat([Buffer.from([0x10]), doubles([3, 4, 5])]);
+}
+
+function planeSurfaceData(): Buffer {
+  return Buffer.concat([
+    Buffer.from([0x11]),
+    doubles([0, 0, 0]),
+    doubles([1, 0, 0]),
+    doubles([0, 1, 0]),
+    doubles([0, 0, 1]),
+    doubles([0, 0, 0, 0]),
+    doubles([0, 4]),
+    doubles([0, 2]),
+    doubles([0, 4]),
+    doubles([0, 2]),
+  ]);
+}
+
+test('parse3dm decodes line, polyline and point classes into scene polylines', () => {
+  const model = parse3dm(archive3dm([
+    class3dm(LINE_CURVE_ID, lineCurveData()),
+    class3dm(POLYLINE_CURVE_ID, polylineCurveData()),
+    class3dm(POINT_ID, pointData()),
+  ]));
+  assert.equal(model.objects.length, 3);
+  assert.equal(model.objects[0].typeName, 'Line curve');
+  assert.deepEqual(model.objects[0].polyline?.[1], { x: 1, y: 2, z: 3 });
+  assert.equal(model.objects[1].typeName, 'Polyline curve');
+  assert.equal(model.objects[1].polyline?.length, 3);
+  assert.equal(model.objects[2].typeName, 'Point');
+  assert.deepEqual(model.objects[2].polyline?.[0], { x: 3, y: 4, z: 5 });
+  const scene = objectsToScene(model.objects);
+  assert.equal(scene.objects.length, 3);
+  assert.equal(scene.objects[0].polylines?.[0].length, 2);
+});
+
+test('parse3dm tessellates a plane surface class into a mesh', () => {
+  const model = parse3dm(archive3dm([class3dm(PLANE_SURFACE_ID, planeSurfaceData())]));
+  assert.equal(model.objects.length, 1);
+  assert.equal(model.objects[0].typeName, 'Plane surface');
+  assert.equal(model.objects[0].mesh?.triangles.length, 16 * 16 * 2);
+  assert.ok(model.objects[0].mesh?.vertices.some((vertex) => vertex.x === 4 && vertex.y === 2 && vertex.z === 0));
+});

@@ -310,7 +310,11 @@ export function ModelViewer3D() {
                 >
                   {object.name}
                 </button>
-                <small>{object.mesh.triangles.length} tris</small>
+                <small>
+                  {object.mesh.triangles.length > 0
+                    ? `${object.mesh.triangles.length} tris`
+                    : `${object.polylines?.[0]?.length ?? 0} pts`}
+                </small>
               </label>
             ))}
 

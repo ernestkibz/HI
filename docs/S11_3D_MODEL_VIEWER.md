@@ -45,11 +45,28 @@ HI-owned mesh pipeline, no third-party 3D library:
   the parse and keep the values already read, which are reported as remaining
   limits. The inspector therefore shows the object's real layer and colour.
 
+## Slice 3 - Curves, points and surfaces (AR-9)
+
+- `app/src/lib/model-3dm.ts` now also decodes ON_Point, ON_LineCurve,
+  ON_PolylineCurve, ON_ArcCurve and ON_NurbsCurve (de Boor evaluation, rational
+  weights, dimension 2 or 3) into polylines, ON_PlaneSurface and
+  ON_NurbsSurface into tessellated triangle meshes on a uniform parameter grid,
+  and ON_Extrusion by taking the embedded ON_Mesh render-mesh cache when one is
+  present. Curves are drawn over the mesh in the viewer.
+- `app/src/lib/model-io.ts` (`ModelObject.polylines`) and
+  `app/src/lib/model-view.ts` (bounds, statistics, SVG polylines and point
+  markers) render curve geometry. The viewer's object list shows point counts
+  for curves instead of triangle counts.
+- Checked against the real reference samples: `file3dm_stuff.3dm` decodes a
+  polyline curve, an arc curve and eight points; `mesh.3dm` decodes its mesh;
+  unsupported classes (B-rep, SubD, instance definitions) are reported as
+  explicit limitations.
+
 ### 3DM limitations (tracked)
 
-Non-mesh geometry classes (NURBS, B-rep, surface, SubD, hatch, annotation,
-point cloud), object attribute records, the binary writer, and the 3DM
-model-tree/object-inspector UI above the viewer.
+B-rep topology and trim data, SubD, annotation, hatch, point cloud, instance
+definitions, the remaining object attribute fields, the binary writer and
+native Windows verification.
 
 ## Verification
 
@@ -57,9 +74,11 @@ model-tree/object-inspector UI above the viewer.
   binary, PLY faces, GLB (from the HI solid modeller) and glTF data-URI
   buffers, projected bounds containment, depth sorting, wireframe, hidden
   object and section plane.
-- Full suite and `tsc --noEmit` pass.
+- `app/tests/model-3dm.test.ts` (14 tests) includes synthetic 3DM archives for
+  line, polyline and point classes and a plane surface.
+- Full suite (367 tests) and `tsc --noEmit` pass.
 
 ## Remaining
 
-Rhino 3DM and IFC import, perspective projection, glTF node transforms and PBR
+B-rep and SubD import, perspective projection, glTF node transforms and PBR
 materials, textures, raster screenshot export, light controls.

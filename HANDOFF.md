@@ -21,13 +21,19 @@
   material and linetype index, and group list. Unknown item tags stop the parse
   and keep what was read; "object attribute records" no longer blocks the AR-9
   status line.
-- **Verification:** 365 tests passed, `tsc --noEmit` clean, production build
+- **3DM curves, points and surfaces:** ON_Point, ON_LineCurve,
+  ON_PolylineCurve, ON_ArcCurve and ON_NurbsCurve decode to polylines drawn in
+  the viewer; ON_PlaneSurface and ON_NurbsSurface tessellate to meshes;
+  ON_Extrusion uses its embedded render-mesh cache when present. Checked
+  against the real reference samples (`file3dm_stuff.3dm`: polyline, arc and
+  eight points; `mesh.3dm`: mesh).
+- **Verification:** 367 tests passed, `tsc --noEmit` clean, production build
   passed (local temp dir after a transient esbuild temp permission error),
   `verify_specs.py` all structural checks passed.
 - **Manifest:** 1 implemented / 105 partial / 37 planned / 4 unavailable /
   6 withdrawn.
-- **Next exact step:** decode more 3DM geometry classes (NURBS curves, surfaces,
-  breps, SubD), then continue S9 and S10 remaining slices, then S12/S13.
+- **Next exact step:** decode 3DM B-rep, SubD, hatch and annotation classes (or
+  move to the S9/S10 remaining slices), then S12/S13.
 
 ## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
 

@@ -89,8 +89,8 @@ export interface DmSectionHeader {
 }
 
 export const DM_UNIMPLEMENTED = [
-  'Geometry classes other than triangle meshes (NURBS, B-rep, surfaces, SubD, hatches, annotations, point clouds)',
-  'Object attribute fields outside name, layer, colour, visibility, lock, material/linetype index and group indices',
+  'Geometry classes HI does not decode yet (B-rep, SubD, annotations, hatches, point clouds, instances)',
+  'B-rep topology, trim data and analysis meshes',
   'OpenNURBS-compatible binary 3DM writer',
 ] as const;
 
@@ -318,6 +318,7 @@ export interface DmObject {
   mesh?: TriangleMesh;
   position?: Vec3;
   controlPoints?: Vec3[];
+  polyline?: Vec3[];
 }
 
 export interface Parsed3dm {
@@ -485,6 +486,394 @@ function parseUnitsFromSettings(view: DataView, settings: RawChunk, valueBytes: 
   return null;
 }
 
+// ── Curve, point and surface classes ───────────────────────────────────────
+
+const ON_POINT_CLASS_ID = 'c3101a1d-f157-11d3-bfe7-0010830122f0';
+const ON_LINE_CURVE_CLASS_ID = '4ed7d4db-e947-11d3-bfe5-0010830122f0';
+const ON_ARC_CURVE_CLASS_ID = 'cf33be2a-09b4-11d4-bffb-0010830122f0';
+const ON_POLYLINE_CURVE_CLASS_ID = '4ed7d4e6-e947-11d3-bfe5-0010830122f0';
+const ON_NURBS_CURVE_CLASS_ID = '4ed7d4dd-e947-11d3-bfe5-0010830122f0';
+const ON_PLANE_SURFACE_CLASS_ID = '4ed7d4df-e947-11d3-bfe5-0010830122f0';
+const ON_NURBS_SURFACE_CLASS_ID = '4ed7d4de-e947-11d3-bfe5-0010830122f0';
+const ON_EXTRUSION_CLASS_ID = '36f53175-72b8-4d47-bf1f-b4e6fc24f4b9';
+
+const CURVE_SAMPLES = 64;
+const SURFACE_SAMPLES = 16;
+
+function readPoint(cursor: Cursor): Vec3 {
+  return { x: cursor.f64(), y: cursor.f64(), z: cursor.f64() };
+}
+
+function readPlane(cursor: Cursor): { origin: Vec3; xaxis: Vec3; yaxis: Vec3 } {
+  const origin = readPoint(cursor);
+  const xaxis = readPoint(cursor);
+  const yaxis = readPoint(cursor);
+  cursor.skip(24); // z axis
+  cursor.skip(32); // plane equation
+  return { origin, xaxis, yaxis };
+}
+
+function findSpan(count: number, degree: number, u: number, knots: number[]): number {
+  // count = number of control points.
+  if (u >= knots[count]) return count - 1;
+  if (u <= knots[degree]) return degree;
+  let low = degree;
+  let high = count;
+  let mid = Math.floor((low + high) / 2);
+  while (u < knots[mid] || u >= knots[mid + 1]) {
+    if (u < knots[mid]) high = mid; else low = mid;
+    mid = Math.floor((low + high) / 2);
+  }
+  return mid;
+}
+
+function basisFunctions(span: number, u: number, degree: number, knots: number[]): number[] {
+  const n = new Array<number>(degree + 1).fill(0);
+  const left = new Array<number>(degree + 1).fill(0);
+  const right = new Array<number>(degree + 1).fill(0);
+  n[0] = 1;
+  for (let j = 1; j <= degree; j += 1) {
+    left[j] = u - knots[span + 1 - j];
+    right[j] = knots[span + j] - u;
+    let saved = 0;
+    for (let r = 0; r < j; r += 1) {
+      const denominator = right[r + 1] + left[j - r];
+      const temp = denominator === 0 ? 0 : n[r] / denominator;
+      n[r] = saved + right[r + 1] * temp;
+      saved = left[j - r] * temp;
+    }
+    n[j] = saved;
+  }
+  return n;
+}
+
+/** Sample a NURBS curve (control points may be homogeneous) into a polyline. */
+function evaluateNurbsCurve(
+  dimension: number,
+  rational: boolean,
+  order: number,
+  controlPoints: number[][],
+  knots: number[],
+): Vec3[] {
+  const degree = order - 1;
+  const count = controlPoints.length;
+  if (count <= degree || knots.length < count + order) return [];
+  const lower = knots[degree];
+  const upper = knots[count];
+  if (!(upper > lower)) return [];
+  const points: Vec3[] = [];
+  for (let sample = 0; sample <= CURVE_SAMPLES; sample += 1) {
+    const u = lower + ((upper - lower) * sample) / CURVE_SAMPLES;
+    const span = findSpan(count, degree, u, knots);
+    const basis = basisFunctions(span, u, degree, knots);
+    const row = new Array<number>(controlPoints[0]?.length ?? dimension).fill(0);
+    for (let j = 0; j <= degree; j += 1) {
+      const point = controlPoints[span - degree + j];
+      for (let k = 0; k < row.length; k += 1) row[k] += basis[j] * (point?.[k] ?? 0);
+    }
+    const weight = rational ? row[dimension] : 1;
+    const scale = rational && weight !== 0 ? 1 / weight : 1;
+    points.push({
+      x: row[0] * scale,
+      y: (row[1] ?? 0) * scale,
+      z: dimension > 2 ? (row[2] ?? 0) * scale : 0,
+    });
+  }
+  return points;
+}
+
+/** Sample a NURBS surface into a triangle mesh on a uniform parameter grid. */
+function evaluateNurbsSurface(
+  dimension: number,
+  rational: boolean,
+  orderU: number,
+  orderV: number,
+  countU: number,
+  countV: number,
+  knotsU: number[],
+  knotsV: number[],
+  controlPoints: number[][],
+): TriangleMesh {
+  const degreeU = orderU - 1;
+  const degreeV = orderV - 1;
+  if (countU <= degreeU || countV <= degreeV) return { vertices: [], triangles: [] };
+  if (knotsU.length < countU + orderU || knotsV.length < countV + orderV) return { vertices: [], triangles: [] };
+  const u0 = knotsU[degreeU];
+  const u1 = knotsU[countU];
+  const v0 = knotsV[degreeV];
+  const v1 = knotsV[countV];
+  if (!(u1 > u0) || !(v1 > v0)) return { vertices: [], triangles: [] };
+  const stride = controlPoints[0]?.length ?? dimension;
+  const vertices: Vec3[] = [];
+  for (let i = 0; i <= SURFACE_SAMPLES; i += 1) {
+    const u = u0 + ((u1 - u0) * i) / SURFACE_SAMPLES;
+    const spanU = findSpan(countU, degreeU, u, knotsU);
+    const basisU = basisFunctions(spanU, u, degreeU, knotsU);
+    for (let j = 0; j <= SURFACE_SAMPLES; j += 1) {
+      const v = v0 + ((v1 - v0) * j) / SURFACE_SAMPLES;
+      const spanV = findSpan(countV, degreeV, v, knotsV);
+      const basisV = basisFunctions(spanV, v, degreeV, knotsV);
+      const row = new Array<number>(stride).fill(0);
+      for (let a = 0; a <= degreeU; a += 1) {
+        const indexU = spanU - degreeU + a;
+        for (let b = 0; b <= degreeV; b += 1) {
+          const indexV = spanV - degreeV + b;
+          const point = controlPoints[indexU * countV + indexV];
+          if (!point) continue;
+          const factor = basisU[a] * basisV[b];
+          for (let k = 0; k < stride; k += 1) row[k] += factor * point[k];
+        }
+      }
+      const weight = rational ? row[dimension] : 1;
+      const scale = rational && weight !== 0 ? 1 / weight : 1;
+      vertices.push({
+        x: row[0] * scale,
+        y: (row[1] ?? 0) * scale,
+        z: dimension > 2 ? (row[2] ?? 0) * scale : 0,
+      });
+    }
+  }
+  const triangles: [number, number, number][] = [];
+  const side = SURFACE_SAMPLES + 1;
+  for (let i = 0; i < SURFACE_SAMPLES; i += 1) {
+    for (let j = 0; j < SURFACE_SAMPLES; j += 1) {
+      const a = i * side + j;
+      const b = a + 1;
+      const c = a + side;
+      const d = c + 1;
+      triangles.push([a, c, b]);
+      triangles.push([b, c, d]);
+    }
+  }
+  return { vertices, triangles };
+}
+
+interface ParsedGeometry {
+  type: DmObjType;
+  typeName: string;
+  mesh?: TriangleMesh;
+  polyline?: Vec3[];
+}
+
+function readCurveClass(cursor: Cursor, classId: string): Vec3[] {
+  if (classId === ON_LINE_CURVE_CLASS_ID) {
+    const version = cursor.u8();
+    if (version >> 4 !== 1) throw new Error(`Unsupported line curve version ${version >> 4}.${version & 0x0f}`);
+    const from = readPoint(cursor);
+    const to = readPoint(cursor);
+    cursor.skip(16); // domain
+    cursor.i32(); // dimension
+    return [from, to];
+  }
+  if (classId === ON_POLYLINE_CURVE_CLASS_ID) {
+    const version = cursor.u8();
+    if (version >> 4 !== 1) throw new Error(`Unsupported polyline curve version ${version >> 4}.${version & 0x0f}`);
+    const count = cursor.i32();
+    if (count < 0 || count > 1_000_000) throw new Error('3DM polyline has an implausible vertex count');
+    const points: Vec3[] = [];
+    for (let i = 0; i < count; i += 1) points.push(readPoint(cursor));
+    const parameters = cursor.i32();
+    if (parameters < 0 || parameters > 1_000_000) throw new Error('3DM polyline has an implausible parameter count');
+    cursor.skip(parameters * 8);
+    cursor.i32(); // dimension
+    return points;
+  }
+  if (classId === ON_ARC_CURVE_CLASS_ID) {
+    const version = cursor.u8();
+    if (version >> 4 !== 1) throw new Error(`Unsupported arc curve version ${version >> 4}.${version & 0x0f}`);
+    const { origin, xaxis, yaxis } = readPlane(cursor);
+    const radius = cursor.f64();
+    cursor.skip(72); // three points ignored on reading
+    const lower = cursor.f64();
+    const upper = cursor.f64();
+    cursor.i32(); // dimension
+    const points: Vec3[] = [];
+    for (let sample = 0; sample <= CURVE_SAMPLES; sample += 1) {
+      const angle = lower + ((upper - lower) * sample) / CURVE_SAMPLES;
+      points.push({
+        x: origin.x + radius * (Math.cos(angle) * xaxis.x + Math.sin(angle) * yaxis.x),
+        y: origin.y + radius * (Math.cos(angle) * xaxis.y + Math.sin(angle) * yaxis.y),
+        z: origin.z + radius * (Math.cos(angle) * xaxis.z + Math.sin(angle) * yaxis.z),
+      });
+    }
+    return points;
+  }
+  if (classId === ON_NURBS_CURVE_CLASS_ID) {
+    const version = cursor.u8();
+    const dimension = cursor.i32();
+    const rational = cursor.i32() !== 0;
+    const order = cursor.i32();
+    const count = cursor.i32();
+    cursor.skip(8); // reserved
+    cursor.skip(48); // unused bounding box
+    const knotCount = cursor.i32();
+    if (knotCount < 0 || knotCount > 1_000_000) throw new Error('3DM NURBS curve has an implausible knot count');
+    const knots: number[] = [];
+    for (let i = 0; i < knotCount; i += 1) knots.push(cursor.f64());
+    const controlCount = cursor.i32();
+    if (controlCount < 0 || controlCount > 1_000_000) throw new Error('3DM NURBS curve has an implausible control point count');
+    const stride = dimension + (rational ? 1 : 0);
+    if (stride < 2 || stride > 4) throw new Error(`Unsupported NURBS curve dimension ${dimension}`);
+    const controlPoints: number[][] = [];
+    for (let i = 0; i < controlCount; i += 1) {
+      const point: number[] = [];
+      for (let k = 0; k < stride; k += 1) point.push(cursor.f64());
+      controlPoints.push(point);
+    }
+    void version;
+    void count;
+    return evaluateNurbsCurve(dimension, rational, order, controlPoints, knots);
+  }
+  throw new Error(`Unsupported curve class ${classId}`);
+}
+
+function readSurfaceClass(view: DataView, data: RawChunk, valueBytes: 4 | 8, classId: string): TriangleMesh {
+  const cursor = new Cursor(view, data.bodyStart, data.bodyEnd, valueBytes);
+  const version = cursor.u8();
+  if (classId === ON_PLANE_SURFACE_CLASS_ID) {
+    if (version >> 4 !== 1) throw new Error(`Unsupported plane surface version ${version >> 4}.${version & 0x0f}`);
+    const { origin, xaxis, yaxis } = readPlane(cursor);
+    const u0 = cursor.f64();
+    const u1 = cursor.f64();
+    const v0 = cursor.f64();
+    const v1 = cursor.f64();
+    const vertices: Vec3[] = [];
+    for (let i = 0; i <= SURFACE_SAMPLES; i += 1) {
+      const u = u0 + ((u1 - u0) * i) / SURFACE_SAMPLES;
+      for (let j = 0; j <= SURFACE_SAMPLES; j += 1) {
+        const v = v0 + ((v1 - v0) * j) / SURFACE_SAMPLES;
+        vertices.push({
+          x: origin.x + xaxis.x * u + yaxis.x * v,
+          y: origin.y + xaxis.y * u + yaxis.y * v,
+          z: origin.z + xaxis.z * u + yaxis.z * v,
+        });
+      }
+    }
+    const triangles: [number, number, number][] = [];
+    const side = SURFACE_SAMPLES + 1;
+    for (let i = 0; i < SURFACE_SAMPLES; i += 1) {
+      for (let j = 0; j < SURFACE_SAMPLES; j += 1) {
+        const a = i * side + j;
+        const b = a + 1;
+        const c = a + side;
+        const d = c + 1;
+        triangles.push([a, c, b]);
+        triangles.push([b, c, d]);
+      }
+    }
+    return { vertices, triangles };
+  }
+  if (classId === ON_NURBS_SURFACE_CLASS_ID) {
+    if (version >> 4 !== 1) throw new Error(`Unsupported NURBS surface version ${version >> 4}.${version & 0x0f}`);
+    const dimension = cursor.i32();
+    const rational = cursor.i32() !== 0;
+    const orderU = cursor.i32();
+    const orderV = cursor.i32();
+    const countU = cursor.i32();
+    const countV = cursor.i32();
+    cursor.skip(8); // reserved
+    cursor.skip(48); // unused bounding box
+    const knotCountU = cursor.i32();
+    if (knotCountU < 0 || knotCountU > 100_000) throw new Error('3DM NURBS surface has an implausible U knot count');
+    const knotsU: number[] = [];
+    for (let i = 0; i < knotCountU; i += 1) knotsU.push(cursor.f64());
+    const knotCountV = cursor.i32();
+    if (knotCountV < 0 || knotCountV > 100_000) throw new Error('3DM NURBS surface has an implausible V knot count');
+    const knotsV: number[] = [];
+    for (let i = 0; i < knotCountV; i += 1) knotsV.push(cursor.f64());
+    const controlCount = cursor.i32();
+    if (controlCount < 0 || controlCount > 1_000_000) throw new Error('3DM NURBS surface has an implausible control point count');
+    const stride = dimension + (rational ? 1 : 0);
+    if (stride < 2 || stride > 4) throw new Error(`Unsupported NURBS surface dimension ${dimension}`);
+    const controlPoints: number[][] = [];
+    for (let i = 0; i < controlCount; i += 1) {
+      const point: number[] = [];
+      for (let k = 0; k < stride; k += 1) point.push(cursor.f64());
+      controlPoints.push(point);
+    }
+    return evaluateNurbsSurface(dimension, rational, orderU, orderV, countU, countV, knotsU, knotsV, controlPoints);
+  }
+  return { vertices: [], triangles: [] };
+}
+
+/**
+ * Find an ON_Mesh class chunk nested inside another class's data (extrusion and
+ * B-rep render-mesh caches store meshes this way). Returns null when none is
+ * present.
+ */
+function findEmbeddedMesh(view: DataView, start: number, end: number, valueBytes: 4 | 8, depth = 0): TriangleMesh | null {
+  if (depth > 6) return null;
+  try {
+    for (const chunk of iterateChunks(view, start, end, valueBytes)) {
+      if (chunk.typecode === TCODE_ANONYMOUS_CHUNK || chunk.typecode === TCODE_OPENNURBS_CLASS) {
+        const begin = chunk.bodyStart;
+        if (chunk.typecode === TCODE_ANONYMOUS_CHUNK) {
+          const nested = findEmbeddedMesh(view, begin, chunk.bodyEnd, valueBytes, depth + 1);
+          if (nested) return nested;
+          continue;
+        }
+        try {
+          const { classId, data } = classParts(view, chunk, valueBytes);
+          if (classId === ON_MESH_CLASS_ID) {
+            const mesh = parseOnMeshClassData(view, data, valueBytes);
+            if (mesh.vertices.length > 0) return mesh;
+          }
+          const nested = findEmbeddedMesh(view, chunk.bodyStart, chunk.bodyEnd, valueBytes, depth + 1);
+          if (nested) return nested;
+        } catch {
+          // try nested data below
+        }
+        const nested = findEmbeddedMesh(view, begin, chunk.bodyEnd, valueBytes, depth + 1);
+        if (nested) return nested;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function parseGeometryClass(view: DataView, data: RawChunk, valueBytes: 4 | 8, classId: string): ParsedGeometry | null {
+  if (classId === ON_POINT_CLASS_ID) {
+    const cursor = new Cursor(view, data.bodyStart, data.bodyEnd, valueBytes);
+    const version = cursor.u8();
+    if (version >> 4 !== 1) throw new Error(`Unsupported point version ${version >> 4}.${version & 0x0f}`);
+    return { type: DmObjectType.Point, typeName: 'Point', polyline: [readPoint(cursor)] };
+  }
+  if (
+    classId === ON_LINE_CURVE_CLASS_ID ||
+    classId === ON_POLYLINE_CURVE_CLASS_ID ||
+    classId === ON_ARC_CURVE_CLASS_ID ||
+    classId === ON_NURBS_CURVE_CLASS_ID
+  ) {
+    const cursor = new Cursor(view, data.bodyStart, data.bodyEnd, valueBytes);
+    const points = readCurveClass(cursor, classId);
+    const type = classId === ON_LINE_CURVE_CLASS_ID ? DmObjectType.Line
+      : classId === ON_POLYLINE_CURVE_CLASS_ID ? DmObjectType.Polyline
+      : classId === ON_ARC_CURVE_CLASS_ID ? DmObjectType.Arc
+      : DmObjectType.Curve;
+    const typeName = classId === ON_LINE_CURVE_CLASS_ID ? 'Line curve'
+      : classId === ON_POLYLINE_CURVE_CLASS_ID ? 'Polyline curve'
+      : classId === ON_ARC_CURVE_CLASS_ID ? 'Arc curve'
+      : 'NURBS curve';
+    return { type, typeName, polyline: points };
+  }
+  if (classId === ON_PLANE_SURFACE_CLASS_ID || classId === ON_NURBS_SURFACE_CLASS_ID) {
+    const mesh = readSurfaceClass(view, data, valueBytes, classId);
+    return {
+      type: classId === ON_PLANE_SURFACE_CLASS_ID ? DmObjectType.Surface : DmObjectType.NurbsSurface,
+      typeName: classId === ON_PLANE_SURFACE_CLASS_ID ? 'Plane surface' : 'NURBS surface',
+      mesh,
+    };
+  }
+  if (classId === ON_EXTRUSION_CLASS_ID) {
+    const mesh = findEmbeddedMesh(view, data.bodyStart, data.bodyEnd, valueBytes);
+    if (!mesh) return null;
+    return { type: DmObjectType.Extrusion, typeName: 'Extrusion', mesh };
+  }
+  return null;
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -639,8 +1028,11 @@ export function parse3dm(buffer: Uint8Array): Parsed3dm {
         try {
           const classChunk = findClassChunk(view, chunk.bodyStart, chunk.bodyEnd, valueBytes);
           const { classId, data } = classParts(view, classChunk, valueBytes);
-          if (classId !== ON_MESH_CLASS_ID) {
-            limitations.push(`Object geometry with class id ${classId} is not a mesh and was not imported`);
+          const geometry = classId === ON_MESH_CLASS_ID
+            ? { type: DmObjectType.Mesh, typeName: 'Mesh', mesh: parseOnMeshClassData(view, data, valueBytes) } as ParsedGeometry
+            : parseGeometryClass(view, data, valueBytes, classId);
+          if (!geometry) {
+            limitations.push(`Object geometry with class id ${classId} is not supported and was not imported`);
             continue;
           }
           let onAttributes: OnObjectAttributes | null = null;
@@ -654,18 +1046,18 @@ export function parse3dm(buffer: Uint8Array): Parsed3dm {
               break;
             }
           }
-          const mesh = parseOnMeshClassData(view, data, valueBytes);
-          const objectId = `3dm-mesh-${objectCounter}`;
+          const objectId = `3dm-object-${objectCounter}`;
           objectCounter += 1;
           const layer = (onAttributes && layers[onAttributes.layerIndex]) || layers[0];
+          const points = geometry.mesh?.vertices ?? geometry.polyline ?? [];
           objects.push({
             objectId,
-            type: DmObjectType.Mesh,
-            typeName: 'Mesh',
-            bounds: computeBounds(mesh.vertices),
+            type: geometry.type,
+            typeName: geometry.typeName,
+            bounds: computeBounds(points),
             attributes: {
               objectId,
-              name: onAttributes?.name || `Mesh ${objectCounter}`,
+              name: onAttributes?.name || `${geometry.typeName} ${objectCounter}`,
               layerId: layer?.id ?? '',
               colorSource: onAttributes?.colorSource ?? 'byLayer',
               directColor: onAttributes?.directColor ?? layer?.color ?? [150, 150, 150],
@@ -676,7 +1068,8 @@ export function parse3dm(buffer: Uint8Array): Parsed3dm {
               hidden: onAttributes ? onAttributes.mode === 1 || !onAttributes.visible : false,
               locked: onAttributes ? onAttributes.mode === 2 : false,
             },
-            mesh,
+            mesh: geometry.mesh,
+            polyline: geometry.polyline,
           });
         } catch (error) {
           limitations.push(`Skipped an object record that could not be decoded: ${messageOf(error)}`);
@@ -814,6 +1207,14 @@ export function objectsToScene(objects: DmObject[]): ModelScene {
       scene.objects.push({
         name: obj.attributes.name || obj.objectId,
         mesh: obj.mesh,
+        color: obj.attributes.directColor,
+        visible: !obj.attributes.hidden,
+      });
+    } else if (obj.polyline && obj.polyline.length) {
+      scene.objects.push({
+        name: obj.attributes.name || obj.objectId,
+        mesh: { vertices: [], triangles: [] },
+        polylines: [obj.polyline],
         color: obj.attributes.directColor,
         visible: !obj.attributes.hidden,
       });

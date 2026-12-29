@@ -79,7 +79,7 @@ only as a note. Open items now:
   environment (WebView2 `0x800700AA`), so every check so far is browser-preview
   only. No native WebView2 pass has been performed.
 - Code's tab close control is still a nested `span role="button"` inside the
-  tab button; only Enter closes from the keyboard.
+  tab button; only Enter closes from the keyboard. (Fixed in Increment 15.)
 - Overflow buttons on the module bar are pointer-only (the tabs themselves stay
   reachable by Tab + arrow keys).
 - Narrow-width caps for the Design studio are CSS-only; persisted widths return
@@ -324,3 +324,22 @@ the same project-folder picker as the explorer toolbar.
   current open list (native WebView2 verification still outstanding, nested
   close control, CSS-only width caps, etc.).
 - After screenshot: `clinical-chart-tabs.png`.
+
+## Increment 15 — Code tab chip restructure (2026-12-29)
+
+- Each open-file tab is now an `editor-tab-chip` container holding two sibling
+  buttons: the `role="tab"` selector and a real `<button>` close control. This
+  removes the invalid nested-interactive markup (`span role="button"` inside a
+  button) and makes the close control a normal focusable button with a
+  focus-visible outline.
+- Styling moved to the chip (background, border, hover/active) with the inner
+  buttons transparent, so the visual result is unchanged.
+- Verified in browser preview with `README.md` and `main.ts` open: ArrowLeft
+  still switched tabs with focus following, and clicking the close button
+  removed that tab (2 chips → 1).
+- After screenshot: `code-tab-chip.png`.
+
+### Honest limits of this increment
+
+- The tab strip still fits each tab name with `white-space: nowrap`; long names
+  are clipped by the strip rather than ellipsised.

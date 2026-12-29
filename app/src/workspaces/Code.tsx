@@ -217,33 +217,29 @@ export default function Code() {
         <div className="code-toolbar">
           <div className="toolbar-group" role="tablist" aria-label="Open files" onKeyDown={onTabStripKeyDown}>
             {tabs.map((tab) => (
-              <button
-                key={tab.path}
-                role="tab"
-                aria-selected={activePath === tab.path}
-                className={`editor-tab ${activePath === tab.path ? 'active' : ''}`}
-                onClick={() => setActivePath(tab.path)}
-                title={tab.path}
-              >
-                <Icon name="file" size={13} />
-                <span>{tab.name}</span>
-                {tab.content !== tab.saved && !tab.error && <span className="dirty-dot" />}
-                <span
+              <div key={tab.path} className={`editor-tab-chip ${activePath === tab.path ? 'active' : ''}`}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activePath === tab.path}
+                  className="editor-tab"
+                  onClick={() => setActivePath(tab.path)}
+                  title={tab.path}
+                >
+                  <Icon name="file" size={13} />
+                  <span>{tab.name}</span>
+                  {tab.content !== tab.saved && !tab.error && <span className="dirty-dot" />}
+                </button>
+                <button
+                  type="button"
                   className="tab-close"
-                  role="button"
                   aria-label={`Close ${tab.name}`}
-                  tabIndex={0}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    closeTab(tab.path);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') closeTab(tab.path);
-                  }}
+                  title={`Close ${tab.name}`}
+                  onClick={() => closeTab(tab.path)}
                 >
                   ×
-                </span>
-              </button>
+                </button>
+              </div>
             ))}
           </div>
           <div className="toolbar-group">

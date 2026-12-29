@@ -650,3 +650,68 @@
 .editor-status .status-dirty {
   color: var(--warn);
 }
+
+/* Code editor tab chip: tab button and close button are siblings, so no
+   interactive control is nested inside another one. */
+
+.editor-tab-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 27px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.editor-tab-chip:hover {
+  color: var(--ink);
+  background: var(--panel);
+}
+
+.editor-tab-chip.active {
+  background: var(--bg);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.editor-tab-chip .editor-tab {
+  height: 100%;
+  padding: 0 2px 0 9px;
+  border: 0;
+  border-radius: 7px 0 0 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  gap: 5px;
+}
+
+.editor-tab-chip.active .editor-tab {
+  font-weight: 600;
+}
+
+.editor-tab-chip .tab-close {
+  width: 17px;
+  height: 17px;
+  margin-right: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.editor-tab-chip .tab-close:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.editor-tab-chip .tab-close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}

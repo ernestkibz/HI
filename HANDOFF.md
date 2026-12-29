@@ -131,6 +131,11 @@
 - Refreshed the "Remaining gaps" section of `docs/WORKSPACE_UI_AUDIT.md` to the
   current open list.
 
+### Increment 15 (same day): Code tab chip restructure
+
+- Code tabs are now a chip wrapper with sibling tab and close buttons, removing
+  the nested interactive control. Screenshot `code-tab-chip.png`.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

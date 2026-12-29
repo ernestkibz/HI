@@ -76,6 +76,27 @@ tag editing and collection membership, and list rows show their tags.
 - Full suite: 268 tests passed; TypeScript check passed.
 - `RS-2` manifest status moved from planned to partial.
 
+## Slice 5 — Duplicate detection and merging
+
+**Status:** RS-1 now records duplicate detection and merging; still PARTIAL.
+
+`app/src/lib/reference-duplicates.ts` normalises DOIs (case, `doi:` and
+`doi.org` resolver forms), normalises titles, and computes Levenshtein title
+similarity. `findDuplicateGroups` unions references that share a DOI or that have
+a ≥ 0.9 title similarity with a compatible author/year; `mergeReference` fills blank
+fields without overwriting, and `mergeDuplicateGroup` keeps one primary and drops the
+rest.
+
+A **Duplicates (N)** button in the library toolbar lists each group with the reason
+(`same DOI` or title percentage) and a **Merge into** action. Merging also moves
+tags and collection membership to the primary reference.
+
+### Verification
+
+- `app/tests/reference-duplicates.test.ts`: DOI and title normalisation, DOI
+  grouping, author/year-gated title grouping, field fill and whole-group merge.
+- Full suite: 275 tests passed; TypeScript check passed.
+
 ## Slice 2 — Quote anchoring and orphan detection
 
 **Status:** S14 in progress; RS-5 and RS-11 are PARTIAL.

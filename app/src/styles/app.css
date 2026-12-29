@@ -762,6 +762,38 @@ kbd {
   color: var(--ink);
   font-size: 12px;
 }
+.duplicate-panel {
+  margin: 0 10px 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.duplicate-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.duplicate-group:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.duplicate-primary {
+  font-weight: 600;
+  font-size: 12.5px;
+}
+.duplicate-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
 
 .segmented {
   display: inline-flex;

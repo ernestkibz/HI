@@ -31,6 +31,7 @@ import {
   toggleCollectionReference,
   type LibraryMeta,
 } from '../lib/library-meta';
+import { findDuplicateGroups, mergeDuplicateGroup } from '../lib/reference-duplicates';
 import { anchorFromText, reanchor, type AnnotationAnchor } from '../lib/annotation-anchor';
 import { parseXfdf, toXfdf } from '../lib/xfdf';
 import { readPdfDocument } from '../lib/pdf-engine';
@@ -198,6 +199,7 @@ function ReferencesTool({ workspace }: { workspace: string }) {
   const [searchName, setSearchName] = useState('');
   const [tagDraft, setTagDraft] = useState('');
   const [collectionDraft, setCollectionDraft] = useState('');
+  const [showDuplicates, setShowDuplicates] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -374,6 +376,33 @@ function ReferencesTool({ workspace }: { workspace: string }) {
   };
 
   const selected = refs.find((r) => r.key === selectedKey) || null;
+  const duplicateGroups = useMemo(() => findDuplicateGroups(refs), [refs]);
+
+  const mergeDuplicate = async (primaryKey: string, duplicateKey: string) => {
+    const { refs: next, merged } = mergeDuplicateGroup(refs, primaryKey, [duplicateKey]);
+    if (!merged) return;
+    await persist(next);
+    const tags = [...(meta.tags[primaryKey] ?? []), ...(meta.tags[duplicateKey] ?? [])];
+    let nextMeta = meta;
+    if (tags.length) nextMeta = setReferenceTags(nextMeta, primaryKey, tags);
+    if (meta.tags[duplicateKey]) nextMeta = setReferenceTags(nextMeta, duplicateKey, []);
+    nextMeta = {
+      ...nextMeta,
+      collections: nextMeta.collections.map((collection) =>
+        collection.keys.includes(duplicateKey)
+          ? {
+              ...collection,
+              keys: collection.keys.includes(primaryKey)
+                ? collection.keys.filter((key) => key !== duplicateKey)
+                : collection.keys.map((key) => (key === duplicateKey ? primaryKey : key)),
+            }
+          : collection,
+      ),
+    };
+    await persistMeta(nextMeta);
+    if (selectedKey === duplicateKey) setSelectedKey(primaryKey);
+    notify('success', 'References merged', `${duplicateKey} → ${primaryKey}`);
+  };
 
   if (!loaded) return <div className="pane-message">Opening reference library…</div>;
 
@@ -464,8 +493,44 @@ function ReferencesTool({ workspace }: { workspace: string }) {
             <button className="btn ghost small" disabled={!refs.length} onClick={() => void exportReferences('references.csl.json', toCslJson(refs), 'application/json')}>
               <Icon name="download" size={13} /> CSL JSON
             </button>
+            <button
+              className="btn ghost small"
+              disabled={!duplicateGroups.length}
+              onClick={() => setShowDuplicates((value) => !value)}
+            >
+              Duplicates ({duplicateGroups.length})
+            </button>
             <input ref={fileInputRef} type="file" accept=".bib,.bibtex,.ris,.json,text/plain" hidden onChange={importReferences} />
           </div>
+          {showDuplicates && duplicateGroups.length > 0 && (
+            <div className="duplicate-panel">
+              <div className="eyebrow">Possible duplicates</div>
+              {duplicateGroups.map((group) => (
+                <div key={group.id} className="duplicate-group">
+                  <div className="duplicate-primary">
+                    {refs.find((ref) => ref.key === group.primary)?.title || group.primary}
+                    <span className="muted small-text"> · {group.primary}</span>
+                  </div>
+                  {group.duplicates.map((duplicate) => (
+                    <div key={duplicate.key} className="duplicate-row">
+                      <span>
+                        {refs.find((ref) => ref.key === duplicate.key)?.title || duplicate.key}
+                        <span className="muted small-text">
+                          {' '}· {duplicate.key} · {duplicate.reason === 'doi' ? 'same DOI' : `${Math.round(duplicate.similarity * 100)}% title`}
+                        </span>
+                      </span>
+                      <button
+                        className="btn ghost small"
+                        onClick={() => void mergeDuplicate(group.primary, duplicate.key)}
+                      >
+                        Merge into {group.primary}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
           <div className="list-scroll">
             {filtered.length === 0 && (
               <div className="list-empty">

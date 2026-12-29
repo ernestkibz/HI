@@ -1,18 +1,18 @@
 # HI Handoff — Unified Professional Workspace Integration
 
-## S14 checkpoint (2026-12-29, later still) — Branch `freepi/s10-design-vector`
+## S14 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
 
 S14 is **in progress**.
 
+- Duplicate detection and merging (`app/src/lib/reference-duplicates.ts`): DOI and
+  title similarity grouping, merge with tag/collection transfer, **Duplicates (N)**
+  panel in the library.
 - Library organisation (`app/src/lib/library-meta.ts`): flat collections, per-reference
-  tags and saved searches persisted to `library-meta.json`; the Research reference
-  library has collection/tag filters, saved-search chips, tag editing and collection
-  membership. RS-2 moved from planned to partial.
-- Earlier in the same session: XFDF annotation exchange (`app/src/lib/xfdf.ts`,
-  Import/Export XFDF in the PDF annotation panel).
-- Verification: 268 tests passed, typecheck passed, production build passed.
+  tags and saved searches persisted to `library-meta.json`. RS-2 is partial.
+- Earlier in the same session: XFDF annotation exchange (`app/src/lib/xfdf.ts`).
+- Verification: 275 tests passed, typecheck passed, production build passed.
 - Manifest: 1 implemented / 96 partial / 44 planned / 6 unavailable / 6 withdrawn.
-- Next S14 slice: duplicate detection and merging, then identifier resolution.
+- Next S14 slice: identifier resolution (DOI/arXiv), then additional import formats.
 
 ## S14 checkpoint (2026-12-29, later) — Branch `freepi/s10-design-vector`
 

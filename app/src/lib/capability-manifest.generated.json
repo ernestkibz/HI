@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 95,
-    "planned": 45,
+    "partial": 96,
+    "planned": 44,
     "unavailable": 6,
     "withdrawn": 6,
     "total": 153
@@ -712,8 +712,8 @@
       "id": "RS-2",
       "title": "Reference Library — Organisation and Search",
       "environment": "research",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI library organisation stores collections, per-reference tags and saved searches in workspace library-meta.json. The library sidebar filters by collection and tag, the search box matches title, author, year, journal, key, DOI and abstract, and saved searches restore a query/tag/collection filter. Nested collections, colour tags, full-text attachment search, related items, starred and reading status, child notes and multi-criteria AND/OR saved searches are missing.",
       "kind": "capability"
     },
     {

@@ -54,6 +54,28 @@ existing id; conflicting ids get a timestamp suffix.
   conversion, name deduplication, malformed XML rejection and empty-note skipping.
 - Full suite: 261 tests passed; TypeScript check passed.
 
+## Slice 4 — Collections, tags and saved searches
+
+**Status:** S14 in progress; RS-2 is now PARTIAL.
+
+`app/src/lib/library-meta.ts` is the HI-owned library organisation model stored at
+`library-meta.json` in the Research workspace: flat collections (create, rename,
+delete, add/remove references), per-reference text tags, and saved searches that
+restore a query, tag and collection filter. Untrusted JSON is bounded and
+de-duplicated; collections and tags pointing at removed references are reported by
+`orphanedMeta`.
+
+The library toolbar gains collection and tag filters, a saved-search name box with
+**Save search**, and clickable saved-search chips. The reference detail pane gains
+tag editing and collection membership, and list rows show their tags.
+
+### Verification
+
+- `app/tests/library-meta.test.ts`: normalisation bounds, collection membership,
+  tag uniqueness, field search, saved search validation and orphan reporting.
+- Full suite: 268 tests passed; TypeScript check passed.
+- `RS-2` manifest status moved from planned to partial.
+
 ## Slice 2 — Quote anchoring and orphan detection
 
 **Status:** S14 in progress; RS-5 and RS-11 are PARTIAL.

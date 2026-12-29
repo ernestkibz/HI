@@ -18,6 +18,19 @@ import {
   type Reference,
 } from '../lib/bibtex';
 import { parseCslJson, parseRis, toCslJson, toRis } from '../lib/references';
+import {
+  EMPTY_LIBRARY_META,
+  addCollection,
+  addSavedSearch,
+  allTags,
+  deleteCollection,
+  deleteSavedSearch,
+  filterReferences,
+  normaliseLibraryMeta,
+  setReferenceTags,
+  toggleCollectionReference,
+  type LibraryMeta,
+} from '../lib/library-meta';
 import { anchorFromText, reanchor, type AnnotationAnchor } from '../lib/annotation-anchor';
 import { parseXfdf, toXfdf } from '../lib/xfdf';
 import { readPdfDocument } from '../lib/pdf-engine';
@@ -38,6 +51,7 @@ interface Annotation {
 }
 
 const REFERENCES_FILE = 'references.json';
+const LIBRARY_META_FILE = 'library-meta.json';
 const ANNOTATIONS_FILE = 'annotations.json';
 
 function mergeRefs(existing: Reference[], incoming: Reference[]): Reference[] {
@@ -178,6 +192,12 @@ function ReferencesTool({ workspace }: { workspace: string }) {
   const [style, setStyle] = useState<'apa' | 'vancouver' | 'author-year'>('apa');
   const [editing, setEditing] = useState<Reference | null>(null);
   const [isNew, setIsNew] = useState(false);
+  const [meta, setMeta] = useState<LibraryMeta>(EMPTY_LIBRARY_META);
+  const [collectionFilter, setCollectionFilter] = useState('');
+  const [tagFilter, setTagFilter] = useState('');
+  const [searchName, setSearchName] = useState('');
+  const [tagDraft, setTagDraft] = useState('');
+  const [collectionDraft, setCollectionDraft] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -203,9 +223,14 @@ function ReferencesTool({ workspace }: { workspace: string }) {
       } catch {
         setRefs([]);
       }
-    } finally {
-      setLoaded(true);
     }
+    try {
+      const text = await workspaceStore.readText(workspace, LIBRARY_META_FILE);
+      setMeta(normaliseLibraryMeta(JSON.parse(text)));
+    } catch {
+      setMeta(EMPTY_LIBRARY_META);
+    }
+    setLoaded(true);
   }, [workspace]);
 
   useEffect(() => {
@@ -219,6 +244,16 @@ function ReferencesTool({ workspace }: { workspace: string }) {
       await refreshWorkspaceFiles(workspace);
     } catch (err) {
       notify('error', 'Could not save reference library', String(err));
+    }
+  };
+
+  const persistMeta = async (next: LibraryMeta) => {
+    setMeta(next);
+    try {
+      await workspaceStore.writeText(workspace, LIBRARY_META_FILE, JSON.stringify(next, null, 2), true);
+      await refreshWorkspaceFiles(workspace);
+    } catch (err) {
+      notify('error', 'Could not save library organisation', String(err));
     }
   };
 
@@ -297,13 +332,46 @@ function ReferencesTool({ workspace }: { workspace: string }) {
     notify('success', 'Reference deleted', selectedKey);
   };
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return refs;
-    return refs.filter((ref) =>
-      [ref.title, ref.authors, ref.year, ref.journal, ref.key, ref.doi].some((v) => v.toLowerCase().includes(q)),
-    );
-  }, [refs, query]);
+  const filtered = useMemo(
+    () => filterReferences(refs, meta, { query, tag: tagFilter, collectionId: collectionFilter || null }),
+    [refs, meta, query, tagFilter, collectionFilter],
+  );
+  const tagOptions = useMemo(() => allTags(meta), [meta]);
+  const selectedTags = selectedKey ? meta.tags[selectedKey] ?? [] : [];
+
+  const saveCurrentSearch = async () => {
+    const name = searchName.trim() || query.trim() || tagFilter || meta.collections.find((c) => c.id === collectionFilter)?.name || '';
+    if (!name) {
+      notify('info', 'Nothing to save', 'Type a search or choose a tag or collection first.');
+      return;
+    }
+    await persistMeta(addSavedSearch(meta, name, { query, tag: tagFilter, collectionId: collectionFilter || null }));
+    setSearchName('');
+    notify('success', 'Search saved', name);
+  };
+
+  const applySavedSearch = (id: string) => {
+    const search = meta.savedSearches.find((item) => item.id === id);
+    if (!search) return;
+    setQuery(search.query);
+    setTagFilter(search.tag);
+    setCollectionFilter(search.collectionId ?? '');
+  };
+
+  const addTag = async () => {
+    if (!selectedKey) return;
+    const words = tagDraft.split(',').map((item) => item.trim()).filter(Boolean);
+    if (!words.length) return;
+    await persistMeta(setReferenceTags(meta, selectedKey, [...selectedTags, ...words]));
+    setTagDraft('');
+  };
+
+  const addCollectionDraft = async () => {
+    if (!collectionDraft.trim()) return;
+    const next = addCollection(meta, collectionDraft);
+    await persistMeta(next);
+    setCollectionDraft('');
+  };
 
   const selected = refs.find((r) => r.key === selectedKey) || null;
 
@@ -319,6 +387,61 @@ function ReferencesTool({ workspace }: { workspace: string }) {
               <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search references" />
             </div>
           </div>
+          <div className="pane-toolbar library-filters">
+            <select
+              aria-label="Filter by collection"
+              value={collectionFilter}
+              onChange={(event) => setCollectionFilter(event.target.value)}
+            >
+              <option value="">All references</option>
+              {meta.collections.map((collection) => (
+                <option key={collection.id} value={collection.id}>
+                  {collection.name} ({collection.keys.length})
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter by tag"
+              value={tagFilter}
+              onChange={(event) => setTagFilter(event.target.value)}
+            >
+              <option value="">All tags</option>
+              {tagOptions.map((tag) => (
+                <option key={tag} value={tag}>{tag}</option>
+              ))}
+            </select>
+            <input
+              value={searchName}
+              onChange={(event) => setSearchName(event.target.value)}
+              placeholder="Name this search"
+              aria-label="Saved search name"
+            />
+            <button className="btn ghost small" onClick={() => void saveCurrentSearch()}>
+              <Icon name="book" size={13} /> Save search
+            </button>
+          </div>
+          {meta.savedSearches.length > 0 && (
+            <div className="saved-searches">
+              {meta.savedSearches.map((search) => (
+                <span key={search.id} className="chip">
+                  <button
+                    className="chip-label"
+                    title={`${search.query || 'all'}${search.tag ? ` · ${search.tag}` : ''}`}
+                    onClick={() => applySavedSearch(search.id)}
+                  >
+                    {search.name}
+                  </button>
+                  <button
+                    className="chip-remove"
+                    aria-label={`Delete saved search ${search.name}`}
+                    onClick={() => void persistMeta(deleteSavedSearch(meta, search.id))}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
           <div className="pane-actions">
             <button
               className="btn primary small"
@@ -359,6 +482,7 @@ function ReferencesTool({ workspace }: { workspace: string }) {
                 <span className="list-item-meta">
                   {ref.authors.split(' and ')[0] || 'Unknown author'}
                   {ref.year ? ` · ${ref.year}` : ''} · {ref.type}
+                  {(meta.tags[ref.key] ?? []).length > 0 ? ` · ${(meta.tags[ref.key] ?? []).join(', ')}` : ''}
                 </span>
               </button>
             ))}
@@ -431,6 +555,75 @@ function ReferencesTool({ workspace }: { workspace: string }) {
                   </button>
                   <button className="btn ghost small danger" onClick={deleteReference}>
                     <Icon name="trash" size={13} /> Delete
+                  </button>
+                </div>
+              </div>
+              <div className="library-org">
+                <div className="eyebrow">Tags</div>
+                <div className="chip-row">
+                  {selectedTags.length === 0 && <span className="muted small-text">No tags yet.</span>}
+                  {selectedTags.map((tag) => (
+                    <span key={tag} className="chip">
+                      <span className="chip-label">{tag}</span>
+                      <button
+                        className="chip-remove"
+                        aria-label={`Remove tag ${tag}`}
+                        onClick={() => void persistMeta(setReferenceTags(meta, selected.key, selectedTags.filter((item) => item !== tag)))}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <div className="inline-form">
+                  <input
+                    value={tagDraft}
+                    onChange={(event) => setTagDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        void addTag();
+                      }
+                    }}
+                    placeholder="Add tags, comma separated"
+                    aria-label="Add tags"
+                  />
+                  <button className="btn ghost small" disabled={!tagDraft.trim()} onClick={() => void addTag()}>
+                    Add tag
+                  </button>
+                </div>
+                <div className="eyebrow">Collections</div>
+                <div className="chip-row">
+                  {meta.collections.length === 0 && <span className="muted small-text">No collections yet.</span>}
+                  {meta.collections.map((collection) => {
+                    const included = collection.keys.includes(selected.key);
+                    return (
+                      <button
+                        key={collection.id}
+                        className={`chip ${included ? 'active' : ''}`}
+                        aria-pressed={included}
+                        onClick={() => void persistMeta(toggleCollectionReference(meta, collection.id, selected.key))}
+                      >
+                        {included ? '✓ ' : '+ '}{collection.name}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="inline-form">
+                  <input
+                    value={collectionDraft}
+                    onChange={(event) => setCollectionDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        void addCollectionDraft();
+                      }
+                    }}
+                    placeholder="New collection"
+                    aria-label="New collection name"
+                  />
+                  <button className="btn ghost small" disabled={!collectionDraft.trim()} onClick={() => void addCollectionDraft()}>
+                    Create collection
                   </button>
                 </div>
               </div>

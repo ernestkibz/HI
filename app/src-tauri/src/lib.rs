@@ -613,7 +613,16 @@ fn git_apply_patch(request: GitPatchRequest) -> Result<WorkspaceAckResponse, HiE
             "This patch is too large to apply from the diff view.",
         ));
     }
-    let patch_path = std::env::temp_dir().join(format!("hi-git-{}.patch", std::process::id()));
+    // Patches are serialised and each call gets its own temp file: two overlapping
+    // revert/apply calls must never share a patch path.
+    static PATCH_LOCK: Mutex<()> = Mutex::new(());
+    static PATCH_SEQUENCE: AtomicU64 = AtomicU64::new(1);
+    let _patch_guard = PATCH_LOCK
+        .lock()
+        .map_err(|_| HiError::backend_failure("git.patch", "The patch queue was poisoned."))?;
+    let sequence = PATCH_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    let patch_path =
+        std::env::temp_dir().join(format!("hi-git-{}-{}.patch", std::process::id(), sequence));
     std::fs::write(&patch_path, request.patch.as_bytes()).map_err(|e| {
         HiError::from_io_code(
             ErrorCode::BackendFailure,
@@ -834,7 +843,8 @@ fn cancel_operation(request: EngineCancelRequest) -> Result<EngineCancelResponse
 
 struct TerminalSession {
     child: Child,
-    stdin: ChildStdin,
+    /// Per-session stdin so a slow write never holds the global session registry.
+    stdin: Arc<Mutex<ChildStdin>>,
     output: Arc<Mutex<Vec<u8>>>,
 }
 
@@ -966,9 +976,17 @@ fn terminal_open(request: TerminalOpenRequest) -> Result<TerminalSessionInfo, Hi
     let mut child = command.spawn().map_err(|e| {
         HiError::backend_failure("terminal.open", format!("Could not start {program}: {e}"))
     })?;
-    let stdin = child.stdin.take().ok_or_else(|| {
-        HiError::backend_failure("terminal.open", "The shell did not provide a stdin pipe.")
-    })?;
+    let stdin = match child.stdin.take() {
+        Some(stdin) => Arc::new(Mutex::new(stdin)),
+        None => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(HiError::backend_failure(
+                "terminal.open",
+                "The shell did not provide a stdin pipe.",
+            ));
+        }
+    };
     let output = Arc::new(Mutex::new(Vec::new()));
     if let Some(pipe) = child.stdout.take() {
         terminal_reader(pipe, output.clone());
@@ -1004,14 +1022,20 @@ fn terminal_write(request: TerminalWriteRequest) -> Result<(), HiError> {
             "Terminal input is limited to 8192 characters.",
         ));
     }
-    let mut map = terminal_lock()?;
-    let session = map
-        .get_mut(&request.id)
-        .ok_or_else(|| HiError::not_found("terminal.write", "This terminal session has ended."))?;
-    session
-        .stdin
+    let stdin = {
+        let map = terminal_lock()?;
+        let session = map.get(&request.id).ok_or_else(|| {
+            HiError::not_found("terminal.write", "This terminal session has ended.")
+        })?;
+        session.stdin.clone()
+    };
+    // The registry lock is released before the blocking write.
+    let mut stdin = stdin.lock().map_err(|_| {
+        HiError::backend_failure("terminal.write", "The shell input pipe is locked.")
+    })?;
+    stdin
         .write_all(request.data.as_bytes())
-        .and_then(|_| session.stdin.flush())
+        .and_then(|_| stdin.flush())
         .map_err(|e| {
             HiError::backend_failure(
                 "terminal.write",
@@ -2491,8 +2515,23 @@ pub fn run() {
             vault_append_audit,
             vault_verify_audit
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running HI");
+        .build(tauri::generate_context!())
+        .expect("error while building HI")
+        .run(|_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                close_all_terminals();
+            }
+        });
+}
+
+/// Kill every terminal shell when HI exits so no child process outlives the app.
+fn close_all_terminals() {
+    if let Ok(mut map) = terminal_sessions().lock() {
+        for (_, mut session) in map.drain() {
+            let _ = session.child.kill();
+            let _ = session.child.wait();
+        }
+    }
 }
 
 #[cfg(test)]

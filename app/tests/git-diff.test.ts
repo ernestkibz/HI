@@ -63,6 +63,42 @@ test('hunkPatch builds a patch containing only the requested hunk', () => {
   assert.doesNotMatch(patch, /README/);
 });
 
+test('parseUnifiedDiff keeps content lines that start with -- or ++ and real headers', () => {
+  const diff = [
+    'diff --git a/tricky.txt b/tricky.txt',
+    '--- a/tricky.txt',
+    '+++ b/tricky.txt',
+    '@@ -1,2 +1,2 @@',
+    ' keep',
+    '--- removed line that starts with dashes',
+    '+++ added line that starts with pluses',
+    '',
+  ].join('\n');
+  const [file] = parseUnifiedDiff(diff);
+  assert.equal(file.hunks.length, 1);
+  assert.deepEqual(file.hunks[0].lines, [
+    ' keep',
+    '--- removed line that starts with dashes',
+    '+++ added line that starts with pluses',
+  ]);
+
+  const added = [
+    'diff --git a/new.txt b/new.txt',
+    'new file mode 100644',
+    '--- /dev/null',
+    '+++ b/new.txt',
+    '@@ -0,0 +1 @@',
+    '+hello',
+    '',
+  ].join('\n');
+  const [created] = parseUnifiedDiff(added);
+  assert.equal(created.originalHeader, '/dev/null');
+  assert.equal(created.modifiedHeader, 'b/new.txt');
+  const patch = hunkPatch(created, created.hunks[0]);
+  assert.match(patch, /--- \/dev\/null/);
+  assert.match(patch, /\+\+\+ b\/new\.txt/);
+});
+
 test('a single hunk patch reverts one change and leaves the other in place', () => {
   const dir = mkdtempSync(join(tmpdir(), 'hi-hunk-'));
   try {

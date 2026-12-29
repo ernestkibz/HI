@@ -79,7 +79,16 @@ export function NotebookViewer({ source }: { source: string }) {
                       src={`data:${output.image.mime};base64,${output.image.base64}`}
                     />
                   ) : output.kind === 'html' && output.html ? (
-                    <div dangerouslySetInnerHTML={{ __html: output.html }} />
+                    // Untrusted notebook HTML never enters the HI document. A sandboxed
+                    // iframe with no allow-scripts and an opaque origin cannot run script,
+                    // read HI storage or reach the Tauri IPC bridge.
+                    <iframe
+                      className="notebook-html-frame"
+                      title="Notebook HTML output"
+                      sandbox=""
+                      referrerPolicy="no-referrer"
+                      srcDoc={output.html}
+                    />
                   ) : (
                     <pre>{output.text ?? ''}</pre>
                   )}

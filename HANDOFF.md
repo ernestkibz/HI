@@ -1,27 +1,25 @@
 # HI Handoff — Unified Professional Workspace Integration
 
-## Checkpoint (latest) — Branch `freepi/s10-design-vector`, HEAD `fa2e67e`
+## Checkpoint (latest) — Branch `freepi/s10-design-vector`, HEAD `539a575` + this commit
 
-- **Preserved carried-over uncommitted work:** DXF dimension kinds (aligned,
-  linear, radius, diameter, angular, ordinate) with DXF group 70 encoding,
-  measurement geometry, SVG rendering and round-trip tests — committed as
-  `7530e4c` and pushed.
-- **3DM (AR-9):** replaced an incorrect `AC3D`-magic assumption with a real
-  OpenNURBS container reader validated against an actual v8 sample file.
-  `app/src/lib/model-3dm.ts` validates the 32-byte header and two-digit version,
-  reads product metadata, provides typed object factories, affine
-  translate/scale/rotate transforms and versioned JSON snapshot persistence.
-  `model-io.ts` dispatches `.3dm`. A fake binary writer was deliberately removed;
-  `[LIMITATION]` documented in the inventory and limitations register.
-- **Verification:** 364 tests passed, typecheck passed, production build passed
-  (with a local temp dir after a transient esbuild temp-file permission error),
+- **3DM archive decoder (AR-9, partial):** `app/src/lib/zlib-inflate.ts` is a
+  HI-owned dependency-free zlib/DEFLATE decoder (stored, fixed and dynamic
+  Huffman, Adler-32 + CRC-32). `app/src/lib/model-3dm.ts` now reads the real
+  OpenNURBS container: 32-byte signature + 8-byte archive version, the comment
+  block that starts the chunk stream, top-level tables, settings units, the
+  layer table (name/colour/visible/locked/id/parent) and the ON_Mesh class
+  data with zlib-compressed vertex buffers. Validated against the real Rhino 8
+  fixture: one `Default` layer, one 420-vertex / 276-triangle mesh. Truncated
+  archives return explicit limitations instead of fabricating objects.
+- **Verification:** 365 tests passed, `tsc --noEmit` clean, production build
+  passed (local temp dir after a transient esbuild temp permission error),
   `verify_specs.py` all structural checks passed.
 - **Manifest:** 1 implemented / 105 partial / 37 planned / 4 unavailable /
-  6 withdrawn (AR-9 moved unavailable → partial with explicit limitations).
-- **Next exact step:** implement the S11 3DM compressed-archive body decoder
-  (layer/object tables, attributes, mesh geometry) against the fixture, then the
-  Architecture 3DM model-tree/object-inspector UI; after that continue S9 and S10
-  remaining slices, then S12/S13.
+  6 withdrawn.
+- **Next exact step:** the Architecture 3DM model-tree/object-inspector UI on
+  top of `parse3dm`, then parse ON_3dmObjectAttributes and more geometry
+  classes (curves, NURBS surfaces, breps), then continue S9 and S10 remaining
+  slices, then S12/S13.
 
 ## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
 

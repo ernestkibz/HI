@@ -19,6 +19,28 @@ HI-owned mesh pipeline, no third-party 3D library:
   box, per-object visibility, section axis + offset slider, scene statistics
   and Save view SVG to the workspace `exports/` folder.
 
+## Slice 2 - Rhino 3DM mesh import (AR-9)
+
+- `app/src/lib/zlib-inflate.ts`: HI-owned, dependency-free zlib/DEFLATE decoder
+  (stored, fixed and dynamic Huffman blocks, Adler-32 trailer check, CRC-32
+  helper) used for the compressed buffers inside 3DM files.
+- `app/src/lib/model-3dm.ts` now decodes the real OpenNURBS container: the
+  32-byte signature and 8-byte archive version, the comment block that begins
+  the chunk stream, top-level table chunks (8-byte chunk values for archives
+  version 50 and later), settings units, the layer table (ON_Layer: name,
+  colour, visibility, lock, id, parent) and the object table's ON_Mesh class
+  data (vertex array, quad/triangle faces, compressed buffer format).
+- Validated against the real Rhino 8 fixture (`app/tests/fixtures/sample-v8.3dm`):
+  one `Default` layer and one 420-vertex / 276-triangle mesh, with first-vertex
+  values checked. Truncated archives report explicit limitations rather than
+  throwing or fabricating geometry.
+
+### 3DM limitations (tracked)
+
+Non-mesh geometry classes (NURBS, B-rep, surface, SubD, hatch, annotation,
+point cloud), object attribute records, the binary writer, and the 3DM
+model-tree/object-inspector UI above the viewer.
+
 ## Verification
 
 - `app/tests/model-view.test.ts`: OBJ groups and material colour, STL ASCII and

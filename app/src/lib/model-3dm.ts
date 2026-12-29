@@ -19,9 +19,46 @@
 
 import { emptyScene, type ModelScene } from './model-io.ts';
 import type { TriangleMesh, Vec3 } from './solid.ts';
+import { crc32, inflateZlib } from './zlib-inflate.ts';
 
-/** 3DM files start with this 30-byte ASCII prefix plus a 2-digit version. */
-const FILE_HEADER_PREFIX = '3D Geometry File Format';
+/** 3DM files start with this 24-byte ASCII signature, then an 8-byte version. */
+const FILE_HEADER_SIGNATURE = '3D Geometry File Format';
+
+// OpenNURBS chunk typecodes used by this reader (see the 3DM chunk spec).
+const TCODE_COMMENTBLOCK = 0x00000001;
+const TCODE_LAYER_TABLE = 0x10000011;
+const TCODE_OBJECT_TABLE = 0x10000013;
+const TCODE_SETTINGS_TABLE = 0x10000015;
+const TCODE_SETTINGS_UNITSANDTOLS = 0x20008031;
+const TCODE_LAYER_RECORD = 0x20008050;
+const TCODE_OBJECT_RECORD = 0x20008070;
+const TCODE_OBJECT_RECORD_TYPE = 0x82000071;
+const TCODE_OPENNURBS_CLASS = 0x00027ffa;
+const TCODE_OPENNURBS_CLASS_UUID = 0x0002fffb;
+const TCODE_OPENNURBS_CLASS_DATA = 0x0002fffc;
+const TCODE_ANONYMOUS_CHUNK = 0x40008000;
+const TCODE_ENDOFFILE = 0x00007fff;
+const TCODE_ENDOFTABLE = 0xffffffff;
+const TCODE_SHORT = 0x80000000;
+
+const ON_MESH_CLASS_ID = '4ed7d4e4-e947-11d3-bfe5-0010830122f0';
+const ON_LAYER_CLASS_ID = '95809813-e985-11d3-bfe5-0010830122f0';
+
+/** ON::LengthUnitSystem (the 3DM settings value) → HI model units. */
+const UNIT_FROM_ON: Readonly<Record<number, RmUnit>> = {
+  0: 0, // none
+  1: 10, // microns → micrometers
+  2: 1, // millimetres
+  3: 2, // centimetres
+  4: 3, // metres
+  5: 99, // kilometres (no dedicated HI unit → custom)
+  6: 7, // microinches
+  7: 8, // mils
+  8: 4, // inches
+  9: 5, // feet
+  10: 6, // miles
+  11: 99, // custom
+};
 
 export const SUPPORTED_3DM_VERSIONS = [2, 3, 4, 5, 6, 7, 8] as const;
 export type TdmVersion = (typeof SUPPORTED_3DM_VERSIONS)[number];
@@ -51,32 +88,166 @@ export interface DmSectionHeader {
 }
 
 export const DM_UNIMPLEMENTED = [
-  'OpenNURBS compressed archive object decoding (NURBS, B-rep, surfaces, hatches, annotations)',
-  'Layer table and object attributes extraction from the archive body',
+  'Geometry classes other than triangle meshes (NURBS, B-rep, surfaces, SubD, hatches, annotations, point clouds)',
+  'Object attribute records (name, layer assignment, colour, user strings)',
   'OpenNURBS-compatible binary 3DM writer',
 ] as const;
 
+interface RawChunk {
+  typecode: number;
+  value: number;
+  short: boolean;
+  start: number;
+  bodyStart: number;
+  bodyEnd: number;
+}
+
+/** Read one chunk header at `start`, validating that its body stays inside `limit`. */
+function readChunk(view: DataView, start: number, limit: number, valueBytes: 4 | 8): RawChunk {
+  if (start < 0 || start + 4 + valueBytes > limit) throw new Error('3DM chunk header is truncated');
+  const typecode = view.getUint32(start, true);
+  let value: number;
+  if (valueBytes === 8) {
+    const lo = view.getUint32(start + 4, true);
+    const hi = view.getUint32(start + 8, true);
+    value = lo + hi * 0x100000000;
+  } else {
+    value = view.getInt32(start + 4, true);
+  }
+  const short = (typecode & TCODE_SHORT) !== 0;
+  const bodyStart = start + 4 + valueBytes;
+  if (short) return { typecode, value, short, start, bodyStart, bodyEnd: bodyStart };
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error('3DM chunk has an invalid length');
+  const bodyEnd = bodyStart + value;
+  if (bodyEnd > limit) throw new Error('3DM chunk body exceeds its container');
+  return { typecode, value, short, start, bodyStart, bodyEnd };
+}
+
+/** Iterate the chunks in a range, stopping at an end-of-table/end-of-file marker. */
+function* iterateChunks(view: DataView, start: number, end: number, valueBytes: 4 | 8): Generator<RawChunk> {
+  let offset = start;
+  while (offset + 4 + valueBytes <= end) {
+    const chunk = readChunk(view, offset, end, valueBytes);
+    yield chunk;
+    if (chunk.typecode === TCODE_ENDOFFILE || chunk.typecode === TCODE_ENDOFTABLE) return;
+    offset = chunk.bodyEnd;
+  }
+}
+
+class Cursor {
+  private readonly view: DataView;
+  private readonly valueBytes: 4 | 8;
+  position: number;
+  readonly end: number;
+  constructor(view: DataView, start: number, end: number, valueBytes: 4 | 8) {
+    this.view = view;
+    this.position = start;
+    this.end = end;
+    this.valueBytes = valueBytes;
+  }
+  get remaining(): number {
+    return this.end - this.position;
+  }
+  private need(count: number): void {
+    if (count < 0 || this.position + count > this.end) throw new Error('3DM record data is truncated');
+  }
+  u8(): number {
+    this.need(1);
+    const value = this.view.getUint8(this.position);
+    this.position += 1;
+    return value;
+  }
+  i16(): number {
+    this.need(2);
+    const value = this.view.getInt16(this.position, true);
+    this.position += 2;
+    return value;
+  }
+  i32(): number {
+    this.need(4);
+    const value = this.view.getInt32(this.position, true);
+    this.position += 4;
+    return value;
+  }
+  u32(): number {
+    this.need(4);
+    const value = this.view.getUint32(this.position, true);
+    this.position += 4;
+    return value;
+  }
+  f64(): number {
+    this.need(8);
+    const value = this.view.getFloat64(this.position, true);
+    this.position += 8;
+    return value;
+  }
+  skip(count: number): void {
+    this.need(count);
+    this.position += count;
+  }
+  bytes(count: number): Uint8Array {
+    this.need(count);
+    const slice = new Uint8Array(this.view.buffer, this.view.byteOffset + this.position, count);
+    this.position += count;
+    return slice;
+  }
+  /** A UTF-16 string: a count (code units including the trailing zero) then units. */
+  utf16String(): string {
+    const count = this.i32();
+    if (count <= 0) return '';
+    if (count > 1_000_000) throw new Error('3DM string is implausibly long');
+    const bytes = this.bytes(count * 2);
+    let out = '';
+    for (let i = 0; i < count; i += 1) {
+      const unit = bytes[i * 2] | (bytes[i * 2 + 1] << 8);
+      if (unit !== 0) out += String.fromCharCode(unit);
+    }
+    return out;
+  }
+  /** Read a nested chunk header and move past its body. */
+  chunk(): RawChunk {
+    const chunk = readChunk(this.view, this.position, this.end, this.valueBytes);
+    this.position = chunk.bodyEnd;
+    return chunk;
+  }
+  /** Raw bytes of the chunk body (already validated). */
+  chunkBody(chunk: RawChunk): Uint8Array {
+    return new Uint8Array(this.view.buffer, this.view.byteOffset + chunk.bodyStart, chunk.bodyEnd - chunk.bodyStart);
+  }
+}
+
+function readUuid(bytes: Uint8Array): string {
+  const h = (i: number) => bytes[i].toString(16).padStart(2, '0');
+  return `${h(3)}${h(2)}${h(1)}${h(0)}-${h(5)}${h(4)}-${h(7)}${h(6)}-${h(8)}${h(9)}-${h(10)}${h(11)}${h(12)}${h(13)}${h(14)}${h(15)}`;
+}
+
+const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+
 /** Validate a 3DM file header and read its metadata. */
 export function read3dmHeader(buffer: Uint8Array): DmModelMetadata {
-  if (buffer.length < 44) throw new Error('Not a 3DM file (header truncated)');
-  const header = String.fromCharCode(...buffer.subarray(0, 32));
-  if (!header.startsWith(FILE_HEADER_PREFIX)) {
+  if (buffer.length < 32) throw new Error('Not a 3DM file (header truncated)');
+  const signature = String.fromCharCode(...buffer.subarray(0, 24));
+  if (!signature.startsWith(FILE_HEADER_SIGNATURE)) {
     throw new Error('Not a 3DM file (missing "3D Geometry File Format" header)');
   }
-  const versionText = header.slice(30, 32).trim();
-  // 3DM stores the version as two ASCII digits: major followed by minor.
-  const majorVersion = Number(versionText[0]);
-  const minorVersion = Number(versionText[1] ?? 0);
-  if (!Number.isFinite(majorVersion) || !SUPPORTED_3DM_VERSIONS.includes(majorVersion as TdmVersion)) {
+  const versionText = String.fromCharCode(...buffer.subarray(24, 32)).trim();
+  if (!/^\d+$/.test(versionText)) throw new Error(`3DM archive version "${versionText}" is not numeric`);
+  const archiveVersion = Number(versionText);
+  const majorVersion = archiveVersion >= 50 ? Math.floor(archiveVersion / 10) : archiveVersion;
+  const minorVersion = 0;
+  if (!SUPPORTED_3DM_VERSIONS.includes(majorVersion as TdmVersion)) {
     throw new Error(`Unsupported 3DM version ${versionText}`);
   }
+  const valueBytes: 4 | 8 = archiveVersion >= 50 ? 8 : 4;
   const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
-  const archiveVersion = view.getUint32(32, true);
-  const headerLength = view.getUint32(36, true);
-  const infoEnd = Math.min(buffer.length, 44 + headerLength);
+  // The info block is the first chunk: TCODE_COMMENTBLOCK, body starts after the value.
+  const comment = readChunk(view, 32, buffer.length, valueBytes);
+  if (comment.typecode !== TCODE_COMMENTBLOCK) {
+    throw new Error('Not a 3DM file (missing the archive comment block)');
+  }
   const productText = new TextDecoder('utf-8', { fatal: false })
-    .decode(buffer.subarray(44, infoEnd));
-  const firstLine = productText.split('\n')[0]?.trim() ?? '';
+    .decode(buffer.subarray(comment.bodyStart, comment.bodyEnd));
+  const firstLine = productText.split('\n')[0]?.replace(/\u001a/g, '').trim() ?? '';
   const versionMatch = firstLine.match(/^(\D+?)\s*(\d+(?:\.\d+)*)/);
   const productName = versionMatch?.[1]?.trim() || firstLine.split('(')[0]?.trim() || 'Rhino';
   const productVersion = versionMatch?.[2] ?? `${majorVersion}.0`;
@@ -88,7 +259,7 @@ export function read3dmHeader(buffer: Uint8Array): DmModelMetadata {
     productVersion,
     applicationVendor: 'Rhinoceros',
     archiveVersion,
-    headerBytes: infoEnd,
+    headerBytes: comment.bodyEnd,
     units: RhinocerosModelUnits.Millimeters,
   };
 }
@@ -156,15 +327,265 @@ export interface Parsed3dm {
   limitations: readonly string[];
 }
 
+function findClassChunk(view: DataView, start: number, end: number, valueBytes: 4 | 8): RawChunk {
+  for (const chunk of iterateChunks(view, start, end, valueBytes)) {
+    if (chunk.typecode === TCODE_OPENNURBS_CLASS) return chunk;
+  }
+  throw new Error('3DM record has no OpenNURBS class chunk');
+}
+
+interface ClassParts {
+  classId: string;
+  data: RawChunk;
+}
+
+function classParts(view: DataView, classChunk: RawChunk, valueBytes: 4 | 8): ClassParts {
+  let classId = '';
+  let data: RawChunk | null = null;
+  for (const chunk of iterateChunks(view, classChunk.bodyStart, classChunk.bodyEnd, valueBytes)) {
+    if (chunk.typecode === TCODE_OPENNURBS_CLASS_UUID && chunk.value >= 16) {
+      classId = readUuid(new Uint8Array(view.buffer, view.byteOffset + chunk.bodyStart, 16));
+    } else if (chunk.typecode === TCODE_OPENNURBS_CLASS_DATA) {
+      data = chunk;
+    }
+  }
+  if (!data) throw new Error('3DM class chunk has no class data');
+  return { classId: classId.toLowerCase(), data };
+}
+
+function parseLayerRecord(view: DataView, record: RawChunk, valueBytes: 4 | 8, fallbackIndex: number): DmLayer {
+  const classChunk = findClassChunk(view, record.bodyStart, record.bodyEnd, valueBytes);
+  const { classId, data } = classParts(view, classChunk, valueBytes);
+  if (classId !== ON_LAYER_CLASS_ID) throw new Error(`Unexpected layer class ${classId}`);
+  const cursor = new Cursor(view, data.bodyStart, data.bodyEnd, valueBytes);
+  const version = cursor.u8();
+  const minor = version & 0x0f;
+  const mode = cursor.i32();
+  cursor.i32(); // layer index
+  cursor.i32(); // IGES level
+  cursor.i32(); // render material index
+  cursor.i32(); // reserved
+  const color = cursor.bytes(4);
+  cursor.i16(); // line style mode
+  cursor.i16(); // line pattern index
+  cursor.f64(); // line pattern scale
+  cursor.f64(); // line pattern width
+  const name = cursor.utf16String();
+
+  let visible = mode !== 2;
+  if (minor >= 1) visible = cursor.u8() !== 0 && mode !== 2;
+  if (minor >= 2) cursor.i32(); // line type index
+  if (minor >= 3) {
+    cursor.bytes(4); // plot colour
+    cursor.f64(); // plot weight
+  }
+  let locked = mode === 2;
+  if (minor >= 4) locked = cursor.u8() !== 0;
+  let id = '';
+  if (minor >= 5) id = readUuid(cursor.bytes(16));
+  let parent = '';
+  if (minor >= 6) parent = readUuid(cursor.bytes(16));
+
+  return {
+    id: id && id !== NIL_UUID ? id : `layer-${fallbackIndex}`,
+    name: name || `Layer ${fallbackIndex + 1}`,
+    color: [color[0], color[1], color[2]],
+    visible,
+    locked,
+    parentGroupId: parent === NIL_UUID ? '' : parent,
+    printColorSource: 'layer',
+    hatchStyle: 0,
+  };
+}
+
+function readCompressedBuffer(cursor: Cursor): Uint8Array {
+  const size = cursor.i32();
+  if (size === 0) return new Uint8Array(0);
+  if (size < 0 || size > 256 * 1024 * 1024) throw new Error('3DM compressed buffer has an invalid size');
+  const expectedCrc = cursor.u32();
+  const method = cursor.u8();
+  if (method === 0) return cursor.bytes(size);
+  if (method !== 1) throw new Error(`Unsupported 3DM compressed buffer method ${method}`);
+  const chunk = cursor.chunk();
+  if (chunk.typecode !== TCODE_ANONYMOUS_CHUNK) throw new Error('3DM compressed buffer is not an anonymous chunk');
+  const stream = cursor.chunkBody(chunk);
+  const out = inflateZlib(stream, size);
+  if (out.length !== size) throw new Error('3DM compressed buffer size mismatch');
+  if (crc32(out) !== expectedCrc) throw new Error('3DM compressed buffer CRC mismatch');
+  return out;
+}
+
+function readFaceIndex(cursor: Cursor, size: number): number {
+  if (size === 1) return cursor.u8();
+  if (size === 2) {
+    const bytes = cursor.bytes(2);
+    return bytes[0] | (bytes[1] << 8);
+  }
+  return cursor.u32();
+}
+
+function parseOnMeshClassData(view: DataView, data: RawChunk, valueBytes: 4 | 8): TriangleMesh {
+  const cursor = new Cursor(view, data.bodyStart, data.bodyEnd, valueBytes);
+  cursor.u8(); // class chunk version (3.8 for v6+ meshes)
+  const vertexCount = cursor.i32();
+  const faceCount = cursor.i32();
+  if (vertexCount < 0 || faceCount < 0 || vertexCount > 50_000_000 || faceCount > 50_000_000) {
+    throw new Error('3DM mesh has an implausible size');
+  }
+  // Packed texture domain (2 intervals), surface domain (2 intervals), surface scale (2 doubles),
+  // bounding boxes (vertices, normals, uv) and the closed flag.
+  cursor.skip(32 + 32 + 16 + 64 + 4);
+  if (cursor.u8() !== 0) cursor.chunk(); // mesh parameters
+  for (let i = 0; i < 4; i += 1) {
+    if (cursor.u8() !== 0) cursor.chunk(); // vertex/normal/uv/color refined flags
+  }
+  const faceSize = cursor.i32();
+  if (faceSize !== 1 && faceSize !== 2 && faceSize !== 4) throw new Error('3DM mesh face size is invalid');
+  const triangles: [number, number, number][] = [];
+  for (let i = 0; i < faceCount; i += 1) {
+    const a = readFaceIndex(cursor, faceSize);
+    const b = readFaceIndex(cursor, faceSize);
+    const c = readFaceIndex(cursor, faceSize);
+    const d = readFaceIndex(cursor, faceSize);
+    if (a >= vertexCount || b >= vertexCount || c >= vertexCount || d >= vertexCount) {
+      throw new Error('3DM mesh face refer to a vertex outside the buffer');
+    }
+    if (a === b || b === c || a === c) continue;
+    if (d === c) triangles.push([a, b, c]);
+    else {
+      triangles.push([a, b, c]);
+      triangles.push([a, c, d]);
+    }
+  }
+  const vertexData = readCompressedBuffer(cursor);
+  if (vertexData.length !== vertexCount * 12) throw new Error('3DM mesh vertex buffer has an unexpected length');
+  const floatView = new DataView(vertexData.buffer, vertexData.byteOffset, vertexData.byteLength);
+  const vertices: Vec3[] = [];
+  for (let i = 0; i < vertexCount; i += 1) {
+    const base = i * 12;
+    vertices.push({
+      x: floatView.getFloat32(base, true),
+      y: floatView.getFloat32(base + 4, true),
+      z: floatView.getFloat32(base + 8, true),
+    });
+  }
+  return { vertices, triangles };
+}
+
+function parseUnitsFromSettings(view: DataView, settings: RawChunk, valueBytes: 4 | 8): RmUnit | null {
+  for (const chunk of iterateChunks(view, settings.bodyStart, settings.bodyEnd, valueBytes)) {
+    if (chunk.typecode !== TCODE_SETTINGS_UNITSANDTOLS || chunk.value < 8) continue;
+    const cursor = new Cursor(view, chunk.bodyStart, chunk.bodyEnd, valueBytes);
+    const first = cursor.i32();
+    // Modern writers prefix the record with a version int (e.g. 102 ≈ 1.02), then the unit system.
+    const onUnits = first >= 0 && first <= 11 ? first : cursor.i32();
+    return UNIT_FROM_ON[onUnits] ?? null;
+  }
+  return null;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /** Read a 3DM file into the parts HI currently supports, with explicit limits. */
 export function parse3dm(buffer: Uint8Array): Parsed3dm {
-  return {
-    metadata: read3dmHeader(buffer),
-    layers: [],
-    objects: [],
-    scene: emptyScene('3dm'),
-    limitations: DM_UNIMPLEMENTED,
-  };
+  const metadata = read3dmHeader(buffer);
+  const limitations: string[] = [...DM_UNIMPLEMENTED];
+  const layers: DmLayer[] = [];
+  const objects: DmObject[] = [];
+  if (metadata.archiveVersion < 50) {
+    limitations.push('3DM archive versions before 50 are not decoded');
+    return { metadata, layers, objects, scene: emptyScene('3dm'), limitations };
+  }
+  const valueBytes: 4 | 8 = 8;
+  const view = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+
+  let settingsTable: RawChunk | null = null;
+  let layerTable: RawChunk | null = null;
+  let objectTable: RawChunk | null = null;
+  try {
+    for (const chunk of iterateChunks(view, metadata.headerBytes, buffer.length, valueBytes)) {
+      if (chunk.typecode === TCODE_SETTINGS_TABLE) settingsTable = chunk;
+      else if (chunk.typecode === TCODE_LAYER_TABLE) layerTable = chunk;
+      else if (chunk.typecode === TCODE_OBJECT_TABLE) objectTable = chunk;
+      if (chunk.typecode === TCODE_ENDOFFILE) break;
+    }
+  } catch (error) {
+    limitations.push(`3DM body structure is invalid after the header: ${messageOf(error)}`);
+  }
+
+  if (settingsTable) {
+    try {
+      const units = parseUnitsFromSettings(view, settingsTable, valueBytes);
+      if (units !== null) metadata.units = units;
+    } catch (error) {
+      limitations.push(`Model units could not be read: ${messageOf(error)}`);
+    }
+  }
+
+  if (layerTable) {
+    let layerIndex = 0;
+    try {
+      for (const chunk of iterateChunks(view, layerTable.bodyStart, layerTable.bodyEnd, valueBytes)) {
+        if (chunk.typecode !== TCODE_LAYER_RECORD) continue;
+        try {
+          layers.push(parseLayerRecord(view, chunk, valueBytes, layerIndex));
+          layerIndex += 1;
+        } catch (error) {
+          limitations.push(`Skipped a layer record that could not be decoded: ${messageOf(error)}`);
+        }
+      }
+    } catch (error) {
+      limitations.push(`The layer table could not be read: ${messageOf(error)}`);
+    }
+  }
+
+  let objectCounter = 0;
+  if (objectTable) {
+    try {
+      for (const chunk of iterateChunks(view, objectTable.bodyStart, objectTable.bodyEnd, valueBytes)) {
+        if (chunk.typecode !== TCODE_OBJECT_RECORD) continue;
+        try {
+          const classChunk = findClassChunk(view, chunk.bodyStart, chunk.bodyEnd, valueBytes);
+          const { classId, data } = classParts(view, classChunk, valueBytes);
+          if (classId !== ON_MESH_CLASS_ID) {
+            limitations.push(`Object geometry with class id ${classId} is not a mesh and was not imported`);
+            continue;
+          }
+          const mesh = parseOnMeshClassData(view, data, valueBytes);
+          const objectId = `3dm-mesh-${objectCounter}`;
+          objectCounter += 1;
+          objects.push({
+            objectId,
+            type: DmObjectType.Mesh,
+            typeName: 'Mesh',
+            bounds: computeBounds(mesh.vertices),
+            attributes: {
+              objectId,
+              name: `Mesh ${objectCounter}`,
+              layerId: layers[0]?.id ?? '',
+              colorSource: 'byLayer',
+              directColor: layers[0]?.color ?? [150, 150, 150],
+              materialIndex: -1,
+              linetype: '',
+              groupId: '',
+              userString: {},
+              hidden: false,
+              locked: false,
+            },
+            mesh,
+          });
+        } catch (error) {
+          limitations.push(`Skipped an object record that could not be decoded: ${messageOf(error)}`);
+        }
+      }
+    } catch (error) {
+      limitations.push(`The object table could not be read: ${messageOf(error)}`);
+    }
+  }
+
+  return { metadata, layers, objects, scene: objectsToScene(objects), limitations };
 }
 
 // ── Geometry transforms (real, testable) ───────────────────────────────────

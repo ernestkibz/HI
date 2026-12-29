@@ -35,13 +35,32 @@ test('read3dmHeader rejects non-3DM and unsupported versions', () => {
   assert.equal(is3dm(new Uint8Array(64)), false);
 });
 
-test('parse3dm reports explicit limitations instead of fabricating objects', () => {
+test('parse3dm decodes the layer table and mesh geometry from a real v8 archive', () => {
   const model = parse3dm(bytes);
   assert.equal(model.metadata.majorVersion, 8);
-  assert.deepEqual(model.layers, []);
-  assert.deepEqual(model.objects, []);
-  assert.equal(model.scene.objects.length, 0);
-  assert.deepEqual([...model.limitations], [...DM_UNIMPLEMENTED]);
+  assert.equal(model.metadata.archiveVersion, 80);
+  assert.equal(model.metadata.headerBytes, 417);
+  assert.equal(model.metadata.units, RhinocerosModelUnits.Millimeters);
+  assert.equal(model.layers.length, 1);
+  assert.equal(model.layers[0].name, 'Default');
+  assert.equal(model.layers[0].visible, true);
+  assert.equal(model.layers[0].locked, false);
+  assert.equal(model.objects.length, 1);
+  const mesh = model.objects[0].mesh;
+  assert.ok(mesh, 'the archive mesh should be decoded');
+  assert.equal(mesh.vertices.length, 420);
+  assert.equal(mesh.triangles.length, 276);
+  near(mesh.vertices[0].x, 0);
+  near(mesh.vertices[0].y, 9.100631713867188);
+  near(mesh.vertices[0].z, 23.825761795043945);
+  assert.equal(model.scene.objects.length, 1);
+  assert.ok(model.limitations.length >= DM_UNIMPLEMENTED.length, 'remaining limits stay explicit');
+});
+
+test('parse3dm records explicit limitations for a truncated archive body', () => {
+  const model = parse3dm(bytes.subarray(0, 500));
+  assert.equal(model.objects.length, 0);
+  assert.ok(model.limitations.some(item => /exceeds its container|truncated/i.test(item)));
 });
 
 test('applyTransform translates vertices without mutating input', () => {

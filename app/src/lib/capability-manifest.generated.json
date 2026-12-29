@@ -13,9 +13,9 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 103,
+    "partial": 104,
     "planned": 37,
-    "unavailable": 6,
+    "unavailable": 5,
     "withdrawn": 6,
     "total": 153
   },
@@ -608,8 +608,8 @@
       "id": "AR-5",
       "title": "IFC Model Viewer — Full Inspection",
       "environment": "architecture-drawing",
-      "status": "unavailable",
-      "evidence": "IfcOpenShell dependency removed in S0; IFC inspection is unavailable. HI STEP parser is planned for S12.",
+      "status": "partial",
+      "evidence": "HI-owned IFC STEP engine (app/src/lib/ifc.ts, app/src/lib/ifc-model.ts) with no reference IFC library: ISO 10303-21 header metadata and entity records, argument decoder for strings with '' escapes, references, enums, typed wrappers, nested lists and $/*; model graph builds the IfcProject to IfcSite/Building/BuildingStorey/Space tree from IfcRelAggregates, elements from IfcRelContainedInSpatialStructure, property sets and quantity sets (IfcRelDefinesByProperties with Pset_* and Qto_*), materials including material lists and layer sets, classification references, SI unit assignment labels and element counts by IFC class. IfcViewer in the Architecture Model review tab offers the spatial tree, class-count chips, text/class/property search, storey filter and an element panel (class, GlobalId, name, description, object type, predefined type, tag, storey, materials, classification, property and quantity sets). Remaining: IFC geometry rendering and selection highlight, relationship traversal view (openings, void fills), schema coverage for IFC4.3 additions and file export.",
       "kind": "capability"
     },
     {

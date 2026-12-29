@@ -9,6 +9,7 @@ import { useApp } from '../lib/context';
 import { DxfViewer } from '../components/DxfViewer';
 import { CadEditor } from '../components/CadEditor';
 import { ModelViewer3D } from '../components/ModelViewer3D';
+import { IfcViewer } from '../components/IfcViewer';
 
 const MODEL_EXTENSIONS = ['ifc', '3dm', 'dxf', 'obj', 'stl', 'ply', 'glb', 'gltf'];
 
@@ -44,7 +45,7 @@ export default function Architecture() {
         />
         <div className="ws-sidebar-note">
           <div className="eyebrow">Model exchange</div>
-          <p>HI-owned DXF viewing, the 2D CAD editor and the mesh viewer (OBJ, STL, PLY, GLB) are available now. HI-owned IFC and 3DM engines are still planned.</p>
+          <p>HI-owned DXF viewing, the 2D CAD editor, the IFC inspector and the mesh viewer (OBJ, STL, PLY, GLB) are available now. HI-owned IFC geometry and 3DM engines are still planned.</p>
           {models.length > 0 && (
             <div className="chip-row">
               {models.slice(0, 5).map((model) => (
@@ -88,6 +89,7 @@ export default function Architecture() {
         )}
         {moduleId === 'models' && (
           <div className="tool-surface model-surface dxf-surface">
+            <IfcViewer />
             <ModelViewer3D />
           </div>
         )}

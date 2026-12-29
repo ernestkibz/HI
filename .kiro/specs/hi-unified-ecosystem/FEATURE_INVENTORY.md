@@ -902,6 +902,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Architecture Drawing → BIM → model tree; Property Inspector panel |
 | **Backend / Processing** | `[ORIGINAL]` HI-owned ISO 10303-21 STEP parser and IFC schema layer in the Rust backend; HI owns all hierarchy building, property traversal, quantity presentation, search, and display logic; no reference-project IFC library or application is used |
 | **Acceptance Test** | Open an IFC4 sample model: storey list correct, door and wall counts correct, Pset_WallCommon for a selected wall shows all properties, unit system reported as SI, file header metadata displayed |
+| **Status (2026-12-29)** | **PARTIAL** — HI STEP engine (`app/src/lib/ifc.ts`, `app/src/lib/ifc-model.ts`) and `IfcViewer` in the Architecture Model review tab: header metadata, entity records, argument decoding, project/site/building/storey/space tree, contained elements, property and quantity sets, materials and layer sets, classifications, SI unit labels, class counts, text/class/property search and storey filter. Verified by `app/tests/ifc.test.ts` (6 tests). **Remaining:** IFC geometry rendering, relationship traversal (openings, voids), IFC4.3 schema additions, export/authoring. |
 
 ### AR-6: IFC Model Authoring
 

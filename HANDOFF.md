@@ -2,6 +2,17 @@
 
 ## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
 
+- IFC inspector (AR-5, partial): `app/src/lib/ifc.ts` (ISO 10303-21 STEP
+  parser), `app/src/lib/ifc-model.ts` (spatial tree, property/quantity sets,
+  materials, classifications, units, search), `app/src/components/IfcViewer.tsx`
+  in the Architecture Model review tab.
+- Tests: `app/tests/ifc.test.ts` + `app/tests/fixtures/sample.ifc`.
+- Verification: 346 tests passed, typecheck passed.
+- Manifest: 1 implemented / 104 partial / 37 planned / 5 unavailable / 6 withdrawn.
+- Next: 3DM codec (AR-9), AR-2 remainder, S12/S13.
+
+## S11 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
+
 - 3D model viewer (AR-11, partial): `app/src/lib/model-io.ts` (OBJ/MTL, STL
   ASCII+binary, PLY, GLB/glTF), `app/src/lib/model-view.ts` (orthographic
   projector, depth-sorted shading, section plane, SVG output),

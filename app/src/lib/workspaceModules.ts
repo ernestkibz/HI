@@ -263,7 +263,7 @@ export const WORKSPACE_MODULES: Record<ProfessionalWorkspaceId, WorkspaceModule[
     {
       id: 'models',
       label: 'Model review',
-      summary: 'Open IFC and 3DM files stored in the workspace.',
+      summary: 'Inspect IFC models (tree, properties, quantities) and view OBJ, STL, PLY and GLB meshes.',
       icon: 'eye',
       capabilities: ['AR-5', 'AR-9', 'AR-11'],
       surface: 'none',

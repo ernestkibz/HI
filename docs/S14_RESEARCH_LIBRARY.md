@@ -123,6 +123,31 @@ shows an error and leaves the library unchanged.
 - Live network resolution was not exercised in this session; HTML browser verification
   and native Tauri verification remain.
 
+## Slice 7 — EndNote, MEDLINE/NBIB and MARCXML import
+
+**Status:** RS-1 remains PARTIAL.
+
+`app/src/lib/reference-formats.ts` adds HI-owned parsers for:
+- EndNote tagged text (`.enw`): `%0` type, `%A` authors, `%T` title, `%J`/`%B`
+  journal, `%D` year, `%V` volume, `%P` pages, `%R` DOI, `%U` URL, `%X` abstract.
+- EndNote XML (`<records><record>`): `ref-type`, `titles`, contributors, dates,
+  volume/pages, DOI, URL and abstract.
+- MEDLINE/NBIB: `PMID-`, `TI  -`, `AU  -`, `DP  -`, `JT  -`, `VI  -`, `PG  -`,
+  `LID`/`AID` DOI and `AB  -`, with continuation lines.
+- MARCXML: `245$a` title, `100`/`700$a` authors, `264`/`260$c` year, `773$t`
+  journal and `856$u` URL.
+
+`detectReferenceFormat` chooses the parser by extension and falls back to content
+sniffing, and the Research import picker now accepts `.enw`, `.nbib`, `.xml` and
+`.medline` files in addition to BibTeX, RIS and CSL JSON. Workspace `.enw`/`.nbib`
+files are collected when no saved library exists.
+
+### Verification
+
+- `app/tests/reference-formats.test.ts`: each parser's field mapping, untitled-record
+  skipping, format detection and dispatch.
+- Full suite: 287 tests passed; TypeScript check passed.
+
 ## Slice 2 — Quote anchoring and orphan detection
 
 **Status:** S14 in progress; RS-5 and RS-11 are PARTIAL.

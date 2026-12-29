@@ -31,6 +31,7 @@ import {
   toggleCollectionReference,
   type LibraryMeta,
 } from '../lib/library-meta';
+import { parseReferenceFile } from '../lib/reference-formats';
 import { findDuplicateGroups, mergeDuplicateGroup } from '../lib/reference-duplicates';
 import { resolveIdentifier } from '../lib/reference-resolve';
 import { anchorFromText, reanchor, type AnnotationAnchor } from '../lib/annotation-anchor';
@@ -214,12 +215,12 @@ function ReferencesTool({ workspace }: { workspace: string }) {
       // No library file yet: collect entries from .bib files in the workspace.
       try {
         const files = await workspaceStore.list(workspace);
-        const sources = files.filter((f) => !f.isDir && ['bib', 'ris'].includes(fileExt(f.path)));
+        const sources = files.filter((f) => !f.isDir && ['bib', 'ris', 'enw', 'nbib'].includes(fileExt(f.path)));
         let merged: Reference[] = [];
         for (const source of sources) {
           try {
             const text = await workspaceStore.readText(workspace, source.path);
-            merged = mergeRefs(merged, fileExt(source.path) === 'ris' ? parseRis(text) : parseBibtex(text));
+            merged = mergeRefs(merged, parseReferenceFile(source.path, text));
           } catch {
             /* skip unreadable reference file */
           }
@@ -267,9 +268,8 @@ function ReferencesTool({ workspace }: { workspace: string }) {
     event.target.value = '';
     if (!file) return;
     try {
-      const ext = file.name.split('.').pop()?.toLowerCase();
       const text = await file.text();
-      const incoming = ext === 'ris' ? parseRis(text) : ext === 'json' ? parseCslJson(text) : parseBibtex(text);
+      const incoming = parseReferenceFile(file.name, text);
       if (!incoming.length) {
         notify('info', 'Nothing imported', 'No supported reference entries were found in that file.');
         return;
@@ -511,7 +511,7 @@ function ReferencesTool({ workspace }: { workspace: string }) {
               <Icon name="plus" size={13} /> Add reference
             </button>
             <button className="btn ghost small" onClick={() => fileInputRef.current?.click()}>
-              <Icon name="upload" size={13} /> Import BibTeX / RIS / CSL
+              <Icon name="upload" size={13} /> Import references
             </button>
             <button className="btn ghost small" disabled={!refs.length} onClick={() => void exportReferences('references.bib', toBibtex(refs), 'text/plain')}>
               <Icon name="download" size={13} /> BibTeX
@@ -529,7 +529,13 @@ function ReferencesTool({ workspace }: { workspace: string }) {
             >
               Duplicates ({duplicateGroups.length})
             </button>
-            <input ref={fileInputRef} type="file" accept=".bib,.bibtex,.ris,.json,text/plain" hidden onChange={importReferences} />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".bib,.bibtex,.ris,.json,.enw,.nbib,.medline,.xml,text/plain,application/xml"
+              hidden
+              onChange={importReferences}
+            />
           </div>
           <div className="inline-form identifier-form">
             <input

@@ -75,6 +75,35 @@ interface WorkspaceModuleBarProps {
  */
 export function WorkspaceModuleBar({ workspace, modules, active, onSelect, meta }: WorkspaceModuleBarProps) {
   const listRef = useRef<HTMLDivElement>(null);
+  const [overflow, setOverflow] = useState({ left: false, right: false });
+
+  const updateOverflow = useCallback(() => {
+    const el = listRef.current;
+    if (!el) return;
+    setOverflow({
+      left: el.scrollLeft > 2,
+      right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2,
+    });
+  }, []);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    updateOverflow();
+    el.addEventListener('scroll', updateOverflow, { passive: true });
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateOverflow) : null;
+    observer?.observe(el);
+    return () => {
+      el.removeEventListener('scroll', updateOverflow);
+      observer?.disconnect();
+    };
+  }, [updateOverflow]);
+
+  useEffect(() => {
+    const selected = listRef.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
+    selected?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    updateOverflow();
+  }, [active, updateOverflow]);
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'Home' && event.key !== 'End') return;
@@ -92,8 +121,23 @@ export function WorkspaceModuleBar({ workspace, modules, active, onSelect, meta 
     buttons?.[next]?.focus();
   };
 
+  const scrollTabs = (direction: number) => {
+    listRef.current?.scrollBy({ left: direction * 180, behavior: 'smooth' });
+  };
+
   return (
     <div className="module-bar" data-workspace={workspace}>
+      {overflow.left && (
+        <button
+          type="button"
+          className="module-scroll-btn"
+          aria-label="Scroll module tabs left"
+          title="More modules to the left"
+          onClick={() => scrollTabs(-1)}
+        >
+          <Icon name="chevron-left" size={14} />
+        </button>
+      )}
       <div className="module-tabs" role="tablist" aria-label="Workspace modules" onKeyDown={onKeyDown} ref={listRef}>
         {modules.map((module) => {
           const selected = module.id === active;
@@ -120,6 +164,17 @@ export function WorkspaceModuleBar({ workspace, modules, active, onSelect, meta 
           );
         })}
       </div>
+      {overflow.right && (
+        <button
+          type="button"
+          className="module-scroll-btn"
+          aria-label="Scroll module tabs right"
+          title="More modules to the right"
+          onClick={() => scrollTabs(1)}
+        >
+          <Icon name="chevron-right" size={14} />
+        </button>
+      )}
       <div className="module-bar-meta">
         {meta}
         <span className="module-legend" aria-hidden="true">

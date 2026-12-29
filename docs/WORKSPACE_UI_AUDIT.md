@@ -240,3 +240,21 @@ the same project-folder picker as the explorer toolbar.
   the window is widened again.
 - The module tab strip at 1024 still scrolls horizontally with a hidden
   scrollbar (no overflow affordance yet).
+
+## Increment 11 — Module tab strip overflow affordance (2026-12-29)
+
+- `WorkspaceModuleBar` measures its tab strip (scroll + ResizeObserver) and
+  shows chevron buttons on whichever side has hidden tabs; clicking scrolls
+  180 px. The selected tab is scrolled into view whenever the active module
+  changes (keyboard or click).
+- Verified at 1024 px in Office: one right button initially (scrollWidth 961,
+  clientWidth 677), clicking moved scrollLeft to 180 and both buttons appeared.
+  At 1440 the Office strip still overflows (961 vs 911), so the affordance
+  correctly remains.
+- After screenshot: `module-tab-overflow.png`.
+
+### Honest limits of this increment
+
+- The overflow buttons are mouse/touch only (the tab strip itself remains
+  reachable by Tab + arrow keys).
+- The buttons are not announced as a live region; they simply appear/disappear.

@@ -106,6 +106,12 @@
 - Below 1150 px the design studio caps the library (200) and inspector (244) so
   the stage stays usable; 1440 defaults unchanged. Screenshot `design-1024.png`.
 
+### Increment 11 (same day): module tab strip overflow
+
+- The shared module bar now shows left/right chevron buttons when tabs overflow
+  (measured with ResizeObserver) and scrolls the active tab into view.
+  Screenshot `module-tab-overflow.png`.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

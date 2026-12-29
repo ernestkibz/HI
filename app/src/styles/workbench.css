@@ -377,6 +377,30 @@
   display: none;
 }
 
+.module-scroll-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.module-scroll-btn:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.module-scroll-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
 /* Framed empty state for viewports (IFC, mesh, other inspectors) */
 
 .viewer-empty {

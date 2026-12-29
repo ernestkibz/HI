@@ -13,8 +13,8 @@
   ],
   "counts": {
     "implemented": 1,
-    "partial": 99,
-    "planned": 41,
+    "partial": 100,
+    "planned": 40,
     "unavailable": 6,
     "withdrawn": 6,
     "total": 153
@@ -584,8 +584,8 @@
       "id": "AR-2",
       "title": "2D CAD — Layers, Blocks, Dimensions, and Hatches",
       "environment": "architecture-drawing",
-      "status": "planned",
-      "evidence": "No implementation yet; scheduled by the sprint roadmap.",
+      "status": "partial",
+      "evidence": "HI 2D CAD layer table supports add, colour (ACI index), on/off visibility, rename and delete (its entities move to layer 0); hidden layers are skipped in preview and written as frozen LAYER flags that round-trip through the DXF codec. Blocks: define a block from a selected entity, insert INSERT references with base point, scale and rotation, BLOCK/INSERT DXF round-trip and expanded PDF plotting. Aligned dimensions (two extension points, offset, text override) and solid boundary hatches create, render and round-trip. Remaining: dimension styles and associative dimensions, pattern hatches and hatch boundary detection, block editing/attributes/arrays, layer linetypes and lineweights, lock and layer states.",
       "kind": "capability"
     },
     {

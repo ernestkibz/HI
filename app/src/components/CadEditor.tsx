@@ -5,7 +5,8 @@ import { plotDrawingPdf } from '../lib/drawing-pdf';
 import { workspaceStore } from '../lib/platform';
 import { parseDxf, renderDxfSvg } from '../lib/dxf';
 import {
-  addEntity, createDrawing, deleteEntity, flattenDrawing, importDrawing, moveEntity, previewDrawing, writeDxf,
+  addEntity, addLayer, createDrawing, defineBlock, deleteEntity, deleteLayer, flattenDrawing, importDrawing,
+  insertBlock, moveEntity, previewDrawing, renameLayer, setLayerColor, setLayerVisible, writeDxf,
   type DrawingDocument, type DrawingEntity,
 } from '../lib/drawing';
 import {
@@ -45,6 +46,18 @@ export function CadEditor() {
   const [gridSnap, setGridSnap] = useState(true);
   const [gridSize, setGridSize] = useState('5');
   const [sides, setSides] = useState('6');
+  const [newLayerName, setNewLayerName] = useState('');
+  const [renamingLayer, setRenamingLayer] = useState<string | null>(null);
+  const [renameTo, setRenameTo] = useState('');
+  const [blockName, setBlockName] = useState('BLOCK1');
+  const [blockPoint, setBlockPoint] = useState('0,0');
+  const [blockPick, setBlockPick] = useState('');
+
+  useEffect(() => {
+    const names = Object.keys(drawing.blocks);
+    if (names.length && !names.includes(blockPick)) setBlockPick(names[0]);
+    if (!names.length && blockPick) setBlockPick('');
+  }, [drawing.blocks, blockPick]);
 
   useEffect(() => {
     if (!drawing.layers.some((item) => item.name === layer)) setLayer(drawing.layers[0]?.name ?? '0');
@@ -182,7 +195,41 @@ export function CadEditor() {
     setSelected('');
   };
 
-  const document = previewDrawing(drawing);
+  const addNewLayer = () => {
+    const name = newLayerName.trim();
+    if (!name) return;
+    setDrawing((current) => addLayer(current, name, 7));
+    setLayer(name);
+    setNewLayerName('');
+  };
+
+  const makeBlock = () => {
+    if (!selected) {
+      notify('info', 'Select an entity first', 'Choose an entity in the Edit selected list');
+      return;
+    }
+    if (!blockName.trim()) return;
+    setDrawing((current) => defineBlock(current, blockName, [selected]));
+    setSelected('');
+  };
+
+  const placeBlock = () => {
+    if (!blockPick) return;
+    try {
+      const [point] = resolveTokens(blockPoint);
+      if (!point) throw new Error('Enter an insertion point');
+      setDrawing((current) => insertBlock(current, blockPick, [point.x, point.y], layer));
+      notify('success', 'Block inserted', blockPick);
+    } catch (error) {
+      notify('error', 'Could not insert block', String(error));
+    }
+  };
+
+  const hiddenLayers = new Set(drawing.layers.filter((item) => item.visible === false).map((item) => item.name));
+  const document = previewDrawing({
+    ...drawing,
+    entities: drawing.entities.filter((entity) => !hiddenLayers.has(entity.layer)),
+  });
 
   return (
     <div className="cad-editor">
@@ -292,12 +339,94 @@ export function CadEditor() {
         <aside className="cad-panel cad-stats">
           <div className="eyebrow">Drawing</div>
           <p className="muted small-text">{drawing.entities.length} editable entities</p>
+          <div className="eyebrow cad-gap">Layers</div>
+          <div className="cad-inline">
+            <input value={newLayerName} onChange={(event) => setNewLayerName(event.target.value)} placeholder="New layer name" />
+            <button onClick={addNewLayer}>Add layer</button>
+          </div>
           {drawing.layers.map((item) => (
             <div key={item.name} className="dxf-layer-row">
-              <span className="dxf-swatch" style={{ background: item.color <= 7 ? ['#000000', '#e53935', '#fdd835', '#43a047', '#00acc1', '#1e88e5', '#d81b60', '#263238'][item.color] : '#78909c' }} />
-              <span>{item.name}</span>
+              <input
+                type="checkbox"
+                checked={item.visible !== false}
+                onChange={(event) =>
+                  setDrawing((current) => setLayerVisible(current, item.name, event.target.checked))
+                }
+                aria-label={`${item.name} visible`}
+                title="Show layer"
+              />
+              <select
+                value={item.color}
+                onChange={(event) =>
+                  setDrawing((current) => setLayerColor(current, item.name, Number(event.target.value)))
+                }
+                aria-label={`${item.name} colour`}
+              >
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((index) => (
+                  <option key={index} value={index}>{index}</option>
+                ))}
+              </select>
+              {renamingLayer === item.name ? (
+                <>
+                  <input value={renameTo} onChange={(event) => setRenameTo(event.target.value)} aria-label="New layer name" />
+                  <button
+                    onClick={() => {
+                      setDrawing((current) => renameLayer(current, item.name, renameTo));
+                      setLayer(renameTo);
+                      setRenamingLayer(null);
+                    }}
+                  >
+                    Save
+                  </button>
+                  <button onClick={() => setRenamingLayer(null)}>Cancel</button>
+                </>
+              ) : (
+                <>
+                  <span className={item.name === layer ? 'cad-layer-current' : undefined}>{item.name}</span>
+                  <button
+                    className="btn ghost small"
+                    disabled={item.name === '0'}
+                    onClick={() => {
+                      setRenamingLayer(item.name);
+                      setRenameTo(item.name);
+                    }}
+                  >
+                    Rename
+                  </button>
+                  <button
+                    className="btn ghost small"
+                    disabled={item.name === '0'}
+                    onClick={() => {
+                      setDrawing((current) => deleteLayer(current, item.name));
+                      if (layer === item.name) setLayer('0');
+                    }}
+                    title="Delete layer; its entities move to layer 0"
+                  >
+                    Delete
+                  </button>
+                </>
+              )}
             </div>
           ))}
+
+          <div className="eyebrow cad-gap">Blocks</div>
+          <div className="cad-inline">
+            <input value={blockName} onChange={(event) => setBlockName(event.target.value)} placeholder="Block name" />
+            <button onClick={makeBlock}>Create from selected</button>
+          </div>
+          {Object.keys(drawing.blocks).length ? (
+            <div className="cad-inline">
+              <select value={blockPick} onChange={(event) => setBlockPick(event.target.value)} aria-label="Block to insert">
+                {Object.keys(drawing.blocks).map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+              <input value={blockPoint} onChange={(event) => setBlockPoint(event.target.value)} placeholder="Insert x,y" aria-label="Block insertion point" />
+              <button onClick={placeBlock}>Insert</button>
+            </div>
+          ) : (
+            <p className="muted small-text">No blocks yet. Select an entity and create a block definition from it.</p>
+          )}
           <p className="muted small-text">Export uses ASCII DXF AC1021 (R2007) with unit code 4 (mm). Lines, polylines, circles, text, aligned dimensions and solid hatch boundaries round-trip; arcs and ellipses import as polylines.</p>
         </aside>
       </div>

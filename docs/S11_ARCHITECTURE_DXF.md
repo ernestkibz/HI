@@ -138,3 +138,30 @@ polygon and parallel line.
   splines, construction lines, ellipse tools, hatch boundary detection and
   custom patterns, fillet/trim/extend, full R12-2018 DXF coverage, dynamic
   input.
+
+## Slice 8 - Layers and blocks panel (AR-2)
+
+**Status:** AR-2 moved from planned to PARTIAL.
+
+`app/src/lib/drawing.ts` gained layer and block operations:
+
+- `addLayer`, `setLayerColor`, `setLayerVisible`, `renameLayer` (renames
+  entity references, refuses layer 0 and collisions) and `deleteLayer`
+  (moves its entities to layer 0);
+- layer visibility is written as the frozen flag (group 70 bit 1) and read
+  back by the DXF parser;
+- `defineBlock` moves selected entities into a block definition and
+  `insertBlock` adds an INSERT reference with scale and rotation.
+
+`CadEditor` now has a layer panel (add, colour index, visibility checkbox,
+rename, delete) that hides invisible layers in the preview, and a block panel
+(create from the selected entity, choose a block, insertion point, insert).
+
+### Verification
+
+- `app/tests/drawing.test.ts`: layer add/colour/hide/rename/delete, frozen
+  flag round-trip, block definition/insert and BLOCK/INSERT DXF round-trip.
+- `tsc --noEmit` and the full test suite pass.
+- Remaining: linetypes/lineweights/lock, dimension styles and other dimension
+  types, pattern hatches and boundary detection, block attributes, redefine
+  and the block library panel.

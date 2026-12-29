@@ -866,6 +866,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Architecture Drawing → Drafting → Layers panel; Properties panel; Dimension toolbar; Block Library; Hatch dialog |
 | **Backend / Processing** | `[ORIGINAL]` HI CAD layer/block/dimension model; `[ORIGINAL]` DXF layer/linetype/dimstyle/block/hatch serialisation |
 | **Acceptance Test** | Layer "WALLS" (colour 2, dashed); block "COLUMN" (circle, insertion point at centre); insert 4 columns on "COLUMNS" layer; add aligned dimension — DXF export preserves layer, block definitions, attribute, and dimension style |
+| **Status (2026-12-29)** | **PARTIAL** — Layer table with add, ACI colour, on/off visibility, rename and delete (entities move to layer 0); hidden layers are filtered from the preview and written as frozen flags that round-trip. Block definition from a selected entity, INSERT with base point/scale/rotation, BLOCK/INSERT DXF round-trip and expanded plotting. Aligned dimensions with offset and text override; solid boundary hatches. `CadEditor` exposes layer and block panels. Verified by `app/tests/drawing.test.ts` (9 tests). **Remaining:** layer linetypes/lineweights/lock, dimension styles and associative dimensions, other dimension kinds (radial, angular, ordinate, chain, baseline), leader text, pattern hatches and boundary detection, block attributes, redefine, library panel. |
 
 ### AR-3: 2D CAD — Modify and Edit Tools
 

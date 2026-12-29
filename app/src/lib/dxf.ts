@@ -106,11 +106,12 @@ function parseLayer(record: DxfRecord): DxfLayer | null {
   const name = value(record.groups, 2)?.trim();
   if (!name) return null;
   const color = numberValue(record.groups, 62) ?? 7;
+  const flags = numberValue(record.groups, 70) ?? 0;
   return {
     name,
     color,
     linetype: value(record.groups, 6)?.trim() || 'Continuous',
-    visible: color >= 0,
+    visible: color >= 0 && (flags & 1) === 0,
   };
 }
 

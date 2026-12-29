@@ -1,6 +1,20 @@
 # HI Handoff — Unified Professional Workspace Integration
 
-## S9 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
+## S11 checkpoint (2026-12-29, latest) — Branch `freepi/s10-design-vector`
+
+- Layers and blocks (`app/src/lib/drawing.ts`): add, ACI colour, on/off
+  visibility, rename, delete (entities move to layer 0); hidden layers are
+  filtered from preview and written as frozen flags that round-trip. Block
+  definition from a selected entity and INSERT with scale/rotation, BLOCK/INSERT
+  DXF round-trip. AR-2 moved from planned to partial.
+- `CadEditor`: layer panel (add, colour, visibility, rename, delete) and block
+  panel (create from selected, choose block, insertion point, insert).
+- Verification: 314 tests passed, typecheck passed, production build passed.
+- Manifest: 1 implemented / 100 partial / 40 planned / 6 unavailable / 6 withdrawn.
+- Next: AR-2 remainder (linetypes, dimension styles, pattern hatches, block
+  attributes), AR-3 modify tools, AR-4 layouts/plot, 3DM codec.
+
+## S9 checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`
 
 - Brush dynamics (`app/src/lib/brush.ts`): tip types (round soft, round hard,
   flat, fan), flow, angle, roundness, scatter amount/count, opacity/hue/

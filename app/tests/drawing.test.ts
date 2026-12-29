@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  addEntity, createDrawing, deleteEntity, importDrawing, moveEntity, previewDrawing, writeDxf,
+  addEntity, addLayer, createDrawing, defineBlock, deleteEntity, deleteLayer, importDrawing, insertBlock,
+  moveEntity, previewDrawing, renameLayer, setLayerColor, setLayerVisible, writeDxf,
 } from '../src/lib/drawing.ts';
 import { parseDxf } from '../src/lib/dxf.ts';
 import { PDFDocument } from 'pdf-lib';
@@ -93,4 +94,59 @@ test('DXF import converts arcs and ellipses into editable polylines', () => {
   assert.equal(drawing.entities.length, 2);
   assert.equal(drawing.entities[0].type, 'polyline');
   assert.match(text, /ARC/);
+});
+
+test('layers can be added, coloured, hidden, renamed and deleted', () => {
+  let drawing = createDrawing();
+  drawing = addLayer(drawing, 'WALLS', 1);
+  drawing = addLayer(drawing, 'WALLS', 5);
+  assert.equal(drawing.layers.filter((layer) => layer.name === 'WALLS').length, 1);
+  assert.equal(drawing.layers.find((layer) => layer.name === 'WALLS')?.color, 1);
+  drawing = setLayerColor(drawing, 'WALLS', 3);
+  assert.equal(drawing.layers.find((layer) => layer.name === 'WALLS')?.color, 3);
+  drawing = addEntity(drawing, { type: 'line', layer: 'WALLS', points: [[0, 0], [1, 0]] });
+  drawing = setLayerVisible(drawing, 'WALLS', false);
+  assert.equal(drawing.layers.find((layer) => layer.name === 'WALLS')?.visible, false);
+  const frozen = writeDxf(drawing);
+  assert.match(frozen, /\n0\nLAYER\n2\nWALLS\n70\n1\n/);
+  drawing = renameLayer(drawing, 'WALLS', 'A-WALLS');
+  assert.equal(drawing.entities[0].layer, 'A-WALLS');
+  assert.ok(!drawing.layers.some((layer) => layer.name === 'WALLS'));
+  assert.equal(renameLayer(drawing, '0', 'ZERO').layers[0].name, '0');
+  assert.equal(renameLayer(drawing, 'A-WALLS', 'A-WALLS').layers.length, drawing.layers.length);
+  drawing = deleteLayer(drawing, 'A-WALLS');
+  assert.equal(drawing.entities[0].layer, '0');
+  assert.ok(!drawing.layers.some((layer) => layer.name === 'A-WALLS'));
+  assert.equal(deleteLayer(drawing, '0').layers[0].name, '0');
+});
+
+test('DXF frozen layer flags round-trip through the layer table', () => {
+  let drawing = createDrawing();
+  drawing = addLayer(drawing, 'HIDDEN', 2);
+  drawing = setLayerVisible(drawing, 'HIDDEN', false);
+  const parsed = parseDxf(writeDxf(drawing));
+  assert.equal(parsed.layers.find((layer) => layer.name === 'HIDDEN')?.visible, false);
+  assert.equal(importDrawing(parsed).layers.find((layer) => layer.name === 'HIDDEN')?.visible, false);
+});
+
+test('block definitions move selected entities into a block and insert as references', () => {
+  let drawing = createDrawing();
+  drawing = addEntity(drawing, { type: 'line', layer: '0', points: [[0, 0], [2, 0]] });
+  drawing = addEntity(drawing, { type: 'line', layer: '0', points: [[2, 0], [2, 2]] });
+  const [first] = drawing.entities;
+  drawing = defineBlock(drawing, 'window', [first.id], [0, 0]);
+  assert.ok(drawing.blocks.WINDOW);
+  assert.equal(drawing.entities.length, 1);
+  drawing = defineBlock(drawing, 'window', [drawing.entities[0].id]);
+  assert.equal(Object.keys(drawing.blocks).length, 1);
+  drawing = insertBlock(drawing, 'WINDOW', [10, 5], '0', { scaleX: 2, rotation: 90 });
+  const insert = drawing.entities.find((entity) => entity.type === 'insert');
+  assert.ok(insert);
+  assert.deepEqual(insert?.points, [[10, 5]]);
+  assert.equal(insert?.scaleX, 2);
+  assert.equal(insert?.rotation, 90);
+  const saved = writeDxf(drawing);
+  assert.match(saved, /\n0\nBLOCK\n8\n0\n2\nWINDOW\n/);
+  assert.match(saved, /\n0\nINSERT\n8\n0\n2\nWINDOW\n/);
+  assert.equal(insertBlock(drawing, 'MISSING', [0, 0]).entities.length, drawing.entities.length);
 });

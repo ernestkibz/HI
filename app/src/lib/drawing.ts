@@ -3,6 +3,8 @@ import { expandDxfBlocks, parseDxf, type DxfDocument, type DxfEntity } from './d
 export interface DrawingLayer {
   name: string;
   color: number;
+  /** Layer on/off state; hidden layers are skipped when previewing. */
+  visible?: boolean;
 }
 
 export interface DrawingEntity {
@@ -50,7 +52,102 @@ export function drawingId(): string {
 
 export function ensureLayer(drawing: DrawingDocument, name: string, color = 7): DrawingDocument {
   if (drawing.layers.some((layer) => layer.name === name)) return drawing;
-  return { ...drawing, layers: [...drawing.layers, { name, color }] };
+  return { ...drawing, layers: [...drawing.layers, { name, color, visible: true }] };
+}
+
+/** Adds a layer; an existing name keeps its colour and visibility. */
+export function addLayer(drawing: DrawingDocument, name: string, color = 7): DrawingDocument {
+  const trimmed = name.trim().slice(0, 60);
+  if (!trimmed) return drawing;
+  return ensureLayer(drawing, trimmed, color);
+}
+
+export function setLayerColor(drawing: DrawingDocument, name: string, color: number): DrawingDocument {
+  const value = Math.max(1, Math.min(255, Math.round(color)));
+  return {
+    ...drawing,
+    layers: drawing.layers.map((layer) => (layer.name === name ? { ...layer, color: value } : layer)),
+  };
+}
+
+export function setLayerVisible(drawing: DrawingDocument, name: string, visible: boolean): DrawingDocument {
+  return {
+    ...drawing,
+    layers: drawing.layers.map((layer) => (layer.name === name ? { ...layer, visible } : layer)),
+  };
+}
+
+/** Renames a layer and every entity reference; refuses layer 0 or collisions. */
+export function renameLayer(drawing: DrawingDocument, from: string, to: string): DrawingDocument {
+  const target = to.trim().slice(0, 60);
+  if (!target || from === '0' || from === target) return drawing;
+  if (drawing.layers.some((layer) => layer.name === target)) return drawing;
+  const rename = (entities: DrawingEntity[]) =>
+    entities.map((entity) => (entity.layer === from ? { ...entity, layer: target } : entity));
+  const blocks: Record<string, DrawingBlock> = {};
+  for (const [key, block] of Object.entries(drawing.blocks)) {
+    blocks[key] = { ...block, entities: rename(block.entities) };
+  }
+  return {
+    layers: drawing.layers.map((layer) => (layer.name === from ? { ...layer, name: target } : layer)),
+    entities: rename(drawing.entities),
+    blocks,
+  };
+}
+
+/** Deletes a layer and moves its entities to layer 0; layer 0 is kept. */
+export function deleteLayer(drawing: DrawingDocument, name: string): DrawingDocument {
+  if (name === '0') return drawing;
+  const move = (entities: DrawingEntity[]) =>
+    entities.map((entity) => (entity.layer === name ? { ...entity, layer: '0' } : entity));
+  const blocks: Record<string, DrawingBlock> = {};
+  for (const [key, block] of Object.entries(drawing.blocks)) {
+    blocks[key] = { ...block, entities: move(block.entities) };
+  }
+  return {
+    layers: drawing.layers.filter((layer) => layer.name !== name),
+    entities: move(drawing.entities),
+    blocks,
+  };
+}
+
+/** Creates a block definition from entities on the drawing and removes the originals. */
+export function defineBlock(
+  drawing: DrawingDocument,
+  name: string,
+  entityIds: string[],
+  base: [number, number] = [0, 0],
+): DrawingDocument {
+  const blockName = name.trim().slice(0, 60).toUpperCase();
+  if (!blockName || drawing.blocks[blockName]) return drawing;
+  const chosen = drawing.entities.filter((entity) => entityIds.includes(entity.id));
+  if (!chosen.length) return drawing;
+  const block: DrawingBlock = { name: blockName, baseX: base[0], baseY: base[1], entities: chosen };
+  return {
+    ...drawing,
+    entities: drawing.entities.filter((entity) => !entityIds.includes(entity.id)),
+    blocks: { ...drawing.blocks, [blockName]: block },
+  };
+}
+
+/** Places an INSERT reference for a defined block. */
+export function insertBlock(
+  drawing: DrawingDocument,
+  name: string,
+  point: [number, number],
+  layer = '0',
+  options: { scaleX?: number; scaleY?: number; rotation?: number } = {},
+): DrawingDocument {
+  if (!drawing.blocks[name]) return drawing;
+  return addEntity(drawing, {
+    type: 'insert',
+    layer,
+    points: [point],
+    blockName: name,
+    scaleX: options.scaleX ?? 1,
+    scaleY: options.scaleY ?? 1,
+    rotation: options.rotation ?? 0,
+  });
 }
 
 export function addEntity(drawing: DrawingDocument, entity: Omit<DrawingEntity, 'id'>): DrawingDocument {
@@ -132,8 +229,12 @@ function convertEntities(source: DxfEntity[], blockNames: Set<string>): DrawingE
 
 /** Convert the supported DXF subset into editable HI entities and blocks. */
 export function importDrawing(document: DxfDocument): DrawingDocument {
-  const layers = document.layers.map((layer) => ({ name: layer.name, color: layer.color >= 0 ? layer.color : 7 }));
-  if (!layers.some((layer) => layer.name === '0')) layers.unshift({ name: '0', color: 7 });
+  const layers: DrawingLayer[] = document.layers.map((layer) => ({
+    name: layer.name,
+    color: layer.color >= 0 ? layer.color : 7,
+    visible: layer.visible !== false,
+  }));
+  if (!layers.some((layer) => layer.name === '0')) layers.unshift({ name: '0', color: 7, visible: true });
   const blockNames = new Set(Object.keys(document.blocks ?? {}));
   const blocks: Record<string, DrawingBlock> = {};
   for (const block of Object.values(document.blocks ?? {})) {
@@ -207,7 +308,8 @@ export function writeDxf(drawing: DrawingDocument): string {
   output += pair(0, 'SECTION') + pair(2, 'TABLES');
   output += pair(0, 'TABLE') + pair(2, 'LAYER') + pair(70, layers.length);
   for (const layer of layers) {
-    output += pair(0, 'LAYER') + pair(2, layer.name) + pair(70, 0) + pair(62, layer.color) + pair(6, 'Continuous');
+    const frozen = layer.visible === false ? 1 : 0;
+    output += pair(0, 'LAYER') + pair(2, layer.name) + pair(70, frozen) + pair(62, layer.color) + pair(6, 'Continuous');
   }
   output += pair(0, 'ENDTAB') + pair(0, 'ENDSEC');
   if (Object.keys(drawing.blocks).length) {

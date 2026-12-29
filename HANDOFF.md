@@ -76,6 +76,17 @@
 - Screenshots `office-relational-start.png`, `office-pdf-start.png`.
 - Remaining: Diagrams and Research PDF start surfaces.
 
+### Increment 7 (same day): Diagrams and Research PDF
+
+- Office · Diagrams empty state moved to the shared start surface (New/Import +
+  workspace diagram list); the raw file input is hidden inside start surfaces.
+- Research · PDF reader empty state is a start surface that adapts to whether
+  PDFs exist and lists up to 12 to open.
+- Annotations pane header wraps its Import/Export XFDF actions instead of
+  clipping them.
+- Screenshots `office-diagrams-start.png`, `research-pdf-start.png`; tests and
+  `tsc` clean.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

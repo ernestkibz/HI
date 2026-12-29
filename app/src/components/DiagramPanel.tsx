@@ -847,36 +847,54 @@ export function DiagramPanel({
 
   if (!path && !doc) {
     return (
-      <EmptyState
-        icon="diagram"
-        title="Diagrams"
-        text="Build flowcharts, BPMN, UML and network diagrams with HI's own editable .hidiagram format. Import Draw.io XML or Mermaid flowcharts; no embedded draw.io web editor is used."
-      >
-        {diagramFiles.length > 0 && (
-          <div className="chip-row">
-            {diagramFiles.slice(0, 6).map((file) => (
-              <button key={file.path} className="chip" onClick={() => onPick(file.path)}>
-                {file.name}
-              </button>
-            ))}
+      <div className="start-surface">
+        <header className="start-head">
+          <div>
+            <div className="eyebrow">Office · Diagrams</div>
+            <h2>Diagrams</h2>
+            <p className="muted small-text">
+              Build flowcharts, BPMN, UML and network diagrams with HI's own editable .hidiagram
+              format. Import Draw.io XML or Mermaid flowcharts; no embedded draw.io web editor is
+              used.
+            </p>
           </div>
-        )}
-        <div className="diagram-empty-actions">
-          <button className="btn primary" onClick={() => void createNew()} disabled={busy}>
-            <Icon name="plus" size={14} /> New diagram
-          </button>
-          <button className="btn" onClick={() => fileInput.current?.click()} disabled={busy}>
-            <Icon name="upload" size={14} /> Import diagram
-          </button>
-          <input
-            ref={fileInput}
-            className="hidden-input"
-            type="file"
-            accept=".hidiagram,.drawio,.xml"
-            onChange={(event) => void importFile(event)}
-          />
+        </header>
+        <div className="start-grid">
+          <section className="start-card">
+            <div className="eyebrow">New or import</div>
+            <div className="document-create-actions">
+              <button className="btn primary" onClick={() => void createNew()} disabled={busy}>
+                <Icon name="plus" size={14} /> New diagram
+              </button>
+              <button className="btn ghost" onClick={() => fileInput.current?.click()} disabled={busy}>
+                <Icon name="upload" size={14} /> Import diagram
+              </button>
+            </div>
+            <input
+              ref={fileInput}
+              className="hidden-input"
+              type="file"
+              accept=".hidiagram,.drawio,.xml"
+              onChange={(event) => void importFile(event)}
+            />
+          </section>
+          <section className="start-card">
+            <div className="eyebrow">Diagrams in this workspace</div>
+            {diagramFiles.length === 0 ? (
+              <p className="muted small-text">No diagrams yet — create or import one.</p>
+            ) : (
+              <div className="start-list">
+                {diagramFiles.map((file) => (
+                  <button key={file.path} className="start-row" onClick={() => onPick(file.path)}>
+                    <Icon name="diagram" size={14} />
+                    <span className="start-row-name">{file.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
-      </EmptyState>
+      </div>
     );
   }
 

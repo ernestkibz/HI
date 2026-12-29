@@ -175,3 +175,22 @@ the same project-folder picker as the explorer toolbar.
   state when no file is selected).
 - Research's PDF module shares the same older empty state and is not changed
   yet.
+
+## Increment 7 — Diagrams and Research PDF start surfaces, annotations wrap (2026-12-29)
+
+- **Office · Diagrams**: the empty state is now the shared start surface with
+  New diagram / Import diagram and a workspace diagram list (`.hidiagram`,
+  `.drawio`, `.xml`). The hidden file input no longer leaks as a raw browser
+  control inside the surface (`.start-surface .hidden-input`).
+- **Research · PDF reader**: the no-PDF state is a start surface that adapts to
+  whether PDFs exist (select-one vs. import prompt) and lists up to 12 PDFs to
+  open.
+- **Annotations pane header**: `Import XFDF` / `Export XFDF` were clipped at
+  the pane edge; the header now wraps its actions inside the pane.
+- After screenshots: `office-diagrams-start.png`, `research-pdf-start.png`.
+
+### Honest limits of this increment
+
+- The remaining `EmptyState` on diagram parse failure is intentional (error, not
+  an empty-start state) and was not restyled.
+- Other panes with long headers were not audited for the same clipping issue.

@@ -997,7 +997,34 @@ function PdfLibraryTool({
     <div className="pdf-library">
       <div className="pdf-reader-pane">
         {!path && (
-          <EmptyState icon="pdf" title="No PDFs in this workspace" text="Import a PDF with the upload button in the file list. Annotations stay in this workspace." />
+          <div className="start-surface">
+            <header className="start-head">
+              <div>
+                <div className="eyebrow">Research · PDF reader</div>
+                <h2>{pdfs.length === 0 ? 'No PDFs in this workspace' : 'Select a PDF'}</h2>
+                <p className="muted small-text">
+                  {pdfs.length === 0
+                    ? 'Import a PDF with the upload button in the library list. Annotations stay in this workspace.'
+                    : 'Pick a PDF from the library to read it, highlight passages and keep annotations in this workspace.'}
+                </p>
+              </div>
+            </header>
+            {pdfs.length > 0 && (
+              <div className="start-grid">
+                <section className="start-card">
+                  <div className="eyebrow">Open from this workspace</div>
+                  <div className="start-list">
+                    {pdfs.slice(0, 12).map((file) => (
+                      <button key={file.path} className="start-row" onClick={() => onPick(file.path)}>
+                        <Icon name="pdf" size={14} />
+                        <span className="start-row-name">{file.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              </div>
+            )}
+          </div>
         )}
         {path && (
           <>

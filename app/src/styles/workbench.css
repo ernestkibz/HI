@@ -573,6 +573,21 @@
   color: var(--ink);
 }
 
+.start-surface .hidden-input {
+  display: none;
+}
+
+/* Research annotations header must wrap instead of clipping its actions */
+
+.annotation-pane .pane-heading.compact {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.annotation-pane .pane-heading.compact h3 {
+  margin-right: auto;
+}
+
 .start-steps code {
   font-family: var(--font-mono);
   font-size: 11px;

@@ -231,6 +231,7 @@ export default function Research() {
 
 function ReferencesTool({ workspace }: { workspace: string }) {
   const { notify, refreshWorkspaceFiles } = useApp();
+  const [listWidth, setListWidth, resetListWidth] = usePersistedSize('research.references', 330, 240, 620);
   const [refs, setRefs] = useState<Reference[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState('');
@@ -481,7 +482,7 @@ function ReferencesTool({ workspace }: { workspace: string }) {
   return (
     <div className="references-tool">
       <div className="split-list">
-        <div className="list-pane">
+        <div className="list-pane" style={{ width: listWidth }}>
           <div className="pane-toolbar">
             <div className="search-field">
               <Icon name="search" size={14} />
@@ -653,6 +654,15 @@ function ReferencesTool({ workspace }: { workspace: string }) {
           </div>
           <div className="list-foot">{refs.length} references · saved in {REFERENCES_FILE}</div>
         </div>
+
+        <PaneResizer
+          label="Resize reference list"
+          value={listWidth}
+          min={240}
+          max={620}
+          onChange={setListWidth}
+          onReset={resetListWidth}
+        />
 
         <div className="detail-pane">
           {editing ? (

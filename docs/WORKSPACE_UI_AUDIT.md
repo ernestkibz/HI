@@ -194,3 +194,18 @@ the same project-folder picker as the explorer toolbar.
 - The remaining `EmptyState` on diagram parse failure is intentional (error, not
   an empty-start state) and was not restyled.
 - Other panes with long headers were not audited for the same clipping issue.
+
+## Increment 8 — Research reference library resizable list (2026-12-29)
+
+- The Research reference library's list/detail split now has the shared
+  `PaneResizer` between the panes: drag, arrow keys, Shift ×3, Home/End and
+  Enter/double-click reset. Width persists at
+  `hi.workbench.v1.research.references` (default 330, range 240–620).
+- Verified in browser preview: focusing the separator and pressing ArrowRight
+  twice moved the list from 330 to 362 and stored `"362"` in local storage.
+- After screenshot: `research-library-resizable.png`.
+
+### Honest limits of this increment
+
+- The list pane still has no keyboard listbox navigation (rows are plain
+  buttons in tab order).

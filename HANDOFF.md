@@ -87,6 +87,14 @@
 - Screenshots `office-diagrams-start.png`, `research-pdf-start.png`; tests and
   `tsc` clean.
 
+### Increment 8 (same day): Research reference library resizable list
+
+- The reference library's list/detail split gained the shared `PaneResizer`
+  (drag, arrow keys, Shift ×3, Home/End, Enter/double-click reset) with width
+  persisted at `hi.workbench.v1.research.references` (default 330, 240–620).
+- Keyboard + persistence verified in browser preview; screenshot
+  `research-library-resizable.png`.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

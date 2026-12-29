@@ -77,3 +77,83 @@ test('explicit dimension text overrides the style label', () => {
   const parsed = parseDxf(writeDxf(drawing));
   assert.equal(parsed.entities[0].text, 'CUSTOM');
 });
+
+test('radius and diameter dimensions measure and label from a centre and curve point', async () => {
+  const { dimensionShape } = await import('../src/lib/cad-dimension.ts');
+  const radius = dimensionShape({ kind: 'radius', points: [[0, 0], [30, 40]], offset: 0 });
+  assert.ok(radius);
+  assert.equal(radius.value, 50);
+  assert.equal(radius.label, 'R50.00');
+  assert.equal(radius.segments.length, 1);
+  assert.deepEqual(radius.segments[0].from, [0, 0]);
+  assert.deepEqual(radius.segments[0].to, [30, 40]);
+  assert.deepEqual(radius.labelAt, [15, 20]);
+
+  const diameter = dimensionShape({ kind: 'diameter', points: [[0, 0], [30, 40]], offset: 0 });
+  assert.ok(diameter);
+  assert.equal(diameter.value, 50);
+  assert.equal(diameter.label, 'D50.00');
+  assert.deepEqual(diameter.segments[0].from, [-30, -40]);
+});
+
+test('angular dimensions sweeps the shorter arc between two rays and reports degrees', async () => {
+  const { dimensionShape, arcPoint } = await import('../src/lib/cad-dimension.ts');
+  const shape = dimensionShape({ kind: 'angular', points: [[0, 0], [100, 0], [0, 100]], offset: 25 });
+  assert.ok(shape);
+  assert.ok(Math.abs(shape.value - Math.PI / 2) < 1e-9);
+  assert.equal(shape.label, '90.00 deg');
+  assert.ok(shape.arc);
+  assert.equal(shape.arc.radius, 25);
+  assert.equal(Math.round(shape.arc.startAngle * 1000) / 1000, 0);
+  assert.equal(Math.round(shape.arc.endAngle * 1000) / 1000, Math.round((Math.PI / 2) * 1000) / 1000);
+  const mid = arcPoint(shape.arc, Math.PI / 4);
+  assert.ok(Math.abs(mid[0] - 17.6777) < 0.01);
+  assert.ok(Math.abs(mid[1] - 17.6777) < 0.01);
+  // clockwise sweep is measured positive as well
+  const flipped = dimensionShape({ kind: 'angular', points: [[0, 0], [0, 100], [100, 0]], offset: 25 });
+  assert.ok(flipped);
+  assert.ok(Math.abs(flipped.value - Math.PI / 2) < 1e-9);
+  assert.ok(flipped.arc && flipped.arc.startAngle < flipped.arc.endAngle);
+  assert.equal(dimensionShape({ kind: 'angular', points: [[0, 0], [10, 0], [20, 0]], offset: 5 }), null);
+});
+
+test('ordinate dimensions report the axis offset and label the measured leg', async () => {
+  const { dimensionShape } = await import('../src/lib/cad-dimension.ts');
+  const y = dimensionShape({ kind: 'ordinate', points: [[10, 5], [40, 25]], offset: 0, axis: 'y' });
+  assert.ok(y);
+  assert.equal(y.value, 20);
+  assert.equal(y.label, '20.00');
+  assert.deepEqual(y.segments[0].to, [10, 25]);
+  const x = dimensionShape({ kind: 'ordinate', points: [[10, 5], [40, 25]], offset: 0, axis: 'x' });
+  assert.ok(x);
+  assert.equal(x.value, 30);
+  assert.deepEqual(x.segments[1].from, [40, 5]);
+});
+
+test('dimension kinds round-trip through DXF group 70 and render SVG labels', async () => {
+  const { createDrawing, addEntity, writeDxf, importDrawing, previewDrawing } = await import('../src/lib/drawing.ts');
+  const { parseDxf, renderDxfSvg } = await import('../src/lib/dxf.ts');
+  const { dimensionKindFromDxf, DIMENSION_DXF_TYPE } = await import('../src/lib/cad-dimension.ts');
+  assert.equal(dimensionKindFromDxf(4), 'radius');
+  assert.equal(dimensionKindFromDxf(3), 'diameter');
+  assert.equal(dimensionKindFromDxf(5), 'angular');
+  assert.equal(dimensionKindFromDxf(6), 'ordinate');
+  assert.equal(dimensionKindFromDxf(64 | 6), 'ordinate');
+  assert.equal(DIMENSION_DXF_TYPE.angular, 2);
+
+  let drawing = createDrawing();
+  drawing = addEntity(drawing, { type: 'dimension', layer: '0', points: [[0, 0], [30, 40]], offset: 0, dimKind: 'radius' });
+  drawing = addEntity(drawing, { type: 'dimension', layer: '0', points: [[0, 0], [100, 0], [0, 100]], offset: 25, dimKind: 'angular' });
+  drawing = addEntity(drawing, { type: 'dimension', layer: '0', points: [[10, 5], [40, 25]], offset: 0, dimKind: 'ordinate', dimAxis: 'x' });
+  const dxf = writeDxf(drawing);
+  const roundTripped = importDrawing(parseDxf(dxf));
+  assert.deepEqual(roundTripped.entities.map((item) => item.dimKind), ['radius', 'angular', 'ordinate']);
+  assert.deepEqual(roundTripped.entities[1].points, [[0, 0], [100, 0], [0, 100]]);
+  assert.equal(roundTripped.entities[1].offset, 25);
+  assert.equal(roundTripped.entities[2].dimAxis, 'x');
+
+  const svg = renderDxfSvg(previewDrawing(drawing));
+  assert.match(svg, /R50\.00/);
+  assert.match(svg, /90\.00 deg/);
+  assert.match(svg, />30\.00</);
+});

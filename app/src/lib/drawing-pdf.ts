@@ -6,6 +6,7 @@ import { dxfColor } from './dxf.ts';
 import type { DrawingDocument, DrawingEntity } from './drawing.ts';
 import { paperSize, viewportPaperRect, viewportShowsLayer, type CadLayout } from './cad-layout.ts';
 import { hatchPatternLines } from './cad-hatch.ts';
+import { arcPoint, DEFAULT_DIMENSION_STYLE, dimensionShape } from './cad-dimension.ts';
 
 function rgbFromIndex(index: number, grey = false) {
   const hex = dxfColor(index);
@@ -86,19 +87,42 @@ function drawEntity(
     const [x, y] = entity.points[0] ?? [0, 0];
     page.drawCircle({ x: mapX(x), y: mapY(y), size: (entity.radius ?? 1) * scale, borderColor: color, borderWidth: thickness });
   } else if (entity.type === 'dimension' && entity.points.length >= 2) {
-    const [p1, p2] = entity.points;
-    const length = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1;
-    const nx = -(p2[1] - p1[1]) / length;
-    const ny = (p2[0] - p1[0]) / length;
-    const offset = entity.offset ?? 0;
-    const q1: [number, number] = [p1[0] + nx * offset, p1[1] + ny * offset];
-    const q2: [number, number] = [p2[0] + nx * offset, p2[1] + ny * offset];
-    for (const [start, end] of [[p1, q1], [q1, q2], [p2, q2]] as [[number, number], [number, number]][]) {
-      page.drawLine({ start: { x: mapX(start[0]), y: mapY(start[1]) }, end: { x: mapX(end[0]), y: mapY(end[1]) }, thickness, color });
+    const shape = dimensionShape({
+      kind: entity.dimKind ?? 'aligned',
+      points: entity.points,
+      offset: entity.offset ?? 0,
+      axis: entity.dimAxis,
+      text: entity.text,
+      style: DEFAULT_DIMENSION_STYLE,
+    });
+    if (!shape) return;
+    for (const segment of shape.segments) {
+      page.drawLine({
+        start: { x: mapX(segment.from[0]), y: mapY(segment.from[1]) },
+        end: { x: mapX(segment.to[0]), y: mapY(segment.to[1]) },
+        thickness,
+        color,
+      });
     }
-    const middle: [number, number] = [(q1[0] + q2[0]) / 2, (q1[1] + q2[1]) / 2];
-    page.drawText(entity.text || length.toFixed(2), {
-      x: mapX(middle[0]), y: mapY(middle[1]) + 3, size: Math.max(5, Math.min(16, length * 0.08 * scale)), font, color,
+    if (shape.arc) {
+      const arc = shape.arc;
+      const steps = 24;
+      let previous = arcPoint(arc, arc.startAngle);
+      for (let step = 1; step <= steps; step += 1) {
+        const angle = arc.startAngle + ((arc.endAngle - arc.startAngle) * step) / steps;
+        const next = arcPoint(arc, angle);
+        page.drawLine({
+          start: { x: mapX(previous[0]), y: mapY(previous[1]) },
+          end: { x: mapX(next[0]), y: mapY(next[1]) },
+          thickness,
+          color,
+        });
+        previous = next;
+      }
+    }
+    const size = Math.max(5, Math.min(16, (shape.kind === 'angular' ? shape.arc?.radius ?? 10 : shape.value) * 0.08 * scale));
+    page.drawText(shape.label, {
+      x: mapX(shape.labelAt[0]), y: mapY(shape.labelAt[1]) + 3, size, font, color,
     });
   } else if (entity.type === 'hatch' && entity.points.length >= 3) {
     const path = entity.points.map(([x, y], index) => `${index ? 'L' : 'M'} ${mapX(x)} ${mapY(y)}`).join(' ') + ' Z';

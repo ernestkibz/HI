@@ -32,7 +32,8 @@ import {
   type DrawingDocument, type DrawingEntity,
 } from '../lib/drawing';
 import {
-  DEFAULT_DIMENSION_STYLE, DIMENSION_UNIT_FORMATS, type DimensionUnitFormat,
+  DEFAULT_DIMENSION_STYLE, DIMENSION_UNIT_FORMATS, type DimensionAxis, type DimensionKind,
+  type DimensionUnitFormat,
 } from '../lib/cad-dimension';
 import {
   arrayEntity,
@@ -100,6 +101,8 @@ export function CadEditor() {
   const [hatchScale, setHatchScale] = useState('1');
   const [hatchAngle, setHatchAngle] = useState('0');
   const [dimStyleName, setDimStyleName] = useState('STANDARD');
+  const [dimKind, setDimKind] = useState<DimensionKind>('aligned');
+  const [dimAxis, setDimAxis] = useState<DimensionAxis>('y');
   const [newDimStyleName, setNewDimStyleName] = useState('');
   const [layouts, setLayouts] = useState<CadLayout[]>(() => [createLayout('Layout 1')]);
   const [activeLayoutId, setActiveLayoutId] = useState('');
@@ -365,9 +368,12 @@ export function CadEditor() {
         if (!label.trim()) throw new Error('Text needs content');
         entity = { type: 'text', layer, points: toPairs([pair(0)]), text: label, height: 2.5 };
       } else if (shape === 'dimension') {
+        const needed = dimKind === 'angular' ? 3 : 2;
+        const picked: Point[] = [];
+        for (let index = 0; index < needed; index += 1) picked.push(pair(index));
         entity = {
-          type: 'dimension', layer, points: toPairs([pair(0), pair(1)]), offset: numericB(), text: label,
-          dimStyle: dimStyleName,
+          type: 'dimension', layer, points: toPairs(picked), offset: numericB(), text: label,
+          dimStyle: dimStyleName, dimKind, dimAxis: dimKind === 'ordinate' ? dimAxis : undefined,
         };
       } else if (shape === 'hatch') {
         if (points.length < 3) throw new Error('Hatch needs at least three coordinates');
@@ -733,7 +739,40 @@ export function CadEditor() {
             <input value={label} onChange={(event) => setLabel(event.target.value)} placeholder={shape === 'text' ? 'Text' : 'Dimension override (optional)'} />
           ) : null}
           {shape === 'dimension' && (
-            <input value={b} onChange={(event) => setB(event.target.value)} placeholder="Offset" />
+            <>
+              <select
+                value={dimKind}
+                aria-label="Dimension kind"
+                onChange={(event) => setDimKind(event.target.value as DimensionKind)}
+              >
+                <option value="aligned">Aligned</option>
+                <option value="linear">Linear</option>
+                <option value="radius">Radius</option>
+                <option value="diameter">Diameter</option>
+                <option value="angular">Angular (3 points)</option>
+                <option value="ordinate">Ordinate</option>
+              </select>
+              <input value={b} onChange={(event) => setB(event.target.value)} placeholder={dimKind === 'angular' ? 'Arc radius' : 'Offset'} />
+              {dimKind === 'ordinate' && (
+                <select
+                  value={dimAxis}
+                  aria-label="Ordinate axis"
+                  onChange={(event) => setDimAxis(event.target.value as DimensionAxis)}
+                >
+                  <option value="y">Y ordinate</option>
+                  <option value="x">X ordinate</option>
+                </select>
+              )}
+              <span className="muted small-text">
+                {dimKind === 'radius' || dimKind === 'diameter'
+                  ? 'Coordinates: centre, point on curve'
+                  : dimKind === 'angular'
+                    ? 'Coordinates: vertex, first ray, second ray'
+                    : dimKind === 'ordinate'
+                      ? 'Coordinates: datum, feature'
+                      : 'Coordinates: first point, second point'}
+              </span>
+            </>
           )}
           {shape === 'polygon' && (
             <>

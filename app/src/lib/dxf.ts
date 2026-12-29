@@ -1,4 +1,8 @@
 import { hatchPatternLines } from './cad-hatch.ts';
+import {
+  arcSvgPath, DEFAULT_DIMENSION_STYLE, dimensionKindFromDxf, dimensionShape,
+  type DimensionAxis, type DimensionKind, type DimensionStyle,
+} from './cad-dimension.ts';
 
 export interface DxfLayer {
   name: string;
@@ -36,6 +40,10 @@ export interface DxfEntity {
   patternAngle?: number;
   /** Dimension style name from group 3 of a DIMENSION entity. */
   dimStyleName?: string;
+  /** Dimension kind decoded from group 70 of a DIMENSION entity. */
+  dimKind?: DimensionKind;
+  /** Ordinate measuring direction decoded from the group 70 flag. */
+  dimAxis?: DimensionAxis;
 }
 
 export interface DxfBlock {
@@ -201,17 +209,46 @@ function parseEntity(record: DxfRecord, layers: Map<string, DxfLayer>, records: 
     return [entity];
   }
   if (record.type === 'DIMENSION') {
-    const x1 = numberValue(groups, 13) ?? 0;
-    const y1 = numberValue(groups, 23) ?? 0;
-    const x2 = numberValue(groups, 14) ?? x1;
-    const y2 = numberValue(groups, 24) ?? y1;
-    const lineX = numberValue(groups, 10) ?? x2;
-    const lineY = numberValue(groups, 20) ?? y2;
-    const length = Math.hypot(x2 - x1, y2 - y1) || 1;
-    const normalX = -(y2 - y1) / length;
-    const normalY = (x2 - x1) / length;
-    entity.points = [[x1, y1], [x2, y2]];
-    entity.offset = (lineX - x2) * normalX + (lineY - y2) * normalY;
+    const typeCode = numberValue(groups, 70) ?? 0;
+    const kind = dimensionKindFromDxf(typeCode);
+    entity.dimKind = kind;
+    const lineX = numberValue(groups, 10) ?? 0;
+    const lineY = numberValue(groups, 20) ?? 0;
+    if (kind === 'radius' || kind === 'diameter') {
+      const centerX = numberValue(groups, 10) ?? 0;
+      const centerY = numberValue(groups, 20) ?? 0;
+      const pointX = numberValue(groups, 15) ?? numberValue(groups, 13) ?? centerX;
+      const pointY = numberValue(groups, 25) ?? numberValue(groups, 23) ?? centerY;
+      entity.points = [[centerX, centerY], [pointX, pointY]];
+      entity.offset = 0;
+    } else if (kind === 'angular') {
+      const vertexX = numberValue(groups, 15) ?? 0;
+      const vertexY = numberValue(groups, 25) ?? 0;
+      const firstX = numberValue(groups, 13) ?? vertexX;
+      const firstY = numberValue(groups, 23) ?? vertexY;
+      const secondX = numberValue(groups, 14) ?? firstX;
+      const secondY = numberValue(groups, 24) ?? firstY;
+      entity.points = [[vertexX, vertexY], [firstX, firstY], [secondX, secondY]];
+      entity.offset = Math.hypot(lineX - vertexX, lineY - vertexY);
+    } else if (kind === 'ordinate') {
+      const originX = numberValue(groups, 10) ?? 0;
+      const originY = numberValue(groups, 20) ?? 0;
+      const pointX = numberValue(groups, 13) ?? originX;
+      const pointY = numberValue(groups, 23) ?? originY;
+      entity.points = [[originX, originY], [pointX, pointY]];
+      entity.offset = 0;
+      entity.dimAxis = (typeCode & 64) === 64 ? 'x' : 'y';
+    } else {
+      const x1 = numberValue(groups, 13) ?? 0;
+      const y1 = numberValue(groups, 23) ?? 0;
+      const x2 = numberValue(groups, 14) ?? x1;
+      const y2 = numberValue(groups, 24) ?? y1;
+      const length = Math.hypot(x2 - x1, y2 - y1) || 1;
+      const normalX = -(y2 - y1) / length;
+      const normalY = (x2 - x1) / length;
+      entity.points = [[x1, y1], [x2, y2]];
+      entity.offset = (lineX - x2) * normalX + (lineY - y2) * normalY;
+    }
     entity.text = value(groups, 1) ?? '';
     entity.dimStyleName = value(groups, 3) ?? 'STANDARD';
     return [entity];
@@ -547,16 +584,23 @@ export function renderDxfSvg(document: DxfDocument, hiddenLayers: string[] = [])
       const y = mapY(entity.y ?? 0);
       parts.push(`<path d="M ${x - 3} ${y} L ${x + 3} ${y} M ${x} ${y - 3} L ${x} ${y + 3}" ${stroke}/>`);
     } else if (entity.type === 'DIMENSION' && entity.points.length >= 2) {
-      const [p1, p2] = entity.points;
-      const length = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1;
-      const nx = -(p2[1] - p1[1]) / length;
-      const ny = (p2[0] - p1[0]) / length;
-      const offset = entity.offset ?? 0;
-      const q1: [number, number] = [p1[0] + nx * offset, p1[1] + ny * offset];
-      const q2: [number, number] = [p2[0] + nx * offset, p2[1] + ny * offset];
-      parts.push(`<path d="${path([p1, q1])} M ${mapX(q1[0])} ${mapY(q1[1])} L ${mapX(q2[0])} ${mapY(q2[1])} M ${mapX(p2[0])} ${mapY(p2[1])} L ${mapX(q2[0])} ${mapY(q2[1])}" ${stroke}/>`);
-      const middle = [(q1[0] + q2[0]) / 2, (q1[1] + q2[1]) / 2];
-      parts.push(`<text x="${mapX(middle[0])}" y="${mapY(middle[1])}" font-size="${Math.max(1.2, length * 0.08)}" fill="${color}" text-anchor="middle">${escapeXml(entity.text || length.toFixed(2))}</text>`);
+      const shape = dimensionShape({
+        kind: entity.dimKind ?? 'aligned',
+        points: entity.points,
+        offset: entity.offset ?? 0,
+        axis: entity.dimAxis,
+        text: entity.text,
+        style: DEFAULT_DIMENSION_STYLE,
+      });
+      if (shape) {
+        const strokes = shape.segments
+          .map((segment) => `M ${mapX(segment.from[0])} ${mapY(segment.from[1])} L ${mapX(segment.to[0])} ${mapY(segment.to[1])}`)
+          .join(' ');
+        const arcStroke = shape.arc ? arcSvgPath(shape.arc, mapX, mapY) : '';
+        parts.push(`<path d="${strokes}${arcStroke ? ` ${arcStroke}` : ''}" fill="none" ${stroke}/>`);
+        const size = Math.max(1.2, (shape.kind === 'angular' ? (shape.arc?.radius ?? 10) : shape.value) * 0.08);
+        parts.push(`<text x="${mapX(shape.labelAt[0])}" y="${mapY(shape.labelAt[1])}" font-size="${size}" fill="${color}" text-anchor="middle">${escapeXml(shape.label)}</text>`);
+      }
     } else if (entity.type === 'HATCH') {
       const polygon = entity.points.map(([x, y]) => `${mapX(x)},${mapY(y)}`).join(' ');
       const pattern = entity.pattern ?? 'SOLID';

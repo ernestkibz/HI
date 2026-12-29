@@ -1,6 +1,7 @@
 import { expandDxfBlocks, parseDxf, type DxfDocument, type DxfEntity } from './dxf.ts';
 import {
-  DEFAULT_DIMENSION_STYLE, formatDimensionLabel, normalizeDimensionStyle, type DimensionStyle,
+  DEFAULT_DIMENSION_STYLE, DIMENSION_DXF_TYPE, dimensionShape, formatDimensionLabel, normalizeDimensionStyle,
+  type DimensionAxis, type DimensionKind, type DimensionStyle,
 } from './cad-dimension.ts';
 
 export interface DrawingLayer {
@@ -30,6 +31,10 @@ export interface DrawingEntity {
   patternAngle?: number;
   /** Dimension style name from DrawingDocument.dimStyles. */
   dimStyle?: string;
+  /** Dimension kind; aligned (the historical default) when absent. */
+  dimKind?: DimensionKind;
+  /** Ordinate measuring direction. */
+  dimAxis?: DimensionAxis;
 }
 
 export interface DrawingBlock {
@@ -247,8 +252,9 @@ function convertEntities(source: DxfEntity[], blockNames: Set<string>): DrawingE
       entities.push({ ...base, type: 'text', points: [[entity.x ?? 0, entity.y ?? 0]], text: entity.text, height: entity.height, rotation: entity.rotation });
     } else if (entity.type === 'DIMENSION' && entity.points.length >= 2) {
       entities.push({
-        ...base, type: 'dimension', points: [entity.points[0], entity.points[1]], offset: entity.offset ?? 0,
+        ...base, type: 'dimension', points: entity.points, offset: entity.offset ?? 0,
         text: entity.text, dimStyle: entity.dimStyleName ?? 'STANDARD',
+        dimKind: entity.dimKind ?? 'aligned', dimAxis: entity.dimAxis,
       });
     } else if (entity.type === 'HATCH' && entity.points.length >= 3) {
       entities.push({
@@ -312,19 +318,39 @@ function writeEntity(entity: DrawingEntity, styles?: Record<string, DimensionSty
     output += pair(0, 'CIRCLE') + pair(8, entity.layer);
     output += pair(10, entity.points[0][0]) + pair(20, entity.points[0][1]) + pair(40, entity.radius ?? 1);
   } else if (entity.type === 'dimension' && entity.points.length >= 2) {
-    const [p1, p2] = entity.points;
-    const length = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1;
-    const offset = entity.offset ?? 0;
-    const nx = -(p2[1] - p1[1]) / length;
-    const ny = (p2[0] - p1[0]) / length;
-    output += pair(0, 'DIMENSION') + pair(8, entity.layer) + pair(70, 1);
-    output += pair(13, p1[0]) + pair(23, p1[1]) + pair(14, p2[0]) + pair(24, p2[1]);
-    output += pair(10, p2[0] + nx * offset) + pair(20, p2[1] + ny * offset);
-    output += pair(11, (p1[0] + p2[0]) / 2 + nx * offset) + pair(21, (p1[1] + p2[1]) / 2 + ny * offset);
+    const kind = entity.dimKind ?? 'aligned';
+    const [p1, p2, p3] = entity.points;
     const styleName = entity.dimStyle ?? 'STANDARD';
     const style = styles?.[styleName] ?? DEFAULT_DIMENSION_STYLE;
+    const offset = entity.offset ?? 0;
+    const shape = dimensionShape({
+      kind, points: entity.points, offset, axis: entity.dimAxis, text: entity.text, style,
+    });
+    const typeCode = DIMENSION_DXF_TYPE[kind] + (kind === 'ordinate' && entity.dimAxis === 'x' ? 64 : 0);
+    output += pair(0, 'DIMENSION') + pair(8, entity.layer) + pair(70, typeCode);
+    if (kind === 'radius' || kind === 'diameter') {
+      output += pair(10, p1[0]) + pair(20, p1[1]);
+      output += pair(15, p2[0]) + pair(25, p2[1]);
+    } else if (kind === 'angular') {
+      output += pair(15, p1[0]) + pair(25, p1[1]);
+      output += pair(13, p2[0]) + pair(23, p2[1]);
+      output += pair(14, p3[0]) + pair(24, p3[1]);
+      const arcMid = shape?.labelAt ?? p1;
+      output += pair(10, arcMid[0]) + pair(20, arcMid[1]);
+    } else if (kind === 'ordinate') {
+      output += pair(10, p1[0]) + pair(20, p1[1]);
+      output += pair(13, p2[0]) + pair(23, p2[1]);
+    } else {
+      const length = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) || 1;
+      const nx = -(p2[1] - p1[1]) / length;
+      const ny = (p2[0] - p1[0]) / length;
+      output += pair(13, p1[0]) + pair(23, p1[1]) + pair(14, p2[0]) + pair(24, p2[1]);
+      output += pair(10, p2[0] + nx * offset) + pair(20, p2[1] + ny * offset);
+    }
+    const labelAt = shape?.labelAt ?? p2;
+    output += pair(11, labelAt[0]) + pair(21, labelAt[1]);
     output += pair(3, styleName);
-    output += pair(1, entity.text?.trim() ? entity.text : formatDimensionLabel(length, style));
+    output += pair(1, shape?.label ?? formatDimensionLabel(0, style));
   } else if (entity.type === 'hatch' && entity.points.length >= 3) {
     const pattern = entity.pattern ?? 'SOLID';
     output += pair(0, 'HATCH') + pair(8, entity.layer) + pair(2, pattern) + pair(70, 1)

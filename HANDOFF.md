@@ -136,6 +136,14 @@
 - Code tabs are now a chip wrapper with sibling tab and close buttons, removing
   the nested interactive control. Screenshot `code-tab-chip.png`.
 
+### Increment 16 (same day): module surface audit and workspace shortcuts
+
+- Audited deeper module surfaces (Research Citations/Publishing, Clinical
+  Orders & labs, Architecture Model review): all are honest placeholders or
+  working viewers; no fake controls found. Screenshots committed.
+- Added global Alt+0..6 workspace shortcuts plus tooltip hints; verified in
+  browser preview. Screenshot `workspace-shortcut.png`.
+
 ## Checkpoint (2026-12-29) — Branch `freepi/s10-design-vector`, HEAD `3f2dd77` + this commit
 
 - **DS-14 Rust colour quantisation:** `app/src-tauri/src/palette.rs` decodes

@@ -343,3 +343,31 @@ the same project-folder picker as the explorer toolbar.
 
 - The tab strip still fits each tab name with `white-space: nowrap`; long names
   are clipped by the strip rather than ellipsised.
+
+## Increment 16 — Module surface audit and workspace shortcuts (2026-12-29)
+
+**Audit of deeper module surfaces** (screenshots in `docs/screenshots/ui-upgrade/`):
+
+- Research → Citations and Publishing: honest `ModulePlaceholder` panels that
+  read capability records from the manifest (RS-7 Partial, RS-8 Unavailable).
+  No fake controls, no layout issues. `research-citations.png`,
+  `research-publishing.png`.
+- Clinical → Orders & labs: honest placeholder listing CL-6 and CL-13 as
+  Planned. `clinical-orders.png`.
+- Architecture → Model review: working IFC/mesh review with an honest
+  `viewer-empty` state and labelled selectors. `arch-models.png`.
+- Conclusion: no placeholder presents itself as a working capability; these
+  panels were left as they are.
+
+**Workspace shortcuts:**
+
+- Added global Alt+0…6 (0 = Home, 1 = Office … 6 = Clinical) in the app shell
+  and appended the shortcut to each navigation item's tooltip. The command
+  palette already had equivalent "Go to <workspace>" entries.
+- Verified in browser preview: Alt+0 → Home, Alt+3 → Design, Alt+6 → Clinical.
+  `workspace-shortcut.png`.
+
+### Honest limits of this increment
+
+- Shortcuts are not listed in the in-app Help panel.
+- The shortcuts use Alt+digit because Ctrl+digit is reserved by browsers.

@@ -46,6 +46,13 @@ export function AppShell() {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         openOverlay('palette');
+      } else if (event.altKey && /^[0-7]$/.test(event.key)) {
+        const workspaceIds: WorkspaceId[] = ['home', ...WORKSPACES.map((item) => item.id)];
+        const target = workspaceIds[Number(event.key)];
+        if (target) {
+          event.preventDefault();
+          setWorkspace(target);
+        }
       } else if (event.key === 'F1') {
         event.preventDefault();
         openOverlay('help');
@@ -55,7 +62,7 @@ export function AppShell() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [openOverlay, overlay]);
+  }, [openOverlay, overlay, setWorkspace]);
 
   const cycleTheme = () => {
     const next = THEME_ORDER[(THEME_ORDER.indexOf(prefs.theme) + 1) % THEME_ORDER.length];
@@ -81,7 +88,7 @@ export function AppShell() {
         </button>
 
         <nav className="hi-nav" aria-label="Primary navigation">
-          {navIds.map((id) => {
+          {navIds.map((id, index) => {
             const definition = WORKSPACES.find((item) => item.id === id);
             return (
               <button
@@ -90,7 +97,7 @@ export function AppShell() {
                 className={`hi-nav-item ${workspace === id ? 'active' : ''}`}
                 onClick={() => setWorkspace(id)}
                 aria-current={workspace === id ? 'page' : undefined}
-                title={definition ? `${definition.name} — ${definition.tagline}` : 'Home overview'}
+                title={`${definition ? `${definition.name} — ${definition.tagline}` : 'Home overview'} (Alt+${index})`}
               >
                 <Icon name={WORKSPACE_ICONS[id]} size={15} />
                 <span className="hi-nav-label">{NAV_LABELS[id]}</span>

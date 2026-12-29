@@ -128,7 +128,8 @@ Withdrawn identifiers OF-35, CD-15, DS-17, DS-18, AR-13, and RS-12 define no pro
 - **S9 slice 2 (2026-12-29):** HI dab brush/eraser painting, undo/redo, PNG export and reloadable `.hi/brushes.json` presets; DS-5 PARTIAL.
 - **S9 slice 3 (2026-12-29):** palette export to `.hi/palettes` as JSON, CSS custom properties or SCSS variables; DS-14 PARTIAL.
 - **S9 slice 4 (2026-12-29):** frame painting, timeline playback and HI-owned GIF89a/LZW export; DS-8 PARTIAL.
-- **S9 slice 5 (2026-12-29):** rectangle/ellipse selections, feathering, constrained adjustments and mask export; DS-4 PARTIAL. Remaining S9 scope: broader filters and linked assets.
+- **S9 slice 5 (2026-12-29):** rectangle/ellipse selections, feathering, constrained adjustments and mask export; DS-4 PARTIAL.
+- **S9 slice 6 (2026-12-29):** versioned Design-to-Office linked image references with stale-source detection and refresh; DS-19 PARTIAL. Remaining S9 scope: broader filters and asset-library metadata.
 
 ### S10 — Design vector, layout, interface design, 3D
 

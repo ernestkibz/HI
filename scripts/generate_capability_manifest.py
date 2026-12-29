@@ -117,7 +117,7 @@ OVERRIDES: dict[str, tuple[str, str]] = {
     "DS-8": ("partial", "HI Animation module paints editable frames from a blank or selected image, adds/duplicates/deletes frames, selects and plays them at 1-24fps, and exports an animated GIF89a through HI's own 216-colour palette and LZW encoder. Onion skin, reordering, per-frame duration, layer visibility, audio, WebP/APNG/PNG-sequence and MP4 export remain."),
     "DS-14": ("partial", "Design asset preview extracts up to eight dominant colours with click-to-copy hex. A palette saves into .hi/palettes as JSON with RGB/HSL/HSV swatches, CSS custom properties or SCSS variables. Named colour-library management, ASE import/export and applying swatches to vector objects remain."),
     "DS-15": ("unavailable", "Sculta CLI invocation removed in S0; HI solid modeller is planned for S10."),
-    "DS-19": ("partial", "Design workspace asset library lists and previews workspace assets; linked assets and shared metadata missing."),
+    "DS-19": ("partial", "Office presentations can link an image from the Design workspace by path and version without embedding a second copy; the source is loaded at render time, changed/missing files are detected by size and modification time, and Refresh link accepts the new version. Full asset metadata, named collections, version browsing, multi-environment insertion, non-presentation consumers and linked-image round-trip export remain."),
     # Architecture Drawing
     "AR-5": ("unavailable", "IfcOpenShell dependency removed in S0; IFC inspection is unavailable. HI STEP parser is planned for S12."),
     "AR-9": ("unavailable", "rhino3dm dependency removed in S0; 3DM inspection is unavailable. HI 3DM codec is planned for S11."),

@@ -4,6 +4,12 @@ import { useApp } from '../lib/context';
 import { workspaceStore } from '../lib/platform';
 import { base64ToBytes, bytesToBase64, fileBaseName, fileExt } from '../lib/backend';
 import {
+  assetBasename,
+  linkImageAsset,
+  linkedAssetStale,
+  type LinkedImageRef,
+} from '../lib/assetLinks';
+import {
   SLIDE_LAYOUTS,
   SLIDE_ANIMATION_DIRECTIONS,
   SLIDE_ANIMATION_EFFECTS,
@@ -206,6 +212,7 @@ function SlideShapeArt({ shape, gradientId }: { shape: SlideShape; gradientId?: 
 
 function SlideCanvas({
   slide,
+  imageSrc,
   compact = false,
   playback,
   shapeEditing = false,
@@ -214,6 +221,7 @@ function SlideCanvas({
   onUpdateShape,
 }: {
   slide: Slide;
+  imageSrc?: string;
   compact?: boolean;
   playback?: SlideAnimationPlayback;
   shapeEditing?: boolean;
@@ -274,17 +282,17 @@ function SlideCanvas({
   const captionState = targetStyle('caption');
   return (
     <div
-      className={`slide-canvas slide-layout-${slide.layout}${slide.image ? ' has-image' : ''}${compact ? ' compact' : ''}`}
+      className={`slide-canvas slide-layout-${slide.layout}${imageSrc ?? slide.image ? ' has-image' : ''}${compact ? ' compact' : ''}`}
       style={{ background: slide.background, color: ink }}
       onPointerDown={shapeEditing ? () => onSelectShape?.(null) : undefined}
     >
       <span className="slide-canvas-accent" style={{ background: slide.accent }} aria-hidden="true" />
-      {slide.image && (
+      {(imageSrc ?? slide.image) && (
         <img
           className={`slide-canvas-image${imageState.className ? ` ${imageState.className}` : ''}`}
           style={imageState.style}
           data-motion-target="image"
-          src={slide.image}
+          src={imageSrc ?? slide.image}
           alt={slide.imageCaption || slide.title || 'Slide image'}
         />
       )}
@@ -381,7 +389,7 @@ export function PresentationEditor({
   path: string | null;
   onPick: (path: string | null) => void;
 }) {
-  const { notify, refreshWorkspaceFiles, addRecent } = useApp();
+  const { notify, refreshWorkspaceFiles, addRecent, filesByWorkspace } = useApp();
   const [deck, setDeckState] = useState<SlideDeck | null>(null);
   const [deckPath, setDeckPath] = useState<string | null>(null);
   const [selected, setSelected] = useState(0);
@@ -401,6 +409,8 @@ export function PresentationEditor({
   const [newShapeKind, setNewShapeKind] = useState<SlideShapeKind>('rect');
   const [selectedShapeId, setSelectedShapeId] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [designReady, setDesignReady] = useState(false);
+  const [linkedSources, setLinkedSources] = useState<Record<string, string>>({});
   const fileInput = useRef<HTMLInputElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
   const presentRef = useRef<HTMLDivElement>(null);
@@ -414,6 +424,75 @@ export function PresentationEditor({
     () => files.filter((f) => !f.isDir && IMAGE_EXTENSIONS.includes(fileExt(f.path))).sort((a, b) => a.path.localeCompare(b.path)),
     [files],
   );
+  const designImageFiles = useMemo(
+    () =>
+      (filesByWorkspace.design || [])
+        .filter((f) => !f.isDir && IMAGE_EXTENSIONS.includes(fileExt(f.path)))
+        .sort((a, b) => a.path.localeCompare(b.path)),
+    [filesByWorkspace.design],
+  );
+  const imageSourceFor = (slide: Slide | undefined): string | undefined =>
+    slide?.image ||
+    (slide?.linkedImage ? linkedSources[`${slide.linkedImage.path}@${slide.linkedImage.version}`] : undefined);
+
+  useEffect(() => {
+    void refreshWorkspaceFiles('design')
+      .catch(() => [])
+      .finally(() => setDesignReady(true));
+  }, [refreshWorkspaceFiles, refreshTick]);
+
+  const linkedKey = useMemo(
+    () =>
+      (deck?.slides ?? [])
+        .map((slide) =>
+          slide.linkedImage
+            ? `${slide.linkedImage.path}@${slide.linkedImage.version}`
+            : '',
+        )
+        .filter(Boolean)
+        .join('|'),
+    [deck],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const refs = new Map<string, LinkedImageRef>();
+    for (const slide of deck?.slides ?? []) {
+      if (!slide.linkedImage) continue;
+      const key = `${slide.linkedImage.path}@${slide.linkedImage.version}`;
+      if (!refs.has(key)) refs.set(key, slide.linkedImage);
+    }
+    if (refs.size === 0) {
+      setLinkedSources({});
+      return;
+    }
+    void (async () => {
+      const next: Record<string, string> = {};
+      for (const [key, ref] of refs) {
+        try {
+          const base64 = await workspaceStore.readBinary('design', ref.path);
+          next[key] = `data:${mimeFor(fileExt(ref.path))};base64,${base64}`;
+        } catch {
+          /* a missing source is reported by the stale-link indicator */
+        }
+      }
+      if (!cancelled) setLinkedSources(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [linkedKey, refreshTick]);
+
+  const staleLinks = useMemo(() => {
+    const stale = new Set<string>();
+    if (!deck || !designReady) return stale;
+    for (const slide of deck.slides) {
+      if (!slide.linkedImage) continue;
+      const entry = (filesByWorkspace.design || []).find((file) => file.path === slide.linkedImage?.path);
+      if (linkedAssetStale(slide.linkedImage, entry)) stale.add(slide.id);
+    }
+    return stale;
+  }, [deck, designReady, filesByWorkspace.design]);
   const slides = deck?.slides || [];
   const current = slides[selected];
   const currentSteps = current ? animationSteps(current) : [];
@@ -683,16 +762,44 @@ export function PresentationEditor({
     if (!current) return;
     const index = selected;
     if (!imagePath) {
-      patchSlide(index, { image: undefined, imageCaption: undefined });
+      patchSlide(index, { image: undefined, linkedImage: undefined, imageCaption: undefined });
       return;
     }
     try {
       const ext = fileExt(imagePath);
       const base64 = await workspaceStore.readBinary(workspace, imagePath);
-      patchSlide(index, { image: `data:${mimeFor(ext)};base64,${base64}` });
+      patchSlide(index, { image: `data:${mimeFor(ext)};base64,${base64}`, linkedImage: undefined });
     } catch (err) {
       notify('error', 'Could not load image', err instanceof Error ? err.message : String(err));
     }
+  };
+
+  const chooseLinkedImage = (imagePath: string) => {
+    if (!current) return;
+    if (!imagePath) return;
+    const entry = designImageFiles.find((file) => file.path === imagePath);
+    if (!entry) {
+      notify('error', 'Design asset unavailable', imagePath);
+      return;
+    }
+    patchSlide(selected, {
+      image: undefined,
+      linkedImage: linkImageAsset(entry),
+    });
+    notify('success', 'Design asset linked', `${assetBasename(entry.path)} · ${entry.path}`);
+  };
+
+  const refreshLinkedImage = (index: number) => {
+    const slide = deck?.slides[index];
+    if (!slide?.linkedImage) return;
+    const entry = designImageFiles.find((file) => file.path === slide.linkedImage?.path);
+    if (!entry) {
+      notify('error', 'Design asset missing', slide.linkedImage.path);
+      return;
+    }
+    patchSlide(index, { linkedImage: linkImageAsset(entry) });
+    setRefreshTick((tick) => tick + 1);
+    notify('success', 'Asset link refreshed', assetBasename(entry.path));
   };
 
   const removeCurrentSlide = () => {
@@ -971,6 +1078,7 @@ export function PresentationEditor({
           <div className="presentation-stage">
             <SlideCanvas
               slide={current}
+              imageSrc={imageSourceFor(current)}
               playback={previewStep === null ? undefined : slideAnimationView(current, previewStep)}
               shapeEditing={previewStep === null}
               selectedShapeId={previewStep === null ? selectedShapeId : null}
@@ -1109,8 +1217,48 @@ export function PresentationEditor({
                 <option key={file.path} value={file.path}>{file.path}</option>
               ))}
             </select>
-            {current.image && (
-              <button className="btn ghost small" onClick={() => patchSlide(selected, { image: undefined, imageCaption: undefined })}>
+            <label className="field-label" htmlFor="presentation-design-image">Linked asset from Design</label>
+            <select
+              id="presentation-design-image"
+              value=""
+              onChange={(event) => {
+                const chosen = event.target.value;
+                event.target.value = '';
+                chooseLinkedImage(chosen);
+              }}
+            >
+              <option value="">
+                {current.linkedImage ? 'Replace linked asset…' : 'Link a Design asset…'}
+              </option>
+              {designImageFiles.map((file) => (
+                <option key={file.path} value={file.path}>{file.path}</option>
+              ))}
+            </select>
+            {current.linkedImage && (
+              <div className="asset-link-status" role="status">
+                <span>
+                  Linked to Design/{current.linkedImage.path}
+                  {staleLinks.has(current.id) ? ' · source changed or missing' : ' · current'}
+                </span>
+                <button
+                  className={`btn small ${staleLinks.has(current.id) ? 'primary' : 'ghost'}`}
+                  onClick={() => refreshLinkedImage(selected)}
+                >
+                  Refresh link
+                </button>
+              </div>
+            )}
+            {(current.image || current.linkedImage) && (
+              <button
+                className="btn ghost small"
+                onClick={() =>
+                  patchSlide(selected, {
+                    image: undefined,
+                    linkedImage: undefined,
+                    imageCaption: undefined,
+                  })
+                }
+              >
                 Remove image
               </button>
             )}
@@ -1648,7 +1796,11 @@ export function PresentationEditor({
                     : undefined
                 }
               >
-                <SlideCanvas slide={slides[presentIndex]} playback={slideAnimationView(slides[presentIndex], presentStep)} />
+                <SlideCanvas
+                  slide={slides[presentIndex]}
+                  imageSrc={imageSourceFor(slides[presentIndex])}
+                  playback={slideAnimationView(slides[presentIndex], presentStep)}
+                />
               </div>
               {presentBlank && (
                 <div className="presentation-overlay-blank" role="status">
@@ -1706,7 +1858,11 @@ export function PresentationEditor({
             </div>
             <div className="presentation-overlay-label">Up next</div>
             {slides[presentIndex + 1] ? (
-              <SlideCanvas slide={slides[presentIndex + 1]} compact />
+              <SlideCanvas
+                slide={slides[presentIndex + 1]}
+                imageSrc={imageSourceFor(slides[presentIndex + 1])}
+                compact
+              />
             ) : (
               <div className="muted">End of presentation</div>
             )}

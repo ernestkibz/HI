@@ -1,5 +1,6 @@
 /** Presentation helpers: native HI slide deck JSON, PPTX export and PPTX text import. */
 import JSZip from 'jszip';
+import type { LinkedImageRef } from './assetLinks';
 
 export type SlideTransitionKind =
   | 'none'
@@ -151,6 +152,8 @@ export interface Slide {
   background: string;
   accent: string;
   image?: string;
+  /** Versioned reference to an image kept in the Design workspace; no embedded bytes. */
+  linkedImage?: LinkedImageRef;
   imageCaption?: string;
   transition?: SlideTransition;
   animations?: SlideAnimation[];
@@ -567,6 +570,7 @@ export function normaliseDeck(raw: unknown): SlideDeck {
           /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$/.test(source.image)
             ? source.image
             : undefined;
+        const linkedImage = normaliseLinkedImage(source.linkedImage);
         const accent = safeColor(source.accent, base.accent);
         return {
           ...base,
@@ -578,7 +582,11 @@ export function normaliseDeck(raw: unknown): SlideDeck {
           background: safeColor(source.background, base.background),
           accent,
           image,
-          imageCaption: image && typeof source.imageCaption === 'string' ? source.imageCaption : undefined,
+          linkedImage,
+          imageCaption:
+            (image || linkedImage) && typeof source.imageCaption === 'string'
+              ? source.imageCaption
+              : undefined,
           transition: normaliseTransition(source.transition),
           animations: normaliseAnimations(source.animations),
           shapes: normaliseShapes(source.shapes, accent),
@@ -590,6 +598,17 @@ export function normaliseDeck(raw: unknown): SlideDeck {
     theme,
     slides: slides.length ? slides : [newSlide('title', { title, theme, slides: [] })],
   };
+}
+
+function normaliseLinkedImage(value: unknown): LinkedImageRef | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const ref = value as Partial<LinkedImageRef>;
+  if (ref.workspace !== 'design' || typeof ref.path !== 'string' || typeof ref.version !== 'string') {
+    return undefined;
+  }
+  if (!ref.path || ref.path.startsWith('/') || ref.path.split(/[\\/]/).includes('..')) return undefined;
+  if (!/^\d+:\d+$/.test(ref.version)) return undefined;
+  return { workspace: 'design', id: ref.path, path: ref.path, version: ref.version };
 }
 
 function safeColor(value: unknown, fallback: string): string {

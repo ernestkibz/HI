@@ -825,6 +825,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Assets → asset library; Insert → Asset from Design Library (cross-environment); command palette |
 | **Backend / Processing** | `[ORIGINAL]` HI asset repository, link-reference model, and preview pipeline in the Rust backend; version history via WorkspaceStore snapshots |
 | **Acceptance Test** | Create asset "Logo", insert a linked reference into an Office presentation; update the source asset — the presentation shows an update indicator and the new version after refresh; the asset file exists once in the workspace |
+| **Implementation (2026-12-29)** | **PARTIAL.** Presentation editor has a Design asset picker that stores a versioned `{workspace, id, path, version}` reference instead of image bytes. Linked images are resolved from Design at render time in the editor, presenter and next-slide views. A source size/modification mismatch or missing file shows "source changed or missing"; Refresh link accepts the new version. Named collections, asset metadata/version browsing, Office/Research/Architecture/Clinical insertion beyond presentations, and linked-image round-trip export remain. |
 
 ---
 

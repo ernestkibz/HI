@@ -95,6 +95,20 @@ exported as `<asset>-selection-mask.png`.
 Magic wand, lassos, quick selection, inverse/reselect, grow/shrink, selection
 transforms and save/load-to-channels remain.
 
+## Slice 6 — Linked Design assets in Office (DS-19; PARTIAL)
+
+Office presentations now have a **Linked asset from Design** picker. Selecting a
+Design image stores a versioned `{ workspace, id, path, version }` reference and does
+not embed a second copy. The image is read from the Design workspace at render time in
+the editor, presenter and next-slide views. The link status shows whether the source
+is current; if its size/modification changes or the file disappears, the presentation
+shows an update indicator and **Refresh link** accepts the new version.
+
+Safe link fields survive deck normalisation; absolute and parent-traversal paths are
+rejected. Named asset collections, full metadata and version browsing, other Office
+consumers, Research/Architecture/Clinical insertion and linked-image round-trip export
+remain.
+
 ## Remaining S9 scope
 
 DS-4 selections/channels, DS-5 painting and brushes, DS-6 filters, DS-7 vector tools,
@@ -105,7 +119,7 @@ service is used. The prohibited Sculta integration remains removed.
 ## Verification (2026-12-29)
 
 - `npx tsc --noEmit` — passed.
-- `npm test` — **206 passed, 0 failed**.
+- `npm test` — **209 passed, 0 failed**.
 - `npm run build` — passed (workspace-local TEMP).
 - `python scripts/generate_capability_manifest.py` — 153 IDs: 1 implemented,
   84 partial, 54 planned, 8 unavailable, 6 withdrawn.

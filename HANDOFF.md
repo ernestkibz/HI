@@ -21,9 +21,11 @@ S9 is **in progress**. Slice 1 adds the HI-owned raster editor (DS-1/DS-2/DS-3 p
   delay.
 - **Slice 5:** rectangle/ellipse selections with feathering, select-all/clear, selection-
   constrained adjustments and mask PNG export; DS-4 is PARTIAL.
-- DS-1/DS-2/DS-3/DS-4/DS-5/DS-8/DS-14 are PARTIAL in the manifest; remaining S9 work
-  includes the broader filter tools and linked assets.
-- Verification: 206 frontend tests passed, typecheck passed, production build passed,
+- **Slice 6:** Office presentations link Design images by version without duplication,
+  with stale/missing source indicators and Refresh link; DS-19 is PARTIAL.
+- DS-1/DS-2/DS-3/DS-4/DS-5/DS-8/DS-14/DS-19 are PARTIAL in the manifest; remaining S9
+  work includes the broader filter tools and asset-library metadata.
+- Verification: 209 frontend tests passed, typecheck passed, production build passed,
   spec checks passed; manifest is 1 implemented / 84 partial / 54 planned / 8
   unavailable / 6 withdrawn.
 

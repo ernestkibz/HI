@@ -774,7 +774,7 @@ Every domain capability in this inventory — document rendering, synthetic pati
 | **HI Interface** | Design → Asset → Palette panel; right-click any image → Extract Palette |
 | **Backend / Processing** | `[ORIGINAL]` HI colour quantisation in Rust; ASE binary serialisation |
 | **Acceptance Test** | Extract palette from JPEG — 5+ distinct swatches; apply one swatch to a vector fill; export as SCSS variables — file contains a variable per swatch with correct hex value |
-| **Implementation (2026-12-29)** | **PARTIAL.** The Design asset inspector extracts dominant colours, shows hex/RGB/HSL/HSV per swatch, and saves the palette to `.hi/palettes/<asset>` as JSON, CSS custom properties, SCSS variables or an Adobe Swatch Exchange (ASE) binary written by HI. A Colour library list opens saved palette JSON/ASE files back into the swatch strip. The ASE reader decodes RGB, CMYK and grey entries (LAB entries are skipped). Applying a swatch to vector fill/stroke and loading gradients from two swatches remain. |
+| **Implementation (2026-12-29)** | **PARTIAL.** The Design asset inspector extracts dominant colours, shows hex/RGB/HSL/HSV per swatch, and saves the palette to `.hi/palettes/<asset>` as JSON, CSS custom properties, SCSS variables or an Adobe Swatch Exchange (ASE) binary written by HI. A Colour library list opens saved palette JSON/ASE files back into the swatch strip, and the extracted palette appears in the Vector editor where a swatch click sets the fill or stroke of the selected objects. The ASE reader decodes RGB, CMYK and grey entries (LAB entries are skipped). Gradient from two swatches remains. |
 
 ### DS-15: 3D Modelling — HI Solid Modeller
 

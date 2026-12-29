@@ -31,6 +31,8 @@
   (`paletteToAse`/`parseAse`, RGB/CMYK/grey entries), JSON palette import, ASE
   option in the Design asset inspector's palette format select, and a Colour
   library list that reopens saved palette JSON/ASE files into the swatch strip.
+  The extracted palette is passed to the Vector editor, where a swatch click
+  applies it as the fill or stroke of the selected objects.
 - **Verification:** 370 tests passed, `tsc --noEmit` clean, production build
   passed (local temp dir after a transient esbuild temp permission error),
   `verify_specs.py` all structural checks passed.

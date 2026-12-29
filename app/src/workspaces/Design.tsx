@@ -324,7 +324,7 @@ export default function Design() {
           </div>
         ) : tab === 'vector' ? (
           <div className="tool-surface vector-surface">
-            <VectorEditor />
+            <VectorEditor palette={palette} />
           </div>
         ) : tab === 'layout' ? (
           <div className="tool-surface layout-surface">

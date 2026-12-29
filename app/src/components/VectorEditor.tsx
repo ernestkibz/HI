@@ -56,7 +56,7 @@ function newPath(): VectorPath {
   };
 }
 
-export function VectorEditor() {
+export function VectorEditor({ palette = [] }: { palette?: string[] } = {}) {
   const { filesByWorkspace, refreshWorkspaceFiles, notify } = useApp();
   const [document, setDocument] = useState<VectorDocument>(() => emptyVectorDocument());
   const [tool, setTool] = useState<Tool>('select');
@@ -480,6 +480,35 @@ export function VectorEditor() {
               onChange={(event) => updateSelectedStyle({ stroke: event.target.value })}
             />
           </label>
+          {palette.length > 0 && (
+            <div className="palette-block">
+              <div className="eyebrow">Palette swatches</div>
+              <div className="swatches">
+                {palette.map((swatch) => (
+                  <button
+                    key={`fill-${swatch}`}
+                    className="swatch"
+                    style={{ background: swatch }}
+                    title={`Fill ${swatch}`}
+                    aria-label={`Fill with ${swatch}`}
+                    onClick={() => updateSelectedStyle({ fill: swatch })}
+                  />
+                ))}
+              </div>
+              <div className="raster-row">
+                {palette.map((swatch) => (
+                  <button
+                    key={`stroke-${swatch}`}
+                    className="btn ghost small"
+                    title={`Stroke ${swatch}`}
+                    onClick={() => updateSelectedStyle({ stroke: swatch })}
+                  >
+                    <span className="swatch" style={{ background: swatch }} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <label className="raster-slider">
             <span>Width</span>
             <input

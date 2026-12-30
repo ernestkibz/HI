@@ -93,6 +93,46 @@ test('tables are drawn as bordered cells', () => {
   assert.ok(text.includes(' re S'));
 });
 
+test('comments are listed in a Comments section and counted in the report', () => {
+  const state: WriterDocumentState = {
+    title: 'Commented',
+    blocks: [
+      { id: 'p1', style: 'normal', text: 'A paragraph about budgets' },
+      { id: 't1', style: 'normal', text: '', table: { rows: [['A', 'B'], ['1', '2']] } },
+      {
+        id: 'i1',
+        style: 'normal',
+        text: '',
+        image: { mime: 'image/png', data: 'iVBORw0KGgo=', alt: 'logo', widthPx: 1, heightPx: 1 },
+      },
+    ],
+    comments: [
+      { id: 'c1', blockId: 'p1', author: 'Reviewer', text: 'Clarify the numbers', createdAt: '2026-12-30T10:00:00.000Z' },
+      {
+        id: 'c2',
+        blockId: 't1',
+        author: 'Reviewer',
+        text: 'Fix table wording',
+        createdAt: '2026-12-30T10:00:00.000Z',
+        resolved: true,
+      },
+      { id: 'c3', blockId: 'i1', author: 'Reviewer', text: 'Swap logo', createdAt: '2026-12-30T10:00:00.000Z' },
+      { id: 'c4', blockId: 'gone', author: 'Reviewer', text: 'Orphan comment', createdAt: '2026-12-30T10:00:00.000Z' },
+    ],
+  };
+  const { report, bytes } = writerToPdf(state);
+  assert.equal(report.comments, 3);
+  const text = asText(bytes);
+  assert.ok(text.includes('(Comments) Tj'));
+  assert.ok(text.includes('(1. Reviewer - normal paragraph'));
+  assert.ok(text.includes('Clarify the numbers'));
+  assert.ok(text.includes('2. Reviewer \\(resolved\\) - Table \\(2 rows\\)'));
+  assert.ok(text.includes('Fix table wording'));
+  assert.ok(text.includes('3. Reviewer - Image: logo'));
+  assert.ok(text.includes('Swap logo'));
+  assert.equal(text.includes('Orphan comment'), false);
+});
+
 test('image blocks are reported as skipped, not silently lost', () => {
   const state: WriterDocumentState = {
     title: 'With image',

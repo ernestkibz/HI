@@ -6,7 +6,7 @@
  * Image blocks are not embedded yet and are reported in the export result.
  */
 
-import type { WriterBlockStyle, WriterDocumentState } from './writerDocument';
+import type { WriterBlock, WriterBlockStyle, WriterDocumentState } from './writerDocument';
 import { writerPageSetup } from './writerDocument';
 
 const PAGE_WIDTH = 595;
@@ -49,6 +49,8 @@ export interface PdfExportReport {
   skippedImages: number;
   /** Characters that are not representable in WinAnsiEncoding and became '?'. */
   replacedCharacters: number;
+  /** Review comments listed in the Comments section at the end of the PDF. */
+  comments: number;
 }
 
 export interface PdfExportResult {
@@ -348,6 +350,21 @@ export function writerToPdf(state: WriterDocumentState): PdfExportResult {
     assembler.paragraph(block.text, STYLE_FONT[block.style]);
   }
 
+  const comments = (state.comments ?? []).filter((comment) =>
+    state.blocks.some((block) => block.id === comment.blockId),
+  );
+  if (comments.length > 0) {
+    assembler.paragraph('Comments', STYLE_FONT.h1);
+    comments.forEach((comment, index) => {
+      const block = state.blocks.find((item) => item.id === comment.blockId)!;
+      assembler.paragraph(
+        `${index + 1}. ${comment.author}${comment.resolved ? ' (resolved)' : ''} - ${writerCommentTarget(block)}`,
+        STYLE_FONT.h3,
+      );
+      assembler.paragraph(comment.text, STYLE_FONT.normal);
+    });
+  }
+
   assembler.addPageNumbers();
   const streams = assembler.pages().map((lines) => lines.join('\n'));
   const bytes = assemblePdf(streams, width, height);
@@ -358,6 +375,16 @@ export function writerToPdf(state: WriterDocumentState): PdfExportResult {
       pages: assembler.pageCount(),
       skippedImages,
       replacedCharacters: assembler.replacedCharacters,
+      comments: comments.length,
     },
   };
+}
+
+/** Human-readable label for the block a PDF comment refers to. */
+function writerCommentTarget(block: WriterBlock): string {
+  if (block.table) return `Table (${block.table.rows.length} rows)`;
+  if (block.image) return block.image.alt ? `Image: ${block.image.alt}` : 'Image';
+  const excerpt = block.text.replace(/\s+/g, ' ').trim();
+  const label = `${block.style} paragraph`;
+  return excerpt ? `${label} "${excerpt.slice(0, 60)}${excerpt.length > 60 ? '...' : ''}"` : label;
 }

@@ -72,12 +72,12 @@ export interface NumberedDocxComment {
   comment: WriterComment;
 }
 
-/** Comments that can anchor to a paragraph block, numbered for comments.xml. */
+/** Comments on existing blocks (paragraphs, tables and images), numbered for comments.xml. */
 export function collectDocxComments(state: WriterDocumentState): NumberedDocxComment[] {
   const out: NumberedDocxComment[] = [];
   for (const comment of state.comments ?? []) {
     const block = state.blocks.find((item) => item.id === comment.blockId);
-    if (!block || block.table || block.image) continue;
+    if (!block) continue;
     out.push({ id: out.length, comment });
   }
   return out;
@@ -121,7 +121,7 @@ const TABLE_BORDERS =
   '</w:tblBorders>';
 
 /** One table as WordprocessingML: fixed equal column widths, simple borders. */
-export function writerTableToXml(rows: string[][]): string {
+export function writerTableToXml(rows: string[][], commentIds: number[] = []): string {
   const columns = rows[0]?.length ?? 0;
   const width = Math.floor(9026 / Math.max(columns, 1));
   const grid = '<w:tblGrid>' + Array.from({ length: columns }, () => `<w:gridCol w:w="${width}"/>`).join('') + '</w:tblGrid>';
@@ -142,7 +142,16 @@ export function writerTableToXml(rows: string[][]): string {
         '</w:tr>',
     )
     .join('');
-  return `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>${TABLE_BORDERS}</w:tblPr>${grid}${body}</w:tbl>`;
+  const starts = commentIds.map((id) => `<w:commentRangeStart w:id="${id}"/>`).join('');
+  const ends = commentIds.length
+    ? `<w:p>${commentIds
+        .map(
+          (id) =>
+            `<w:commentRangeEnd w:id="${id}"/><w:r><w:commentReference w:id="${id}"/></w:r>`,
+        )
+        .join('')}</w:p>`
+    : '';
+  return `${starts}<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>${TABLE_BORDERS}</w:tblPr>${grid}${body}</w:tbl>${ends}`;
 }
 
 export interface DocxWriteContext {
@@ -171,7 +180,11 @@ export function createDocxWriteContext(): DocxWriteContext {
 const EMU_PER_PIXEL = 9525;
 
 /** One inline picture paragraph, registering its media part and relationship. */
-function writerImageToXml(image: WriterImage, context: DocxWriteContext): string {
+function writerImageToXml(
+  image: WriterImage,
+  context: DocxWriteContext,
+  commentIds: number[] = [],
+): string {
   const { extension, contentType } = imageFormat(image.mime);
   context.imageCount += 1;
   const number = context.imageCount;
@@ -184,8 +197,15 @@ function writerImageToXml(image: WriterImage, context: DocxWriteContext): string
   );
   const cx = Math.round(image.widthPx * EMU_PER_PIXEL);
   const cy = Math.round(image.heightPx * EMU_PER_PIXEL);
+  const starts = commentIds.map((id) => `<w:commentRangeStart w:id="${id}"/>`).join('');
+  const ends = commentIds
+    .map(
+      (id) =>
+        `<w:commentRangeEnd w:id="${id}"/><w:r><w:commentReference w:id="${id}"/></w:r>`,
+    )
+    .join('');
   return (
-    '<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">' +
+    `<w:p>${starts}<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">` +
     `<wp:extent cx="${cx}" cy="${cy}"/>` +
     `<wp:docPr id="${number}" name="Picture ${number}" descr="${xmlEscape(image.alt)}"/>` +
     '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
@@ -197,7 +217,7 @@ function writerImageToXml(image: WriterImage, context: DocxWriteContext): string
     `<a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
     '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>' +
     '</pic:pic></a:graphicData></a:graphic>' +
-    '</wp:inline></w:drawing></w:r></w:p>'
+    `</wp:inline></w:drawing></w:r>${ends}</w:p>`
   );
 }
 
@@ -213,9 +233,10 @@ export function writerToDocumentXml(
   }
   const body = state.blocks
     .map((block) => {
-      if (block.image) return writerImageToXml(block.image, context);
-      if (block.table) return writerTableToXml(block.table.rows);
-      return writerBlockToParagraphXml(block.style, block.text, commentIdsByBlock.get(block.id) ?? []);
+      const commentIds = commentIdsByBlock.get(block.id) ?? [];
+      if (block.image) return writerImageToXml(block.image, context, commentIds);
+      if (block.table) return writerTableToXml(block.table.rows, commentIds);
+      return writerBlockToParagraphXml(block.style, block.text, commentIds);
     })
     .join('');
   return (

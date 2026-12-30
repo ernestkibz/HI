@@ -242,6 +242,9 @@ export const HiWriterProjectWorkspace: React.FC = () => {
     if (report.replacedCharacters > 0) {
       notes.push(`${report.replacedCharacters} character(s) outside the PDF font set became '?'`);
     }
+    if (report.comments > 0) {
+      notes.push(`${report.comments} comment(s) added in a Comments section`);
+    }
     setImportNote(notes.join(' — '));
   };
 

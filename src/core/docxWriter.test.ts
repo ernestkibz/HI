@@ -129,3 +129,48 @@ test('list blocks get numbering properties and a numbering part', () => {
   const plain = new TextDecoder('latin1').decode(writerToDocx(state));
   assert.equal(plain.includes('word/numbering.xml'), false);
 });
+
+test('comments on table and image blocks are exported and anchored', () => {
+  const commented: WriterDocumentState = {
+    title: 'Comments',
+    blocks: [
+      { id: 't1', style: 'normal', text: '', table: { rows: [['A', 'B'], ['1', '2']] } },
+      {
+        id: 'i1',
+        style: 'normal',
+        text: '',
+        image: { mime: 'image/png', data: 'iVBORw0KGgo=', alt: 'chart', widthPx: 10, heightPx: 10 },
+      },
+      { id: 'p1', style: 'normal', text: 'Text' },
+    ],
+    comments: [
+      { id: 'c1', blockId: 't1', author: 'Reviewer', text: 'Check table', createdAt: '2026-12-30T10:00:00.000Z' },
+      {
+        id: 'c2',
+        blockId: 'i1',
+        author: 'Reviewer',
+        text: 'Swap image',
+        createdAt: '2026-12-30T10:00:00.000Z',
+        resolved: true,
+      },
+      { id: 'c3', blockId: 'missing', author: 'Reviewer', text: 'Orphan', createdAt: '2026-12-30T10:00:00.000Z' },
+    ],
+  };
+  const documentXml = writerToDocumentXml(commented);
+  assert.match(documentXml, /<w:commentRangeStart w:id="0"\/><w:tbl>/);
+  assert.match(
+    documentXml,
+    /<\/w:tbl><w:p><w:commentRangeEnd w:id="0"\/><w:r><w:commentReference w:id="0"\/><\/w:r><\/w:p>/,
+  );
+  assert.match(documentXml, /<w:p><w:commentRangeStart w:id="1"\/><w:r><w:drawing>/);
+  assert.match(
+    documentXml,
+    /<\/w:drawing><\/w:r><w:commentRangeEnd w:id="1"\/><w:r><w:commentReference w:id="1"\/><\/w:r><\/w:p>/,
+  );
+  const text = new TextDecoder('latin1').decode(writerToDocx(commented));
+  assert.ok(text.includes('word/comments.xml'));
+  assert.ok(text.includes('Check table'));
+  assert.ok(text.includes('Swap image'));
+  assert.equal(text.includes('Orphan'), false);
+  assert.match(text, /w:id="1"[^>]*w15:done="1"/);
+});

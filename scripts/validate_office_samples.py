@@ -34,11 +34,12 @@ try:
     document = docx.Document(f"{OUT}/hi-writer-sample.docx")
     styles = [paragraph.style.name for paragraph in document.paragraphs]
     texts = [paragraph.text for paragraph in document.paragraphs]
-    check(len(document.paragraphs) == 5, "docx: python-docx reads five paragraphs (image paragraph included)")
+    check(len(document.paragraphs) == 6, "docx: python-docx reads six paragraphs (table comment anchor and image paragraph included)")
     check(
-        styles == ["Title", "Heading 1", "Normal", "Quote", "Normal"],
-        "docx: paragraph styles map to Title, Heading 1, Normal, Quote, Normal",
+        styles == ["Title", "Heading 1", "Normal", "Quote", "Normal", "Normal"],
+        "docx: paragraph styles map to Title, Heading 1, Normal, Quote, Normal, Normal",
     )
+    check(texts[4] == "", "docx: table comment anchor paragraph is empty")
     check(
         texts[2] == 'A normal paragraph with two\nlines and a <tag> & quote "x".',
         "docx: line break and escaped characters survive",
@@ -65,12 +66,22 @@ try:
         comments_xml = package.read("word/comments.xml").decode("utf-8")
         check("HI Reviewer" in comments_xml, "docx: comment author read")
         check("Check this paragraph." in comments_xml, "docx: comment text read")
+        check("Check the table numbers." in comments_xml, "docx: comment on table read")
+        check("Replace the placeholder image." in comments_xml, "docx: comment on image read")
+        check(comments_xml.count("<w:comment ") == 3, "docx: three comments written")
         check('w15:done="1"' in comments_xml, "docx: resolved comment flag present")
         document_xml = package.read("word/document.xml").decode("utf-8")
         check(
             "commentRangeStart" in document_xml and "commentReference" in document_xml,
             "docx: comment anchor markup present",
         )
+        check(document_xml.count("commentRangeStart") == 3, "docx: three comment ranges written")
+        check(document_xml.count("commentReference") == 3, "docx: three comment references written")
+        table_start = document_xml.index("<w:tbl>")
+        table_end = document_xml.index("</w:tbl>") + len("</w:tbl>")
+        table_anchor = document_xml.rfind("commentRangeStart", 0, table_start)
+        check(table_anchor != -1, "docx: table comment range starts before the table")
+        check("commentReference" in document_xml[table_end:table_end + 200], "docx: table comment reference follows the table")
 except ImportError:
     check(False, "docx: python-docx is not installed")
 except Exception as error:  # noqa: BLE001
@@ -163,6 +174,15 @@ try:
         "pdf: paragraph text is extractable",
     )
     check("Latency" in page_text and "42" in page_text, "pdf: table cell text is extractable")
+    check("Comments" in page_text, "pdf: comments section heading is extractable")
+    check(
+        "PDF review note." in page_text and "Table note." in page_text,
+        "pdf: comment texts are extractable",
+    )
+    check(
+        "HI Reviewer" in page_text and "(resolved)" in page_text,
+        "pdf: comment author and resolved state are extractable",
+    )
 
     slides_reader = PdfReader(f"{OUT}/hi-slides-sample.pdf")
     check(len(slides_reader.pages) == 2, "slides pdf: pypdf reads two landscape pages")

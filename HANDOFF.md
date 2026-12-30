@@ -69,7 +69,7 @@ Latest local commit: `8ea4dde` — pushed to origin/main (Writer tables, find/re
   note). Bulleted and numbered list blocks export to
   Markdown, PDF and DOCX (ListBullet/ListNumber with numbering.xml) and import
   back from DOCX; one list level, numbering restarts per block in Markdown/PDF
-  but shares one DOCX numbering id. 324 tests passing;
+  but shares one DOCX numbering id. 330 tests passing;
   external python-docx validation reads HI's paragraphs, table, inline PNG,
   section geometry and header/footer text, and pypdf reads HI's PDF text.
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):
@@ -160,7 +160,12 @@ Latest local commit: `8ea4dde` — pushed to origin/main (Writer tables, find/re
   and pass/fail, inputs saved in the project, report export. No safety factors.
 - **Hi Code (real document)** (`src/workspaces/code/HiCodeProjectWorkspace.tsx`):
   one source file with name, language and content; tab indent, undo/redo,
-  autosave, file export.
+  autosave, file export. New: Import file (text, one reversible
+  `code.replaceFile` command with extension-based language detection), literal
+  Find/Replace bar (Ctrl+F, match case, replace next/all as reversible
+  `code.replaceText`), read-only Highlight view using HI's tokenizer with
+  escaped tokens (TS/JS/TSX/JSX, JSON, CSS, Markdown, SQL; plain text otherwise),
+  and line/column status.
 - **Work mode** (project bar, `src/context/useWorkMode.ts`): resolved as session
   override over the saved global default (HWP resolution order).
 - **Jobs center** (`src/core/jobs.ts`, `src/components/JobsPanel.tsx`): tracked jobs

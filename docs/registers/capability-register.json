@@ -215,10 +215,10 @@
     },
     {
       "id": "CODE-DOCUMENT",
-      "capability": "Hi Code real document: one source file (name, language, content) with tab indent, undo/redo, autosave and file export",
+      "capability": "Hi Code real document: one source file (name, language, content) with tab indent, undo/redo, autosave and file export; file import as one reversible code.replaceFile command with language detection from the extension; literal find/replace with match-case and replace-next/all via reversible code.replaceText; read-only syntax-highlight view from HI's original tokenizer with HTML-escaped tokens; line/column status",
       "status": "prototype",
-      "evidence": "src/core/codeDocument.test.ts, src/workspaces/code/HiCodeProjectWorkspace.tsx",
-      "notes": "Fourth vertical slice on the project core. No multi-file tree, no syntax diagnostics, no run/debug yet."
+      "evidence": "src/core/codeDocument.ts, src/core/codeDocument.test.ts, src/core/codeHighlight.ts, src/core/codeHighlight.test.ts, src/utils/syntaxHighlight.test.ts, src/workspaces/code/HiCodeProjectWorkspace.tsx",
+      "notes": "Highlighting covers TypeScript/JavaScript/TSX/JSX, JSON, CSS, Markdown and SQL; other languages show escaped plain text. No multi-file tree, no syntax diagnostics, no LSP, terminal, debugger or Git yet."
     },
     {
       "id": "HWP-WORK-MODE",

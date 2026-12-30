@@ -81,6 +81,13 @@
       "notes": "Third vertical slice on the project core. No pptx import/export and no rendered slide canvas yet."
     },
     {
+      "id": "ARCH-PLAN-DOCUMENT",
+      "capability": "Hi Arch room schedule: axis-aligned rooms with area/perimeter totals, SVG plan preview and export, CSV area schedule, autosave and undo/redo",
+      "status": "prototype",
+      "evidence": "src/core/archDocument.test.ts, src/workspaces/arch/HiArchProjectWorkspace.tsx",
+      "notes": "Seventh workspace document. No walls/doors/windows/levels, no compliance or code checks, no IFC/DWG."
+    },
+    {
       "id": "RASTER-DOCUMENT",
       "capability": "Hi Raster document: background plus ordered rect/ellipse paint operations, canvas preview, PNG export, autosave and undo/redo",
       "status": "prototype",

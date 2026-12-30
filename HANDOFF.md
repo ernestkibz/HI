@@ -36,6 +36,9 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   chat against a user-configured endpoint, key decrypted in main only. Settings has a
   Test button; the floating AI panel uses the first configured provider on desktop
   (offline preview replies otherwise). Non-streaming, single request; no tool calls yet.
+- **Hi Arch (real document)** (`src/workspaces/arch/HiArchProjectWorkspace.tsx`):
+  room schedule with areas and perimeters, SVG plan preview and export, CSV
+  schedule export.
 - **Hi Raster (real document)** (`src/workspaces/design/HiRasterProjectWorkspace.tsx`):
   background plus rect/ellipse paint operations on a canvas, PNG export.
 - **Hi Vector (real document)** (`src/workspaces/design/HiVectorProjectWorkspace.tsx`):
@@ -64,9 +67,9 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 ## Known limits / honest state
 
-- Hi Sheets, Hi Writer, Hi Slides, Hi Code, Hi Struct, Hi Clinical, Hi Vector and
-  Hi Raster use the project document core. The remaining three workspaces (Arch,
-  CAD, Render) are still prototype UI over mock state (see
+- Hi Sheets, Hi Writer, Hi Slides, Hi Code, Hi Struct, Hi Clinical, Hi Vector,
+  Hi Raster and Hi Arch use the project document core. The remaining two
+  workspaces (CAD, Render) are still prototype UI over mock state (see
   `docs/registers/capability-register.json`).
 - No packaging/installer/signing/auto-update yet.
 - Undo is one step per undo (the undo entry itself is not reversible).

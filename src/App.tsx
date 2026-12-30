@@ -35,6 +35,7 @@ import { HiVectorProjectWorkspace } from './workspaces/design/HiVectorProjectWor
 import { HiRasterProjectWorkspace } from './workspaces/design/HiRasterProjectWorkspace';
 import { HiRasterWorkspace } from './workspaces/design/HiRasterWorkspace';
 import { HiArchWorkspace } from './workspaces/arch/HiArchWorkspace';
+import { HiArchProjectWorkspace } from './workspaces/arch/HiArchProjectWorkspace';
 import { HiCadWorkspace } from './workspaces/arch/HiCadWorkspace';
 import { HiStructWorkspace } from './workspaces/arch/HiStructWorkspace';
 import { HiRenderWorkspace } from './workspaces/arch/HiRenderWorkspace';
@@ -124,7 +125,7 @@ function AppShell({
       case 'raster':
         return <HiRasterProjectWorkspace />;
       case 'arch':
-        return <HiArchWorkspace />;
+        return <HiArchProjectWorkspace />;
       case 'cad':
         return <HiCadWorkspace />;
       case 'struct':

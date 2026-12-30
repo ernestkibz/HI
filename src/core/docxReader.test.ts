@@ -155,3 +155,26 @@ test('an image inserted in Hi Writer survives a DOCX round-trip', () => {
   assert.equal(imported.report.images, 1);
   assert.equal(imported.state.blocks.length, 2);
 });
+
+test('page setup, header and footer survive a DOCX round trip', () => {
+  const imported = readDocx(
+    writerToDocx({
+      ...state,
+      page: { size: 'letter', orientation: 'landscape', marginMm: 12 },
+      header: 'Confidential',
+      footer: 'Quarterly report — page',
+    }),
+  );
+  assert.deepEqual(imported.state.page, { size: 'letter', orientation: 'landscape', marginMm: 12 });
+  assert.equal(imported.state.header, 'Confidential');
+  assert.equal(imported.state.footer, 'Quarterly report — page');
+  assert.equal(imported.report.header, true);
+  assert.equal(imported.report.footer, true);
+});
+
+test('a document without header or footer imports no header or footer', () => {
+  const imported = readDocx(writerToDocx(state));
+  assert.equal(imported.state.header, undefined);
+  assert.equal(imported.state.footer, undefined);
+  assert.equal(imported.report.header, undefined);
+});

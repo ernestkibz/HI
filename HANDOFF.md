@@ -50,9 +50,12 @@ Latest local commit: `8ea4dde` — pushed to origin/main (Writer tables, find/re
   cannot be resized and alt text is not read back. PDF export uses an original
   dependency-free PDF 1.4 writer (`src/core/pdfWriter.ts`): Helvetica text,
   wrapped paragraphs, bordered tables, page numbers and multiple pages, with
-  skipped images reported (no embedded images/fonts yet). 275 tests passing;
-  external python-docx validation reads HI's paragraphs, table and inline PNG,
-  and pypdf reads HI's PDF text.
+  skipped images reported (no embedded images/fonts yet). Page setup and
+  running header/footer: A4/Letter, orientation, margin in mm, one default
+  header and one footer (reversible commands, DOCX round-trip, Page setup
+  panel). 282 tests passing; external python-docx validation reads HI's
+  paragraphs, table, inline PNG, section geometry and header/footer text, and
+  pypdf reads HI's PDF text.
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):
   ordered slides with title/body, add/remove/move, autosave, undo/redo, outline
   export and .pptx export (original writer in `src/core/pptxWriter.ts`, text only).

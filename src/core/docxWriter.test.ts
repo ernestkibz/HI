@@ -81,3 +81,32 @@ test('every style id used in the body is defined in styles.xml', () => {
   }
   assert.ok(bodyPart.length > 0);
 });
+
+test('page setup controls the section size, orientation and margins', () => {
+  const letter = writerToDocumentXml({
+    ...state,
+    page: { size: 'letter', orientation: 'landscape', marginMm: 12 },
+  });
+  assert.match(letter, /<w:pgSz w:w="15840" w:h="12240" w:orient="landscape"\/>/);
+  assert.match(letter, /<w:pgMar w:top="680" w:right="680" w:bottom="680" w:left="680"/);
+  const a4 = writerToDocumentXml(state);
+  assert.match(a4, /<w:pgSz w:w="11906" w:h="16838"\/>/);
+  assert.match(a4, /<w:pgMar w:top="1134"/);
+});
+
+test('a header and footer are written as parts with relationships', () => {
+  const bytes = writerToDocx({ ...state, header: 'HI header', footer: 'page footer' });
+  const text = new TextDecoder('latin1').decode(bytes);
+  assert.ok(text.includes('word/header1.xml'));
+  assert.ok(text.includes('word/footer1.xml'));
+  assert.match(text, /<w:headerReference w:type="default" r:id="rId\d+"\/>/);
+  assert.match(text, /<w:footerReference w:type="default" r:id="rId\d+"\/>/);
+  assert.ok(text.includes('HI header'));
+  assert.ok(text.includes('page footer'));
+});
+
+test('no header or footer parts when they are empty', () => {
+  const text = new TextDecoder('latin1').decode(writerToDocx(state));
+  assert.equal(text.includes('header1.xml'), false);
+  assert.equal(text.includes('footer1.xml'), false);
+});

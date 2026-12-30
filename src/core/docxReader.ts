@@ -11,7 +11,12 @@
 
 import { readZip, ZipReadError } from './zipReader';
 import { bytesToBase64, imageDimensions, mimeFromFileName } from './imageData';
-import type { WriterBlock, WriterBlockStyle, WriterDocumentState } from './writerDocument';
+import type {
+  WriterBlock,
+  WriterBlockStyle,
+  WriterDocumentState,
+  WriterPageSetup,
+} from './writerDocument';
 
 export class DocxReadError extends Error {
   constructor(message: string) {
@@ -68,6 +73,10 @@ export interface DocxImportReport {
   images: number;
   /** Passages with tracked-change markers (text imported as final text). */
   revisions: number;
+  /** Whether a default header part was imported. */
+  header?: boolean;
+  /** Whether a default footer part was imported. */
+  footer?: boolean;
 }
 
 export interface DocxImport {
@@ -204,6 +213,12 @@ export function readDocx(bytes: Uint8Array): DocxImport {
     }
   }
 
+  const pageSetup = parsePageSetup(bodyXml);
+  const headerText = readHeaderFooter(members, bodyXml, imageTargets, 'headerReference');
+  const footerText = readHeaderFooter(members, bodyXml, imageTargets, 'footerReference');
+  if (headerText !== undefined) report.header = true;
+  if (footerText !== undefined) report.footer = true;
+
   const blocks: WriterBlock[] = [];
   let blockNumber = 0;
   const nextId = () => `block-${++blockNumber}`;
@@ -266,7 +281,61 @@ export function readDocx(bytes: Uint8Array): DocxImport {
   if (!title) title = 'Imported document';
 
   return {
-    state: { title, blocks },
+    state: {
+      title,
+      blocks,
+      ...(pageSetup ? { page: pageSetup } : {}),
+      ...(headerText !== undefined ? { header: headerText } : {}),
+      ...(footerText !== undefined ? { footer: footerText } : {}),
+    },
     report,
   };
+}
+
+const TWIPS_PER_MM = 56.6929;
+
+/** Page size, orientation and margin from the body's section properties. */
+export function parsePageSetup(bodyXml: string): WriterPageSetup | null {
+  const section = /<w:sectPr\b[^>]*>([\s\S]*?)<\/w:sectPr>/.exec(bodyXml);
+  if (!section) return null;
+  const sizeTag = /<w:pgSz\b[^>]*\/>/.exec(section[1])?.[0];
+  if (!sizeTag) return null;
+  const width = Number(attribute(sizeTag, 'w:w') ?? 0);
+  const height = Number(attribute(sizeTag, 'w:h') ?? 0);
+  if (!(width > 0) || !(height > 0)) return null;
+  // Match the two page sizes HI knows about; anything else keeps the A4 default.
+  const landscape = width > height;
+  const longSide = Math.max(width, height);
+  const shortSide = Math.min(width, height);
+  const size = shortSide === 12240 && longSide === 15840 ? 'letter' : 'a4';
+  const marginTag = /<w:pgMar\b[^>]*\/>/.exec(section[1])?.[0];
+  const marginTwips = marginTag ? Number(attribute(marginTag, 'w:top') ?? 0) : 0;
+  const marginMm =
+    marginTwips > 0
+      ? Math.min(50, Math.max(5, Math.round(marginTwips / TWIPS_PER_MM)))
+      : 20;
+  return { size, orientation: landscape ? 'landscape' : 'portrait', marginMm };
+}
+
+/** Text of the default header or footer part referenced by the section, if present. */
+function readHeaderFooter(
+  members: Map<string, Uint8Array>,
+  bodyXml: string,
+  targets: Map<string, string>,
+  kind: 'headerReference' | 'footerReference',
+): string | undefined {
+  const tag = new RegExp(`<w:${kind}\\b[^>]*\\/>`).exec(bodyXml)?.[0];
+  if (!tag) return undefined;
+  const id = attribute(tag, 'r:id');
+  if (!id) return undefined;
+  const target = targets.get(id);
+  if (!target) return undefined;
+  const path = target.startsWith('/') ? target.slice(1) : `word/${target.replace(/^\.\//, '')}`;
+  const part = members.get(path);
+  if (!part) return undefined;
+  const texts: string[] = [];
+  for (const match of xmlText(part).matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)) {
+    texts.push(parseParagraphInner(match[1]).text);
+  }
+  return texts.join('\n').trim();
 }

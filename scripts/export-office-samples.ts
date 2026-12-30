@@ -17,6 +17,9 @@ await writeFile(
   `${out}/hi-writer-sample.docx`,
   writerToDocx({
     title: 'HI validation sample',
+    page: { size: 'letter', orientation: 'landscape', marginMm: 12 },
+    header: 'HI validation header',
+    footer: 'HI validation footer',
     blocks: [
       { id: 'b1', style: 'title', text: 'HI validation sample' },
       { id: 'b2', style: 'h1', text: 'A heading' },

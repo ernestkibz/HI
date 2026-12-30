@@ -8,9 +8,12 @@ import {
   WRITER_BLOCK_STYLES,
   findWriterMatches,
   writerDocumentSpec,
+  writerPageSetup,
   writerToMarkdown,
   type WriterBlockStyle,
   type WriterMatch,
+  type WriterOrientation,
+  type WriterPageSize,
 } from '../../core/writerDocument';
 
 const STYLE_CLASS: Record<WriterBlockStyle, string> = {
@@ -37,6 +40,9 @@ export const HiWriterProjectWorkspace: React.FC = () => {
   const [replacement, setReplacement] = useState('');
   const [matchCase, setMatchCase] = useState(false);
   const [matchIndex, setMatchIndex] = useState(0);
+  const [pageOpen, setPageOpen] = useState(false);
+  const [headerDraft, setHeaderDraft] = useState<string | null>(null);
+  const [footerDraft, setFooterDraft] = useState<string | null>(null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -226,6 +232,9 @@ export const HiWriterProjectWorkspace: React.FC = () => {
       await doc.execute('writer.replaceDocument', {
         blocks: imported.state.blocks,
         title: imported.state.title,
+        page: imported.state.page,
+        header: imported.state.header ?? '',
+        footer: imported.state.footer ?? '',
       });
       setImportNote(
         `Imported ${imported.report.paragraphs} paragraph(s)` +
@@ -355,6 +364,14 @@ export const HiWriterProjectWorkspace: React.FC = () => {
         >
           Find
         </button>
+        <button
+          type="button"
+          onClick={() => setPageOpen((open) => !open)}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+          title="Page size, margins, header and footer"
+        >
+          Page setup
+        </button>
         <span className="ml-auto opacity-60">rev {doc.revision}</span>
         {doc.error && <span className="text-red-500">{doc.error}</span>}
       </div>
@@ -434,6 +451,106 @@ export const HiWriterProjectWorkspace: React.FC = () => {
           </button>
         </div>
       )}
+
+      {pageOpen && (() => {
+        const page = writerPageSetup(doc.state);
+        return (
+          <div
+            role="group"
+            aria-label="Page setup"
+            className="flex flex-wrap items-center gap-2 px-3 py-1.5 text-xs border-b border-[#c9d5e6] dark:border-[#1b2a47]"
+          >
+            <label className="flex items-center gap-1">
+              Size
+              <select
+                value={page.size}
+                aria-label="Page size"
+                onChange={(event) =>
+                  void doc.execute('writer.setPageSetup', {
+                    size: event.target.value as WriterPageSize,
+                  })
+                }
+                className="px-1 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent"
+              >
+                <option value="a4">A4</option>
+                <option value="letter">Letter</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1">
+              Orientation
+              <select
+                value={page.orientation}
+                aria-label="Page orientation"
+                onChange={(event) =>
+                  void doc.execute('writer.setPageSetup', {
+                    orientation: event.target.value as WriterOrientation,
+                  })
+                }
+                className="px-1 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent"
+              >
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1">
+              Margin (mm)
+              <input
+                type="number"
+                min={5}
+                max={50}
+                value={page.marginMm}
+                aria-label="Page margin in millimetres"
+                onChange={(event) => {
+                  const value = Number(event.target.value);
+                  if (Number.isFinite(value) && value >= 5 && value <= 50) {
+                    void doc.execute('writer.setPageSetup', { marginMm: value });
+                  }
+                }}
+                className="w-16 px-1 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent"
+              />
+            </label>
+            <label className="flex items-center gap-1">
+              Header
+              <input
+                value={headerDraft ?? doc.state.header ?? ''}
+                placeholder="Running header"
+                aria-label="Header text"
+                onChange={(event) => setHeaderDraft(event.target.value)}
+                onBlur={async () => {
+                  if (headerDraft !== null && headerDraft !== (doc.state.header ?? '')) {
+                    await doc.execute('writer.setHeaderFooter', { header: headerDraft });
+                  }
+                  setHeaderDraft(null);
+                }}
+                className="w-36 px-1 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent"
+              />
+            </label>
+            <label className="flex items-center gap-1">
+              Footer
+              <input
+                value={footerDraft ?? doc.state.footer ?? ''}
+                placeholder="Running footer"
+                aria-label="Footer text"
+                onChange={(event) => setFooterDraft(event.target.value)}
+                onBlur={async () => {
+                  if (footerDraft !== null && footerDraft !== (doc.state.footer ?? '')) {
+                    await doc.execute('writer.setHeaderFooter', { footer: footerDraft });
+                  }
+                  setFooterDraft(null);
+                }}
+                className="w-36 px-1 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => setPageOpen(false)}
+              className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+            >
+              Close
+            </button>
+          </div>
+        );
+      })()}
 
       {importNote && (
         <div

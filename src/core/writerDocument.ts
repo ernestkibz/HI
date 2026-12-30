@@ -80,9 +80,78 @@ export function validateWriterImage(image: unknown): void {
   }
 }
 
+export type WriterPageSize = 'a4' | 'letter';
+export type WriterOrientation = 'portrait' | 'landscape';
+
+export const WRITER_PAGE_SIZES: readonly WriterPageSize[] = ['a4', 'letter'];
+export const WRITER_ORIENTATIONS: readonly WriterOrientation[] = ['portrait', 'landscape'];
+
+/** Page setup stored with the document; older documents fall back to these defaults. */
+export interface WriterPageSetup {
+  size: WriterPageSize;
+  orientation: WriterOrientation;
+  /** Margin on every side, in millimetres. */
+  marginMm: number;
+}
+
+export const DEFAULT_WRITER_PAGE_SETUP: WriterPageSetup = {
+  size: 'a4',
+  orientation: 'portrait',
+  marginMm: 20,
+};
+
+export const WRITER_MIN_MARGIN_MM = 5;
+export const WRITER_MAX_MARGIN_MM = 50;
+
 export interface WriterDocumentState {
   title: string;
   blocks: WriterBlock[];
+  /** Page setup; absent in documents saved before page setup existed. */
+  page?: WriterPageSetup;
+  /** Running header text (empty means no header). */
+  header?: string;
+  /** Running footer text (empty means no footer). */
+  footer?: string;
+}
+
+/** Validate page setup fields; throws a readable message when a value is invalid. */
+export function validateWriterPageSetup(page: Partial<WriterPageSetup>): void {
+  if (page.size !== undefined && !WRITER_PAGE_SIZES.includes(page.size)) {
+    throw new Error(`Unknown page size: ${String(page.size)}`);
+  }
+  if (page.orientation !== undefined && !WRITER_ORIENTATIONS.includes(page.orientation)) {
+    throw new Error(`Unknown page orientation: ${String(page.orientation)}`);
+  }
+  if (page.marginMm !== undefined) {
+    if (
+      typeof page.marginMm !== 'number' ||
+      !Number.isFinite(page.marginMm) ||
+      page.marginMm < WRITER_MIN_MARGIN_MM ||
+      page.marginMm > WRITER_MAX_MARGIN_MM
+    ) {
+      throw new Error(
+        `Page margin must be between ${WRITER_MIN_MARGIN_MM} and ${WRITER_MAX_MARGIN_MM} mm`,
+      );
+    }
+  }
+}
+
+/** Resolved page setup for any document (including ones saved before page setup). */
+export function writerPageSetup(state: WriterDocumentState): WriterPageSetup {
+  const page = state.page ?? DEFAULT_WRITER_PAGE_SETUP;
+  return {
+    size: WRITER_PAGE_SIZES.includes(page.size) ? page.size : DEFAULT_WRITER_PAGE_SETUP.size,
+    orientation: WRITER_ORIENTATIONS.includes(page.orientation)
+      ? page.orientation
+      : DEFAULT_WRITER_PAGE_SETUP.orientation,
+    marginMm:
+      typeof page.marginMm === 'number' &&
+      Number.isFinite(page.marginMm) &&
+      page.marginMm >= WRITER_MIN_MARGIN_MM &&
+      page.marginMm <= WRITER_MAX_MARGIN_MM
+        ? page.marginMm
+        : DEFAULT_WRITER_PAGE_SETUP.marginMm,
+  };
 }
 
 export const initialWriterState: WriterDocumentState = {
@@ -215,7 +284,13 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
     reversible: true,
     validate: (
       _state,
-      args: { blocks: WriterBlock[]; title?: string },
+      args: {
+        blocks: WriterBlock[];
+        title?: string;
+        page?: WriterPageSetup;
+        header?: string;
+        footer?: string;
+      },
     ) => {
       if (!Array.isArray(args.blocks) || args.blocks.length === 0) {
         throw new Error('An imported document needs at least one block');
@@ -240,8 +315,25 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
       if (args.title !== undefined && !args.title.trim()) {
         throw new Error('Document title cannot be empty');
       }
+      if (args.page !== undefined) validateWriterPageSetup(args.page);
+      if (args.header !== undefined && typeof args.header !== 'string') {
+        throw new Error('Header text must be a string');
+      }
+      if (args.footer !== undefined && typeof args.footer !== 'string') {
+        throw new Error('Footer text must be a string');
+      }
     },
-    apply: (state, args: { blocks: WriterBlock[]; title?: string }) => ({
+    apply: (
+      state,
+      args: {
+        blocks: WriterBlock[];
+        title?: string;
+        page?: WriterPageSetup;
+        header?: string;
+        footer?: string;
+      },
+    ) => ({
+      ...state,
       title: args.title?.trim() || state.title,
       blocks: args.blocks.map((block) => ({
         id: block.id,
@@ -250,6 +342,42 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
         ...(block.table ? { table: { rows: block.table.rows.map((row) => [...row]) } } : {}),
         ...(block.image ? { image: { ...block.image } } : {}),
       })),
+      ...(args.page ? { page: { ...args.page } } : {}),
+      ...(args.header !== undefined ? { header: args.header } : {}),
+      ...(args.footer !== undefined ? { footer: args.footer } : {}),
+    }),
+  },
+  {
+    name: 'writer.setPageSetup',
+    risk: 'write',
+    reversible: true,
+    validate: (_state, args: Partial<WriterPageSetup>) => {
+      validateWriterPageSetup(args);
+    },
+    apply: (state, args: Partial<WriterPageSetup>) => ({
+      ...state,
+      page: { ...writerPageSetup(state), ...args },
+    }),
+  },
+  {
+    name: 'writer.setHeaderFooter',
+    risk: 'write',
+    reversible: true,
+    validate: (_state, args: { header?: string; footer?: string }) => {
+      if (args.header === undefined && args.footer === undefined) {
+        throw new Error('Provide a header or footer text');
+      }
+      if (args.header !== undefined && typeof args.header !== 'string') {
+        throw new Error('Header text must be a string');
+      }
+      if (args.footer !== undefined && typeof args.footer !== 'string') {
+        throw new Error('Footer text must be a string');
+      }
+    },
+    apply: (state, args: { header?: string; footer?: string }) => ({
+      ...state,
+      ...(args.header !== undefined ? { header: args.header } : {}),
+      ...(args.footer !== undefined ? { footer: args.footer } : {}),
     }),
   },
   {

@@ -9,6 +9,7 @@
  */
 
 import type { WriterBlockStyle, WriterDocumentState, WriterImage } from './writerDocument';
+import { writerPageSetup } from './writerDocument';
 import { base64ToBytes, imageFormat } from './imageData';
 import { buildZip, xmlEscape } from './xlsxWriter';
 
@@ -78,6 +79,10 @@ export interface DocxWriteContext {
   imageTypes: Map<string, string>;
   nextRelationship: number;
   imageCount: number;
+  /** Relationship id for word/header1.xml when the document has a header. */
+  headerRelationshipId?: string;
+  /** Relationship id for word/footer1.xml when the document has a footer. */
+  footerRelationshipId?: string;
 }
 
 /** Collect the parts an image needs while the document body is being built. */
@@ -143,11 +148,31 @@ export function writerToDocumentXml(
     'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
     'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
     `<w:body>${body}` +
-    '<w:sectPr>' +
-    '<w:pgSz w:w="11906" w:h="16838"/>' +
-    '<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/>' +
-    '</w:sectPr>' +
+    writerSectionXml(state, context) +
     '</w:body></w:document>'
+  );
+}
+
+/** Section properties: page size/orientation, margins and header/footer references. */
+export function writerSectionXml(state: WriterDocumentState, context: DocxWriteContext): string {
+  const page = writerPageSetup(state);
+  const width = page.size === 'letter' ? 12240 : 11906;
+  const height = page.size === 'letter' ? 15840 : 16838;
+  const pageWidth = page.orientation === 'landscape' ? height : width;
+  const pageHeight = page.orientation === 'landscape' ? width : height;
+  // 1 mm = 56.6929 twips.
+  const margin = Math.round(page.marginMm * 56.6929);
+  const reference = (id: string | undefined, tag: 'headerReference' | 'footerReference') =>
+    id ? `<w:${tag} w:type="default" r:id="${id}"/>` : '';
+  return (
+    '<w:sectPr>' +
+    reference(context.headerRelationshipId, 'headerReference') +
+    reference(context.footerRelationshipId, 'footerReference') +
+    `<w:pgSz w:w="${pageWidth}" w:h="${pageHeight}"${
+      page.orientation === 'landscape' ? ' w:orient="landscape"' : ''
+    }/>` +
+    `<w:pgMar w:top="${margin}" w:right="${margin}" w:bottom="${margin}" w:left="${margin}" w:header="708" w:footer="708" w:gutter="0"/>` +
+    '</w:sectPr>'
   );
 }
 
@@ -205,16 +230,36 @@ const DOCUMENT_RELS =
 /** Export a Hi Writer document as .docx bytes. */
 export function writerToDocx(state: WriterDocumentState): Uint8Array {
   const context = createDocxWriteContext();
+  const headerText = (state.header ?? '').trim();
+  const footerText = (state.footer ?? '').trim();
+  if (headerText) context.headerRelationshipId = `rId${context.nextRelationship++}`;
+  if (footerText) context.footerRelationshipId = `rId${context.nextRelationship++}`;
   const documentXml = writerToDocumentXml(state, context);
+  const extraOverrides =
+    (headerText
+      ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>'
+      : '') +
+    (footerText
+      ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>'
+      : '');
   const contentTypes = CONTENT_TYPES.replace(
     '</Types>',
     [...context.imageTypes]
       .map(([extension, type]) => `<Default Extension="${extension}" ContentType="${type}"/>`)
-      .join('') + '</Types>',
+      .join('') +
+      extraOverrides +
+      '</Types>',
   );
+  const extraRelationships =
+    (context.headerRelationshipId
+      ? `<Relationship Id="${context.headerRelationshipId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>`
+      : '') +
+    (context.footerRelationshipId
+      ? `<Relationship Id="${context.footerRelationshipId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>`
+      : '');
   const documentRels = DOCUMENT_RELS.replace(
     '</Relationships>',
-    context.imageRelationships.join('') + '</Relationships>',
+    context.imageRelationships.join('') + extraRelationships + '</Relationships>',
   );
   return buildZip([
     { name: '[Content_Types].xml', data: xml(contentTypes) },
@@ -222,6 +267,22 @@ export function writerToDocx(state: WriterDocumentState): Uint8Array {
     { name: 'word/document.xml', data: xml(documentXml) },
     { name: 'word/styles.xml', data: xml(STYLES) },
     { name: 'word/_rels/document.xml.rels', data: xml(documentRels) },
+    ...(headerText
+      ? [{ name: 'word/header1.xml', data: xml(headerOrFooterXml('hdr', headerText)) }]
+      : []),
+    ...(footerText
+      ? [{ name: 'word/footer1.xml', data: xml(headerOrFooterXml('ftr', footerText)) }]
+      : []),
     ...context.media.map((part) => ({ name: `word/media/${part.name}`, data: part.bytes })),
   ]);
+}
+
+/** Header or footer part XML: one normal paragraph holding the running text. */
+function headerOrFooterXml(kind: 'hdr' | 'ftr', text: string): string {
+  return (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    `<w:${kind} xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">` +
+    writerBlockToParagraphXml('normal', text) +
+    `</w:${kind}>`
+  );
 }

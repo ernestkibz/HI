@@ -179,3 +179,50 @@ test('writer.replaceAll replaces every literal match in one reversible command',
     host.execute({ command: 'writer.replaceAll', args: { query: '', replacement: 'x' }, actor: human }),
   );
 });
+
+test('writer.setPageSetup validates and merges into the document page setup', () => {
+  const host = newHost();
+  host.execute({
+    command: 'writer.setPageSetup',
+    args: { size: 'letter', orientation: 'landscape' },
+    actor: human,
+  });
+  const entry = host.execute({
+    command: 'writer.setPageSetup',
+    args: { marginMm: 15 },
+    actor: human,
+  });
+  assert.deepEqual(host.state.page, { size: 'letter', orientation: 'landscape', marginMm: 15 });
+  assert.throws(() =>
+    host.execute({ command: 'writer.setPageSetup', args: { marginMm: 2 }, actor: human }),
+  );
+  assert.throws(() =>
+    host.execute({ command: 'writer.setPageSetup', args: { size: 'b5' as never }, actor: human }),
+  );
+  host.undo(entry.id, human);
+  assert.equal(host.state.page?.marginMm, 20);
+});
+
+test('writer.setHeaderFooter stores header and footer text and is reversible', () => {
+  const host = newHost();
+  const entry = host.execute({
+    command: 'writer.setHeaderFooter',
+    args: { header: 'Confidential', footer: 'Page 1' },
+    actor: human,
+  });
+  assert.equal(host.state.header, 'Confidential');
+  assert.equal(host.state.footer, 'Page 1');
+  const second = host.execute({
+    command: 'writer.setHeaderFooter',
+    args: { header: '' },
+    actor: human,
+  });
+  assert.equal(host.state.header, '');
+  assert.equal(host.state.footer, 'Page 1');
+  host.undo(second.id, human);
+  host.undo(entry.id, human);
+  assert.equal(host.state.header, undefined);
+  assert.throws(() =>
+    host.execute({ command: 'writer.setHeaderFooter', args: {}, actor: human }),
+  );
+});

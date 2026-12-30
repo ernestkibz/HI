@@ -53,6 +53,12 @@ try:
     check(len(document.inline_shapes) == 1, "docx: python-docx reads one inline image")
     blob = document.part.related_parts[document.inline_shapes[0]._inline.graphic.graphicData.pic.blipFill.blip.embed]
     check(blob.content_type == "image/png", "docx: inline image part is a PNG")
+    section = document.sections[0]
+    check(abs(section.page_width.mm - 279.4) < 1, "docx: section width is Letter landscape")
+    check(section.orientation == 1, "docx: section orientation is landscape")
+    check(abs(section.top_margin.mm - 12) < 0.5, "docx: top margin is 12 mm")
+    check(section.header.paragraphs[0].text == "HI validation header", "docx: header text read")
+    check(section.footer.paragraphs[0].text == "HI validation footer", "docx: footer text read")
 except ImportError:
     check(False, "docx: python-docx is not installed")
 except Exception as error:  # noqa: BLE001

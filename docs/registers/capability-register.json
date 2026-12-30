@@ -57,7 +57,7 @@
       "capability": "Hi Writer .docx export: original WordprocessingML package writer (no third-party library) mapping each block to styles, plain bordered tables and inline PNG/JPEG/GIF pictures with their media parts and relationships",
       "status": "prototype",
       "evidence": "src/core/docxWriter.ts, src/core/docxReader.test.ts round-trip tests, scripts/validate_office_samples.py (python-docx reads paragraphs, a 2x2 table and an inline PNG)",
-      "notes": "Supports styled paragraphs, plain bordered tables and inline PNG/JPEG/GIF pictures (media parts + relationships). No headers/footers, character formatting or fields. The package parts, style references and XML escaping are checked in tests but the file has not yet been opened in Microsoft Word. HI-written output was read back by the independent Python library in the validation script (npm run validate:office, scripts/validate_office_samples.py)."
+      "notes": "Supports styled paragraphs, plain bordered tables, inline PNG/JPEG/GIF pictures (media parts + relationships), page size/orientation/margins and one default header and footer part. No character formatting or fields. The package parts, style references and XML escaping are checked in tests but the file has not yet been opened in Microsoft Word. HI-written output was read back by the independent Python library in the validation script (npm run validate:office, scripts/validate_office_samples.py), including section geometry and header/footer text."
     },
     {
       "id": "WRITER-DOCX-IMPORT",
@@ -309,7 +309,14 @@
       "capability": "Hi Writer PDF export: original dependency-free PDF 1.4 writer (standard Helvetica family, wrapped block styles, bordered table cells, page numbers, multiple pages), with a truthful report of skipped images and characters outside WinAnsi",
       "status": "prototype",
       "evidence": "src/core/pdfWriter.ts, src/core/pdfWriter.test.ts (10 tests: header/trailer/xref offsets, fonts, styled text and escaping, wrapping, pages, tables, skipped images, replacement count, determinism), Export PDF button in HiWriterProjectWorkspace.tsx, scripts/validate_office_samples.py (pypdf reads page, paragraph and table text from validate/hi-writer-sample.pdf)",
-      "notes": "Text and tables only: image blocks are skipped and reported, no hyperlinks, fonts are not embedded (WinAnsi only; characters outside it become '?'), no page setup/headers/footers yet. Validated with pypdf, not opened in Adobe Reader."
+      "notes": "Text and tables only: image blocks are skipped and reported, no hyperlinks, fonts are not embedded (WinAnsi only; characters outside it become '?'), A4 portrait only up to this entry (page setup and headers/footers are not applied to the PDF yet). Validated with pypdf, not opened in Adobe Reader."
+    },
+    {
+      "id": "WRITER-PAGE-SETUP",
+      "capability": "Hi Writer page setup and running header/footer: page size (A4/Letter), orientation, margins in millimetres, header and footer text as reversible commands; DOCX export writes the section properties and header/footer parts, DOCX import reads them back; Page setup panel in the Writer workspace",
+      "status": "prototype",
+      "evidence": "src/core/writerDocument.ts (writer.setPageSetup, writer.setHeaderFooter, writerPageSetup, validateWriterPageSetup), src/core/writerDocument.test.ts, src/core/docxWriter.ts (writerSectionXml, header/footer parts) and tests, src/core/docxReader.ts (parsePageSetup, readHeaderFooter) and round-trip tests, scripts/validate_office_samples.py (python-docx reads Letter landscape, 12 mm margin and header/footer text), Page setup panel in HiWriterProjectWorkspace.tsx",
+      "notes": "One default header and one default footer (no first-page/even-page variants, no images or fields in them). Margins apply to all sides equally. DOCX import falls back to A4 portrait and 20 mm when the section is missing or unrecognised. The PDF writer does not apply page setup yet."
     }
   ]
 }

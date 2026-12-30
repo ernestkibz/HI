@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useProject } from './ProjectContext';
+import { setActiveDocument } from './activeDocument';
 import type { Actor } from '../core/documentHost';
 import type { DocumentHost } from '../core/documentHost';
 import type { DocumentSpec } from '../core/projectSession';
@@ -51,6 +52,21 @@ export function useProjectDocument<TState>(
       cancelled = true;
     };
   }, [session, spec]);
+
+  // Let the AI assistant see the document that is open right now.
+  useEffect(() => {
+    if (!host) return;
+    setActiveDocument(host as DocumentHost<unknown>, async (command, args) => {
+      if (!session) throw new Error('No project is open');
+      await session.execute(spec.id, {
+        command,
+        args,
+        actor: { id: 'ai-suggestion', kind: 'ai', label: 'AI suggestion' },
+      });
+      setTick((value) => value + 1);
+    });
+    return () => setActiveDocument(null, async () => undefined);
+  }, [host, session, spec.id]);
 
   const refresh = useCallback(() => {
     setTick((value) => value + 1);

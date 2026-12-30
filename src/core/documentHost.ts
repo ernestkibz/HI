@@ -172,6 +172,11 @@ export class DocumentHost<TState> {
     return this.entries;
   }
 
+  /** Names of every command this document accepts, in registration order. */
+  commandNames(): string[] {
+    return [...this.commands.keys()];
+  }
+
   /** Apply a command immediately (human edit or an approved AI write). */
   execute(request: ExecuteRequest): JournalEntry {
     const def = this.commands.get(request.command);

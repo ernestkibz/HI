@@ -1,6 +1,12 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { AppModuleId } from '../types/workspace';
 import { useSettings } from './useSettings';
+import { activeDocumentCommandNames, executeOnActiveDocument } from './activeDocument';
+import {
+  checkSketchActions,
+  extractSketchProposal,
+  sketchActionLabel,
+} from '../core/suggestSketch';
 import {
   DEFAULT_AI_SETTINGS,
   DEFAULT_PRIVACY_CONTROLS,
@@ -21,6 +27,17 @@ export interface ChatMessage {
   timestamp: string;
 }
 
+/** A document action suggested by the model and waiting for a human decision. */
+export interface SketchProposalItem {
+  id: string;
+  appId: AppModuleId;
+  command: string;
+  args: unknown;
+  summary: string;
+  /** Set when the command does not exist on the open document. */
+  blocked?: string;
+}
+
 interface AiWorkspaceContextValue {
   activeApp: AppModuleId;
   settings: AiSettings;
@@ -38,6 +55,9 @@ interface AiWorkspaceContextValue {
   rejectProposal: (id: string) => void;
   resetAppProposals: (appId?: AppModuleId) => void;
   telemetry: HudTelemetryState;
+  sketchProposals: SketchProposalItem[];
+  acceptSketchProposal: (id: string) => void;
+  rejectSketchProposal: (id: string) => void;
   messages: ChatMessage[];
   sendMessage: (prompt: string) => Promise<void>;
   isSending: boolean;
@@ -101,6 +121,7 @@ export const AiWorkspaceProvider: React.FC<{
   const [panelTab, setPanelTab] = useState<'chat' | 'proposals' | 'settings'>('chat');
   const [isSending, setIsSending] = useState(false);
   const [lastActionNote, setLastActionNote] = useState<string | null>(null);
+  const [sketchProposals, setSketchProposals] = useState<SketchProposalItem[]>([]);
   const [threads, setThreads] = useState<Partial<Record<AppModuleId, ChatMessage[]>>>({});
 
   useEffect(() => {
@@ -210,6 +231,7 @@ export const AiWorkspaceProvider: React.FC<{
 
     setIsSending(true);
     let placeholderId: string | null = null;
+    let streamedAssistantId: string | null = null;
     try {
       let replyText: string;
       const provider = hiSettings.settings?.providers?.[0];
@@ -217,10 +239,18 @@ export const AiWorkspaceProvider: React.FC<{
       if (typeof window !== 'undefined' && window.hi?.ai && provider) {
         // Desktop: the configured provider goes through the main-process
         // gateway, so API keys stay out of the page.
+        const commandNames = activeDocumentCommandNames();
+        const proposalHint =
+          commandNames.length > 0
+            ? `\n\nTo suggest a change to the open document, end your reply with a fenced block:\n` +
+              '```hi-proposal\n{"actions":[{"command":"<name>","args":{...},"summary":"..."}]}\n```\n' +
+              `Commands available on the open document: ${commandNames.join(', ')}. ` +
+              'Only propose changes the user asked for; the human decides whether to apply them.'
+            : '';
         const conversation = [
           {
             role: 'system' as const,
-            content: `You are the Hi assistant inside Hi ${activeApp}. Be concise and practical.`,
+            content: `You are the Hi assistant inside Hi ${activeApp}. Be concise and practical.${proposalHint}`,
           },
           { role: 'user' as const, content: clean },
         ];
@@ -247,19 +277,14 @@ export const AiWorkspaceProvider: React.FC<{
             }));
           });
           if (!result.ok) throw new Error(result.error);
-          setThreads((prev) => ({
-            ...prev,
-            [activeApp]: (prev[activeApp] ?? []).map((message) =>
-              message.id === assistantId ? { ...message, content: result.text } : message,
-            ),
-          }));
           placeholderId = null;
-          return;
+          streamedAssistantId = assistantId;
+          replyText = result.text;
+        } else {
+          const result = await window.hi.ai.chat(provider.id, conversation);
+          if (!result.ok) throw new Error(result.error);
+          replyText = result.text;
         }
-
-        const result = await window.hi.ai.chat(provider.id, conversation);
-        if (!result.ok) throw new Error(result.error);
-        replyText = result.text;
       } else {
       const isLiveCustomEndpoint =
         settings.endpointUrl.startsWith('http://') || settings.endpointUrl.startsWith('https://');
@@ -294,17 +319,49 @@ export const AiWorkspaceProvider: React.FC<{
       }
       }
 
-      const aiMsg: ChatMessage = {
-        id: `a-${Date.now()}`,
-        role: 'assistant',
-        content: replyText,
-        timestamp: nowTime(),
-      };
+      // A reply may carry a ```hi-proposal block of document actions. Those
+      // become reviewable suggestions — never applied until a human accepts.
+      const sketch = extractSketchProposal(replyText);
+      const displayText = sketch && sketch.text ? sketch.text : replyText;
+      if (sketch) {
+        const checks = checkSketchActions(sketch.actions, activeDocumentCommandNames());
+        setSketchProposals((prev) => [
+          ...prev,
+          ...checks.map((check) => ({
+            id: `sk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+            appId: activeApp,
+            command: check.action.command,
+            args: check.action.args,
+            summary: sketchActionLabel(check.action),
+            blocked: check.ok ? undefined : check.reason,
+          })),
+        ]);
+        setLastActionNote(
+          `${checks.length} suggestion${checks.length === 1 ? '' : 's'} ready in the Ghost tab`,
+        );
+      }
 
-      setThreads((prev) => ({
-        ...prev,
-        [activeApp]: [...(prev[activeApp] ?? [userMsg]), aiMsg],
-      }));
+      if (streamedAssistantId) {
+        const streamedId = streamedAssistantId;
+        setThreads((prev) => ({
+          ...prev,
+          [activeApp]: (prev[activeApp] ?? []).map((message) =>
+            message.id === streamedId ? { ...message, content: displayText } : message,
+          ),
+        }));
+      } else {
+        const aiMsg: ChatMessage = {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          content: displayText,
+          timestamp: nowTime(),
+        };
+
+        setThreads((prev) => ({
+          ...prev,
+          [activeApp]: [...(prev[activeApp] ?? [userMsg]), aiMsg],
+        }));
+      }
     } catch (err) {
       if (placeholderId) {
         const failedId = placeholderId;
@@ -330,6 +387,22 @@ export const AiWorkspaceProvider: React.FC<{
     }
   };
 
+  const acceptSketchProposal = async (id: string) => {
+    const item = sketchProposals.find((proposal) => proposal.id === id);
+    if (!item) return;
+    if (item.blocked) {
+      setLastActionNote(`Cannot apply: ${item.blocked}`);
+      return;
+    }
+    const result = await executeOnActiveDocument(item.command, item.args);
+    setLastActionNote(result.ok ? `Applied: ${item.summary}` : `Could not apply: ${result.error}`);
+    setSketchProposals((prev) => prev.filter((proposal) => proposal.id !== id));
+  };
+
+  const rejectSketchProposal = (id: string) => {
+    setSketchProposals((prev) => prev.filter((proposal) => proposal.id !== id));
+  };
+
   const clearMessages = () => {
     setThreads((prev) => ({ ...prev, [activeApp]: [] }));
   };
@@ -353,6 +426,9 @@ export const AiWorkspaceProvider: React.FC<{
         rejectProposal,
         resetAppProposals,
         telemetry,
+        sketchProposals,
+        acceptSketchProposal,
+        rejectSketchProposal,
         messages,
         sendMessage,
         isSending,

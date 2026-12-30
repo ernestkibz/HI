@@ -107,6 +107,10 @@ export const FloatingAiPanel: React.FC = () => {
     rejectProposal,
     resetAppProposals,
     telemetry,
+    lastActionNote,
+    sketchProposals,
+    acceptSketchProposal,
+    rejectSketchProposal,
     messages,
     sendMessage,
     isSending,
@@ -353,6 +357,49 @@ export const FloatingAiPanel: React.FC = () => {
 
         {panelTab === 'proposals' && (
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            {lastActionNote && (
+              <p className="text-[11px] text-[#1d4ed8] dark:text-[#38bdf8]">{lastActionNote}</p>
+            )}
+            {sketchProposals.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1d4ed8] dark:text-[#38bdf8]">
+                  Document suggestions ({sketchProposals.length})
+                </div>
+                {sketchProposals.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3 border border-dashed border-[#64748b] dark:border-[#38bdf8]/45 bg-white dark:bg-[#0c1425]"
+                  >
+                    <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#465a78] dark:text-[#8ea4c6]">
+                      {item.command}
+                    </div>
+                    <p className="text-[11.5px] text-[#081224] dark:text-[#edf2fa] mt-1">
+                      {item.summary}
+                    </p>
+                    {item.blocked && (
+                      <p className="text-[11px] text-red-600 dark:text-red-400 mt-1">{item.blocked}</p>
+                    )}
+                    <div className="mt-2 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={Boolean(item.blocked)}
+                        onClick={() => acceptSketchProposal(item.id)}
+                        className="flex-1 h-7 text-[10.5px] font-bold uppercase tracking-[0.1em] bg-[#0f2c59] hover:bg-[#1d4ed8] text-white flex items-center justify-center gap-1 cursor-pointer disabled:opacity-40"
+                      >
+                        <Check className="h-3 w-3" /> Accept
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => rejectSketchProposal(item.id)}
+                        className="h-7 px-2.5 text-[10.5px] font-bold uppercase tracking-[0.1em] border border-[#c9d5e6] dark:border-[#1b2a47] bg-white dark:bg-[#0f182b] text-[#465a78] dark:text-[#8ea4c6] hover:text-[#081224] dark:hover:text-[#edf2fa] flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Ban className="h-3 w-3" /> Reject
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="flex items-center justify-between text-[11px] text-[#465a78] dark:text-[#8ea4c6]">
               <span>Greyed-out draft layers for this workbench</span>
               <button

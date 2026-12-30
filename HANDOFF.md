@@ -33,10 +33,17 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   Markdown export.
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):
   ordered slides with title/body, add/remove/move, autosave, undo/redo, outline export.
-- **AI gateway seed** (`src/core/aiGateway.ts`, `hi:ai:chat` in main): OpenAI-compatible
-  chat against a user-configured endpoint, key decrypted in main only. Settings has a
-  Test button; the floating AI panel uses the first configured provider on desktop
-  (offline preview replies otherwise). Non-streaming, single request; no tool calls yet.
+- **AI gateway** (`src/core/aiGateway.ts`, `hi:ai:chat` / `hi:ai:chat-stream` in main):
+  OpenAI-compatible chat against a user-configured endpoint, key decrypted in main only,
+  streamed deltas rendered in the panel. Settings has a Test button; the floating AI
+  panel uses the first configured provider on desktop (offline preview replies
+  otherwise).
+- **Suggest Sketch proposals** (`src/core/suggestSketch.ts`, `src/context/activeDocument.ts`):
+  a reply may end with a ```hi-proposal block of document commands; the panel lists
+  them in the Ghost tab as pending suggestions, names are checked against the open
+  document's registered commands, and Accept runs the command through the session
+  (journaled, persisted) as actor `ai-suggestion`. Reject discards. Nothing applies
+  without a human click.
 - **Hi CAD (real document)** (`src/workspaces/arch/HiCadProjectWorkspace.tsx`):
   line/circle/arc/polyline entities on layers, SVG plan preview, ASCII DXF
   export and import through the original HI-authored codec in
@@ -88,13 +95,17 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 - AI gateway streams replies (SSE/NDJSON) into the panel, but has no tool-call
   support, model certification or orchestration; Autopilot and HWP UI are not
   started. A live provider stream has not been exercised in this environment.
+- Suggest Sketch proposals rely on the model returning the fenced block verbatim;
+  it is prompt-driven, not native tool-calling. Suggestions live only in page state
+  (lost on restart) and target the most recently mounted document. Command names are
+  validated; argument shapes are only checked when the command runs on Accept.
 - Hi CAD has a 2D kernel (lines/circles/arcs/polylines) and an ASCII DXF subset
   codec (AC1009, one ENTITIES section). No DWG, no 3D solids, no dimensions.
 
 ## Next action
 
 1. Add tool calls to the gateway, then Autopilot with approvals and checkpoints.
-2. Replace the floating panel's preview proposals with real Suggest Sketch proposals.
+2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
 3. Journal work-mode changes and enforce human-only mode changes in the host.
 4. Real xlsx import and pptx/docx export; then packaging/installer.
 

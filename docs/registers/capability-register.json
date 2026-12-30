@@ -158,6 +158,13 @@
       "notes": "M1/M2. Jobs are in-memory for the app session (not persisted). Provider tests run as jobs and cancel through the Electron main process abort path."
     },
     {
+      "id": "AI-SUGGEST-SKETCH-PROPOSALS",
+      "capability": "AI replies can carry a fenced hi-proposal block of document commands; the panel lists them as pending suggestions, checks command names against the open document, and applies one only when the human clicks Accept",
+      "status": "prototype",
+      "evidence": "src/core/suggestSketch.test.ts, src/context/activeDocument.test.ts, FloatingAiPanel Ghost tab",
+      "notes": "Prompt-driven fenced JSON, not native tool calls. Accepted suggestions execute through the project session as actor ai-suggestion (journaled). Suggestions are in page memory (not persisted) and target the most recently mounted document; argument shapes are validated only when the command runs. Not yet exercised against a live model."
+    },
+    {
       "id": "AI-GATEWAY-CHAT",
       "capability": "OpenAI-compatible chat completions against a user-configured local or cloud endpoint, streaming (SSE/NDJSON) and non-streaming; request made in the Electron main process with the key taken from the OS keychain",
       "status": "prototype",

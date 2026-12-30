@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useProjectDocument } from '../../context/useProjectDocument';
 import { slidesDocumentSpec, slidesToText } from '../../core/slidesDocument';
+import { slidesToPptx } from '../../core/pptxWriter';
 
 /** Hi Slides on the real project document: ordered slides, autosave, undo/redo, outline export. */
 export const HiSlidesProjectWorkspace: React.FC = () => {
@@ -38,6 +39,19 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
     const link = document.createElement('a');
     link.href = url;
     link.download = `${doc.state.title || 'deck'}.txt`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportPptx = () => {
+    const bytes = slidesToPptx(doc.state);
+    const blob = new Blob([bytes as BlobPart], {
+      type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${doc.state.title || 'deck'}.pptx`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -92,6 +106,13 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
           className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
         >
           Export outline
+        </button>
+        <button
+          type="button"
+          onClick={exportPptx}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+        >
+          Export PPTX
         </button>
         <span className="ml-auto opacity-60">rev {doc.revision}</span>
         {doc.error && <span className="text-red-500">{doc.error}</span>}

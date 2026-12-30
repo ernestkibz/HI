@@ -33,7 +33,8 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   Markdown export and .docx export (original writer in `src/core/docxWriter.ts`,
   text styles only).
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):
-  ordered slides with title/body, add/remove/move, autosave, undo/redo, outline export.
+  ordered slides with title/body, add/remove/move, autosave, undo/redo, outline
+  export and .pptx export (original writer in `src/core/pptxWriter.ts`, text only).
 - **AI gateway** (`src/core/aiGateway.ts`, `hi:ai:chat` / `hi:ai:chat-stream` in main):
   OpenAI-compatible chat against a user-configured endpoint, key decrypted in main only,
   streamed deltas rendered in the panel. Settings has a Test button; the floating AI
@@ -91,16 +92,17 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 - All 11 workspaces now use the project document core (Sheets, Writer, Slides,
   Code, Struct, Clinical, Vector, Raster, Arch, Render, CAD). The remaining
-  gaps are in foundation features: real xlsx/pptx/docx import/export,
+  gaps are in foundation features: real xlsx import and richer Office export,
   streaming AI with tool calls, DXF beyond the supported entity subset, and
   DWG (see `docs/registers/capability-register.json`).
 - No packaging/installer/signing/auto-update yet.
 - Undo/redo walks the in-memory stack, but that stack is not persisted: a
   reopened project starts with no undo history.
 - Hi Sheets can export .xlsx (one sheet, evaluated values, no formatting or
-  formulas). Hi Writer can export .docx (text-only: block styles, no images,
-  tables or character formatting). There is no .xlsx import and no .pptx export
-  yet, and neither generated file has been opened in Microsoft Office here.
+  formulas). Hi Writer can export .docx and Hi Slides can export .pptx (both
+  text-only: no images, tables, charts, notes or character formatting). There
+  is no .xlsx import yet, and none of the generated files has been opened in
+  Microsoft Office here.
 - AI gateway streams replies (SSE/NDJSON) into the panel, but has no tool-call
   support, model certification or orchestration; Autopilot and HWP UI are not
   started. A live provider stream has not been exercised in this environment.
@@ -120,7 +122,7 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 1. Add tool calls to the gateway, then Autopilot with approvals and checkpoints.
 2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
 3. Build HWP handoff requests, pause/takeover and phase review checkpoints.
-4. Real xlsx import and pptx export; then packaging/installer.
+4. Real xlsx import; then packaging/installer.
 
 ## Notes
 

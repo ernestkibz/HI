@@ -25,6 +25,13 @@
       "notes": "Text only: no images, tables, headers/footers, character formatting or fields. The package parts, style references and XML escaping are checked in tests but the file has not yet been opened in Microsoft Word."
     },
     {
+      "id": "SLIDES-PPTX-EXPORT",
+      "capability": "Hi Slides .pptx export: original PresentationML package writer (no third-party library) with one slide per deck slide, a title and body text box, a blank master/layout and a theme",
+      "status": "prototype",
+      "evidence": "src/core/pptxWriter.test.ts, Slides workspace Export PPTX button",
+      "notes": "Text only: no images, media, charts, speaker notes, animations or transitions. Package parts, slide ids and content types are checked in tests but the file has not yet been opened in Microsoft PowerPoint."
+    },
+    {
       "id": "CORE-DOCUMENT-HOST",
       "capability": "Shared document host, serialized command path, base-revision checks, proposals, journal, multi-step undo and redo",
       "status": "prototype",

@@ -314,6 +314,7 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
         page?: WriterPageSetup;
         header?: string;
         footer?: string;
+        comments?: WriterComment[];
       },
     ) => {
       if (!Array.isArray(args.blocks) || args.blocks.length === 0) {
@@ -346,6 +347,29 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
       if (args.footer !== undefined && typeof args.footer !== 'string') {
         throw new Error('Footer text must be a string');
       }
+      if (args.comments !== undefined) {
+        if (!Array.isArray(args.comments)) throw new Error('Comments must be a list');
+        const commentIds = new Set<string>();
+        for (const comment of args.comments) {
+          if (!comment || typeof comment.id !== 'string' || !comment.id.trim()) {
+            throw new Error('Every imported comment needs an id');
+          }
+          if (commentIds.has(comment.id)) throw new Error(`Duplicate comment id: ${comment.id}`);
+          commentIds.add(comment.id);
+          if (!ids.has(comment.blockId)) {
+            throw new Error(`Comment ${comment.id} points to an unknown block`);
+          }
+          if (typeof comment.text !== 'string' || !comment.text.trim()) {
+            throw new Error('Comment text cannot be empty');
+          }
+          if (typeof comment.author !== 'string' || typeof comment.createdAt !== 'string') {
+            throw new Error('Comment author and date must be strings');
+          }
+          if (comment.resolved !== undefined && typeof comment.resolved !== 'boolean') {
+            throw new Error('Comment resolved state must be true or false');
+          }
+        }
+      }
     },
     apply: (
       state,
@@ -355,6 +379,7 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
         page?: WriterPageSetup;
         header?: string;
         footer?: string;
+        comments?: WriterComment[];
       },
     ) => ({
       ...state,
@@ -369,8 +394,16 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
       ...(args.page ? { page: { ...args.page } } : {}),
       ...(args.header !== undefined ? { header: args.header } : {}),
       ...(args.footer !== undefined ? { footer: args.footer } : {}),
-      // Replacing the document invalidates block-anchored comments.
-      comments: [],
+      // Comments come from the imported document when present; otherwise the
+      // old block-anchored comments are dropped because their blocks are gone.
+      comments: (args.comments ?? []).map((comment) => ({
+        id: comment.id,
+        blockId: comment.blockId,
+        author: comment.author,
+        text: comment.text,
+        createdAt: comment.createdAt,
+        ...(comment.resolved ? { resolved: true } : {}),
+      })),
     }),
   },
   {

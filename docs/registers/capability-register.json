@@ -64,14 +64,21 @@
       "capability": "Hi Writer .docx export: original WordprocessingML package writer (no third-party library) mapping each block to styles, plain bordered tables and inline PNG/JPEG/GIF pictures with their media parts and relationships",
       "status": "prototype",
       "evidence": "src/core/docxWriter.ts, src/core/docxReader.test.ts round-trip tests, scripts/validate_office_samples.py (python-docx reads paragraphs, a 2x2 table and an inline PNG)",
-      "notes": "Supports styled paragraphs, plain bordered tables, inline PNG/JPEG/GIF pictures (media parts + relationships), page size/orientation/margins and one default header and footer part. No character formatting or fields. The package parts, style references and XML escaping are checked in tests but the file has not yet been opened in Microsoft Word. HI-written output was read back by the independent Python library in the validation script (npm run validate:office, scripts/validate_office_samples.py), including section geometry and header/footer text."
+      "notes": "Supports styled paragraphs, plain bordered tables, inline PNG/JPEG/GIF pictures (media parts + relationships), page size/orientation/margins, one default header and footer part, and review comments (comments.xml with range anchors and the w15:done resolved flag; comments anchored to table or image blocks are not exported). No character formatting or fields. The package parts, style references and XML escaping are checked in tests but the file has not yet been opened in Microsoft Word. HI-written output was read back by the independent Python library in the validation script (npm run validate:office, scripts/validate_office_samples.py), including section geometry and header/footer text."
     },
     {
       "id": "WRITER-DOCX-IMPORT",
       "capability": "Hi Writer .docx import: original ZIP/WordprocessingML reader mapping body paragraphs to styled blocks, body tables to editable grid tables and inline PNG/JPEG/GIF images to image blocks; merged cells flattened, unknown constructs reported",
       "status": "prototype",
       "evidence": "src/core/docxReader.ts (parseDocxContent, cellText, readDocx), src/core/docxReader.test.ts table tests, test-fixtures/python-docx-sample.docx",
-      "notes": "Runs are concatenated (no character formatting), merged cells flatten, unsupported image formats and headers/footers/footnotes/comments are skipped. Verified against HI output and python-docx fixtures."
+      "notes": "Runs are concatenated (no character formatting), merged cells flatten, unsupported image formats and footnotes are skipped. Review comments in word/comments.xml are imported and anchored to the block of the first paragraph with a commentRangeStart; comments without a readable anchor are skipped. Verified against HI output and python-docx fixtures."
+    },
+    {
+      "id": "WRITER-COMMENTS-DOCX",
+      "capability": "Hi Writer review comments round-trip through .docx: paragraph blocks get commentRangeStart/commentRangeEnd/commentReference anchors, word/comments.xml carries author, date, text and the resolved flag (w15:done), and the reader imports comments back onto the matching block",
+      "status": "prototype",
+      "evidence": "src/core/docxWriter.ts (collectDocxComments, commentsXml, anchored paragraph XML), src/core/docxReader.ts (readCommentsPart, item commentStartIds), src/core/docxReader.test.ts comment round-trip test, scripts/validate_office_samples.py (comments part, author, text, resolved flag and anchor markup checked with zipfile)",
+      "notes": "Only comments anchored to paragraph blocks are exported; comments on table or image blocks are skipped without a warning. Multi-paragraph ranges are imported as anchored to the first anchored paragraph. Comments part presence and markup are checked directly; the file has not been opened in Microsoft Word."
     },
     {
       "id": "SLIDES-PPTX-EXPORT",

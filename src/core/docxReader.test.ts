@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DocxReadError, parseDocxBody, parseDocxContent, readDocx, writerStyleFromDocx } from './docxReader';
 import { writerToDocx } from './docxWriter';
+import { readZip } from './zipReader';
 import type { WriterDocumentState } from './writerDocument';
 
 const state: WriterDocumentState = {
@@ -179,4 +180,66 @@ test('a document without header or footer imports no header or footer', () => {
   assert.equal(imported.state.header, undefined);
   assert.equal(imported.state.footer, undefined);
   assert.equal(imported.report.header, undefined);
+});
+
+test('review comments survive a DOCX round trip with block anchor and resolved state', () => {
+  const withComments: WriterDocumentState = {
+    title: 'Reviewed',
+    blocks: [
+      { id: 'b1', style: 'title', text: 'Reviewed' },
+      { id: 'b2', style: 'normal', text: 'First paragraph' },
+      { id: 'b3', style: 'normal', text: 'Second paragraph' },
+      { id: 'b4', style: 'normal', text: '', table: { rows: [['A', 'B']] } },
+    ],
+    comments: [
+      {
+        id: 'c1',
+        blockId: 'b2',
+        author: 'Ada Lovelace',
+        text: 'Please check <this> & that\nSecond line',
+        createdAt: '2026-12-30T10:00:00.000Z',
+      },
+      {
+        id: 'c2',
+        blockId: 'b3',
+        author: 'Human',
+        text: 'Done',
+        createdAt: '2026-12-30T11:00:00.000Z',
+        resolved: true,
+      },
+      {
+        id: 'c3',
+        blockId: 'b4',
+        author: 'Human',
+        text: 'Table comment is not exported',
+        createdAt: '2026-12-30T12:00:00.000Z',
+      },
+    ],
+  };
+  const bytes = writerToDocx(withComments);
+    const parts = readZip(bytes);
+  assert.ok(parts.has('word/comments.xml'));
+  const commentsXml = new TextDecoder().decode(parts.get('word/comments.xml'));
+  assert.match(commentsXml, /w:author="Ada Lovelace"/);
+  assert.match(commentsXml, /w15:done="1"/);
+  const documentXml = new TextDecoder().decode(parts.get('word/document.xml'));
+  assert.match(documentXml, /<w:commentRangeStart w:id="0"\/><w:r><w:t[^>]*>First paragraph<\/w:t><\/w:r><w:commentRangeEnd w:id="0"\/>/);
+
+  const imported = readDocx(bytes);
+  assert.equal(imported.report.comments, 2);
+  assert.equal(imported.state.comments?.length, 2);
+  const anchorText = (commentId: string) =>
+    imported.state.blocks.find((block) => block.id === imported.state.comments?.find((c) => c.id === commentId)?.blockId)?.text;
+  const byText = new Map((imported.state.comments ?? []).map((comment) => [comment.text, comment]));
+  const first = byText.get('Please check <this> & that\nSecond line');
+  assert.ok(first);
+  assert.equal(first.author, 'Ada Lovelace');
+  assert.equal(first.createdAt, '2026-12-30T10:00:00.000Z');
+  assert.equal(anchorText(first.id), 'First paragraph');
+  assert.equal(first.resolved, undefined);
+  const second = byText.get('Done');
+  assert.ok(second);
+  assert.equal(second.author, 'Human');
+  assert.equal(second.resolved, true);
+  assert.equal(anchorText(second.id), 'Second paragraph');
 });

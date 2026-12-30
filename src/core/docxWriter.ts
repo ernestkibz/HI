@@ -8,7 +8,7 @@
  * headers and footers are not part of the Hi Writer model.
  */
 
-import type { WriterBlockStyle, WriterDocumentState, WriterImage } from './writerDocument';
+import type { WriterBlockStyle, WriterComment, WriterDocumentState, WriterImage } from './writerDocument';
 import { writerPageSetup } from './writerDocument';
 import { base64ToBytes, imageFormat } from './imageData';
 import { buildZip, xmlEscape } from './xlsxWriter';
@@ -31,8 +31,15 @@ const DOCX_LIST_NUM: Partial<Record<WriterBlockStyle, string>> = {
   numbered: '2',
 };
 
-/** One wordprocessingml paragraph; text newlines become line breaks. */
-export function writerBlockToParagraphXml(style: WriterBlockStyle, text: string): string {
+/**
+ * One wordprocessingml paragraph; text newlines become line breaks.
+ * Comment ids wrap the paragraph with commentRangeStart/End and a reference run.
+ */
+export function writerBlockToParagraphXml(
+  style: WriterBlockStyle,
+  text: string,
+  commentIds: number[] = [],
+): string {
   const styleId = DOCX_STYLE[style];
   const numId = DOCX_LIST_NUM[style];
   const pPr = styleId
@@ -40,7 +47,14 @@ export function writerBlockToParagraphXml(style: WriterBlockStyle, text: string)
       (numId ? `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${numId}"/></w:numPr>` : '') +
       '</w:pPr>'
     : '';
-  if (!text) return `<w:p>${pPr}</w:p>`;
+  const starts = commentIds.map((id) => `<w:commentRangeStart w:id="${id}"/>`).join('');
+  const ends = commentIds
+    .map(
+      (id) =>
+        `<w:commentRangeEnd w:id="${id}"/><w:r><w:commentReference w:id="${id}"/></w:r>`,
+    )
+    .join('');
+  if (!text) return `<w:p>${pPr}${starts}${ends}</w:p>`;
 
   const runs = text
     .split('\n')
@@ -50,7 +64,53 @@ export function writerBlockToParagraphXml(style: WriterBlockStyle, text: string)
         (line ? `<w:r><w:t xml:space="preserve">${xmlEscape(line)}</w:t></w:r>` : ''),
     )
     .join('');
-  return `<w:p>${pPr}${runs}</w:p>`;
+  return `<w:p>${pPr}${starts}${runs}${ends}</w:p>`;
+}
+
+export interface NumberedDocxComment {
+  id: number;
+  comment: WriterComment;
+}
+
+/** Comments that can anchor to a paragraph block, numbered for comments.xml. */
+export function collectDocxComments(state: WriterDocumentState): NumberedDocxComment[] {
+  const out: NumberedDocxComment[] = [];
+  for (const comment of state.comments ?? []) {
+    const block = state.blocks.find((item) => item.id === comment.blockId);
+    if (!block || block.table || block.image) continue;
+    out.push({ id: out.length, comment });
+  }
+  return out;
+}
+
+function initialsOf(author: string): string {
+  const initials = author
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word[0])
+    .join('')
+    .slice(0, 4)
+    .toUpperCase();
+  return initials || 'HI';
+}
+
+/** word/comments.xml: every exported comment with author, date and resolved flag. */
+export function commentsXml(comments: NumberedDocxComment[]): string {
+  return (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
+    'xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" ' +
+    'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="w15">' +
+    comments
+      .map(({ id, comment }) =>
+        `<w:comment w:id="${id}" w:author="${xmlEscape(comment.author)}" ` +
+        `w:date="${xmlEscape(comment.createdAt)}" w:initials="${xmlEscape(initialsOf(comment.author))}"` +
+        `${comment.resolved ? ' w15:done="1"' : ''}>` +
+        `${writerBlockToParagraphXml('normal', comment.text)}</w:comment>`,
+      )
+      .join('') +
+    '</w:comments>'
+  );
 }
 
 const TABLE_BORDERS =
@@ -145,11 +205,17 @@ export function writerToDocumentXml(
   state: WriterDocumentState,
   context: DocxWriteContext = createDocxWriteContext(),
 ): string {
+  const commentIdsByBlock = new Map<string, number[]>();
+  for (const { id, comment } of collectDocxComments(state)) {
+    const ids = commentIdsByBlock.get(comment.blockId) ?? [];
+    ids.push(id);
+    commentIdsByBlock.set(comment.blockId, ids);
+  }
   const body = state.blocks
     .map((block) => {
       if (block.image) return writerImageToXml(block.image, context);
       if (block.table) return writerTableToXml(block.table.rows);
-      return writerBlockToParagraphXml(block.style, block.text);
+      return writerBlockToParagraphXml(block.style, block.text, commentIdsByBlock.get(block.id) ?? []);
     })
     .join('');
   return (
@@ -262,10 +328,14 @@ export function writerToDocx(state: WriterDocumentState): Uint8Array {
   if (headerText) context.headerRelationshipId = `rId${context.nextRelationship++}`;
   if (footerText) context.footerRelationshipId = `rId${context.nextRelationship++}`;
   const documentXml = writerToDocumentXml(state, context);
+  const exportedComments = collectDocxComments(state);
   const hasLists = state.blocks.some(
     (block) => block.style === 'bullet' || block.style === 'numbered',
   );
   const extraOverrides =
+    (exportedComments.length > 0
+      ? '<Override PartName="/word/comments.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/>'
+      : '') +
     (headerText
       ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>'
       : '') +
@@ -284,6 +354,9 @@ export function writerToDocx(state: WriterDocumentState): Uint8Array {
       '</Types>',
   );
   const extraRelationships =
+    (exportedComments.length > 0
+      ? '<Relationship Id="rIdComments" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="comments.xml"/>'
+      : '') +
     (context.headerRelationshipId
       ? `<Relationship Id="${context.headerRelationshipId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>`
       : '') +
@@ -310,6 +383,9 @@ export function writerToDocx(state: WriterDocumentState): Uint8Array {
       ? [{ name: 'word/footer1.xml', data: xml(headerOrFooterXml('ftr', footerText)) }]
       : []),
     ...(hasLists ? [{ name: 'word/numbering.xml', data: xml(NUMBERING) }] : []),
+    ...(exportedComments.length > 0
+      ? [{ name: 'word/comments.xml', data: xml(commentsXml(exportedComments)) }]
+      : []),
     ...context.media.map((part) => ({ name: `word/media/${part.name}`, data: part.bytes })),
   ]);
 }

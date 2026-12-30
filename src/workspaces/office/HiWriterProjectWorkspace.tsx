@@ -253,12 +253,14 @@ export const HiWriterProjectWorkspace: React.FC = () => {
       if (imported.report.tables > 0) reports.push(`${imported.report.tables} table(s)`);
       if (imported.report.images > 0) reports.push(`${imported.report.images} image(s) skipped`);
       if (imported.report.revisions > 0) reports.push('tracked changes read as current text');
+      if ((imported.report.comments ?? 0) > 0) reports.push(`${imported.report.comments} comment(s)`);
       await doc.execute('writer.replaceDocument', {
         blocks: imported.state.blocks,
         title: imported.state.title,
         page: imported.state.page,
         header: imported.state.header ?? '',
         footer: imported.state.footer ?? '',
+        comments: imported.state.comments ?? [],
       });
       setImportNote(
         `Imported ${imported.report.paragraphs} paragraph(s)` +

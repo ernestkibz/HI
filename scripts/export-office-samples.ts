@@ -44,6 +44,16 @@ await writeFile(
         },
       },
     ],
+    comments: [
+      {
+        id: 'c1',
+        blockId: 'b3',
+        author: 'HI Reviewer',
+        text: 'Check this paragraph.',
+        createdAt: '2026-12-30T10:00:00.000Z',
+        resolved: true,
+      },
+    ],
   }),
 );
 

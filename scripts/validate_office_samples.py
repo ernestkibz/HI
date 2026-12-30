@@ -59,6 +59,18 @@ try:
     check(abs(section.top_margin.mm - 12) < 0.5, "docx: top margin is 12 mm")
     check(section.header.paragraphs[0].text == "HI validation header", "docx: header text read")
     check(section.footer.paragraphs[0].text == "HI validation footer", "docx: footer text read")
+    import zipfile
+    with zipfile.ZipFile(f"{OUT}/hi-writer-sample.docx") as package:
+        check("word/comments.xml" in package.namelist(), "docx: comments part is present")
+        comments_xml = package.read("word/comments.xml").decode("utf-8")
+        check("HI Reviewer" in comments_xml, "docx: comment author read")
+        check("Check this paragraph." in comments_xml, "docx: comment text read")
+        check('w15:done="1"' in comments_xml, "docx: resolved comment flag present")
+        document_xml = package.read("word/document.xml").decode("utf-8")
+        check(
+            "commentRangeStart" in document_xml and "commentReference" in document_xml,
+            "docx: comment anchor markup present",
+        )
 except ImportError:
     check(False, "docx: python-docx is not installed")
 except Exception as error:  # noqa: BLE001

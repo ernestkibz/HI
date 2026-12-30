@@ -14,6 +14,7 @@ import { bytesToBase64, imageDimensions, mimeFromFileName } from './imageData';
 import type {
   WriterBlock,
   WriterBlockStyle,
+  WriterComment,
   WriterDocumentState,
   WriterPageSetup,
 } from './writerDocument';
@@ -79,6 +80,8 @@ export interface DocxImportReport {
   header?: boolean;
   /** Whether a default footer part was imported. */
   footer?: boolean;
+  /** Anchorable review comments imported from word/comments.xml. */
+  comments?: number;
 }
 
 export interface DocxImport {
@@ -93,7 +96,13 @@ interface RawParagraph {
 
 /** A body item in document order: a paragraph or a table. */
 export type DocxContentItem =
-  | { kind: 'paragraph'; styleId: string | null; text: string; imageRids?: string[] }
+  | {
+      kind: 'paragraph';
+      styleId: string | null;
+      text: string;
+      imageRids?: string[];
+      commentStartIds?: string[];
+    }
   | { kind: 'table'; rows: string[][] };
 
 function parseParagraphInner(inner: string): RawParagraph {
@@ -159,10 +168,14 @@ export function parseDocxContent(xml: string): DocxContentItem[] {
       const imageRids = [...match[2].matchAll(/<a:blip\b[^>]*\br:embed="([^"]+)"/g)].map(
         (blip) => blip[1],
       );
+      const commentStartIds = [
+        ...match[2].matchAll(/<w:commentRangeStart\b[^>]*\bw:id="([^"]+)"/g),
+      ].map((comment) => comment[1]);
       items.push({
         kind: 'paragraph',
         ...paragraph,
         ...(imageRids.length > 0 ? { imageRids } : {}),
+        ...(commentStartIds.length > 0 ? { commentStartIds } : {}),
       });
     }
   }
@@ -221,6 +234,28 @@ export function readDocx(bytes: Uint8Array): DocxImport {
   if (headerText !== undefined) report.header = true;
   if (footerText !== undefined) report.footer = true;
 
+  const parsedComments = readCommentsPart(members, imageTargets);
+  const importedComments: WriterComment[] = [];
+  const usedCommentIds = new Set<string>();
+  const attachComments = (docxIds: string[], blockId: string) => {
+    for (const docxId of docxIds) {
+      const parsed = parsedComments.get(docxId);
+      if (!parsed) continue;
+      let id = `comment-${docxId}`;
+      let suffix = 2;
+      while (usedCommentIds.has(id)) id = `comment-${docxId}-${suffix++}`;
+      usedCommentIds.add(id);
+      importedComments.push({
+        id,
+        blockId,
+        author: parsed.author,
+        text: parsed.text,
+        createdAt: parsed.date,
+        ...(parsed.resolved ? { resolved: true } : {}),
+      });
+    }
+  };
+
   const blocks: WriterBlock[] = [];
   let blockNumber = 0;
   const nextId = () => `block-${++blockNumber}`;
@@ -234,6 +269,7 @@ export function readDocx(bytes: Uint8Array): DocxImport {
       });
       continue;
     }
+    let anchorBlockId: string | null = null;
     for (const rid of item.imageRids ?? []) {
       const target = imageTargets.get(rid);
       if (!target) continue;
@@ -243,8 +279,9 @@ export function readDocx(bytes: Uint8Array): DocxImport {
       if (!bytes || !mime) continue;
       const size = imageDimensions(bytes);
       if (!size) continue;
+      const id = nextId();
       blocks.push({
-        id: nextId(),
+        id,
         style: 'normal',
         text: '',
         image: {
@@ -255,18 +292,25 @@ export function readDocx(bytes: Uint8Array): DocxImport {
           heightPx: size.height,
         },
       });
+      anchorBlockId = id;
     }
     if (item.text.trim() || (item.imageRids?.length ?? 0) === 0) {
+      const id = nextId();
       blocks.push({
-        id: nextId(),
+        id,
         style: writerStyleFromDocx(item.styleId),
         text: item.text,
       });
+      anchorBlockId = id;
+    }
+    if (anchorBlockId && item.commentStartIds?.length) {
+      attachComments(item.commentStartIds, anchorBlockId);
     }
   }
   if (blocks.length === 0) {
     blocks.push({ id: nextId(), style: 'normal', text: '' });
   }
+  if (importedComments.length > 0) report.comments = importedComments.length;
 
   let title = '';
   const core = members.get('docProps/core.xml');
@@ -289,9 +333,54 @@ export function readDocx(bytes: Uint8Array): DocxImport {
       ...(pageSetup ? { page: pageSetup } : {}),
       ...(headerText !== undefined ? { header: headerText } : {}),
       ...(footerText !== undefined ? { footer: footerText } : {}),
+      ...(importedComments.length > 0 ? { comments: importedComments } : {}),
     },
     report,
   };
+}
+
+interface ParsedDocxComment {
+  author: string;
+  date: string;
+  text: string;
+  resolved: boolean;
+}
+
+/** Read word/comments.xml (through its relationship, or the default path). */
+function readCommentsPart(
+  members: Map<string, Uint8Array>,
+  targets: Map<string, string>,
+): Map<string, ParsedDocxComment> {
+  const out = new Map<string, ParsedDocxComment>();
+  let partPath: string | null = null;
+  const relsXml = xmlText(members.get('word/_rels/document.xml.rels'));
+  for (const match of relsXml.matchAll(/<Relationship\b[^>]*>/g)) {
+    const type = attribute(match[0], 'Type') ?? '';
+    const target = attribute(match[0], 'Target');
+    if (!target || !type.endsWith('/comments')) continue;
+    partPath = target.startsWith('/') ? target.slice(1) : `word/${target.replace(/^\.\//, '')}`;
+    break;
+  }
+  if (!partPath) partPath = 'word/comments.xml';
+  const xml = xmlText(members.get(partPath));
+  if (!xml) return out;
+  for (const match of xml.matchAll(/<w:comment\b[^>]*>([\s\S]*?)<\/w:comment>/g)) {
+    const tag = /^<w:comment\b[^>]*>/.exec(match[0])?.[0] ?? '';
+    const id = attribute(tag, 'w:id');
+    if (!id) continue;
+    const texts: string[] = [];
+    for (const paragraph of match[1].matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)) {
+      texts.push(parseParagraphInner(paragraph[1]).text);
+    }
+    const done = attribute(tag, 'w15:done');
+    out.set(id, {
+      author: attribute(tag, 'w:author')?.trim() || 'Human',
+      date: attribute(tag, 'w:date') || new Date().toISOString(),
+      text: texts.join('\n').replace(/\n+$/, ''),
+      resolved: done === '1' || done === 'true',
+    });
+  }
+  return out;
 }
 
 const TWIPS_PER_MM = 56.6929;

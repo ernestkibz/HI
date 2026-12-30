@@ -64,10 +64,12 @@ Latest local commit: `8ea4dde` — pushed to origin/main (Writer tables, find/re
   dictionary file and edit-distance suggestions; issues in paragraphs and table
   cells are listed in the Spellcheck panel. Review comments can be added to a
   block, resolved/reopened and deleted as reversible commands (Comments panel;
-  not exported to DOCX yet). Bulleted and numbered list blocks export to
+  exported to DOCX as comments.xml with range anchors and the w15:done resolved
+  flag, imported back from DOCX onto the anchored block, reported in the import
+  note). Bulleted and numbered list blocks export to
   Markdown, PDF and DOCX (ListBullet/ListNumber with numbering.xml) and import
   back from DOCX; one list level, numbering restarts per block in Markdown/PDF
-  but shares one DOCX numbering id. 317 tests passing;
+  but shares one DOCX numbering id. 318 tests passing;
   external python-docx validation reads HI's paragraphs, table, inline PNG,
   section geometry and header/footer text, and pypdf reads HI's PDF text.
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):
@@ -244,8 +246,8 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
 1. Exercise Suggest Sketch against a live local model and tighten the proposal prompt
    (the Settings "List models" picker can fill the model id once a local
    OpenAI-compatible endpoint is running; it has not been tried against one here).
-2. Continue the next PCG gaps: Slides layouts/shapes, Writer comments in DOCX,
-   Code/Design workspaces, CAD 3D vertical slice.
+2. Continue the next PCG gaps: Code/Design workspaces, CAD 3D vertical slice,
+   Writer table/image comment export and PDF comments, Sheets multi-sheet.
 3. Windows installer (NSIS/WiX), custom icon and code signing on top of the
    packaged folder.
 

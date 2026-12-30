@@ -31,6 +31,7 @@ import { JarvisHudOverlay } from './components/JarvisHudFrame';
 import { AiWorkspaceProvider, useAiWorkspace } from './context/AiWorkspaceContext';
 import { HiCodeWorkspace } from './workspaces/developers/HiCodeWorkspace';
 import { HiVectorWorkspace } from './workspaces/design/HiVectorWorkspace';
+import { HiVectorProjectWorkspace } from './workspaces/design/HiVectorProjectWorkspace';
 import { HiRasterWorkspace } from './workspaces/design/HiRasterWorkspace';
 import { HiArchWorkspace } from './workspaces/arch/HiArchWorkspace';
 import { HiCadWorkspace } from './workspaces/arch/HiCadWorkspace';
@@ -118,7 +119,7 @@ function AppShell({
       case 'code':
         return <HiCodeProjectWorkspace />;
       case 'vector':
-        return <HiVectorWorkspace />;
+        return <HiVectorProjectWorkspace />;
       case 'raster':
         return <HiRasterWorkspace />;
       case 'arch':

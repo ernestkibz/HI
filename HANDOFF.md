@@ -36,6 +36,8 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   chat against a user-configured endpoint, key decrypted in main only. Settings has a
   Test button; the floating AI panel uses the first configured provider on desktop
   (offline preview replies otherwise). Non-streaming, single request; no tool calls yet.
+- **Hi Vector (real document)** (`src/workspaces/design/HiVectorProjectWorkspace.tsx`):
+  rect/ellipse/line/text shapes, editable fields, SVG preview and export.
 - **Hi Clinical (real document)** (`src/workspaces/medical/HiClinicalProjectWorkspace.tsx`):
   S/O/A/P note with non-identifying case label, evidence sources, Markdown
   export, autosave and undo/redo. Documentation only — no EHR, no ordering.
@@ -60,9 +62,10 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 ## Known limits / honest state
 
-- Only Hi Sheets, Hi Writer, Hi Slides, Hi Code, Hi Struct and Hi Clinical use the
-  project document core. The other five workspaces are still prototype UI over mock
-  state (see `docs/registers/capability-register.json`).
+- Only Hi Sheets, Hi Writer, Hi Slides, Hi Code, Hi Struct, Hi Clinical and Hi Vector
+  use the project document core. The other four workspaces (Raster, Arch, CAD,
+  Render) are still prototype UI over mock state (see
+  `docs/registers/capability-register.json`).
 - No packaging/installer/signing/auto-update yet.
 - Undo is one step per undo (the undo entry itself is not reversible).
 - No xlsx import/export; CSV export only.

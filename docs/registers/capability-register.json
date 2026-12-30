@@ -81,6 +81,13 @@
       "notes": "Third vertical slice on the project core. No pptx import/export and no rendered slide canvas yet."
     },
     {
+      "id": "VECTOR-DOCUMENT",
+      "capability": "Hi Vector document: rect/ellipse/line/text shapes with editable fields, SVG preview and SVG export, autosave and undo/redo",
+      "status": "prototype",
+      "evidence": "src/core/vectorDocument.test.ts, src/workspaces/design/HiVectorProjectWorkspace.tsx",
+      "notes": "Fifth workspace document. Editing is by numeric fields, not canvas handles; no bezier/layers/path editing, no PDF export."
+    },
+    {
       "id": "CLINICAL-NOTE-DOCUMENT",
       "capability": "Hi Clinical documentation note: S/O/A/P text sections, non-identifying case label, evidence source list, Markdown export, autosave and undo/redo",
       "status": "prototype",

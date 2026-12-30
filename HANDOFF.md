@@ -2,7 +2,7 @@
 
 Updated: 2026-12-30
 Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
-Latest local commit: `de60487` — pushed to origin/main (Writer tables, find/replace).
+Latest local commit: `8ea4dde` — pushed to origin/main (Writer tables, find/replace, images).
 
 ## What works today (verified)
 

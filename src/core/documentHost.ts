@@ -112,6 +112,8 @@ export class UnknownProposalError extends HiCoreError {
 
 export interface DocumentHostOptions {
   now?: () => string;
+  /** Revision to continue from when a saved document is reopened. */
+  startRevision?: number;
 }
 
 /**
@@ -128,6 +130,7 @@ export class DocumentHost<TState> {
   private readonly entries: JournalEntry[] = [];
   private readonly priorStates = new Map<string, TState>();
   private readonly proposals = new Map<string, ChangeProposal>();
+  private readonly redoStack: Array<{ command: string; args: unknown; state: TState }> = [];
   private readonly now: () => string;
   private sequence = 0;
 
@@ -140,6 +143,8 @@ export class DocumentHost<TState> {
   ) {
     this.documentId = documentId;
     this.current = initialState;
+    this.revisionValue = options.startRevision ?? 0;
+    this.sequence = this.revisionValue;
     this.now = options.now ?? (() => new Date().toISOString());
     for (const command of commands) {
       if (this.commands.has(command.name)) {
@@ -254,6 +259,9 @@ export class DocumentHost<TState> {
       throw new ConflictError(`No prior state recorded for ${entryId}`);
     }
 
+    // Remember the state being discarded; redo restores it.
+    this.redoStack.push({ command: entry.command, args: entry.args, state: this.current });
+
     return this.commit({
       command: 'history.undo',
       args: { reverts: entryId },
@@ -262,6 +270,26 @@ export class DocumentHost<TState> {
       reversible: false,
       next: prior,
       reverts: entryId,
+    });
+  }
+
+  get canRedo(): boolean {
+    return this.redoStack.length > 0;
+  }
+
+  /** Re-apply the most recently undone change as a new journaled entry. */
+  redo(actor: Actor): JournalEntry | null {
+    const item = this.redoStack.pop();
+    if (!item) return null;
+
+    const def = this.commands.get(item.command);
+    return this.commit({
+      command: item.command,
+      args: item.args,
+      actor,
+      risk: def?.risk ?? 'write',
+      reversible: def?.reversible ?? true,
+      next: item.state,
     });
   }
 
@@ -302,6 +330,8 @@ export class DocumentHost<TState> {
     this.revisionValue = entry.revision;
     if (prior !== undefined) this.priorStates.set(entry.id, prior);
     this.entries.push(entry);
+    // New work discards the redo branch; undo keeps it.
+    if (params.command !== 'history.undo') this.redoStack.length = 0;
     return entry;
   }
 

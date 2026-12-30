@@ -155,6 +155,47 @@ test('undo is refused when later changes exist', () => {
   assert.deepEqual(host.state.items, ['Later']);
 });
 
+test('redo re-applies the most recent undo as a new entry', () => {
+  const host = makeHost();
+  const entry = host.execute({ command: 'doc.rename', args: { title: 'Report' }, actor: human });
+  host.undo(entry.id, human);
+  assert.equal(host.state.title, 'Untitled');
+  assert.equal(host.canRedo, true);
+
+  const redone = host.redo(human);
+
+  assert.equal(redone?.command, 'doc.rename');
+  assert.equal(host.state.title, 'Report');
+  assert.equal(host.revision, 3);
+  assert.equal(host.canRedo, false);
+});
+
+test('a new commit after an undo clears the redo branch', () => {
+  const host = makeHost();
+  const entry = host.execute({ command: 'doc.rename', args: { title: 'Report' }, actor: human });
+  host.undo(entry.id, human);
+  host.execute({ command: 'doc.addItem', args: { item: 'Fresh work' }, actor: human });
+
+  assert.equal(host.canRedo, false);
+  assert.equal(host.redo(human), null);
+  assert.equal(host.state.title, 'Untitled');
+});
+
+test('a reopened host continues from the saved revision', () => {
+  const host = new DocumentHost<DocState>(
+    'doc-1',
+    { title: 'Saved', items: [] },
+    commands,
+    { startRevision: 7 },
+  );
+
+  assert.equal(host.revision, 7);
+  const entry = host.execute({ command: 'doc.addItem', args: { item: 'Next' }, actor: human });
+  assert.equal(entry.revision, 8);
+  assert.equal(entry.baseRevision, 7);
+  assert.equal(entry.id, 'entry-8');
+});
+
 test('a command precondition failure is refused', () => {
   const host = makeHost();
   assert.throws(

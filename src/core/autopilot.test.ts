@@ -95,11 +95,11 @@ test('only a human approves a phase, and only the current one', () => {
   assert.equal(autopilot.phases()[0].status, 'approved');
 });
 
-test('running an approved phase journals each action as the AI and creates a checkpoint', () => {
+test('running an approved phase journals each action as the AI and creates a checkpoint', async () => {
   const host = makeHost();
   const autopilot = run(host);
   autopilot.approvePhase(0, human);
-  autopilot.runPhase();
+  await autopilot.runPhase();
 
   assert.deepEqual(host.state, { A1: 'Name', B1: 'Total' });
   assert.equal(host.revision, 2);
@@ -115,11 +115,11 @@ test('running an approved phase journals each action as the AI and creates a che
   );
 });
 
-test('the next phase waits for a human to acknowledge the checkpoint', () => {
+test('the next phase waits for a human to acknowledge the checkpoint', async () => {
   const host = makeHost();
   const autopilot = run(host);
   autopilot.approvePhase(0, human);
-  autopilot.runPhase();
+  await autopilot.runPhase();
 
   assert.throws(() => autopilot.approvePhase(1, human), AutopilotError);
   assert.throws(() => autopilot.acknowledgeCheckpoint(0, ai), AutopilotError);
@@ -129,14 +129,14 @@ test('the next phase waits for a human to acknowledge the checkpoint', () => {
   assert.equal(autopilot.phases()[0].acknowledgedBy, 'You');
   assert.equal(autopilot.status, 'awaiting-approval');
   autopilot.approvePhase(1, human);
-  autopilot.runPhase();
+  await autopilot.runPhase();
   autopilot.acknowledgeCheckpoint(1, human);
 
   assert.equal(autopilot.status, 'completed');
   assert.deepEqual(host.state, { A1: 'Name', B1: 'Total', A2: 'Rent' });
 });
 
-test('a high-risk action blocks the phase and does not run', () => {
+test('a high-risk action blocks the phase and does not run', async () => {
   const host = makeHost();
   const risky: AutopilotPlan = {
     ...plan,
@@ -153,7 +153,7 @@ test('a high-risk action blocks the phase and does not run', () => {
   };
   const autopilot = run(host, risky);
   autopilot.approvePhase(0, human);
-  autopilot.runPhase();
+  await autopilot.runPhase();
 
   assert.deepEqual(host.state, { A1: 'kept' });
   assert.equal(autopilot.status, 'blocked');
@@ -161,27 +161,27 @@ test('a high-risk action blocks the phase and does not run', () => {
   assert.match(autopilot.phases()[0].blockedReason ?? '', /destructive/);
 });
 
-test('a human edit made between phases is preserved when the run resumes', () => {
+test('a human edit made between phases is preserved when the run resumes', async () => {
   const host = makeHost();
   const autopilot = run(host);
   autopilot.approvePhase(0, human);
-  autopilot.runPhase();
+  await autopilot.runPhase();
   autopilot.acknowledgeCheckpoint(0, human);
 
   // The human edits directly while the run is paused for review.
   host.execute({ command: 'doc.set', args: { key: 'C3', value: 'mine' }, actor: human });
 
   autopilot.approvePhase(1, human);
-  autopilot.runPhase();
+  await autopilot.runPhase();
 
   assert.deepEqual(host.state, { A1: 'Name', B1: 'Total', C3: 'mine', A2: 'Rent' });
 });
 
-test('a run cannot execute while the project is Human-led', () => {
+test('a run cannot execute while the project is Human-led', async () => {
   const host = makeHost('human-led');
   const autopilot = run(host);
   autopilot.approvePhase(0, human);
-  autopilot.runPhase();
+  await autopilot.runPhase();
 
   assert.deepEqual(host.state, {});
   assert.equal(host.revision, 0);
@@ -190,7 +190,7 @@ test('a run cannot execute while the project is Human-led', () => {
   assert.equal(autopilot.phases()[0].appliedActions, 0);
 });
 
-test('a failing validation blocks the phase and keeps what already committed', () => {
+test('a failing validation blocks the phase and keeps what already committed', async () => {
   const host = makeHost();
   const failing: AutopilotPlan = {
     ...plan,
@@ -207,14 +207,14 @@ test('a failing validation blocks the phase and keeps what already committed', (
   };
   const autopilot = run(host, failing);
   autopilot.approvePhase(0, human);
-  autopilot.runPhase();
+  await autopilot.runPhase();
 
   assert.deepEqual(host.state, { A1: 'ok' });
   assert.equal(autopilot.status, 'blocked');
   assert.match(autopilot.phases()[0].blockedReason ?? '', /not allowed/);
 });
 
-test('an unknown command blocks the phase before anything runs', () => {
+test('an unknown command blocks the phase before anything runs', async () => {
   const host = makeHost();
   const unknown: AutopilotPlan = {
     ...plan,
@@ -228,22 +228,42 @@ test('an unknown command blocks the phase before anything runs', () => {
   };
   const autopilot = run(host, unknown);
   autopilot.approvePhase(0, human);
-  autopilot.runPhase();
+  await autopilot.runPhase();
 
   assert.equal(host.revision, 0);
   assert.equal(autopilot.status, 'blocked');
   assert.match(autopilot.phases()[0].blockedReason ?? '', /Unknown command/);
 });
 
-test('an approved phase cannot run twice and an unapproved one cannot run at all', () => {
+test('an approved phase cannot run twice and an unapproved one cannot run at all', async () => {
   const host = makeHost();
   const autopilot = run(host);
 
-  assert.throws(() => autopilot.runPhase(), AutopilotError);
+  await assert.rejects(() => autopilot.runPhase(), AutopilotError);
   autopilot.approvePhase(0, human);
-  autopilot.runPhase();
-  assert.throws(() => autopilot.runPhase(), AutopilotError);
+  await autopilot.runPhase();
+  await assert.rejects(() => autopilot.runPhase(), AutopilotError);
   assert.equal(host.revision, 2);
+});
+
+test('an injected executor is used for each approved action', async () => {
+  const host = makeHost();
+  const seen: Array<{ command: string; actor: string }> = [];
+  const autopilot = new AutopilotRun(host, plan, {
+    ai,
+    execute: (change) => {
+      seen.push({ command: change.command, actor: change.actor.kind });
+      host.execute({ command: change.command, args: change.args, actor: change.actor });
+    },
+  });
+  autopilot.approvePhase(0, human);
+  await autopilot.runPhase();
+
+  assert.deepEqual(seen, [
+    { command: 'doc.set', actor: 'ai' },
+    { command: 'doc.set', actor: 'ai' },
+  ]);
+  assert.deepEqual(host.state, { A1: 'Name', B1: 'Total' });
 });
 
 test('an empty plan or a phase with no actions is refused', () => {

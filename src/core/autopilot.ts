@@ -81,6 +81,12 @@ export interface AutopilotRunOptions {
   /** The AI actor that executes approved, permitted actions. */
   ai: Actor;
   now?: () => string;
+  /**
+   * How an approved action is committed. Defaults to the host's own command
+   * path; the desktop app passes an executor that goes through the project
+   * session so the change is journaled and persisted.
+   */
+  execute?: (change: { command: string; args?: unknown; actor: Actor }) => void | Promise<void>;
 }
 
 export class AutopilotError extends Error {
@@ -95,6 +101,7 @@ export class AutopilotRun<TState = unknown> {
   private readonly host: DocumentHost<TState>;
   private readonly ai: Actor;
   private readonly now: () => string;
+  private readonly execute?: AutopilotRunOptions['execute'];
   private readonly phasesState: AutopilotPhaseState[];
   private readonly eventLog: AutopilotEvent[] = [];
 
@@ -112,6 +119,7 @@ export class AutopilotRun<TState = unknown> {
     this.plan = plan;
     this.ai = options.ai;
     this.now = options.now ?? (() => new Date().toISOString());
+    this.execute = options.execute;
     this.phasesState = plan.phases.map((phase) => ({
       id: phase.id,
       title: phase.title,
@@ -175,7 +183,7 @@ export class AutopilotRun<TState = unknown> {
    * high-risk command or a failing command blocks the phase; earlier commits
    * of the phase remain (they are ordinary reversible revisions).
    */
-  runPhase(): void {
+  async runPhase(): Promise<void> {
     const index = this.currentPhaseIndex();
     if (index < 0) throw new AutopilotError('This autopilot run is complete');
     const phase = this.phasesState[index];
@@ -199,7 +207,11 @@ export class AutopilotRun<TState = unknown> {
         return;
       }
       try {
-        this.host.execute({ command: action.command, args: action.args, actor: this.ai });
+        if (this.execute) {
+          await this.execute({ command: action.command, args: action.args, actor: this.ai });
+        } else {
+          this.host.execute({ command: action.command, args: action.args, actor: this.ai });
+        }
       } catch (error) {
         this.blockPhase(phase, error instanceof Error ? error.message : String(error));
         return;

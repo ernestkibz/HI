@@ -56,14 +56,15 @@ export function useProjectDocument<TState>(
   // Let the AI assistant see the document that is open right now.
   useEffect(() => {
     if (!host) return;
-    setActiveDocument(host as DocumentHost<unknown>, async (command, args) => {
+    setActiveDocument(host as DocumentHost<unknown>, async (command, args, actor) => {
       if (!session) throw new Error('No project is open');
       // The human clicks Accept, so the commit is the human's — labelled with
-      // the AI suggestion it came from. An AI actor never commits here.
+      // the AI suggestion it came from. An approved Autopilot action passes the
+      // AI actor explicitly and is enforced by the host's work-mode policy.
       await session.execute(spec.id, {
         command,
         args,
-        actor: { ...LOCAL_HUMAN, label: 'You (accepted AI suggestion)' },
+        actor: actor ?? { ...LOCAL_HUMAN, label: 'You (accepted AI suggestion)' },
       });
       setTick((value) => value + 1);
     });

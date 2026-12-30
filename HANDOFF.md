@@ -56,10 +56,13 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   in the other three modes it may execute through the same command path. Only a
   human can accept a proposal in any mode. A mode change appends an `hwp.mode.change`
   audit entry to `.hi/journal/hwp.jsonl`.
-- **Autopilot Review core** (`src/core/autopilot.ts`): headless phases, human
-  phase approval in order, checkpoint acknowledgement before the next phase,
-  AI commits through the same command path, human edits at a pause preserved,
-  destructive/external/spend/system commands block the phase. 11 tests.
+- **Autopilot Review** (`src/core/autopilot.ts` + Proposals tab card in
+  `FloatingAiPanel.tsx`): the pending document suggestions become one phase;
+  a human approves the phase, runs it (AI commits through the project session,
+  journaled and persisted), and acknowledges the checkpoint. High-risk
+  commands block the phase; Human-led work mode blocks it too. The plan is
+  one phase from the unblocked suggestions, and the run lives in memory only.
+  12 core tests.
 - **Hi CAD (real document)** (`src/workspaces/arch/HiCadProjectWorkspace.tsx`):
   line/circle/arc/polyline entities on layers, SVG plan preview, ASCII DXF
   export and import through the original HI-authored codec in
@@ -120,9 +123,10 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 - AI gateway streams replies (SSE/NDJSON) into the panel and now sends and reads
   OpenAI-style tool calls (`hi_command`), so a model that supports function
   calling can suggest document commands without a fenced block. No model
-  certification or orchestration; Autopilot and HWP UI are not started. A live
-  provider stream or tool call has not been exercised in this environment —
-  parsing is tested against constructed payloads only.
+  certification or orchestration. A live provider stream or tool call has not
+  been exercised in this environment — parsing is tested against constructed
+  payloads only. Autopilot Review has a Proposals tab card but no persisted run
+  state; HWP mode changes are done from the project bar.
 - Suggest Sketch proposals come from tool calls or a fenced `hi-proposal` block;
   suggestions live only in page state (lost on restart) and target the most
   recently mounted document. Command names are validated; argument shapes are
@@ -133,16 +137,19 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
   manifest (`workMode`, restored on reopen; unknown/missing reads as Human-led).
   New projects start Human-led rather than inheriting a changed global default.
   Mode handoff requests and pause/takeover are not built.
-- Autopilot Review has a headless, tested core (`src/core/autopilot.ts`): a plan
-  of phases, human approval of the current phase, execution as the AI through the
-  same command path, high-risk commands blocking the phase, and a checkpoint the
-  human acknowledges before the next phase. It has **no UI and no persistence** —
-  a run lives only in memory, its events are in-memory only, and there is no
-  budget, scheduler or per-action high-risk approval yet.
+- Autopilot Review (core + Proposals tab): a plan of phases, human approval of
+  the current phase, AI execution through the session, high-risk commands
+  blocking the phase, a checkpoint the human acknowledges. The panel card can
+  start a one-phase run from the pending suggestions and step it through
+  approve → run → acknowledge. **No persistence**: a run and its events live in
+  memory and are lost on restart; multi-phase plans, a budget, a scheduler and
+  per-action high-risk approval are not built, and the UI flow has not been
+  exercised against a live model.
 
 ## Next action
 
-1. Wire the Autopilot Review core to a UI surface and persist run/checkpoint state.
+1. Persist Autopilot Review run/checkpoint state in the project and allow
+   multi-phase plans; then per-action approval for high-risk steps.
 2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
 3. Build HWP handoff requests and pause/takeover.
 4. Windows installer (NSIS/WiX), custom icon and code signing on top of the

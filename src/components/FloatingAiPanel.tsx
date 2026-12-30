@@ -115,6 +115,12 @@ export const FloatingAiPanel: React.FC = () => {
     sendMessage,
     isSending,
     clearMessages,
+    autopilot,
+    startAutopilotFromSuggestions,
+    approveAutopilotPhase,
+    runAutopilotPhase,
+    acknowledgeAutopilotCheckpoint,
+    discardAutopilot,
   } = useAiWorkspace();
 
   const [draft, setDraft] = useState('');
@@ -399,6 +405,110 @@ export const FloatingAiPanel: React.FC = () => {
                   </div>
                 ))}
               </div>
+            )}
+            {autopilot ? (
+              <div className="space-y-2 p-3 border border-[#0f2c59] dark:border-[#38bdf8]/45 bg-white dark:bg-[#0c1425]">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1d4ed8] dark:text-[#38bdf8]">
+                    Autopilot Review — {autopilot.planTitle}
+                  </div>
+                  <span className="text-[10px] font-mono uppercase text-[#465a78] dark:text-[#8ea4c6]">
+                    {autopilot.status}
+                  </span>
+                </div>
+                {autopilot.phases.map((phase, index) => (
+                  <div key={phase.id} className="text-[11px] text-[#081224] dark:text-[#edf2fa]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span>
+                        {index + 1}. {phase.title}
+                      </span>
+                      <span className="text-[10px] font-mono uppercase text-[#465a78] dark:text-[#8ea4c6]">
+                        {phase.status}
+                      </span>
+                    </div>
+                    {phase.status === 'awaiting-review' && (
+                      <p className="mt-0.5 text-[10.5px] text-[#465a78] dark:text-[#8ea4c6]">
+                        Checkpoint: {phase.appliedActions} of {phase.totalActions} actions applied. Review the
+                        document, then acknowledge the checkpoint.
+                      </p>
+                    )}
+                    {phase.blockedReason && (
+                      <p className="mt-0.5 text-[10.5px] text-red-600 dark:text-red-400">{phase.blockedReason}</p>
+                    )}
+                  </div>
+                ))}
+                <div className="flex items-center gap-1.5">
+                  {autopilot.status === 'awaiting-approval' && (
+                    <button
+                      type="button"
+                      onClick={approveAutopilotPhase}
+                      className="flex-1 h-7 text-[10.5px] font-bold uppercase tracking-[0.1em] bg-[#0f2c59] hover:bg-[#1d4ed8] text-white cursor-pointer"
+                    >
+                      Approve phase
+                    </button>
+                  )}
+                  {autopilot.status === 'ready' && (
+                    <button
+                      type="button"
+                      onClick={runAutopilotPhase}
+                      className="flex-1 h-7 text-[10.5px] font-bold uppercase tracking-[0.1em] bg-[#0f2c59] hover:bg-[#1d4ed8] text-white cursor-pointer"
+                    >
+                      Run phase
+                    </button>
+                  )}
+                  {autopilot.status === 'awaiting-review' && (
+                    <button
+                      type="button"
+                      onClick={acknowledgeAutopilotCheckpoint}
+                      className="flex-1 h-7 text-[10.5px] font-bold uppercase tracking-[0.1em] bg-[#0f2c59] hover:bg-[#1d4ed8] text-white cursor-pointer"
+                    >
+                      Acknowledge checkpoint
+                    </button>
+                  )}
+                  {autopilot.status === 'completed' && (
+                    <button
+                      type="button"
+                      onClick={discardAutopilot}
+                      className="flex-1 h-7 text-[10.5px] font-bold uppercase tracking-[0.1em] border border-[#c9d5e6] dark:border-[#1b2a47] text-[#465a78] dark:text-[#8ea4c6] cursor-pointer"
+                    >
+                      Close run
+                    </button>
+                  )}
+                  {autopilot.status === 'blocked' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={discardAutopilot}
+                        className="flex-1 h-7 text-[10.5px] font-bold uppercase tracking-[0.1em] border border-[#c9d5e6] dark:border-[#1b2a47] text-[#465a78] dark:text-[#8ea4c6] cursor-pointer"
+                      >
+                        Close run
+                      </button>
+                    </>
+                  )}
+                </div>
+                {(autopilot.status === 'awaiting-approval' || autopilot.status === 'ready') && (
+                  <p className="text-[10px] text-[#465a78] dark:text-[#8ea4c6]">
+                    The project must be in a non-Human-led work mode for the AI to run the phase.
+                  </p>
+                )}
+                {autopilot.events.length > 0 && (
+                  <ul className="space-y-0.5 text-[10px] text-[#465a78] dark:text-[#8ea4c6]">
+                    {autopilot.events.map((event, index) => (
+                      <li key={`${event.at}-${index}`}>· {event.message}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              sketchProposals.some((item) => !item.blocked) && (
+                <button
+                  type="button"
+                  onClick={startAutopilotFromSuggestions}
+                  className="w-full h-7 text-[10.5px] font-bold uppercase tracking-[0.1em] border border-[#0f2c59] dark:border-[#38bdf8]/45 text-[#1d4ed8] dark:text-[#38bdf8] hover:bg-[#0f2c59] hover:text-white cursor-pointer"
+                >
+                  Start Autopilot Review ({sketchProposals.filter((item) => !item.blocked).length})
+                </button>
+              )
             )}
             <div className="flex items-center justify-between text-[11px] text-[#465a78] dark:text-[#8ea4c6]">
               <span>Greyed-out draft layers for this workbench</span>

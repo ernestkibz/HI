@@ -1,7 +1,14 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { AppModuleId } from '../types/workspace';
+import type { Actor } from '../core/documentHost';
+import {
+  AutopilotRun,
+  type AutopilotPhaseStatus,
+  type AutopilotPlan,
+  type AutopilotRunStatus,
+} from '../core/autopilot';
 import { useSettings } from './useSettings';
-import { activeDocumentCommandNames, executeOnActiveDocument } from './activeDocument';
+import { activeDocumentCommandNames, activeDocumentTarget, executeOnActiveDocument } from './activeDocument';
 import {
   actionsFromToolCalls,
   checkSketchActions,
@@ -65,6 +72,49 @@ interface AiWorkspaceContextValue {
   isSending: boolean;
   clearMessages: () => void;
   lastActionNote: string | null;
+  /** The current Autopilot Review run, or null when none was started. */
+  autopilot: AutopilotView | null;
+  startAutopilotFromSuggestions: () => void;
+  approveAutopilotPhase: () => void;
+  runAutopilotPhase: () => void;
+  acknowledgeAutopilotCheckpoint: () => void;
+  discardAutopilot: () => void;
+}
+
+/** What the panel shows about an Autopilot Review run. */
+export interface AutopilotView {
+  planTitle: string;
+  status: AutopilotRunStatus;
+  currentPhase: number;
+  phases: Array<{
+    id: string;
+    title: string;
+    status: AutopilotPhaseStatus;
+    appliedActions: number;
+    totalActions: number;
+    blockedReason: string | null;
+  }>;
+  events: Array<{ at: string; message: string }>;
+}
+
+const AUTOPILOT_HUMAN: Actor = { id: 'local-human', kind: 'human', label: 'You' };
+const AUTOPILOT_AI: Actor = { id: 'hi-autopilot', kind: 'ai', label: 'Hi Autopilot' };
+
+function autopilotView(run: AutopilotRun): AutopilotView {
+  return {
+    planTitle: run.plan.title,
+    status: run.status,
+    currentPhase: run.currentPhaseIndex(),
+    phases: run.phases().map((phase) => ({
+      id: phase.id,
+      title: phase.title,
+      status: phase.status,
+      appliedActions: phase.appliedActions,
+      totalActions: phase.actions.length,
+      blockedReason: phase.blockedReason,
+    })),
+    events: run.events().slice(-6).map((event) => ({ at: event.at, message: event.message })),
+  };
 }
 
 const STORAGE_SETTINGS_KEY = 'hi_ai_assistant_settings_v1';
@@ -124,6 +174,8 @@ export const AiWorkspaceProvider: React.FC<{
   const [isSending, setIsSending] = useState(false);
   const [lastActionNote, setLastActionNote] = useState<string | null>(null);
   const [sketchProposals, setSketchProposals] = useState<SketchProposalItem[]>([]);
+  const autopilotRef = useRef<AutopilotRun | null>(null);
+  const [autopilot, setAutopilot] = useState<AutopilotView | null>(null);
   const [threads, setThreads] = useState<Partial<Record<AppModuleId, ChatMessage[]>>>({});
 
   useEffect(() => {
@@ -422,6 +474,98 @@ export const AiWorkspaceProvider: React.FC<{
     setSketchProposals((prev) => prev.filter((proposal) => proposal.id !== id));
   };
 
+  /**
+   * Turn the current, unblocked document suggestions into one Autopilot Review
+   * phase. Nothing runs yet: the human must approve the phase, then run it,
+   * then acknowledge the checkpoint.
+   */
+  const startAutopilotFromSuggestions = () => {
+    const target = activeDocumentTarget();
+    if (!target) {
+      setLastActionNote('Open a project document before starting an Autopilot run');
+      return;
+    }
+    const ready = sketchProposals.filter((item) => !item.blocked);
+    if (ready.length === 0) {
+      setLastActionNote('There are no document suggestions to run');
+      return;
+    }
+    const plan: AutopilotPlan = {
+      id: `plan-${Date.now().toString(36)}`,
+      title: 'Document suggestions',
+      goal: 'Apply the reviewed suggestions in one approved phase',
+      phases: [
+        {
+          id: 'phase-1',
+          title: `Suggestions (${ready.length})`,
+          actions: ready.map((item) => ({
+            command: item.command,
+            args: item.args,
+            summary: item.summary,
+          })),
+        },
+      ],
+    };
+    const run = new AutopilotRun(target.host, plan, {
+      ai: AUTOPILOT_AI,
+      // Bound to the document the run was created on, so switching workspaces
+      // cannot redirect an approved action into another document.
+      execute: (change) => target.execute(change.command, change.args, change.actor),
+    });
+    autopilotRef.current = run;
+    setAutopilot(autopilotView(run));
+    setSketchProposals((prev) => prev.filter((item) => item.blocked));
+    setLastActionNote('Autopilot phase ready — review it, then approve');
+  };
+
+  const approveAutopilotPhase = () => {
+    const run = autopilotRef.current;
+    if (!run) return;
+    try {
+      run.approvePhase(run.currentPhaseIndex(), AUTOPILOT_HUMAN);
+      setAutopilot(autopilotView(run));
+      setLastActionNote('Phase approved. Run it when you are ready');
+    } catch (error) {
+      setLastActionNote(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const runAutopilotPhase = () => {
+    const run = autopilotRef.current;
+    if (!run) return;
+    void (async () => {
+      try {
+        await run.runPhase();
+      } catch (error) {
+        setLastActionNote(error instanceof Error ? error.message : String(error));
+      }
+      setAutopilot(autopilotView(run));
+      const phase = run.phases()[run.currentPhaseIndex()];
+      if (run.status === 'blocked') {
+        setLastActionNote(`Blocked: ${phase?.blockedReason ?? 'the phase could not run'}`);
+      } else if (run.status === 'awaiting-review') {
+        setLastActionNote(`Checkpoint at revision ${phase?.checkpointRevision ?? '?'} — review it`);
+      }
+    })();
+  };
+
+  const acknowledgeAutopilotCheckpoint = () => {
+    const run = autopilotRef.current;
+    if (!run) return;
+    try {
+      run.acknowledgeCheckpoint(run.currentPhaseIndex(), AUTOPILOT_HUMAN);
+      setAutopilot(autopilotView(run));
+      setLastActionNote(run.status === 'completed' ? 'Autopilot run complete' : 'Checkpoint acknowledged');
+    } catch (error) {
+      setLastActionNote(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const discardAutopilot = () => {
+    autopilotRef.current = null;
+    setAutopilot(null);
+  };
+
   const clearMessages = () => {
     setThreads((prev) => ({ ...prev, [activeApp]: [] }));
   };
@@ -453,6 +597,12 @@ export const AiWorkspaceProvider: React.FC<{
         isSending,
         clearMessages,
         lastActionNote,
+        autopilot,
+        startAutopilotFromSuggestions,
+        approveAutopilotPhase,
+        runAutopilotPhase,
+        acknowledgeAutopilotCheckpoint,
+        discardAutopilot,
       }}
     >
       {children}

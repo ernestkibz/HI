@@ -60,6 +60,12 @@ declare global {
           messages: ChatMessage[],
           requestId?: string,
         ): Promise<{ ok: true; text: string } | { ok: false; error: string }>;
+        chatStream(
+          providerId: string,
+          messages: ChatMessage[],
+          requestId: string,
+          onDelta: (delta: string) => void,
+        ): Promise<{ ok: true; text: string } | { ok: false; error: string }>;
         cancel(requestId: string): Promise<void>;
       };
     };

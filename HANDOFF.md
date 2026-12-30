@@ -85,17 +85,18 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
   reopened project starts with no undo history.
 - Hi Sheets can export .xlsx (one sheet, evaluated values, no formatting or
   formulas). There is no .xlsx import and no .pptx/.docx export yet.
-- AI gateway is a single non-streaming request seed; Autopilot and HWP UI are not
-  started.
+- AI gateway streams replies (SSE/NDJSON) into the panel, but has no tool-call
+  support, model certification or orchestration; Autopilot and HWP UI are not
+  started. A live provider stream has not been exercised in this environment.
 - Hi CAD has a 2D kernel (lines/circles/arcs/polylines) and an ASCII DXF subset
   codec (AC1009, one ENTITIES section). No DWG, no 3D solids, no dimensions.
 
 ## Next action
 
-1. Add streaming + tool calls to the gateway, then Autopilot with approvals.
+1. Add tool calls to the gateway, then Autopilot with approvals and checkpoints.
 2. Replace the floating panel's preview proposals with real Suggest Sketch proposals.
 3. Journal work-mode changes and enforce human-only mode changes in the host.
-4. Real xlsx/pptx/docx import/export; then packaging/installer.
+4. Real xlsx import and pptx/docx export; then packaging/installer.
 
 ## Notes
 

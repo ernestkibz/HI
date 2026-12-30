@@ -159,10 +159,10 @@
     },
     {
       "id": "AI-GATEWAY-CHAT",
-      "capability": "OpenAI-compatible chat completions against a user-configured local or cloud endpoint; request made in the Electron main process with the key taken from the OS keychain",
+      "capability": "OpenAI-compatible chat completions against a user-configured local or cloud endpoint, streaming (SSE/NDJSON) and non-streaming; request made in the Electron main process with the key taken from the OS keychain",
       "status": "prototype",
-      "evidence": "src/core/aiGateway.test.ts, electron/main.ts (hi:ai:chat), Settings Test button, floating AI panel chat (first configured provider)",
-      "notes": "M2 seed: non-streaming single request, no tool calls, no per-model certification, no orchestration. The floating assistant panel uses the first configured provider on desktop and falls back to its offline preview replies when none is configured. Gateway logic is unit tested with pure functions; a live provider call was not exercised here."
+      "evidence": "src/core/aiGateway.test.ts, electron/main.ts (hi:ai:chat, hi:ai:chat-stream), electron/preload.ts, Settings Test button, floating AI panel chat (streams through the first configured provider)",
+      "notes": "M2: streaming deltas reach the panel through hi:ai:delta events; the stream parser is unit tested with a synthetic ReadableStream. No tool calls, no per-model certification, no orchestration. A live provider stream was not exercised in this environment."
     },
     {
       "id": "AI-GATEWAY-MODEL-LIFECYCLE",

@@ -76,6 +76,21 @@ const ai = {
     requestId?: string,
   ): Promise<{ ok: true; text: string } | { ok: false; error: string }> =>
     ipcRenderer.invoke('hi:ai:chat', { providerId, messages, requestId }),
+  /** Chat with streamed deltas. `onDelta` fires for each text fragment. */
+  chatStream: (
+    providerId: string,
+    messages: ChatMessage[],
+    requestId: string,
+    onDelta: (delta: string) => void,
+  ): Promise<{ ok: true; text: string } | { ok: false; error: string }> => {
+    const handler = (_event: unknown, payload: { requestId: string; delta: string }) => {
+      if (payload.requestId === requestId) onDelta(payload.delta);
+    };
+    ipcRenderer.on('hi:ai:delta', handler);
+    return ipcRenderer
+      .invoke('hi:ai:chat-stream', { providerId, messages, requestId })
+      .finally(() => ipcRenderer.removeListener('hi:ai:delta', handler));
+  },
   cancel: (requestId: string): Promise<void> => ipcRenderer.invoke('hi:ai:cancel', requestId),
 };
 

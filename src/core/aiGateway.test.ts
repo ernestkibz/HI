@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildChatRequest, parseChatResponse } from './aiGateway';
+import {
+  buildChatRequest,
+  parseChatResponse,
+  parseStreamLine,
+  streamChatResponse,
+} from './aiGateway';
 import type { ProviderConfig } from './settings';
 
 const local: ProviderConfig = {
@@ -44,4 +49,70 @@ test('parseChatResponse reads Ollama-style message.content', () => {
 test('parseChatResponse throws on responses with no text', () => {
   assert.throws(() => parseChatResponse({ choices: [] }));
   assert.throws(() => parseChatResponse('not json object'));
+});
+
+test('buildChatRequest turns streaming on when asked', () => {
+  const request = buildChatRequest(local, null, [{ role: 'user', content: 'Hi' }], { stream: true });
+  const body = JSON.parse(request.body) as { stream: boolean };
+  assert.equal(body.stream, true);
+});
+
+test('parseStreamLine reads OpenAI deltas, Ollama NDJSON and the DONE marker', () => {
+  assert.deepEqual(
+    parseStreamLine('data: {"choices":[{"delta":{"content":"Hel"}}]}'),
+    { text: 'Hel', done: false },
+  );
+  assert.deepEqual(parseStreamLine('{"message":{"content":"lo"},"done":false}'), {
+    text: 'lo',
+    done: false,
+  });
+  assert.deepEqual(parseStreamLine('{"message":{"content":""},"done":true}'), {
+    text: '',
+    done: true,
+  });
+  assert.deepEqual(parseStreamLine('data: [DONE]'), { text: '', done: true });
+  assert.deepEqual(parseStreamLine(': keepalive'), { text: '', done: false });
+  assert.deepEqual(parseStreamLine('data: not-json'), { text: '', done: false });
+});
+
+function streamResponse(chunks: string[]): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      controller.close();
+    },
+  });
+  return new Response(body, { status: 200 });
+}
+
+test('streamChatResponse forwards deltas and reassembles the text', async () => {
+  const response = streamResponse([
+    'data: {"choices":[{"delta":{"content":"Hel"}}]}\n',
+    'data: {"choices":[{"delta":{"content":"lo "}}]}\n',
+    'data: {"choices":[{"delta":{"content":"world"}}]}\n',
+    'data: [DONE]\n',
+  ]);
+  const deltas: string[] = [];
+  const text = await streamChatResponse(response, (delta) => deltas.push(delta));
+  assert.equal(text, 'Hello world');
+  assert.deepEqual(deltas, ['Hel', 'lo ', 'world']);
+});
+
+test('streamChatResponse handles a line split across chunks', async () => {
+  const response = streamResponse([
+    'data: {"choices":[{"delta":{"content":"par',
+    't one"}}]}\n\ndata: {"choices":[{"delta":{"content":" two"}}]}\n',
+  ]);
+  const deltas: string[] = [];
+  const text = await streamChatResponse(response, (delta) => deltas.push(delta));
+  assert.equal(text, 'part one two');
+  assert.deepEqual(deltas, ['part one', ' two']);
+});
+
+test('streamChatResponse throws when there is no body', async () => {
+  await assert.rejects(
+    () => streamChatResponse(new Response(null), () => undefined),
+    /no body stream/,
+  );
 });

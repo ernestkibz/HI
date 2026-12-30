@@ -14,8 +14,18 @@ import path from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import * as projectStore from '../src/core/projectStore';
 import type { JournalEntry } from '../src/core/documentHost';
-import { mergeSettings, normalizeSettings, type HiSettings } from '../src/core/settings';
-import { buildChatRequest, parseChatResponse, type ChatMessage } from '../src/core/aiGateway';
+import {
+  mergeSettings,
+  normalizeSettings,
+  type HiSettings,
+  type ProviderConfig,
+} from '../src/core/settings';
+import {
+  buildChatRequest,
+  parseChatResponse,
+  streamChatResponse,
+  type ChatMessage,
+} from '../src/core/aiGateway';
 
 const devServerUrl = process.env.HI_DEV_SERVER_URL;
 const isDev = !app.isPackaged && !!devServerUrl;
@@ -231,6 +241,31 @@ registerSettingsIpc();
 
 const inFlightAi = new Map<string, AbortController>();
 
+type ResolvedProvider =
+  | { ok: true; provider: ProviderConfig; apiKey: string | null }
+  | { ok: false; error: string };
+
+async function resolveProvider(providerId: string): Promise<ResolvedProvider> {
+  const settings = await readSettings();
+  const provider = settings.providers.find((item) => item.id === providerId);
+  if (!provider) return { ok: false, error: 'Unknown provider' };
+  if (!provider.model) return { ok: false, error: 'Provider has no model id configured' };
+
+  let apiKey: string | null = null;
+  const encrypted = (await readSecrets())[provider.id];
+  if (encrypted) {
+    try {
+      apiKey = safeStorage.decryptString(Buffer.from(encrypted, 'base64'));
+    } catch {
+      return { ok: false, error: 'Could not read the saved key for this provider' };
+    }
+  }
+  if (provider.kind === 'cloud' && !apiKey) {
+    return { ok: false, error: 'This cloud provider needs an API key' };
+  }
+  return { ok: true, provider, apiKey };
+}
+
 function registerAiIpc(): void {
   ipcMain.handle('hi:ai:cancel', (_event, requestId: string) => {
     inFlightAi.get(requestId)?.abort();
@@ -243,25 +278,10 @@ function registerAiIpc(): void {
       const controller = new AbortController();
       if (payload.requestId) inFlightAi.set(payload.requestId, controller);
       try {
-        const settings = await readSettings();
-        const provider = settings.providers.find((item) => item.id === payload.providerId);
-        if (!provider) return { ok: false, error: 'Unknown provider' };
-        if (!provider.model) return { ok: false, error: 'Provider has no model id configured' };
+        const resolved = await resolveProvider(payload.providerId);
+        if (!resolved.ok) return { ok: false, error: resolved.error };
 
-        let apiKey: string | null = null;
-        const encrypted = (await readSecrets())[provider.id];
-        if (encrypted) {
-          try {
-            apiKey = safeStorage.decryptString(Buffer.from(encrypted, 'base64'));
-          } catch {
-            return { ok: false, error: 'Could not read the saved key for this provider' };
-          }
-        }
-        if (provider.kind === 'cloud' && !apiKey) {
-          return { ok: false, error: 'This cloud provider needs an API key' };
-        }
-
-        const request = buildChatRequest(provider, apiKey, payload.messages);
+        const request = buildChatRequest(resolved.provider, resolved.apiKey, payload.messages);
         const response = await fetch(request.url, {
           method: 'POST',
           headers: request.headers,
@@ -277,6 +297,46 @@ function registerAiIpc(): void {
         return { ok: false, error: errorMessage(error) };
       } finally {
         if (payload.requestId) inFlightAi.delete(payload.requestId);
+      }
+    },
+  );
+
+  // Streaming chat: deltas are pushed to the requesting window as they arrive.
+  ipcMain.handle(
+    'hi:ai:chat-stream',
+    async (
+      event,
+      payload: { providerId: string; messages: ChatMessage[]; requestId: string },
+    ) => {
+      const controller = new AbortController();
+      inFlightAi.set(payload.requestId, controller);
+      try {
+        const resolved = await resolveProvider(payload.providerId);
+        if (!resolved.ok) return { ok: false, error: resolved.error };
+
+        const request = buildChatRequest(resolved.provider, resolved.apiKey, payload.messages, {
+          stream: true,
+        });
+        const response = await fetch(request.url, {
+          method: 'POST',
+          headers: request.headers,
+          body: request.body,
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          return { ok: false, error: `Provider answered HTTP ${response.status}` };
+        }
+        const text = await streamChatResponse(response, (delta) => {
+          if (!event.sender.isDestroyed()) {
+            event.sender.send('hi:ai:delta', { requestId: payload.requestId, delta });
+          }
+        });
+        return { ok: true, text };
+      } catch (error) {
+        if (controller.signal.aborted) return { ok: false, error: 'Request cancelled' };
+        return { ok: false, error: errorMessage(error) };
+      } finally {
+        inFlightAi.delete(payload.requestId);
       }
     },
   );

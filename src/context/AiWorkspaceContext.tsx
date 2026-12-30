@@ -209,6 +209,7 @@ export const AiWorkspaceProvider: React.FC<{
     }));
 
     setIsSending(true);
+    let placeholderId: string | null = null;
     try {
       let replyText: string;
       const provider = hiSettings.settings?.providers?.[0];
@@ -216,13 +217,47 @@ export const AiWorkspaceProvider: React.FC<{
       if (typeof window !== 'undefined' && window.hi?.ai && provider) {
         // Desktop: the configured provider goes through the main-process
         // gateway, so API keys stay out of the page.
-        const result = await window.hi.ai.chat(provider.id, [
+        const conversation = [
           {
-            role: 'system',
+            role: 'system' as const,
             content: `You are the Hi assistant inside Hi ${activeApp}. Be concise and practical.`,
           },
-          { role: 'user', content: clean },
-        ]);
+          { role: 'user' as const, content: clean },
+        ];
+
+        if (typeof window.hi.ai.chatStream === 'function') {
+          const requestId = `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+          const assistantId = `a-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+          placeholderId = assistantId;
+          setThreads((prev) => ({
+            ...prev,
+            [activeApp]: [
+              ...(prev[activeApp] ?? []),
+              { id: assistantId, role: 'assistant', content: '', timestamp: nowTime() },
+            ],
+          }));
+          const result = await window.hi.ai.chatStream(provider.id, conversation, requestId, (delta) => {
+            setThreads((prev) => ({
+              ...prev,
+              [activeApp]: (prev[activeApp] ?? []).map((message) =>
+                message.id === assistantId
+                  ? { ...message, content: message.content + delta }
+                  : message,
+              ),
+            }));
+          });
+          if (!result.ok) throw new Error(result.error);
+          setThreads((prev) => ({
+            ...prev,
+            [activeApp]: (prev[activeApp] ?? []).map((message) =>
+              message.id === assistantId ? { ...message, content: result.text } : message,
+            ),
+          }));
+          placeholderId = null;
+          return;
+        }
+
+        const result = await window.hi.ai.chat(provider.id, conversation);
         if (!result.ok) throw new Error(result.error);
         replyText = result.text;
       } else {
@@ -271,6 +306,15 @@ export const AiWorkspaceProvider: React.FC<{
         [activeApp]: [...(prev[activeApp] ?? [userMsg]), aiMsg],
       }));
     } catch (err) {
+      if (placeholderId) {
+        const failedId = placeholderId;
+        setThreads((prev) => ({
+          ...prev,
+          [activeApp]: (prev[activeApp] ?? []).filter(
+            (message) => !(message.id === failedId && message.content.trim() === ''),
+          ),
+        }));
+      }
       const errMsg: ChatMessage = {
         id: `e-${Date.now()}`,
         role: 'system',

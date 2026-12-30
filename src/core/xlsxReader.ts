@@ -3,14 +3,20 @@
  *
  * Reads every worksheet of a .xlsx package into a Hi Sheets workbook: shared
  * strings, inline strings, formulas (kept as `=formula` text), booleans and
- * numbers are read as cell text. Styles, number formats and merged cells are
- * not imported. Supported native charts are read per sheet through the
- * original chart parser.
+ * numbers are read as cell text, and supported cell formatting (bold, italic
+ * and number formats) is read from xl/styles.xml. Fills, borders, alignment,
+ * column widths and merged cells are not imported. Supported native charts
+ * are read per sheet through the original chart parser.
  */
 
 import { readZip, ZipReadError } from './zipReader';
 import { readXlsxCharts } from './xlsxChartReader';
-import type { SheetDocumentState, SheetTab } from './sheetsDocument';
+import type {
+  CellFormat,
+  CellNumberFormat,
+  SheetDocumentState,
+  SheetTab,
+} from './sheetsDocument';
 import { MAX_SHEET_NAME_LENGTH } from './sheetsDocument';
 
 export class XlsxReadError extends Error {
@@ -54,12 +60,91 @@ export function parseSharedStrings(xml: string): string[] {
   return strings;
 }
 
-/** Read one worksheet's cells into a grid keyed by cell reference. */
-export function parseWorksheet(
+const BUILTIN_FORMAT_CODES: Record<number, string> = {
+  0: 'General',
+  1: '0',
+  2: '0.00',
+  3: '#,##0',
+  4: '#,##0.00',
+  9: '0%',
+  10: '0.00%',
+  49: '@',
+};
+
+function styleToggle(xml: string, tag: string): boolean {
+  const match = new RegExp(`<${tag}(\\s[^>]*?)?\\s*/?>`).exec(xml);
+  if (!match) return false;
+  const attrs = match[1] ?? '';
+  const val = /\bval="([^"]*)"/.exec(attrs)?.[1];
+  if (val === undefined) return true;
+  return val !== '0' && val.toLowerCase() !== 'false';
+}
+
+function numberFormatKind(numFmtId: number, code: string | undefined): CellNumberFormat {
+  const text = (code ?? BUILTIN_FORMAT_CODES[numFmtId] ?? '').toLowerCase();
+  if (!text || text === 'general' || text === '@') return 'general';
+  if (text.includes('%')) return 'percent';
+  if (
+    text.includes('$') ||
+    text.includes('€') ||
+    text.includes('£') ||
+    text.includes('¥') ||
+    /\[\$[^\]]*\]/.test(text)
+  ) {
+    return 'currency';
+  }
+  if (numFmtId >= 1 && numFmtId <= 4) return 'number';
+  if (/#*,?#*0/.test(text) || /0\.0+/.test(text)) return 'number';
+  return 'general';
+}
+
+/** Parse xl/styles.xml into a cell format for each cellXfs entry. */
+export function parseStyles(xml: string): CellFormat[] {
+  if (!xml.trim()) return [];
+  const numFmtCodes = new Map<number, string>();
+  for (const match of xml.matchAll(/<numFmt\b[^>]*\/?>/g)) {
+    const tag = match[0];
+    const id = Number(/\bnumFmtId="(\d+)"/.exec(tag)?.[1] ?? 'NaN');
+    const code = /\bformatCode="([^"]*)"/.exec(tag)?.[1];
+    if (Number.isFinite(id) && code !== undefined) numFmtCodes.set(id, unescapeXml(code));
+  }
+
+  const fonts: Array<{ bold: boolean; italic: boolean }> = [];
+  for (const match of xml.matchAll(/<font\b[^>]*>([\s\S]*?)<\/font>|<font\b[^>]*\/>/g)) {
+    const inner = match[1] ?? '';
+    fonts.push({ bold: styleToggle(inner, 'b'), italic: styleToggle(inner, 'i') });
+  }
+
+  const xfsBlock = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml)?.[1] ?? '';
+  const formats: CellFormat[] = [];
+  for (const match of xfsBlock.matchAll(/<xf\b([^>]*)\/>|<xf\b([^>]*)>[\s\S]*?<\/xf>/g)) {
+    const attrs = match[1] ?? match[2] ?? '';
+    const numFmtId = Number(/\bnumFmtId="(\d+)"/.exec(attrs)?.[1] ?? '0');
+    const fontId = Number(/\bfontId="(\d+)"/.exec(attrs)?.[1] ?? '0');
+    const font = fonts[fontId] ?? { bold: false, italic: false };
+    const format: CellFormat = {};
+    if (font.bold) format.bold = true;
+    if (font.italic) format.italic = true;
+    const kind = numberFormatKind(numFmtId, numFmtCodes.get(numFmtId));
+    if (kind !== 'general') format.format = kind;
+    formats.push(format);
+  }
+  return formats;
+}
+
+export interface WorksheetParseResult {
+  grid: Record<string, string>;
+  formats: Record<string, CellFormat>;
+}
+
+/** Read one worksheet's cells and supported cell formats. */
+export function parseWorksheetCells(
   xml: string,
   sharedStrings: string[],
-): Record<string, string> {
+  cellFormats: CellFormat[] = [],
+): WorksheetParseResult {
   const grid: Record<string, string> = {};
+  const formats: Record<string, CellFormat> = {};
 
   for (const match of xml.matchAll(/<c\b([^>]*)\/>|<c\b([^>]*)>([\s\S]*?)<\/c>/g)) {
     const tag = match[1] ?? match[2] ?? '';
@@ -67,6 +152,7 @@ export function parseWorksheet(
     const reference = attribute(tag, 'r');
     if (!reference) continue;
     const type = attribute(tag, 't') ?? 'n';
+    const upperRef = reference.toUpperCase();
 
     let value: string;
     const formula = /<f\b[^>]*>([\s\S]*?)<\/f>/.exec(inner)?.[1];
@@ -89,10 +175,21 @@ export function parseWorksheet(
       }
     }
 
-    if (value !== '') grid[reference.toUpperCase()] = value;
+    const styleIndex = Number(attribute(tag, 's') ?? '0');
+    const format = Number.isFinite(styleIndex) ? cellFormats[styleIndex] : undefined;
+    if (format && Object.keys(format).length > 0) formats[upperRef] = { ...format };
+    if (value !== '') grid[upperRef] = value;
   }
 
-  return grid;
+  return { grid, formats };
+}
+
+/** Read one worksheet's cells into a grid keyed by cell reference. */
+export function parseWorksheet(
+  xml: string,
+  sharedStrings: string[],
+): Record<string, string> {
+  return parseWorksheetCells(xml, sharedStrings).grid;
 }
 
 export interface XlsxImport {
@@ -210,21 +307,28 @@ export function readXlsx(bytes: Uint8Array): XlsxImport {
   if (sources.length === 0) throw new XlsxReadError('The workbook has no worksheet');
 
   const sharedStrings = parseSharedStrings(xmlText(members.get('xl/sharedStrings.xml')));
+  const cellFormats = parseStyles(xmlText(members.get('xl/styles.xml')));
   const usedNames = new Set<string>();
   const sheets: SheetTab[] = [];
   sources.forEach((source, index) => {
-    const grid = parseWorksheet(xmlText(members.get(source.path)), sharedStrings);
+    const parsed = parseWorksheetCells(
+      xmlText(members.get(source.path)),
+      sharedStrings,
+      cellFormats,
+    );
     const chartImport = readXlsxCharts(members, source.path, source.name);
     for (const warning of chartImport.warnings) {
       warnings.push(`Sheet "${source.name}": ${warning}`);
     }
     const name = sanitizeSheetName(source.name, index, usedNames);
-    sheets.push({
+    const sheet: SheetTab = {
       id: `sheet-${index + 1}`,
       name,
-      grid,
+      grid: parsed.grid,
       charts: chartImport.charts,
-    });
+    };
+    if (Object.keys(parsed.formats).length > 0) sheet.formats = parsed.formats;
+    sheets.push(sheet);
   });
 
   const title = readCoreTitle(members) ?? sources[0].name ?? 'Imported workbook';

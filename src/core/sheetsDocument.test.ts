@@ -434,11 +434,166 @@ test('charts are saved with the workbook and restored when the project is reopen
   });
 });
 
+test('sheet.formatCells merges formats over a range, validates input and is reversible', () => {
+  const document = host();
+  document.execute({
+    command: 'sheet.formatCells',
+    args: { range: 'a1:b2', patch: { bold: true } },
+    actor: human,
+  });
+  assert.deepEqual(sheetById(document, 'sheet-1').formats, {
+    A1: { bold: true },
+    B1: { bold: true },
+    A2: { bold: true },
+    B2: { bold: true },
+  });
+
+  document.execute({
+    command: 'sheet.formatCells',
+    args: { range: 'A1', patch: { italic: true, format: 'currency' } },
+    actor: human,
+  });
+  assert.deepEqual(sheetById(document, 'sheet-1').formats?.A1, {
+    bold: true,
+    italic: true,
+    format: 'currency',
+  });
+
+  // Turning bold off removes the key; general resets the number format.
+  document.execute({
+    command: 'sheet.formatCells',
+    args: { range: 'A1', patch: { bold: false, format: 'general' } },
+    actor: human,
+  });
+  assert.deepEqual(sheetById(document, 'sheet-1').formats?.A1, { italic: true });
+
+  assert.throws(() =>
+    document.execute({
+      command: 'sheet.formatCells',
+      args: { range: 'A1:Z9', patch: { bold: true } },
+      actor: human,
+    }),
+  );
+  assert.throws(() =>
+    document.execute({
+      command: 'sheet.formatCells',
+      args: { range: 'nope', patch: { bold: true } },
+      actor: human,
+    }),
+  );
+  assert.throws(() =>
+    document.execute({
+      command: 'sheet.formatCells',
+      args: { range: 'A1', patch: { format: 'scientific' } },
+      actor: human,
+    }),
+  );
+  assert.throws(() =>
+    document.execute({
+      command: 'sheet.formatCells',
+      args: { range: 'A1', patch: { colour: 'red' } },
+      actor: human,
+    }),
+  );
+
+  const cleared = document.execute({
+    command: 'sheet.clearCellFormat',
+    args: { range: 'A1:B2' },
+    actor: human,
+  });
+  assert.equal(sheetById(document, 'sheet-1').formats, undefined);
+  document.undo(cleared.id, human);
+  assert.deepEqual(sheetById(document, 'sheet-1').formats?.A1, { italic: true });
+  assert.deepEqual(sheetById(document, 'sheet-1').formats?.B2, { bold: true });
+  document.undoLast(human); // undo the bold-off change
+  assert.deepEqual(sheetById(document, 'sheet-1').formats?.A1, {
+    bold: true,
+    italic: true,
+    format: 'currency',
+  });
+  document.undoLast(human); // undo the italic/currency change
+  assert.deepEqual(sheetById(document, 'sheet-1').formats?.A1, { bold: true });
+  document.undoLast(human); // undo the initial bold change
+  assert.equal(sheetById(document, 'sheet-1').formats, undefined);
+});
+
+test('formats are per sheet, copied on duplicate and saved with the workbook', async () => {
+  const document = host();
+  document.execute({ command: 'sheet.addSheet', args: { id: 'sheet-2', name: 'Data' }, actor: human });
+  document.execute({
+    command: 'sheet.formatCells',
+    args: { sheet: 'sheet-2', range: 'A1', patch: { bold: true, format: 'percent' } },
+    actor: human,
+  });
+  assert.equal(sheetById(document, 'sheet-1').formats, undefined);
+  assert.deepEqual(sheetById(document, 'sheet-2').formats?.A1, { bold: true, format: 'percent' });
+  document.execute({
+    command: 'sheet.duplicateSheet',
+    args: { sheetId: 'sheet-2', id: 'sheet-3' },
+    actor: human,
+  });
+  assert.deepEqual(sheetById(document, 'sheet-3').formats?.A1, { bold: true, format: 'percent' });
+
+  document.execute({
+    command: 'sheet.replaceContent',
+    args: {
+      sheets: [
+        { name: 'One', grid: { A1: '10' }, formats: { A1: { bold: true, format: 'currency' } } },
+        { name: 'Two', grid: { A1: '2' } },
+      ],
+    },
+    actor: human,
+  });
+  assert.deepEqual(document.state.sheets[0].formats, { A1: { bold: true, format: 'currency' } });
+  assert.equal(document.state.sheets[1].formats, undefined);
+  assert.throws(() =>
+    document.execute({
+      command: 'sheet.replaceContent',
+      args: { sheets: [{ name: 'Bad', grid: {}, formats: { A1: { format: 'scientific' } } }] },
+      actor: human,
+    }),
+  );
+});
+
+test('formats are restored when the workbook is reopened', async () => {
+  await withRoot(async (root) => {
+    const first = await ProjectSession.create(root, 'Formats', { id: 'p-3', now });
+    await first.attachDocument(sheetDocumentSpec);
+    await first.execute('sheet-1', {
+      command: 'sheet.setCell',
+      args: { cell: 'A1', value: '1234.5' },
+      actor: human,
+    });
+    await first.execute('sheet-1', {
+      command: 'sheet.formatCells',
+      args: { range: 'A1', patch: { bold: true, italic: true, format: 'currency' } },
+      actor: human,
+    });
+    await first.flush();
+    const reopened = await ProjectSession.open(root, { now }).then((session) =>
+      session.attachDocument(sheetDocumentSpec),
+    );
+    assert.deepEqual(reopened.state.sheets[0].formats, {
+      A1: { bold: true, italic: true, format: 'currency' },
+    });
+    assert.equal(reopened.state.sheets[0].grid.A1, '1234.5');
+  });
+});
+
 test('a workbook saved before multi-sheet support opens as one sheet named Sheet1', async () => {
   assert.deepEqual(normalizeSheetState({ title: 'Old', grid: { A1: 'x' } }), {
     title: 'Old',
     sheets: [{ id: 'sheet-1', name: 'Sheet1', grid: { A1: 'x' }, charts: [] }],
   });
+  assert.deepEqual(
+    normalizeSheetState({ title: 'Old', grid: { A1: 'x' }, formats: { a1: { bold: true } } }),
+    {
+      title: 'Old',
+      sheets: [
+        { id: 'sheet-1', name: 'Sheet1', grid: { A1: 'x' }, charts: [], formats: { A1: { bold: true } } },
+      ],
+    },
+  );
 
   await withRoot(async (root) => {
     const session = await ProjectSession.create(root, 'Legacy', { id: 'p-2', now });

@@ -117,6 +117,12 @@ try:
         detail_chart.series[0].val.numRef.f.replace("'", "") == "Detail!$B$1:$B$2",
         "xlsx: Detail chart values reference Detail!$B$1:$B$2",
     )
+    check(sheet["A1"].font.bold is True, "xlsx: A1 font is bold")
+    check(sheet["B1"].font.bold is True and sheet["B1"].font.italic is True, "xlsx: B1 font is bold and italic")
+    check(sheet["B2"].number_format == "$#,##0.00", "xlsx: B2 is currency formatted")
+    check(sheet["B3"].font.bold is True and sheet["B3"].number_format == "#,##0.00", "xlsx: B3 is bold and number formatted")
+    check(sheet["C1"].value is None and sheet["C1"].number_format == "0.0%", "xlsx: empty styled C1 keeps its percent format")
+    check(detail["B2"].font.italic is True and detail["B2"].number_format == "#,##0.00", "xlsx: Detail B2 is italic and number formatted")
 except ImportError:
     check(False, "xlsx: openpyxl is not installed")
 except Exception as error:  # noqa: BLE001

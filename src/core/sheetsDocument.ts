@@ -10,13 +10,36 @@
 import type { CommandDefinition } from './documentHost';
 import type { DocumentSpec } from './projectSession';
 import { chartRangeBounds, isSheetChartKind, type SheetChart } from './sheetCharts';
-import { renameSheetRefsInFormula, type SheetResolver } from '../utils/spreadsheetEngine';
+import {
+  colIndexToLetter,
+  expandRange,
+  parseCellRef,
+  renameSheetRefsInFormula,
+  type SheetResolver,
+} from '../utils/spreadsheetEngine';
+
+export type CellNumberFormat = 'general' | 'currency' | 'percent' | 'number';
+export const CELL_NUMBER_FORMATS: readonly CellNumberFormat[] = [
+  'general',
+  'currency',
+  'percent',
+  'number',
+];
+
+/** Per-cell formatting: bold, italic and a display number format. */
+export interface CellFormat {
+  bold?: boolean;
+  italic?: boolean;
+  format?: CellNumberFormat;
+}
 
 export interface SheetTab {
   id: string;
   name: string;
   grid: Record<string, string>;
   charts: SheetChart[];
+  /** Cell formatting keyed by cell reference; absent when no cell is formatted. */
+  formats?: Record<string, CellFormat>;
 }
 
 export interface SheetDocumentState {
@@ -53,6 +76,33 @@ function cleanGrid(raw: unknown): Record<string, string> {
   return grid;
 }
 
+function cleanFormats(raw: unknown): Record<string, CellFormat> {
+  const formats: Record<string, CellFormat> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return formats;
+  for (const [ref, value] of Object.entries(raw as Record<string, unknown>)) {
+    const key = ref.toUpperCase();
+    if (!CELL_REF.test(key)) continue;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+    const record = value as Record<string, unknown>;
+    const format: CellFormat = {};
+    if (record.bold === true) format.bold = true;
+    if (record.italic === true) format.italic = true;
+    if (
+      CELL_NUMBER_FORMATS.includes(record.format as CellNumberFormat) &&
+      record.format !== 'general'
+    ) {
+      format.format = record.format as CellNumberFormat;
+    }
+    if (Object.keys(format).length > 0) formats[key] = format;
+  }
+  return formats;
+}
+
+function withFormats(sheet: SheetTab, formats: Record<string, CellFormat>): SheetTab {
+  const { formats: _old, ...rest } = sheet;
+  return Object.keys(formats).length > 0 ? { ...rest, formats } : rest;
+}
+
 function cleanCharts(raw: unknown): SheetChart[] {
   if (!Array.isArray(raw)) return [];
   const charts: SheetChart[] = [];
@@ -86,7 +136,15 @@ export function normalizeSheetState(state: unknown): SheetDocumentState {
     typeof record.title === 'string' && record.title.trim() ? record.title : 'Untitled sheet';
   const rawSheets: unknown[] = Array.isArray(record.sheets)
     ? record.sheets
-    : [{ id: 'sheet-1', name: 'Sheet1', grid: record.grid, charts: record.charts }];
+    : [
+        {
+          id: 'sheet-1',
+          name: 'Sheet1',
+          grid: record.grid,
+          charts: record.charts,
+          formats: record.formats,
+        },
+      ];
 
   const sheets: SheetTab[] = [];
   const usedIds = new Set<string>();
@@ -116,7 +174,10 @@ export function normalizeSheetState(state: unknown): SheetDocumentState {
       nameSuffix += 1;
     }
     usedNames.add(name.toLowerCase());
-    sheets.push({ id, name, grid: cleanGrid(raw.grid), charts: cleanCharts(raw.charts) });
+    const sheet = { id, name, grid: cleanGrid(raw.grid), charts: cleanCharts(raw.charts) } as SheetTab;
+    const formats = cleanFormats(raw.formats);
+    if (Object.keys(formats).length > 0) sheet.formats = formats;
+    sheets.push(sheet);
   });
   if (sheets.length === 0) sheets.push(defaultSheet());
   return { title, sheets };
@@ -212,6 +273,76 @@ function validateChartRange(range: string): void {
   }
 }
 
+function validateCellRange(range: unknown): { c0: number; c1: number; r0: number; r1: number } {
+  if (typeof range !== 'string') throw new Error('A cell range is required');
+  const text = range.trim();
+  let bounds = chartRangeBounds(text);
+  if (!bounds && !text.includes(':')) {
+    const single = parseCellRef(text);
+    if (single && single.row >= 0 && single.col >= 0) {
+      bounds = { c0: single.col, c1: single.col, r0: single.row, r1: single.row };
+    }
+  }
+  if (!bounds) throw new Error(`Invalid cell range: ${range}`);
+  if (bounds.c1 >= SHEET_COLS || bounds.r1 >= SHEET_ROWS) {
+    throw new Error(
+      `Cell range ${range.toUpperCase()} is outside the sheet (${SHEET_COLS} columns, ${SHEET_ROWS} rows)`,
+    );
+  }
+  return bounds;
+}
+
+function cellRangeRefs(bounds: { c0: number; c1: number; r0: number; r1: number }): string[] {
+  return expandRange(
+    `${colIndexToLetter(bounds.c0)}${bounds.r0 + 1}`,
+    `${colIndexToLetter(bounds.c1)}${bounds.r1 + 1}`,
+  );
+}
+
+function validateCellFormat(format: unknown): asserts format is CellFormat {
+  if (!format || typeof format !== 'object' || Array.isArray(format)) {
+    throw new Error('A cell format object is required');
+  }
+  for (const [key, value] of Object.entries(format as Record<string, unknown>)) {
+    if (key === 'bold' || key === 'italic') {
+      if (typeof value !== 'boolean') throw new Error(`Format ${key} must be true or false`);
+    } else if (key === 'format') {
+      if (!CELL_NUMBER_FORMATS.includes(value as CellNumberFormat)) {
+        throw new Error(`Unknown number format: ${String(value)}`);
+      }
+    } else {
+      throw new Error(`Unknown cell format property: ${key}`);
+    }
+  }
+}
+
+function validateFormatsMap(map: unknown): asserts map is Record<string, CellFormat> {
+  if (!map || typeof map !== 'object' || Array.isArray(map)) {
+    throw new Error('Cell formats must be an object keyed by cell reference');
+  }
+  for (const [ref, format] of Object.entries(map as Record<string, unknown>)) {
+    if (!CELL_REF.test(ref)) throw new Error(`Invalid cell reference in formats: ${ref}`);
+    validateCellFormat(format);
+  }
+}
+
+function mergeFormat(current: CellFormat | undefined, patch: CellFormat): CellFormat | null {
+  const next: CellFormat = { ...(current ?? {}) };
+  if (patch.bold !== undefined) {
+    if (patch.bold) next.bold = true;
+    else delete next.bold;
+  }
+  if (patch.italic !== undefined) {
+    if (patch.italic) next.italic = true;
+    else delete next.italic;
+  }
+  if (patch.format !== undefined) {
+    if (patch.format === 'general') delete next.format;
+    else next.format = patch.format;
+  }
+  return Object.keys(next).length > 0 ? next : null;
+}
+
 function validateChart(chart: SheetChart): void {
   if (!chart || typeof chart !== 'object') throw new Error('A chart object is required');
   if (typeof chart.id !== 'string' || !chart.id.trim()) throw new Error('A chart needs an id');
@@ -284,11 +415,13 @@ interface ReplaceContentArgs {
   title?: string;
   grid?: Record<string, string>;
   charts?: SheetChart[];
+  formats?: Record<string, CellFormat>;
   sheets?: Array<{
     id?: string;
     name: string;
     grid: Record<string, string>;
     charts?: SheetChart[];
+    formats?: Record<string, CellFormat>;
   }>;
 }
 
@@ -477,10 +610,54 @@ export const sheetCommands: CommandDefinition<SheetDocumentState, any>[] = [
         grid: { ...sheet.grid },
         charts: normalizeChartList(sheet.charts),
       };
+      if (sheet.formats && Object.keys(sheet.formats).length > 0) {
+        copy.formats = { ...sheet.formats };
+      }
       const index = workbook.sheets.findIndex((item) => item.id === sheet.id);
       const sheets = [...workbook.sheets];
       sheets.splice(index + 1, 0, copy);
       return { ...workbook, sheets };
+    },
+  },
+  {
+    name: 'sheet.formatCells',
+    risk: 'write',
+    reversible: true,
+    validate: (
+      state,
+      args: SheetRefArgs & { range: string; patch: CellFormat },
+    ) => {
+      targetSheet(state, args.sheet);
+      if (!args || typeof args !== 'object') throw new Error('A format change is required');
+      validateCellRange(args.range);
+      validateCellFormat(args.patch);
+    },
+    apply: (state, args: SheetRefArgs & { range: string; patch: CellFormat }) => {
+      const { workbook, sheet } = targetSheet(state, args.sheet);
+      const refs = cellRangeRefs(validateCellRange(args.range));
+      const formats: Record<string, CellFormat> = { ...(sheet.formats ?? {}) };
+      for (const ref of refs) {
+        const merged = mergeFormat(formats[ref], args.patch);
+        if (merged) formats[ref] = merged;
+        else delete formats[ref];
+      }
+      return updateSheet(workbook, sheet.id, (target) => withFormats(target, formats));
+    },
+  },
+  {
+    name: 'sheet.clearCellFormat',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: SheetRefArgs & { range: string }) => {
+      targetSheet(state, args.sheet);
+      validateCellRange(args.range);
+    },
+    apply: (state, args: SheetRefArgs & { range: string }) => {
+      const { workbook, sheet } = targetSheet(state, args.sheet);
+      const refs = cellRangeRefs(validateCellRange(args.range));
+      const formats: Record<string, CellFormat> = { ...(sheet.formats ?? {}) };
+      for (const ref of refs) delete formats[ref];
+      return updateSheet(workbook, sheet.id, (target) => withFormats(target, formats));
     },
   },
   {
@@ -605,6 +782,7 @@ export const sheetCommands: CommandDefinition<SheetDocumentState, any>[] = [
           ids.add(id);
           validateGrid(raw.grid);
           validateChartList(raw.charts ?? []);
+          validateFormatsMap(raw.formats ?? {});
           seen.push({ id, name, grid: raw.grid, charts: [] });
         });
         return;
@@ -613,6 +791,7 @@ export const sheetCommands: CommandDefinition<SheetDocumentState, any>[] = [
       if (args.grid === undefined) throw new Error('A grid object is required');
       validateGrid(args.grid);
       validateChartList(args.charts ?? []);
+      validateFormatsMap(args.formats ?? {});
     },
     apply: (state, args: ReplaceContentArgs) => {
       const base = normalizeSheetState(state);
@@ -629,27 +808,31 @@ export const sheetCommands: CommandDefinition<SheetDocumentState, any>[] = [
             id = nextSheetId(sheets);
           }
           ids.add(id);
-          sheets.push({
+          const sheet: SheetTab = {
             id,
             name: raw.name.trim(),
             grid: { ...raw.grid },
             charts: normalizeChartList(raw.charts ?? []),
-          });
+          };
+          const formats = cleanFormats(raw.formats ?? {});
+          if (Object.keys(formats).length > 0) sheet.formats = formats;
+          sheets.push(sheet);
           void index;
         });
         return { title, sheets };
       }
       const [first, ...rest] = base.sheets;
+      const firstSheet: SheetTab = {
+        ...first,
+        grid: { ...(args.grid ?? {}) },
+        charts: normalizeChartList(args.charts ?? []),
+      };
+      const firstFormats = cleanFormats(args.formats ?? {});
+      if (Object.keys(firstFormats).length > 0) firstSheet.formats = firstFormats;
+      else delete firstSheet.formats;
       return {
         title,
-        sheets: [
-          {
-            ...first,
-            grid: { ...(args.grid ?? {}) },
-            charts: normalizeChartList(args.charts ?? []),
-          },
-          ...rest,
-        ],
+        sheets: [firstSheet, ...rest],
       };
     },
   },

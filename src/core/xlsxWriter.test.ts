@@ -217,6 +217,51 @@ test('charts on multiple sheets get their own drawings and global chart numbers'
   assert.match(contentTypes, /PartName="\/xl\/charts\/chart2\.xml"/);
 });
 
+test('cell formats write xl/styles.xml, fonts, number formats and styled cells', () => {
+  const workbook: SheetDocumentState = {
+    title: 'Styled',
+    sheets: [
+      {
+        id: 'sheet-1',
+        name: 'Sheet1',
+        grid: { A1: 'Item', B1: '12.5', C1: '=B1*2' },
+        charts: [],
+        formats: {
+          A1: { bold: true },
+          B1: { italic: true, format: 'currency' },
+          C1: { bold: true, italic: true, format: 'percent' },
+          D1: { italic: true, format: 'number' },
+        },
+      },
+    ],
+  };
+  const parts = readZip(sheetToXlsx(workbook));
+  assert.ok(parts['xl/styles.xml']);
+  const styles = decode(parts['xl/styles.xml']);
+  assert.match(styles, /<numFmt numFmtId="164" formatCode="\$#,##0\.00"\/>/);
+  assert.match(styles, /<numFmt numFmtId="165" formatCode="0\.0%"\/>/);
+  assert.match(styles, /<numFmt numFmtId="166" formatCode="#,##0\.00"\/>/);
+  assert.match(styles, /<font><b\/><sz val="11"\/><name val="Calibri"\/><\/font>/);
+  assert.match(styles, /<font><i\/><sz val="11"\/><name val="Calibri"\/><\/font>/);
+  assert.match(styles, /<font><b\/><i\/><sz val="11"\/><name val="Calibri"\/><\/font>/);
+  const xfs = /<cellXfs count="(\d+)">([\s\S]*?)<\/cellXfs>/.exec(styles);
+  assert.equal(xfs?.[1], '5');
+
+  const sheet = decode(parts['xl/worksheets/sheet1.xml']);
+  assert.match(sheet, /<c r="A1" s="1" t="inlineStr"><is><t>Item<\/t><\/is><\/c>/);
+  assert.match(sheet, /<c r="B1" s="2"><v>12\.5<\/v><\/c>/);
+  assert.match(sheet, /<c r="C1" s="3"><f>B1\*2<\/f><v>25<\/v><\/c>/);
+  assert.match(sheet, /<c r="D1" s="4"\/>/);
+
+  const contentTypes = decode(parts['[Content_Types].xml']);
+  assert.match(
+    contentTypes,
+    /<Override PartName="\/xl\/styles\.xml" ContentType="application\/vnd\.openxmlformats-officedocument\.spreadsheetml\.styles\+xml"\/>/,
+  );
+  const rels = decode(parts['xl/_rels/workbook.xml.rels']);
+  assert.match(rels, /Id="rId2"[^>]*Target="styles\.xml"/);
+});
+
 test('buildZip ends with an end-of-central-directory record', () => {
   const zip = buildZip([{ name: 'a.txt', data: new TextEncoder().encode('hi') }]);
   const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);

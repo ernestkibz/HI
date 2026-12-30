@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useProjectDocument } from '../../context/useProjectDocument';
 import {
+  CELL_NUMBER_FORMATS,
   SHEET_COLS,
   SHEET_ROWS,
   initialSheetState,
@@ -8,6 +9,8 @@ import {
   normalizeSheetState,
   sheetDocumentSpec,
   sheetResolver,
+  type CellFormat,
+  type CellNumberFormat,
   type SheetTab,
 } from '../../core/sheetsDocument';
 import {
@@ -37,6 +40,13 @@ const CHART_KIND_LABELS: Record<SheetChartKind, string> = {
   line: 'Line',
   pie: 'Pie',
 };
+const FORMAT_LABELS: Record<CellNumberFormat, string> = {
+  general: 'General',
+  number: 'Number',
+  currency: 'Currency',
+  percent: 'Percent',
+};
+const EMPTY_FORMATS: Record<string, CellFormat> = {};
 
 function selectionLabel(anchor: string, focus: string): string {
   const a = parseCellRef(anchor);
@@ -215,14 +225,16 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
   const sheets = workbook.sheets;
   const activeSheet = sheets.find((sheet) => sheet.id === activeSheetId) ?? sheets[0];
   const grid = activeSheet?.grid ?? {};
+  const formats = activeSheet?.formats ?? EMPTY_FORMATS;
   const resolver = useMemo(() => sheetResolver(workbook), [workbook]);
   const evaluated = useMemo(() => {
     const out: Record<string, string> = {};
     for (const ref of Object.keys(grid)) {
-      out[ref] = String(formatCellValue(evaluateCell(ref, grid, new Set(), resolver), 'general'));
+      const format = formats[ref]?.format ?? 'general';
+      out[ref] = String(formatCellValue(evaluateCell(ref, grid, new Set(), resolver), format));
     }
     return out;
-  }, [grid, resolver]);
+  }, [grid, formats, resolver]);
 
   const selectionRange = useMemo(
     () => selectionLabel(selectionAnchor, selected),
@@ -248,6 +260,15 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
   }
 
   const sheetRef = activeSheet.id;
+  const activeFormat = formats[selected] ?? {};
+
+  const applyFormat = async (patch: CellFormat) => {
+    await doc.execute('sheet.formatCells', { sheet: sheetRef, range: selectionRange, patch });
+  };
+
+  const clearFormat = async () => {
+    await doc.execute('sheet.clearCellFormat', { sheet: sheetRef, range: selectionRange });
+  };
 
   /** Show a sheet tab and reset the cell selection to A1. */
   const activateSheet = (id: string, nextGrid?: Record<string, string>) => {
@@ -476,6 +497,67 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
       </div>
 
       <div
+        className="flex items-center gap-1.5 px-3 py-1 border-b border-[#c9d5e6] dark:border-[#1b2a47] text-xs"
+        role="toolbar"
+        aria-label="Cell formatting"
+      >
+        <span className="text-[10px] uppercase tracking-wide opacity-60">
+          Format {selectionRange}
+        </span>
+        <button
+          type="button"
+          aria-pressed={activeFormat.bold === true}
+          onClick={() => void applyFormat({ bold: activeFormat.bold !== true })}
+          className={`px-2 py-1 border font-bold ${
+            activeFormat.bold
+              ? 'bg-[#dbeafe] dark:bg-[#13284a] border-[#1d4ed8] dark:border-[#38bdf8]'
+              : 'border-[#c9d5e6] dark:border-[#1b2a47]'
+          }`}
+          title="Bold the selected cells"
+        >
+          Bold
+        </button>
+        <button
+          type="button"
+          aria-pressed={activeFormat.italic === true}
+          onClick={() => void applyFormat({ italic: activeFormat.italic !== true })}
+          className={`px-2 py-1 border italic ${
+            activeFormat.italic
+              ? 'bg-[#dbeafe] dark:bg-[#13284a] border-[#1d4ed8] dark:border-[#38bdf8]'
+              : 'border-[#c9d5e6] dark:border-[#1b2a47]'
+          }`}
+          title="Italicise the selected cells"
+        >
+          Italic
+        </button>
+        <label className="flex items-center gap-1 text-[10px] uppercase tracking-wide opacity-60">
+          Number
+          <select
+            aria-label="Number format"
+            value={activeFormat.format ?? 'general'}
+            onChange={(event) =>
+              void applyFormat({ format: event.target.value as CellNumberFormat })
+            }
+            className="px-1.5 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent text-xs normal-case tracking-normal"
+          >
+            {CELL_NUMBER_FORMATS.map((item) => (
+              <option key={item} value={item}>
+                {FORMAT_LABELS[item]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          onClick={() => void clearFormat()}
+          className={TAB_BUTTON}
+          title="Remove bold, italic and number format from the selected cells"
+        >
+          Clear format
+        </button>
+      </div>
+
+      <div
         className="flex items-center gap-1 px-3 py-1.5 border-b border-[#c9d5e6] dark:border-[#1b2a47] text-xs overflow-x-auto"
         role="tablist"
         aria-label="Workbook sheets"
@@ -600,12 +682,15 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
                       const raw = grid[ref] ?? '';
                       const isEditing = editing === ref;
                       const inSelection = selectedCells.has(ref);
+                      const cellFormat = formats[ref];
                       return (
                         <td
                           key={ref}
                           onClick={(event) => selectCell(ref, event.shiftKey)}
                           onDoubleClick={() => startEdit(ref)}
                           className={`h-6 px-1 border border-[#dbe4f0] dark:border-[#16233c] overflow-hidden whitespace-nowrap cursor-cell ${
+                            cellFormat?.bold ? 'font-bold' : ''
+                          } ${cellFormat?.italic ? 'italic' : ''} ${
                             inSelection ? 'bg-[#dbeafe] dark:bg-[#13284a]' : ''
                           } ${
                             selected === ref

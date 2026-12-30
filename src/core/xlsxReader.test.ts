@@ -150,6 +150,43 @@ test('a multi-sheet workbook with cross-sheet formulas and charts round-trips th
   );
 });
 
+test('cell formats survive a round trip through the HI xlsx writer and reader', () => {
+  const original: SheetDocumentState = {
+    title: 'Styled',
+    sheets: [
+      {
+        id: 'sheet-1',
+        name: 'Sheet1',
+        grid: { A1: 'Item', B1: '12.5' },
+        charts: [],
+        formats: {
+          A1: { bold: true },
+          B1: { italic: true, format: 'currency' },
+          C1: { bold: true, italic: true, format: 'percent' },
+          D1: { format: 'number' },
+        },
+      },
+    ],
+  };
+  const { state } = readXlsx(sheetToXlsx(original));
+  assert.deepEqual(state.sheets[0].formats, original.sheets[0].formats);
+  assert.deepEqual(state.sheets[0].grid, original.sheets[0].grid);
+});
+
+test('imports styles and number formats from a third-party styled workbook', () => {
+  const { state, warnings } = readXlsx(fixture('openpyxl-styled.xlsx'));
+  assert.deepEqual(warnings, []);
+  const sheet = state.sheets[0];
+  assert.equal(sheet.grid.A1, 'Item');
+  assert.equal(sheet.grid.B1, 'Amount');
+  assert.deepEqual(sheet.formats?.A1, { bold: true });
+  assert.deepEqual(sheet.formats?.A2, { italic: true });
+  assert.deepEqual(sheet.formats?.B2, { format: 'currency' });
+  assert.deepEqual(sheet.formats?.C2, { format: 'percent' });
+  assert.deepEqual(sheet.formats?.D2, { format: 'number' });
+  assert.deepEqual(sheet.formats?.A3, { bold: true, italic: true });
+});
+
 test('imports every sheet and a per-sheet chart from a third-party multi-sheet workbook', () => {
   const { state, warnings, sheetNames } = readXlsx(fixture('openpyxl-multisheet.xlsx'));
 

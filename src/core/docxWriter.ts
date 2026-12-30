@@ -3,11 +3,13 @@
  *
  * Produces a WordprocessingML package from a Hi Writer document: one paragraph
  * per text block, mapped to Title / Subtitle / Heading 1-3 / Quote / Normal
- * styles, and a plain bordered table per table block. Character formatting,
- * images, headers and footers are not part of the Hi Writer model.
+ * styles, a plain bordered table per table block, and an inline picture (PNG,
+ * JPEG or GIF stored in the document) per image block. Character formatting,
+ * headers and footers are not part of the Hi Writer model.
  */
 
-import type { WriterBlockStyle, WriterDocumentState } from './writerDocument';
+import type { WriterBlockStyle, WriterDocumentState, WriterImage } from './writerDocument';
+import { base64ToBytes, imageFormat } from './imageData';
 import { buildZip, xmlEscape } from './xlsxWriter';
 
 const xml = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -70,17 +72,76 @@ export function writerTableToXml(rows: string[][]): string {
   return `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>${TABLE_BORDERS}</w:tblPr>${grid}${body}</w:tbl>`;
 }
 
-export function writerToDocumentXml(state: WriterDocumentState): string {
+export interface DocxWriteContext {
+  imageRelationships: string[];
+  media: { name: string; bytes: Uint8Array }[];
+  imageTypes: Map<string, string>;
+  nextRelationship: number;
+  imageCount: number;
+}
+
+/** Collect the parts an image needs while the document body is being built. */
+export function createDocxWriteContext(): DocxWriteContext {
+  return {
+    imageRelationships: [],
+    media: [],
+    imageTypes: new Map(),
+    nextRelationship: 2,
+    imageCount: 0,
+  };
+}
+
+const EMU_PER_PIXEL = 9525;
+
+/** One inline picture paragraph, registering its media part and relationship. */
+function writerImageToXml(image: WriterImage, context: DocxWriteContext): string {
+  const { extension, contentType } = imageFormat(image.mime);
+  context.imageCount += 1;
+  const number = context.imageCount;
+  const rid = `rId${context.nextRelationship++}`;
+  const name = `image${number}.${extension}`;
+  context.media.push({ name, bytes: base64ToBytes(image.data) });
+  context.imageTypes.set(extension, contentType);
+  context.imageRelationships.push(
+    `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${name}"/>`,
+  );
+  const cx = Math.round(image.widthPx * EMU_PER_PIXEL);
+  const cy = Math.round(image.heightPx * EMU_PER_PIXEL);
+  return (
+    '<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">' +
+    `<wp:extent cx="${cx}" cy="${cy}"/>` +
+    `<wp:docPr id="${number}" name="Picture ${number}" descr="${xmlEscape(image.alt)}"/>` +
+    '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+    '<pic:pic><pic:nvPicPr>' +
+    `<pic:cNvPr id="${number}" name="Picture ${number}"/><pic:cNvPicPr/>` +
+    '</pic:nvPicPr>' +
+    `<pic:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+    '<pic:spPr><a:xfrm><a:off x="0" y="0"/>' +
+    `<a:ext cx="${cx}" cy="${cy}"/></a:xfrm>` +
+    '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>' +
+    '</pic:pic></a:graphicData></a:graphic>' +
+    '</wp:inline></w:drawing></w:r></w:p>'
+  );
+}
+
+export function writerToDocumentXml(
+  state: WriterDocumentState,
+  context: DocxWriteContext = createDocxWriteContext(),
+): string {
   const body = state.blocks
-    .map((block) =>
-      block.table
-        ? writerTableToXml(block.table.rows)
-        : writerBlockToParagraphXml(block.style, block.text),
-    )
+    .map((block) => {
+      if (block.image) return writerImageToXml(block.image, context);
+      if (block.table) return writerTableToXml(block.table.rows);
+      return writerBlockToParagraphXml(block.style, block.text);
+    })
     .join('');
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ' +
+    'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ' +
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
+    'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
     `<w:body>${body}` +
     '<w:sectPr>' +
     '<w:pgSz w:w="11906" w:h="16838"/>' +
@@ -143,11 +204,24 @@ const DOCUMENT_RELS =
 
 /** Export a Hi Writer document as .docx bytes. */
 export function writerToDocx(state: WriterDocumentState): Uint8Array {
+  const context = createDocxWriteContext();
+  const documentXml = writerToDocumentXml(state, context);
+  const contentTypes = CONTENT_TYPES.replace(
+    '</Types>',
+    [...context.imageTypes]
+      .map(([extension, type]) => `<Default Extension="${extension}" ContentType="${type}"/>`)
+      .join('') + '</Types>',
+  );
+  const documentRels = DOCUMENT_RELS.replace(
+    '</Relationships>',
+    context.imageRelationships.join('') + '</Relationships>',
+  );
   return buildZip([
-    { name: '[Content_Types].xml', data: xml(CONTENT_TYPES) },
+    { name: '[Content_Types].xml', data: xml(contentTypes) },
     { name: '_rels/.rels', data: xml(ROOT_RELS) },
-    { name: 'word/document.xml', data: xml(writerToDocumentXml(state)) },
+    { name: 'word/document.xml', data: xml(documentXml) },
     { name: 'word/styles.xml', data: xml(STYLES) },
-    { name: 'word/_rels/document.xml.rels', data: xml(DOCUMENT_RELS) },
+    { name: 'word/_rels/document.xml.rels', data: xml(documentRels) },
+    ...context.media.map((part) => ({ name: `word/media/${part.name}`, data: part.bytes })),
   ]);
 }

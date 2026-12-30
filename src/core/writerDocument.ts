@@ -7,6 +7,7 @@
 
 import type { CommandDefinition } from './documentHost';
 import type { DocumentSpec } from './projectSession';
+import { base64ToBytes, isImageMime, type ImageMime } from './imageData';
 
 export type WriterBlockStyle = 'normal' | 'title' | 'subtitle' | 'h1' | 'h2' | 'h3' | 'quote';
 
@@ -25,17 +26,58 @@ export interface WriterTable {
   rows: string[][];
 }
 
+/** A picture stored inside the document as base64 (PNG, JPEG or GIF). */
+export interface WriterImage {
+  mime: ImageMime;
+  /** Base64 image bytes, without a data: prefix. */
+  data: string;
+  alt: string;
+  widthPx: number;
+  heightPx: number;
+}
+
 export interface WriterBlock {
   id: string;
   style: WriterBlockStyle;
   text: string;
   /** Present only on table blocks; `text` is then empty and `style` is normal. */
   table?: WriterTable;
+  /** Present only on image blocks; `text` is then empty and `style` is normal. */
+  image?: WriterImage;
 }
 
 /** True when a block is a table (cell text lives in `table.rows`). */
 export function isTableBlock(block: WriterBlock): boolean {
   return block.table !== undefined;
+}
+
+/** True when a block is an image. */
+export function isImageBlock(block: WriterBlock): boolean {
+  return block.image !== undefined;
+}
+
+/** Validate an image payload for commands and imports; throws with a clear reason. */
+export function validateWriterImage(image: unknown): void {
+  if (typeof image !== 'object' || image === null) throw new Error('An image needs mime, data and size');
+  const candidate = image as Partial<WriterImage>;
+  if (!isImageMime(candidate.mime)) throw new Error('Only PNG, JPEG and GIF images are supported');
+  if (typeof candidate.data !== 'string' || candidate.data.length === 0) {
+    throw new Error('Image data is missing');
+  }
+  try {
+    base64ToBytes(candidate.data);
+  } catch {
+    throw new Error('Image data is not valid base64');
+  }
+  if (typeof candidate.alt !== 'string') throw new Error('Image alt text must be a string');
+  if (
+    typeof candidate.widthPx !== 'number' ||
+    typeof candidate.heightPx !== 'number' ||
+    !(candidate.widthPx > 0) ||
+    !(candidate.heightPx > 0)
+  ) {
+    throw new Error('Image width and height must be positive numbers');
+  }
 }
 
 export interface WriterDocumentState {
@@ -91,6 +133,7 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
     validate: (state, args: { blockId: string; text: string }) => {
       const block = findBlock(state, args.blockId);
       if (block.table) throw new Error('Table blocks are edited cell by cell');
+      if (block.image) throw new Error('Image blocks have no text');
       if (typeof args.text !== 'string') throw new Error('Block text must be a string');
     },
     apply: (state, args: { blockId: string; text: string }) => ({
@@ -107,6 +150,7 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
     validate: (state, args: { blockId: string; style: WriterBlockStyle }) => {
       const block = findBlock(state, args.blockId);
       if (block.table) throw new Error('A table block has no paragraph style');
+      if (block.image) throw new Error('An image block has no paragraph style');
       if (!isStyle(args.style)) throw new Error(`Unknown style: ${String(args.style)}`);
     },
     apply: (state, args: { blockId: string; style: WriterBlockStyle }) => ({
@@ -188,6 +232,10 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
         if (block.table !== undefined && !validateTableRows(block.table?.rows)) {
           throw new Error('An imported table needs a rectangular grid of cells');
         }
+        if (block.table !== undefined && block.image !== undefined) {
+          throw new Error('A block cannot be both a table and an image');
+        }
+        if (block.image !== undefined) validateWriterImage(block.image);
       }
       if (args.title !== undefined && !args.title.trim()) {
         throw new Error('Document title cannot be empty');
@@ -200,6 +248,7 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
         style: block.style,
         text: block.text,
         ...(block.table ? { table: { rows: block.table.rows.map((row) => [...row]) } } : {}),
+        ...(block.image ? { image: { ...block.image } } : {}),
       })),
     }),
   },
@@ -226,6 +275,35 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
         style: 'normal',
         text: '',
         table: { rows: args.rows.map((row) => [...row]) },
+      };
+      if (!args.afterId) return { ...state, blocks: [...state.blocks, next] };
+      const index = state.blocks.findIndex((block) => block.id === args.afterId);
+      const blocks = [...state.blocks];
+      blocks.splice(index + 1, 0, next);
+      return { ...state, blocks };
+    },
+  },
+  {
+    name: 'writer.insertImage',
+    risk: 'write',
+    reversible: true,
+    validate: (
+      state,
+      args: { id: string; afterId?: string; image: WriterImage },
+    ) => {
+      if (!args.id) throw new Error('A block id is required');
+      if (state.blocks.some((block) => block.id === args.id)) {
+        throw new Error(`Duplicate block id: ${args.id}`);
+      }
+      if (args.afterId) findBlock(state, args.afterId);
+      validateWriterImage(args.image);
+    },
+    apply: (state, args: { id: string; afterId?: string; image: WriterImage }) => {
+      const next: WriterBlock = {
+        id: args.id,
+        style: 'normal',
+        text: '',
+        image: { ...args.image },
       };
       if (!args.afterId) return { ...state, blocks: [...state.blocks, next] };
       const index = state.blocks.findIndex((block) => block.id === args.afterId);
@@ -465,6 +543,9 @@ export function findWriterMatches(
 export function writerToMarkdown(state: WriterDocumentState): string {
   return state.blocks
     .map((block) => {
+      if (block.image) {
+        return `![${block.image.alt.replace(/[\[\]]/g, '')}](data:${block.image.mime};base64,${block.image.data})`;
+      }
       if (block.table) {
         const rows = block.table.rows;
         const line = (cells: string[]) => `| ${cells.map((cell) => cell.replace(/\|/g, '\\|')).join(' | ')} |`;

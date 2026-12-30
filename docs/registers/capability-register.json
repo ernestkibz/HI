@@ -54,17 +54,17 @@
     },
     {
       "id": "WRITER-DOCX-EXPORT",
-      "capability": "Hi Writer .docx export: original WordprocessingML package writer (no third-party library) mapping each block to Title, Subtitle, Heading 1-3, Quote or Normal, with XML escaping and line breaks, and each table block to a bordered Word table",
+      "capability": "Hi Writer .docx export: original WordprocessingML package writer (no third-party library) mapping each block to styles, plain bordered tables and inline PNG/JPEG/GIF pictures with their media parts and relationships",
       "status": "prototype",
-      "evidence": "src/core/docxWriter.ts (writerBlockToParagraphXml, writerTableToXml), src/core/docxReader.test.ts round-trip tests, scripts/validate_office_samples.py (python-docx reads 4 paragraphs and one 2x2 table)",
+      "evidence": "src/core/docxWriter.ts, src/core/docxReader.test.ts round-trip tests, scripts/validate_office_samples.py (python-docx reads paragraphs, a 2x2 table and an inline PNG)",
       "notes": "Text only: no images, tables, headers/footers, character formatting or fields. The package parts, style references and XML escaping are checked in tests but the file has not yet been opened in Microsoft Word. HI-written output was read back by the independent Python library in the validation script (npm run validate:office, scripts/validate_office_samples.py)."
     },
     {
       "id": "WRITER-DOCX-IMPORT",
-      "capability": "Hi Writer .docx import: original ZIP/WordprocessingML reader mapping body paragraphs to styled blocks and body tables to editable grid table blocks; merged cells and ragged rows flattened/padded; images and headers skipped with a report",
+      "capability": "Hi Writer .docx import: original ZIP/WordprocessingML reader mapping body paragraphs to styled blocks, body tables to editable grid tables and inline PNG/JPEG/GIF images to image blocks; merged cells flattened, unknown constructs reported",
       "status": "prototype",
       "evidence": "src/core/docxReader.ts (parseDocxContent, cellText, readDocx), src/core/docxReader.test.ts table tests, test-fixtures/python-docx-sample.docx",
-      "notes": "Runs are concatenated (no character formatting), nested tables and merged cells are flattened, and headers/footers/footnotes/comments are skipped. Verified against HI output and python-docx fixtures."
+      "notes": "Runs are concatenated (no character formatting), merged cells flatten, unsupported image formats and headers/footers/footnotes/comments are skipped. Verified against HI output and python-docx fixtures."
     },
     {
       "id": "SLIDES-PPTX-EXPORT",
@@ -296,6 +296,13 @@
       "status": "prototype",
       "evidence": "findWriterMatches / replaceLiteral / writer.replaceAll in src/core/writerDocument.ts and tests; Find bar in HiWriterProjectWorkspace.tsx",
       "notes": "Literal text only (no regular expressions, formats or whole-word option); matches are listed, not highlighted in the page; no replace within table headers specially."
+    },
+    {
+      "id": "WRITER-IMAGES",
+      "capability": "Hi Writer images: insert PNG/JPEG/GIF (up to 4 MB) from a file, render inline, store base64 inside the document, export as DOCX inline pictures and Markdown data URLs; captured in undo/replaceDocument",
+      "status": "prototype",
+      "evidence": "src/core/imageData.ts + tests, writer.insertImage in writerDocument.ts, docxWriter image parts, docxReader image import, HiWriterProjectWorkspace Insert image UI; python-docx reads HI inline image",
+      "notes": "No resizing, cropping, wrapping, captions or alignment; alt text is written to DOCX but not read back on import; images are not extracted on Markdown export (data URLs embedded); SVG and WebP are not supported."
     }
   ]
 }

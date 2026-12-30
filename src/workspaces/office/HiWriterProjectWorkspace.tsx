@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectDocument } from '../../context/useProjectDocument';
 import { writerToDocx } from '../../core/docxWriter';
 import { readDocx } from '../../core/docxReader';
+import { bytesToBase64, imageDimensions } from '../../core/imageData';
 import {
   WRITER_BLOCK_STYLES,
   findWriterMatches,
@@ -29,6 +30,7 @@ export const HiWriterProjectWorkspace: React.FC = () => {
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [importNote, setImportNote] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [replacement, setReplacement] = useState('');
@@ -138,6 +140,36 @@ export const HiWriterProjectWorkspace: React.FC = () => {
     await doc.execute('writer.replaceAll', { query, replacement, matchCase });
     setDrafts({});
     setCellDrafts({});
+  };
+
+  const insertImage = async (file: File) => {
+    try {
+      if (file.size > 4 * 1024 * 1024) {
+        setImportNote('Image not inserted: files above 4 MB are not supported yet');
+        return;
+      }
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const size = imageDimensions(bytes);
+      if (!size) {
+        setImportNote('Image not inserted: only PNG, JPEG and GIF files are supported');
+        return;
+      }
+      const last = doc.state.blocks[doc.state.blocks.length - 1];
+      await doc.execute('writer.insertImage', {
+        id: `block-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        afterId: last?.id,
+        image: {
+          mime: size.mime,
+          data: bytesToBase64(bytes),
+          alt: file.name,
+          widthPx: size.width,
+          heightPx: size.height,
+        },
+      });
+      setImportNote(`Inserted image ${file.name} (${size.width}×${size.height})`);
+    } catch (error) {
+      setImportNote(`Image not inserted: ${error instanceof Error ? error.message : String(error)}`);
+    }
   };
 
   const exportMarkdown = () => {
@@ -270,6 +302,25 @@ export const HiWriterProjectWorkspace: React.FC = () => {
         </button>
         <button
           type="button"
+          onClick={() => imageInputRef.current?.click()}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+          title="Insert a PNG, JPEG or GIF image"
+        >
+          Insert image
+        </button>
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/gif"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) void insertImage(file);
+          }}
+        />
+        <button
+          type="button"
           onClick={() => setFindOpen((open) => !open)}
           className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
           title="Find and replace (Ctrl+F)"
@@ -376,7 +427,19 @@ export const HiWriterProjectWorkspace: React.FC = () => {
         <div className="max-w-3xl mx-auto space-y-3">
           {doc.state.blocks.map((block) => (
             <div key={block.id} className="group relative">
-              {block.table ? (
+              {block.image ? (
+                <figure className="space-y-1">
+                  <img
+                    src={`data:${block.image.mime};base64,${block.image.data}`}
+                    alt={block.image.alt}
+                    style={{ maxWidth: '100%', height: 'auto' }}
+                    className="border border-[#c9d5e6] dark:border-[#1b2a47]"
+                  />
+                  <figcaption className="text-[10px] opacity-60">
+                    {block.image.alt || 'Image'} — {block.image.widthPx}×{block.image.heightPx}
+                  </figcaption>
+                </figure>
+              ) : block.table ? (
                 <div className="space-y-1">
                   <table className="w-full border-collapse text-sm">
                     <tbody>

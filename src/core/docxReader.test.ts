@@ -130,3 +130,28 @@ test('a package that is not a DOCX is refused with a clear error', () => {
   // Truncating the package breaks its directory or inflate step.
   assert.throws(() => readDocx(doc.slice(0, 12)), DocxReadError);
 });
+
+test('an image inserted in Hi Writer survives a DOCX round-trip', () => {
+  const png =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const doc: WriterDocumentState = {
+    title: 'Picture',
+    blocks: [
+      { id: 'b1', style: 'title', text: 'Picture' },
+      {
+        id: 'b2',
+        style: 'normal',
+        text: '',
+        image: { mime: 'image/png', data: png, alt: 'dot', widthPx: 1, heightPx: 1 },
+      },
+    ],
+  };
+  const imported = readDocx(writerToDocx(doc));
+  const imageBlock = imported.state.blocks.find((block) => block.image);
+  assert.equal(imageBlock?.image?.mime, 'image/png');
+  assert.equal(imageBlock?.image?.data, png);
+  assert.equal(imageBlock?.image?.widthPx, 1);
+  assert.equal(imageBlock?.image?.heightPx, 1);
+  assert.equal(imported.report.images, 1);
+  assert.equal(imported.state.blocks.length, 2);
+});

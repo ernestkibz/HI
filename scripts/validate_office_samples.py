@@ -34,10 +34,10 @@ try:
     document = docx.Document(f"{OUT}/hi-writer-sample.docx")
     styles = [paragraph.style.name for paragraph in document.paragraphs]
     texts = [paragraph.text for paragraph in document.paragraphs]
-    check(len(document.paragraphs) == 4, "docx: python-docx reads four paragraphs")
+    check(len(document.paragraphs) == 5, "docx: python-docx reads five paragraphs (image paragraph included)")
     check(
-        styles == ["Title", "Heading 1", "Normal", "Quote"],
-        "docx: paragraph styles map to Title, Heading 1, Normal, Quote",
+        styles == ["Title", "Heading 1", "Normal", "Quote", "Normal"],
+        "docx: paragraph styles map to Title, Heading 1, Normal, Quote, Normal",
     )
     check(
         texts[2] == 'A normal paragraph with two\nlines and a <tag> & quote "x".',
@@ -50,6 +50,9 @@ try:
         == [["Metric", "Value"], ["Latency", "42"]],
         "docx: table cells and row order survive",
     )
+    check(len(document.inline_shapes) == 1, "docx: python-docx reads one inline image")
+    blob = document.part.related_parts[document.inline_shapes[0]._inline.graphic.graphicData.pic.blipFill.blip.embed]
+    check(blob.content_type == "image/png", "docx: inline image part is a PNG")
 except ImportError:
     check(False, "docx: python-docx is not installed")
 except Exception as error:  # noqa: BLE001

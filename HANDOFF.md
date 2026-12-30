@@ -43,9 +43,12 @@ Latest local commit: `de60487` — pushed to origin/main (Writer tables, find/re
   images/headers are skipped and reported. Tested against HI's own output and a
   real python-docx fixture. Find/replace bar (Ctrl+F) searches paragraphs and
   table cells, replaces one match or all matches in a single reversible command.
-  Known limits: no merged cells, borders/styling, column widths or captions;
-  nested tables flatten. 261 tests passing; external python-docx validation
-  reads HI's exported table.
+  Images: Insert image (PNG/JPEG/GIF, up to 4 MB) stores base64 in the
+  document, renders inline, exports as DOCX inline pictures (media parts +
+  relationships) and imports DOCX inline images. Known limits: no merged cells,
+  borders/styling, column widths or captions; nested tables flatten; images
+  cannot be resized and alt text is not read back. 265 tests passing; external
+  python-docx validation reads HI's paragraphs, table and inline PNG.
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):
   ordered slides with title/body, add/remove/move, autosave, undo/redo, outline
   export and .pptx export (original writer in `src/core/pptxWriter.ts`, text only).

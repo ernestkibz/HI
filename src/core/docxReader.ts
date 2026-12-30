@@ -10,6 +10,7 @@
  */
 
 import { readZip, ZipReadError } from './zipReader';
+import { bytesToBase64, imageDimensions, mimeFromFileName } from './imageData';
 import type { WriterBlock, WriterBlockStyle, WriterDocumentState } from './writerDocument';
 
 export class DocxReadError extends Error {
@@ -81,7 +82,7 @@ interface RawParagraph {
 
 /** A body item in document order: a paragraph or a table. */
 export type DocxContentItem =
-  | { kind: 'paragraph'; styleId: string | null; text: string }
+  | { kind: 'paragraph'; styleId: string | null; text: string; imageRids?: string[] }
   | { kind: 'table'; rows: string[][] };
 
 function parseParagraphInner(inner: string): RawParagraph {
@@ -144,7 +145,14 @@ export function parseDocxContent(xml: string): DocxContentItem[] {
       }
     } else {
       const paragraph = parseParagraphInner(match[2]);
-      items.push({ kind: 'paragraph', ...paragraph });
+      const imageRids = [...match[2].matchAll(/<a:blip\b[^>]*\br:embed="([^"]+)"/g)].map(
+        (blip) => blip[1],
+      );
+      items.push({
+        kind: 'paragraph',
+        ...paragraph,
+        ...(imageRids.length > 0 ? { imageRids } : {}),
+      });
     }
   }
   return items;
@@ -186,20 +194,62 @@ export function readDocx(bytes: Uint8Array): DocxImport {
     throw new DocxReadError('The document has no paragraphs to import');
   }
 
-  const blocks: WriterBlock[] = items.map((item, index) =>
-    item.kind === 'table'
-      ? {
-          id: `block-${index + 1}`,
-          style: 'normal',
-          text: '',
-          table: { rows: item.rows.map((row) => [...row]) },
-        }
-      : {
-          id: `block-${index + 1}`,
-          style: writerStyleFromDocx(item.styleId),
-          text: item.text,
+  const relsXml = members.get('word/_rels/document.xml.rels');
+  const imageTargets = new Map<string, string>();
+  if (relsXml) {
+    for (const relationship of xmlText(relsXml).matchAll(/<Relationship\b[^>]*>/g)) {
+      const id = attribute(relationship[0], 'Id');
+      const target = attribute(relationship[0], 'Target');
+      if (id && target) imageTargets.set(id, target);
+    }
+  }
+
+  const blocks: WriterBlock[] = [];
+  let blockNumber = 0;
+  const nextId = () => `block-${++blockNumber}`;
+  for (const item of items) {
+    if (item.kind === 'table') {
+      blocks.push({
+        id: nextId(),
+        style: 'normal',
+        text: '',
+        table: { rows: item.rows.map((row) => [...row]) },
+      });
+      continue;
+    }
+    for (const rid of item.imageRids ?? []) {
+      const target = imageTargets.get(rid);
+      if (!target) continue;
+      const path = target.startsWith('/') ? target.slice(1) : `word/${target.replace(/^\.\//, '')}`;
+      const bytes = members.get(path);
+      const mime = mimeFromFileName(target);
+      if (!bytes || !mime) continue;
+      const size = imageDimensions(bytes);
+      if (!size) continue;
+      blocks.push({
+        id: nextId(),
+        style: 'normal',
+        text: '',
+        image: {
+          mime,
+          data: bytesToBase64(bytes),
+          alt: '',
+          widthPx: size.width,
+          heightPx: size.height,
         },
-  );
+      });
+    }
+    if (item.text.trim() || (item.imageRids?.length ?? 0) === 0) {
+      blocks.push({
+        id: nextId(),
+        style: writerStyleFromDocx(item.styleId),
+        text: item.text,
+      });
+    }
+  }
+  if (blocks.length === 0) {
+    blocks.push({ id: nextId(), style: 'normal', text: '' });
+  }
 
   let title = '';
   const core = members.get('docProps/core.xml');

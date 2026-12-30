@@ -27,6 +27,18 @@ await writeFile(
         text: '',
         table: { rows: [['Metric', 'Value'], ['Latency', '42']] },
       },
+      {
+        id: 'b6',
+        style: 'normal',
+        text: '',
+        image: {
+          mime: 'image/png',
+          data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+          alt: 'one pixel',
+          widthPx: 1,
+          heightPx: 1,
+        },
+      },
     ],
   }),
 );

@@ -12,24 +12,31 @@
   "capabilities": [
     {
       "id": "SHEETS-XLSX-EXPORT",
-      "capability": "Hi Sheets .xlsx export: original ZIP/XLSX writer (no third-party library) with formulas written as <f> plus evaluated cached values, inline strings and numbers",
+      "capability": "Hi Sheets .xlsx export: original ZIP/XLSX writer (no third-party library) with one worksheet per workbook sheet, formulas written as <f> plus evaluated cached values (including cross-sheet formulas), inline strings and numbers, the workbook title in docProps/core.xml and per-sheet native DrawingML charts",
       "status": "prototype",
-      "evidence": "src/core/xlsxWriter.test.ts",
-      "notes": "Single sheet named Sheet1, formulas and evaluated values, no styling or number formats. The generated package's entries and CRCs are validated in tests and it imports back through the HI reader, but it has not been opened in Microsoft Excel. HI-written output was read back by the independent Python library in the validation script (npm run validate:office, scripts/validate_office_samples.py)."
+      "evidence": "src/core/xlsxWriter.test.ts (single sheet, multi-sheet, escaped sheet names, per-sheet drawings), src/core/xlsxCharts.ts, scripts/validate_office_samples.py (openpyxl reads both sheets, workbook title, cross-sheet formula and cached values, BarChart on Sheet1 and LineChart on Detail)",
+      "notes": "Workbook sheets export in order with their names, cross-sheet formula cached values and charts. No styling, number formats, column widths, merged cells or defined names. The generated package's entries and CRCs are validated in tests and it imports back through the HI reader, but it has not been opened in Microsoft Excel. HI-written output was read back by the independent Python library in the validation script (npm run validate:office, scripts/validate_office_samples.py)."
     },
     {
       "id": "SHEETS-XLSX-IMPORT",
-      "capability": "Hi Sheets .xlsx import: original ZIP reader (central directory, stored and deflate members) with an original raw-DEFLATE inflater, first-worksheet import of shared strings, inline strings, formulas (kept as =formula text), cached results when no formula is present, booleans and numbers into the grid as one reversible command",
+      "capability": "Hi Sheets .xlsx import: original ZIP reader (central directory, stored and deflate members) with an original raw-DEFLATE inflater, import of every worksheet in workbook order (shared strings, inline strings, formulas kept as =formula text, cached results when no formula is present, booleans and numbers), the workbook title from core properties and per-sheet supported charts, as one reversible sheet.replaceContent command",
       "status": "prototype",
-      "evidence": "src/core/inflate.test.ts, src/core/zipReader.test.ts, src/core/xlsxReader.test.ts (real openpyxl and xlsxwriter workbooks in test-fixtures/), Sheets workspace Import XLSX control",
-      "notes": "First sheet only; formulas are imported as formulas (cached values are used only when the formula part is absent); styles, number formats, merged cells, dates and ZIP64/encrypted archives are not supported. Tested against two real third-party-generated workbooks and HI's own writer, not against files produced by Microsoft Excel itself."
+      "evidence": "src/core/inflate.test.ts, src/core/zipReader.test.ts, src/core/xlsxReader.test.ts (real openpyxl single-sheet and multi-sheet workbooks, xlsxwriter workbook, HI round trip, prefix-less openpyxl ChartML fixture test-fixtures/openpyxl-multisheet.xlsx), Sheets workspace Import XLSX control",
+      "notes": "All worksheets are imported with their names (invalid or duplicate names are sanitized), the workbook title when docProps/core.xml has one, and supported bar/line/pie charts on each sheet; unsupported charts and missing worksheets are reported as warnings. Formulas import as formulas (cached values are used only when the formula part is absent); styles, number formats, merged cells, dates and ZIP64/encrypted archives are not supported. Tested against three real third-party-generated workbooks and HI's own writer, not against files produced by Microsoft Excel itself."
     },
     {
       "id": "SHEETS-CHARTS",
-      "capability": "Hi Sheets native charts: bar, line and pie charts bound to cell ranges, rendered as original SVG (no charting library), stored as reversible document commands with undo/redo and project persistence, exported as native DrawingML chart parts with cached values in .xlsx, and read back from .xlsx by an original chart parser",
+      "capability": "Hi Sheets native charts: bar, line and pie charts bound to cell ranges on any sheet, rendered as original SVG (no charting library), stored as reversible document commands with undo/redo and project persistence, exported as native DrawingML chart parts with cached values in .xlsx, and read back from .xlsx by an original chart parser",
       "status": "prototype",
-      "evidence": "src/core/sheetCharts.ts, src/core/sheetCharts.test.ts, src/core/sheetsDocument.test.ts, src/core/xlsxCharts.ts, src/core/xlsxChartReader.ts, src/core/xlsxWriter.test.ts, src/core/xlsxReader.test.ts, scripts/validate_office_samples.py (openpyxl reads the native BarChart, title, series and category references), Charts panel in src/workspaces/office/HiSheetsProjectWorkspace.tsx",
-      "notes": "First column is the category axis and remaining columns are numeric series; an optional text first row names the series. Range is selected by Shift+click in the grid and charts update when cells change. Supported kinds: bar, line, pie (first series only). No scatter, area, stacked/100% variants, axis formatting, data labels, custom colors, move/resize within the sheet or chart editing of series names. .xlsx import reads charts from the first sheet's drawing; charts of unsupported or combined types are skipped with a warning. Not opened in Microsoft Excel; validated with openpyxl and HI round-trip."
+      "evidence": "src/core/sheetCharts.ts, src/core/sheetCharts.test.ts, src/core/sheetsDocument.test.ts (per-sheet chart commands), src/core/xlsxCharts.ts, src/core/xlsxChartReader.ts, src/core/xlsxWriter.test.ts (charts on multiple sheets get global chart numbers), src/core/xlsxReader.test.ts (per-sheet chart import), scripts/validate_office_samples.py (openpyxl reads the BarChart on Sheet1 and LineChart on Detail), Charts panel in src/workspaces/office/HiSheetsProjectWorkspace.tsx",
+      "notes": "Charts belong to the sheet they are added to; the first column is the category axis and remaining columns are numeric series; an optional text first row names the series. Range is selected by Shift+click in the grid and charts update when cells change. Supported kinds: bar, line, pie (first series only). No scatter, area, stacked/100% variants, axis formatting, data labels, custom colors, move/resize within the sheet, chart ranges that span sheets, or chart editing of series names. .xlsx import reads supported charts from every sheet's drawing (including prefix-less ChartML as written by openpyxl); charts of unsupported or combined types are skipped with a warning. Not opened in Microsoft Excel; validated with openpyxl and HI round-trip."
+    },
+    {
+      "id": "SHEETS-MULTISHEET-WORKBOOK",
+      "capability": "Hi Sheets multi-sheet workbook: ordered sheets with add, rename, move, duplicate and remove as reversible validated commands (unique names, 31-character limit, no \\ / ? * [ ] : or edge apostrophes, never removing the last sheet); per-sheet grids and charts; cross-sheet formulas such as =Sheet2!A1, SUM(Sheet2!A1:B3) and quoted names like ='Raw Data'!A1 with #REF! for missing sheets and #CYCLE! across sheets; sheet rename rewrites formula references in every sheet; old single-sheet saved documents migrate to one sheet named Sheet1 on open",
+      "status": "prototype",
+      "evidence": "src/core/sheetsDocument.ts (normalizeSheetState, sheetResolver, sheet.addSheet/renameSheet/removeSheet/moveSheet/duplicateSheet, sheet.replaceContent with sheets), src/core/sheetsDocument.test.ts (tab command validation and undo, formula rewrite on rename, per-sheet charts, multi-sheet persistence and reopen, legacy document migration), src/utils/spreadsheetEngine.test.ts (cross-sheet references, ranges, quoted names, #REF!, cross-sheet #CYCLE!, renameSheetRefsInFormula), src/core/projectSession.ts (DocumentSpec.migrate on attach), sheet tab bar and cross-sheet evaluation in src/workspaces/office/HiSheetsProjectWorkspace.tsx (browser preview smoke: added Sheet2, =Sheet1!A1*2 showed 20, renamed the tab)",
+      "notes": "The active tab is UI state and is not saved in the document; switching workspace or reopening returns to the first sheet. Renaming a sheet rewrites formulas that name it but does not rewrite charts (chart ranges are local to their sheet). Removing a sheet leaves formulas that referenced it evaluating to #REF!. Only the first 60 rows and 12 columns can be edited; there are no row/column insert or delete commands, no sheet protection and no defined names."
     },
     {
       "id": "HWP-AUTOPILOT-REVIEW",
@@ -145,10 +152,10 @@
     },
     {
       "id": "SHEETS-DOCUMENT",
-      "capability": "Hi Sheets real document: editable grid, formulas evaluated deterministically, autosave, undo/redo, CSV export, project open/save",
+      "capability": "Hi Sheets real document: multi-sheet editable workbook with sheet tabs, deterministic formula evaluation including cross-sheet references, autosave, undo/redo, CSV export of the current sheet, project open/save",
       "status": "prototype",
       "evidence": "src/core/sheetsDocument.ts, src/workspaces/office/HiSheetsProjectWorkspace.tsx; unit tests cover the command path",
-      "notes": "First vertical slice on the project core. Has .xlsx import/export (see SHEETS-XLSX-EXPORT / SHEETS-XLSX-IMPORT); formatting is limited to the deterministic formatter."
+      "notes": "First vertical slice on the project core. Has multi-sheet workbooks and cross-sheet formulas (see SHEETS-MULTISHEET-WORKBOOK) and .xlsx import/export of every sheet (see SHEETS-XLSX-EXPORT / SHEETS-XLSX-IMPORT); formatting is limited to the deterministic formatter."
     },
     {
       "id": "WRITER-DOCUMENT",

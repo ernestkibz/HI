@@ -1,0 +1,33 @@
+{
+  "register": "HI benchmark corpus and weights",
+  "version": "0.1.0",
+  "updated": "2026-12-30",
+  "status": "draft",
+  "note": "Initial empty corpus skeleton. Tasks, weights, fixtures, oracles, and pass tolerances are added per app as each PTP requirement is benchmarked. A capability cannot be called professional-grade without passing this corpus.",
+  "referenceMachine": {
+    "cpu": "8-core desktop CPU",
+    "ram": "32 GB",
+    "disk": "NVMe SSD",
+    "os": "Windows 11",
+    "gpu": "RTX 3060 12 GB (Render/GPU tests; CPU fallback recorded separately)"
+  },
+  "corpus": {
+    "apps": [
+      "code",
+      "vector",
+      "raster",
+      "arch",
+      "cad",
+      "struct",
+      "render",
+      "writer",
+      "sheets",
+      "slides",
+      "clinical"
+    ],
+    "tasks": [],
+    "weights": {},
+    "oracles": {},
+    "waivers": []
+  }
+}

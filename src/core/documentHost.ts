@@ -1,0 +1,312 @@
+/**
+ * Shared document host — the single command path for HI (M1 foundation).
+ *
+ * Every state mutation, whether it comes from a human UI action or an AI tool
+ * call, must flow through a registered command on this host. That gives both
+ * participants the same validation, base-revision checking, provenance,
+ * journal, and undo behaviour.
+ *
+ * This is a foundation service, not a UI feature. It owns no screen and is
+ * not wired into the prototype workspaces yet.
+ */
+
+export type ActorKind = 'human' | 'ai' | 'automation' | 'import' | 'connector';
+
+export interface Actor {
+  id: string;
+  kind: ActorKind;
+  label?: string;
+  /** HWP work session that produced this action, when applicable. */
+  sessionId?: string;
+  /** HWP task that produced this action, when applicable. */
+  taskId?: string;
+}
+
+export type CommandRisk = 'read' | 'write' | 'destructive' | 'external' | 'spend' | 'system';
+
+export interface CommandDefinition<TState, TArgs = unknown> {
+  /** Namespaced command name, e.g. `sheets.setCellValue`. */
+  name: string;
+  risk: CommandRisk;
+  /** False when the change cannot be reversed by restoring the prior state. */
+  reversible: boolean;
+  /** Optional precondition check. Throw to refuse the command. */
+  validate?: (state: TState, args: TArgs) => void;
+  /** Pure state transition: returns the next state, must not mutate `state`. */
+  apply: (state: TState, args: TArgs) => TState;
+}
+
+export interface JournalEntry {
+  id: string;
+  command: string;
+  args: unknown;
+  actor: Actor;
+  baseRevision: number;
+  revision: number;
+  committedAt: string;
+  risk: CommandRisk;
+  reversible: boolean;
+  /** Set when this entry is a compensating undo of an earlier entry. */
+  reverts?: string;
+}
+
+export interface ChangeProposal {
+  id: string;
+  command: string;
+  args: unknown;
+  actor: Actor;
+  baseRevision: number;
+  createdAt: string;
+}
+
+export interface ExecuteRequest {
+  command: string;
+  args?: unknown;
+  actor: Actor;
+  /** Revision the caller based its intent on. Defaults to the current revision. */
+  baseRevision?: number;
+}
+
+export interface ProposalRequest {
+  command: string;
+  args?: unknown;
+  actor: Actor;
+}
+
+export class HiCoreError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'HiCoreError';
+    this.code = code;
+  }
+}
+
+export class UnknownCommandError extends HiCoreError {
+  constructor(name: string) {
+    super('UNKNOWN_COMMAND', `Unknown command: ${name}`);
+  }
+}
+
+export class StaleRevisionError extends HiCoreError {
+  constructor(baseRevision: number, currentRevision: number) {
+    super(
+      'STALE_REVISION',
+      `Base revision ${baseRevision} is stale; current revision is ${currentRevision}`,
+    );
+  }
+}
+
+export class ConflictError extends HiCoreError {
+  constructor(message: string) {
+    super('CONFLICT', message);
+  }
+}
+
+export class UnknownProposalError extends HiCoreError {
+  constructor(id: string) {
+    super('UNKNOWN_PROPOSAL', `Unknown proposal: ${id}`);
+  }
+}
+
+export interface DocumentHostOptions {
+  now?: () => string;
+}
+
+/**
+ * Authoritative committer for one document. Commits are serialized: each
+ * accepted command advances the revision by one. It never holds a long
+ * running lock while an AI thinks or a human pauses.
+ */
+export class DocumentHost<TState> {
+  readonly documentId: string;
+
+  private current: TState;
+  private revisionValue = 0;
+  private readonly commands = new Map<string, CommandDefinition<TState, unknown>>();
+  private readonly entries: JournalEntry[] = [];
+  private readonly priorStates = new Map<string, TState>();
+  private readonly proposals = new Map<string, ChangeProposal>();
+  private readonly now: () => string;
+  private sequence = 0;
+
+  constructor(
+    documentId: string,
+    initialState: TState,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    commands: readonly CommandDefinition<TState, any>[],
+    options: DocumentHostOptions = {},
+  ) {
+    this.documentId = documentId;
+    this.current = initialState;
+    this.now = options.now ?? (() => new Date().toISOString());
+    for (const command of commands) {
+      if (this.commands.has(command.name)) {
+        throw new HiCoreError('DUPLICATE_COMMAND', `Duplicate command: ${command.name}`);
+      }
+      this.commands.set(command.name, command as CommandDefinition<TState, unknown>);
+    }
+  }
+
+  get state(): TState {
+    return this.current;
+  }
+
+  get revision(): number {
+    return this.revisionValue;
+  }
+
+  journal(): readonly JournalEntry[] {
+    return this.entries;
+  }
+
+  /** Apply a command immediately (human edit or an approved AI write). */
+  execute(request: ExecuteRequest): JournalEntry {
+    const def = this.commands.get(request.command);
+    if (!def) throw new UnknownCommandError(request.command);
+
+    const base = request.baseRevision ?? this.revisionValue;
+    if (base !== this.revisionValue) {
+      throw new StaleRevisionError(base, this.revisionValue);
+    }
+
+    const next = this.applyCommand(def, this.current, request.args);
+    return this.commit({
+      command: request.command,
+      args: request.args,
+      actor: request.actor,
+      risk: def.risk,
+      reversible: def.reversible,
+      next,
+    });
+  }
+
+  /**
+   * Prepare an AI (or staged) change set without touching authoritative state.
+   * A proposal only records intent; it has no effect until accepted.
+   */
+  propose(request: ProposalRequest): ChangeProposal {
+    const def = this.commands.get(request.command);
+    if (!def) throw new UnknownCommandError(request.command);
+
+    const proposal: ChangeProposal = {
+      id: this.nextId('proposal'),
+      command: request.command,
+      args: request.args,
+      actor: request.actor,
+      baseRevision: this.revisionValue,
+      createdAt: this.now(),
+    };
+    this.proposals.set(proposal.id, proposal);
+    return proposal;
+  }
+
+  /**
+   * Accept a proposal atomically. A proposal whose base revision is stale is
+   * refused rather than silently applied over newer work.
+   */
+  acceptProposal(proposalId: string, actor: Actor): JournalEntry {
+    const proposal = this.proposals.get(proposalId);
+    if (!proposal) throw new UnknownProposalError(proposalId);
+
+    const def = this.commands.get(proposal.command);
+    if (!def) throw new UnknownCommandError(proposal.command);
+
+    if (proposal.baseRevision !== this.revisionValue) {
+      throw new StaleRevisionError(proposal.baseRevision, this.revisionValue);
+    }
+
+    const next = this.applyCommand(def, this.current, proposal.args);
+    const entry = this.commit({
+      command: proposal.command,
+      args: proposal.args,
+      actor,
+      risk: def.risk,
+      reversible: def.reversible,
+      next,
+    });
+    this.proposals.delete(proposalId);
+    return entry;
+  }
+
+  /**
+   * Undo a committed entry by restoring the state it replaced. Undo is a new
+   * journaled entry, not a silent stack pop. It is refused when later changes
+   * have been committed, so independent work is never discarded.
+   */
+  undo(entryId: string, actor: Actor): JournalEntry {
+    const entry = this.entries.find((item) => item.id === entryId);
+    if (!entry) throw new HiCoreError('UNKNOWN_ENTRY', `Unknown journal entry: ${entryId}`);
+    if (!entry.reversible) {
+      throw new ConflictError(`Entry ${entryId} (${entry.command}) is not reversible`);
+    }
+
+    const head = this.entries[this.entries.length - 1];
+    if (!head || head.id !== entryId) {
+      throw new ConflictError(
+        `Cannot undo ${entryId}: later changes exist. Revert selectively instead.`,
+      );
+    }
+
+    const prior = this.priorStates.get(entryId);
+    if (prior === undefined) {
+      throw new ConflictError(`No prior state recorded for ${entryId}`);
+    }
+
+    return this.commit({
+      command: 'history.undo',
+      args: { reverts: entryId },
+      actor,
+      risk: 'write',
+      reversible: false,
+      next: prior,
+      reverts: entryId,
+    });
+  }
+
+  private applyCommand(
+    def: CommandDefinition<TState, unknown>,
+    state: TState,
+    args: unknown,
+  ): TState {
+    def.validate?.(state, args);
+    return def.apply(structuredClone(state), args);
+  }
+
+  private commit(params: {
+    command: string;
+    args: unknown;
+    actor: Actor;
+    risk: CommandRisk;
+    reversible: boolean;
+    next: TState;
+    reverts?: string;
+  }): JournalEntry {
+    const baseRevision = this.revisionValue;
+    const prior = params.reversible ? this.current : undefined;
+    const entry: JournalEntry = {
+      id: this.nextId('entry'),
+      command: params.command,
+      args: params.args,
+      actor: params.actor,
+      baseRevision,
+      revision: baseRevision + 1,
+      committedAt: this.now(),
+      risk: params.risk,
+      reversible: params.reversible,
+      reverts: params.reverts,
+    };
+
+    this.current = params.next;
+    this.revisionValue = entry.revision;
+    if (prior !== undefined) this.priorStates.set(entry.id, prior);
+    this.entries.push(entry);
+    return entry;
+  }
+
+  private nextId(prefix: string): string {
+    this.sequence += 1;
+    return `${prefix}-${this.sequence}`;
+  }
+}

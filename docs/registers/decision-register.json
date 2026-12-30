@@ -1,0 +1,116 @@
+{
+  "register": "HI decision register",
+  "version": 1,
+  "updated": "2026-12-30",
+  "status": "locked",
+  "authority": "Final owner decisions, docs/plans/HI-COMPLETE-IMPLEMENTATION-BLUEPRINT.md §I.4",
+  "note": "These decisions are not open questions. Later approved changes are appended as new entries; existing locked entries are amended, never silently overwritten.",
+  "decisions": [
+    {
+      "id": "OWN-001",
+      "area": "Product and distribution",
+      "decision": "HI is a proprietary/commercial product.",
+      "consequence": "Prepare proprietary product terms and required notices before distribution; review third-party dependencies for compatibility with this model.",
+      "status": "locked"
+    },
+    {
+      "id": "OWN-002",
+      "area": "Launch platforms",
+      "decision": "Windows 10/11 x64 is the first launch platform; macOS and Linux remain in longer-term scope.",
+      "consequence": "Build and test the first production release on Windows x64; maintain cross-platform architecture and later packaging gates.",
+      "status": "locked"
+    },
+    {
+      "id": "OWN-003",
+      "area": "Hi CAD originality",
+      "decision": "Hi CAD is implemented with original HI-authored code. No third-party CAD engines, geometry libraries, SDKs, parsers, writers, converters, or copied CAD-application source.",
+      "consequence": "Implement HI's own 2D/3D geometry kernels, modelling tools, viewport, DXF codec, and DWG codec. Do not procure or bundle ODA/OCCT or another CAD dependency.",
+      "status": "locked"
+    },
+    {
+      "id": "OWN-004",
+      "area": "CAD capability and formats",
+      "decision": "Full 2D and 3D CAD are required product capabilities. DXF read/write is required for initial release. DWG is part of intended scope.",
+      "consequence": "Stage implementation against verified tests; keep 3D in the architecture and early PCG slices; do not claim DXF/DWG compatibility beyond the passing HI-authored conformance matrix. Investigate lawful DWG format implementation without third-party SDKs.",
+      "status": "locked"
+    },
+    {
+      "id": "OWN-005",
+      "area": "Professional standards",
+      "decision": "Support applicable standards by workspace, discipline, country, and region. Standards are selectable, extensible, versioned, and project-aware.",
+      "consequence": "Build an internal standards registry; suggest defaults from project jurisdiction/discipline while allowing user selection. Eurocode is not exclusive or the permanent first priority.",
+      "status": "locked"
+    },
+    {
+      "id": "OWN-006",
+      "area": "Clinical scope",
+      "decision": "Clinical is documentation, medical research, evidence analysis, and professional clinical information—not a certified EHR or hospital-management system. No clinical ordering or e-prescribing initially. No identifiable patient record/real-PHI workflow in the initial product.",
+      "consequence": "Build around professional documents, public research, and synthetic/de-identified materials. Keep privacy/security controls. Any future patient-record scope requires a separate product decision and programme.",
+      "status": "locked"
+    },
+    {
+      "id": "OWN-007",
+      "area": "Model/provider choice",
+      "decision": "Local Hugging Face models and cloud/API models have equal standing. Users add their own models, endpoints, API keys, and access. HI does not require one model/provider/subscription or centrally funded model/data purchasing.",
+      "consequence": "Support multiple compatible sources; validate each model's licence/terms, compatibility, capability, hardware/network fit, and security. User-supplied access is not a promise of universal model compatibility.",
+      "status": "locked"
+    },
+    {
+      "id": "OWN-008",
+      "area": "Model collaboration UI",
+      "decision": "Support multiple certified models and explicit orchestration. Show the visual model-connection workflow only when at least two models are configured.",
+      "consequence": "Single model: simple selection/configuration. Two or more: a visible graph for user-controlled responsibilities, inputs, outputs, and handoffs. Technical configuration stays in Settings.",
+      "status": "locked"
+    },
+    {
+      "id": "OWN-009",
+      "area": "Primary AI experiences",
+      "decision": "Suggest Sketch is the primary/default AI experience; Autopilot is the second major AI experience.",
+      "consequence": "Preserve and extend the deterministic sketch engine as a shared native service available to compatible models. Autopilot is a real workflow execution system, not a decorative chat surface.",
+      "status": "locked"
+    },
+    {
+      "id": "OWN-010",
+      "area": "Human–AI modes",
+      "decision": "Keep Human-led, AI-led, Collaborative, and Autopilot Review. Global default is Human-led.",
+      "consequence": "Users may change modes; all modes use the same command path, provenance, review, handoff, conflict, and human-takeover rules.",
+      "status": "locked"
+    },
+    {
+      "id": "OWN-011",
+      "area": "Autopilot permissions",
+      "decision": "Opt-in; show plan/scope/acceptance criteria before execution; human approves scope; permit only approved reversible low/medium-risk work; verify and checkpoint; pause for review; next phase requires human approval; high-impact actions require explicit approval; no self-expansion; human pause/takeover always available.",
+      "consequence": "Enforce permissions host-side, audit every phase/action, require renewed approval for scope changes, and test emergency pause and human-edit preservation.",
+      "status": "locked"
+    },
+    {
+      "id": "OWN-012",
+      "area": "Scheduled/triggered Autopilot",
+      "decision": "Disabled by default. User explicitly enables and configures it. No silent activation, unexpected catch-up, or permission escalation.",
+      "consequence": "No scheduler runs while disabled; missed runs are skipped by default; any configured bounded retry/catch-up is user-approved, visible, and cannot expand authority.",
+      "status": "locked"
+    },
+    {
+      "id": "OWN-013",
+      "area": "Human skill profiles",
+      "decision": "Optional opt-in, empty by default, user-editable/deletable, stored locally by default, used only to improve assistance/collaboration; never surveillance, hidden scoring, or permission authority.",
+      "consequence": "Build profile controls with empty-state, consent, edit/delete, local storage, and tests proving profiles cannot affect permissions.",
+      "status": "locked"
+    },
+    {
+      "id": "OWN-014",
+      "area": "HWP audit and retention",
+      "decision": "Record actions, decisions, evidence, and provenance without hidden reasoning; apply project privacy/retention controls.",
+      "consequence": "Keep append-only action records and redaction controls; do not store private chain-of-thought.",
+      "status": "locked"
+    }
+  ],
+  "notOwnerDecisions": [
+    "signing/notarization/identity infrastructure",
+    "SBOM and release security",
+    "dependency inventory",
+    "benchmark corpus quality",
+    "legal review of non-CAD dependencies",
+    "technical feasibility spikes"
+  ]
+}

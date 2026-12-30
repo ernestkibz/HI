@@ -1,0 +1,70 @@
+{
+  "register": "HI capability register",
+  "version": 1,
+  "updated": "2026-12-30",
+  "note": "Capabilities are only 'verified' when backed by passing automated tests and a passing benchmark run for the stated version. Everything else is prototype, planned, or not started. No UI claim may exceed this register. This register is updated from tests and benchmark evidence, not from marketing.",
+  "statuses": [
+    "verified",
+    "prototype",
+    "planned",
+    "not-started"
+  ],
+  "capabilities": [
+    {
+      "id": "CORE-DOCUMENT-HOST",
+      "capability": "Shared document host, serialized command path, base-revision checks, proposals, journal, undo",
+      "status": "prototype",
+      "evidence": "src/core/documentHost.test.ts",
+      "notes": "M1 foundation service with unit tests; not yet wired into any workspace UI, project storage, or persistence."
+    },
+    {
+      "id": "CORE-HWP-MODES",
+      "capability": "HWP work-mode contracts, Human-led default, mode resolution, non-escalation, ownership transfer",
+      "status": "prototype",
+      "evidence": "src/core/hwp.test.ts",
+      "notes": "M1 foundation contracts and unit tests; no HWP UI, session store, handoff UI, or concurrency suite yet."
+    },
+    {
+      "id": "SKETCH-DETERMINISTIC-HELPERS",
+      "capability": "Deterministic sketch/ghost helper functions (prototype seed)",
+      "status": "prototype",
+      "evidence": "src/utils/dynamicSketchEngine.test.ts",
+      "notes": "Pre-existing prototype seed. Not yet a shared Suggest Sketch service or native tool; no UI wiring."
+    },
+    {
+      "id": "CORE-COMMAND-BUS-PERSISTENCE",
+      "capability": "Project storage, autosave, crash recovery, journal persistence",
+      "status": "not-started",
+      "evidence": null,
+      "notes": "Planned M1."
+    },
+    {
+      "id": "AI-GATEWAY-MODEL-LIFECYCLE",
+      "capability": "Local/cloud model gateway, user model onboarding, per-model capability certification, orchestration",
+      "status": "not-started",
+      "evidence": null,
+      "notes": "Planned M2."
+    },
+    {
+      "id": "AUTOPILOT-EXECUTION",
+      "capability": "Opt-in Autopilot workflow execution, approval gates, checkpoints, review pauses",
+      "status": "not-started",
+      "evidence": null,
+      "notes": "Planned M2+; protected by owner decisions OWN-011 and OWN-012."
+    },
+    {
+      "id": "CAD-OWNED-ENGINE",
+      "capability": "Original HI-authored 2D/3D CAD geometry engine, viewport, DXF codec, DWG codec",
+      "status": "not-started",
+      "evidence": "src/utils/cadParser.ts (prototype seed only)",
+      "notes": "Planned M5/S13. No third-party CAD engine or codec is integrated."
+    },
+    {
+      "id": "WORKSPACE-UIS",
+      "capability": "Hi Code, Vector, Raster, Arch, CAD, Struct, Render, Writer, Sheets, Slides, Clinical professional workspaces",
+      "status": "not-started",
+      "evidence": null,
+      "notes": "Current workspaces are prototype UI over mock data and do not meet the Professional Target Profile; they are requirement sources only."
+    }
+  ]
+}

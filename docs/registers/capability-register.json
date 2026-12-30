@@ -67,6 +67,13 @@
       "notes": "First vertical slice on the project core. No xlsx import/export yet; formatting is limited to the deterministic formatter."
     },
     {
+      "id": "WRITER-DOCUMENT",
+      "capability": "Hi Writer real document: block list with styles, edits through the document host, autosave, undo/redo, Markdown export",
+      "status": "prototype",
+      "evidence": "src/core/writerDocument.test.ts, src/workspaces/office/HiWriterProjectWorkspace.tsx",
+      "notes": "Second vertical slice on the project core. No docx import/export yet; block styles are limited to the listed set."
+    },
+    {
       "id": "AI-GATEWAY-MODEL-LIFECYCLE",
       "capability": "Local/cloud model gateway, user model onboarding, per-model capability certification, orchestration",
       "status": "not-started",

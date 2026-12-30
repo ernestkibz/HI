@@ -27,6 +27,9 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
 - **Hi Sheets (real document)** (`src/workspaces/office/HiSheetsProjectWorkspace.tsx`):
   editable grid, deterministic formula evaluation, autosave, undo/redo, CSV export,
   reopen from the project folder.
+- **Hi Writer (real document)** (`src/workspaces/office/HiWriterProjectWorkspace.tsx`):
+  block list with styles, edits through the document host, autosave, undo/redo,
+  Markdown export.
 - **Settings** (`src/core/settings.ts`, `src/components/SettingsPanel.tsx`): default
   work mode, model providers (local or cloud), API keys stored through Electron
   safeStorage (write-only from the renderer). Telemetry is hard-off in the model and
@@ -38,8 +41,9 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 ## Known limits / honest state
 
-- Only Hi Sheets uses the project document core. The other ten workspaces are still
-  prototype UI over mock state (see `docs/registers/capability-register.json`).
+- Only Hi Sheets and Hi Writer use the project document core. The other nine
+  workspaces are still prototype UI over mock state (see
+  `docs/registers/capability-register.json`).
 - No packaging/installer/signing/auto-update yet.
 - Undo is one step per undo (the undo entry itself is not reversible).
 - No xlsx import/export; CSV export only.
@@ -48,7 +52,7 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 ## Next action
 
-1. Bring Hi Writer (and then Slides) onto the same project document pattern.
+1. Bring Hi Slides onto the same project document pattern.
 2. Jobs center for long-running work with progress + cancel.
 3. AI gateway with user-supplied local models; Suggest Sketch, then Autopilot.
 4. Wire the saved default work mode into the HWP session on project open.

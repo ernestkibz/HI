@@ -54,17 +54,17 @@
     },
     {
       "id": "WRITER-DOCX-EXPORT",
-      "capability": "Hi Writer .docx export: original WordprocessingML package writer (no third-party library) mapping each block to Title, Subtitle, Heading 1-3, Quote or Normal, with XML escaping and line breaks",
+      "capability": "Hi Writer .docx export: original WordprocessingML package writer (no third-party library) mapping each block to Title, Subtitle, Heading 1-3, Quote or Normal, with XML escaping and line breaks, and each table block to a bordered Word table",
       "status": "prototype",
-      "evidence": "src/core/docxWriter.test.ts, Writer workspace Export DOCX button",
+      "evidence": "src/core/docxWriter.ts (writerBlockToParagraphXml, writerTableToXml), src/core/docxReader.test.ts round-trip tests, scripts/validate_office_samples.py (python-docx reads 4 paragraphs and one 2x2 table)",
       "notes": "Text only: no images, tables, headers/footers, character formatting or fields. The package parts, style references and XML escaping are checked in tests but the file has not yet been opened in Microsoft Word. HI-written output was read back by the independent Python library in the validation script (npm run validate:office, scripts/validate_office_samples.py)."
     },
     {
       "id": "WRITER-DOCX-IMPORT",
-      "capability": "Hi Writer .docx import: original ZIP/WordprocessingML reader mapping body paragraphs to Title/Subtitle/Heading 1-3/Quote/Normal blocks, keeping runs, line breaks and tabs; table cell paragraphs are imported as flat paragraphs; core title read when present; one reversible writer.replaceDocument command; import report shown in the UI",
+      "capability": "Hi Writer .docx import: original ZIP/WordprocessingML reader mapping body paragraphs to styled blocks and body tables to editable grid table blocks; merged cells and ragged rows flattened/padded; images and headers skipped with a report",
       "status": "prototype",
-      "evidence": "src/core/docxReader.ts, src/core/docxReader.test.ts (6 tests, including a real python-docx-generated fixture in test-fixtures/python-docx-sample.docx), src/core/writerDocument.ts (writer.replaceDocument), Writer workspace Import DOCX button",
-      "notes": "Baseline import: tables are flattened to text, images, headers/footers, footnotes, comments, fields and character formatting are not imported (counted and reported where detected); only body paragraphs and the core title are read. Round-trip tested against HI's own DOCX output and one python-docx document, not against Microsoft Word."
+      "evidence": "src/core/docxReader.ts (parseDocxContent, cellText, readDocx), src/core/docxReader.test.ts table tests, test-fixtures/python-docx-sample.docx",
+      "notes": "Runs are concatenated (no character formatting), nested tables and merged cells are flattened, and headers/footers/footnotes/comments are skipped. Verified against HI output and python-docx fixtures."
     },
     {
       "id": "SLIDES-PPTX-EXPORT",
@@ -282,6 +282,13 @@
       "status": "prototype",
       "evidence": "Project-document workspaces exist for all eleven products under src/workspaces: Code, Vector, Raster, Arch, CAD, Struct, Render, Writer, Sheets, Slides and Clinical; each has a src/core/*Document.ts model with tested commands",
       "notes": "Each workspace is backed by a real, saved project document with undo/redo and autosave, but none yet meets the Professional Target Profile (wave-level features, benchmarks and cross-workspace workflows)."
+    },
+    {
+      "id": "WRITER-TABLES",
+      "status": "prototype",
+      "capability": "Grid tables in Hi Writer: insert a table, edit cells, add/remove rows and columns through reversible commands, Markdown and DOCX round-trip; UI renders tables inline",
+      "evidence": "writerCommands (writer.insertTable, setTableCell, addTableRow/removeTableRow, addTableColumn/removeTableColumn) in src/core/writerDocument.ts with tests; table editor in HiWriterProjectWorkspace.tsx",
+      "notes": "Plain rectangular tables only: no merged cells, borders/styling, column widths, captions or header-row formatting; insertion always adds a 2x2 table at the end of the document."
     }
   ]
 }

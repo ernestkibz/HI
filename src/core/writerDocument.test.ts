@@ -68,3 +68,65 @@ test('writer undo restores the previous text and redo reapplies it', () => {
   host.redo(human);
   assert.equal(host.state.blocks[0].text, 'Edited');
 });
+
+test('writer.insertTable adds a rectangular table block after the anchor and rejects ragged grids', () => {
+  const host = newHost();
+  host.execute({
+    command: 'writer.insertTable',
+    args: { id: 't1', afterId: 'block-1', rows: [['Name', 'Qty'], ['Tea', '2']] },
+    actor: human,
+  });
+  const table = host.state.blocks.find((block) => block.id === 't1');
+  assert.deepEqual(table?.table?.rows, [['Name', 'Qty'], ['Tea', '2']]);
+  assert.equal(host.state.blocks[1].id, 't1');
+  assert.throws(() =>
+    host.execute({
+      command: 'writer.insertTable',
+      args: { id: 't2', rows: [['a', 'b'], ['c']] },
+      actor: human,
+    }),
+  );
+});
+
+test('table cells, rows and columns are edited through reversible commands', () => {
+  const host = newHost();
+  host.execute({
+    command: 'writer.insertTable',
+    args: { id: 't1', afterId: 'block-1', rows: [['A', 'B'], ['C', 'D']] },
+    actor: human,
+  });
+  host.execute({
+    command: 'writer.setTableCell',
+    args: { blockId: 't1', row: 0, column: 1, text: 'B2' },
+    actor: human,
+  });
+  host.execute({ command: 'writer.addTableRow', args: { blockId: 't1' }, actor: human });
+  host.execute({ command: 'writer.addTableColumn', args: { blockId: 't1' }, actor: human });
+  host.execute({ command: 'writer.removeTableColumn', args: { blockId: 't1', column: 2 }, actor: human });
+  const removed = host.execute({
+    command: 'writer.removeTableRow',
+    args: { blockId: 't1', row: 2 },
+    actor: human,
+  });
+  const table = host.state.blocks.find((block) => block.id === 't1');
+  assert.deepEqual(table?.table?.rows, [['A', 'B2'], ['C', 'D']]);
+  assert.throws(() =>
+    host.execute({ command: 'writer.setBlockText', args: { blockId: 't1', text: 'x' }, actor: human }),
+  );
+  assert.throws(() =>
+    host.execute({ command: 'writer.removeTableColumn', args: { blockId: 't1', column: 5 }, actor: human }),
+  );
+  host.undo(removed.id, human);
+  assert.deepEqual(
+    host.state.blocks.find((block) => block.id === 't1')?.table?.rows,
+    [['A', 'B2'], ['C', 'D'], ['', '']],
+  );
+});
+
+test('writerToMarkdown renders a table as a Markdown grid', () => {
+  const markdown = writerToMarkdown({
+    title: 'x',
+    blocks: [{ id: 'b1', style: 'normal', text: '', table: { rows: [['A', 'B'], ['1', '2']] } }],
+  });
+  assert.equal(markdown, '| A | B |\n| --- | --- |\n| 1 | 2 |');
+});

@@ -34,10 +34,15 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
 - **Hi Writer (real document)** (`src/workspaces/office/HiWriterProjectWorkspace.tsx`):
   block list with styles, edits through the document host, autosave, undo/redo,
   Markdown export and .docx export (original writer in `src/core/docxWriter.ts`,
-  text styles only). .docx import (original reader in `src/core/docxReader.ts`)
-  maps body paragraphs to blocks in one reversible `writer.replaceDocument`
-  command, flattens table cells to text and reports skipped images/revisions.
-  Tested against HI's own output and a real python-docx fixture.
+  text styles plus plain bordered Word tables). Tables in Hi Writer: insert a
+  2×2 table at the end, edit cells inline, add/remove rows and columns as
+  reversible commands, Markdown table export. .docx import (original reader in
+  `src/core/docxReader.ts`) maps body paragraphs to blocks and body tables to
+  editable table blocks in one reversible `writer.replaceDocument` command;
+  images/headers are skipped and reported. Tested against HI's own output and a
+  real python-docx fixture (259 tests passing; external python-docx validation
+  reads HI's exported table). Known limits: no merged cells, borders/styling,
+  column widths or captions; nested tables flatten.
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):
   ordered slides with title/body, add/remove/move, autosave, undo/redo, outline
   export and .pptx export (original writer in `src/core/pptxWriter.ts`, text only).
@@ -202,8 +207,9 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
    (the Settings "List models" picker can fill the model id once a local
    OpenAI-compatible endpoint is running; it has not been tried against one here).
 3. Windows installer (NSIS/WiX), custom icon and code signing on top of the
-   packaged folder; then richer Office import/export (DOCX tables/images,
-   XLSX styles/multiple sheets) and the next PCG gaps.
+   packaged folder; then richer Office import/export (DOCX images, XLSX
+   styles/multiple sheets) and the next PCG gaps (Writer find/replace and
+   spellcheck, Slides layouts, Code/Design workspaces).
 
 ## Notes
 

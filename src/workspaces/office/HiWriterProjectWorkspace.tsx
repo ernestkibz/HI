@@ -23,6 +23,7 @@ const STYLE_CLASS: Record<WriterBlockStyle, string> = {
 export const HiWriterProjectWorkspace: React.FC = () => {
   const doc = useProjectDocument(writerDocumentSpec);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [cellDrafts, setCellDrafts] = useState<Record<string, string>>({});
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [importNote, setImportNote] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -54,6 +55,30 @@ export const HiWriterProjectWorkspace: React.FC = () => {
     });
   };
 
+  const commitCell = async (blockId: string, row: number, column: number, original: string) => {
+    const key = `${blockId}:${row}:${column}`;
+    const draft = cellDrafts[key];
+    if (draft === undefined || draft === original) return;
+    await doc.execute('writer.setTableCell', { blockId, row, column, text: draft });
+    setCellDrafts((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const insertTable = () => {
+    const last = doc.state.blocks[doc.state.blocks.length - 1];
+    void doc.execute('writer.insertTable', {
+      id: `block-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      afterId: last?.id,
+      rows: [
+        ['', ''],
+        ['', ''],
+      ],
+    });
+  };
+
   const exportMarkdown = () => {
     const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -82,7 +107,7 @@ export const HiWriterProjectWorkspace: React.FC = () => {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const imported = readDocx(bytes);
       const reports: string[] = [];
-      if (imported.report.tables > 0) reports.push(`${imported.report.tables} table(s) flattened to text`);
+      if (imported.report.tables > 0) reports.push(`${imported.report.tables} table(s)`);
       if (imported.report.images > 0) reports.push(`${imported.report.images} image(s) skipped`);
       if (imported.report.revisions > 0) reports.push('tracked changes read as current text');
       await doc.execute('writer.replaceDocument', {
@@ -174,6 +199,14 @@ export const HiWriterProjectWorkspace: React.FC = () => {
             if (file) void importDocx(file);
           }}
         />
+        <button
+          type="button"
+          onClick={insertTable}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+          title="Insert a 2×2 table at the end of the document"
+        >
+          Insert table
+        </button>
         <span className="ml-auto opacity-60">rev {doc.revision}</span>
         {doc.error && <span className="text-red-500">{doc.error}</span>}
       </div>
@@ -198,39 +231,114 @@ export const HiWriterProjectWorkspace: React.FC = () => {
         <div className="max-w-3xl mx-auto space-y-3">
           {doc.state.blocks.map((block) => (
             <div key={block.id} className="group relative">
-              <div className="flex items-start gap-2">
-                <select
-                  value={block.style}
-                  onChange={(event) =>
-                    void doc.execute('writer.setBlockStyle', {
-                      blockId: block.id,
-                      style: event.target.value as WriterBlockStyle,
-                    })
-                  }
-                  aria-label={`Style for block ${block.id}`}
-                  className="mt-1 text-[10px] uppercase tracking-[0.08em] px-1 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent opacity-60 group-hover:opacity-100"
-                >
-                  {WRITER_BLOCK_STYLES.map((style) => (
-                    <option key={style} value={style}>
-                      {style}
-                    </option>
-                  ))}
-                </select>
-                <textarea
-                  value={drafts[block.id] ?? block.text}
-                  onChange={(event) =>
-                    setDrafts((prev) => ({ ...prev, [block.id]: event.target.value }))
-                  }
-                  onBlur={() => void commitBlock(block.id)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-                      void commitBlock(block.id);
+              {block.table ? (
+                <div className="space-y-1">
+                  <table className="w-full border-collapse text-sm">
+                    <tbody>
+                      {block.table.rows.map((row, rowIndex) => (
+                        <tr key={rowIndex}>
+                          {row.map((cell, column) => {
+                            const key = `${block.id}:${rowIndex}:${column}`;
+                            return (
+                              <td
+                                key={column}
+                                className="border border-[#c9d5e6] dark:border-[#1b2a47] p-0 align-top"
+                              >
+                                <input
+                                  value={cellDrafts[key] ?? cell}
+                                  onChange={(event) =>
+                                    setCellDrafts((prev) => ({
+                                      ...prev,
+                                      [key]: event.target.value,
+                                    }))
+                                  }
+                                  onBlur={() => void commitCell(block.id, rowIndex, column, cell)}
+                                  aria-label={`Cell row ${rowIndex + 1} column ${column + 1}`}
+                                  className="w-full bg-transparent px-2 py-1 outline-none"
+                                />
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <div className="flex flex-wrap gap-1 text-[10px]">
+                    <button
+                      type="button"
+                      className="px-1.5 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47]"
+                      onClick={() => void doc.execute('writer.addTableRow', { blockId: block.id })}
+                    >
+                      + row
+                    </button>
+                    <button
+                      type="button"
+                      className="px-1.5 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47]"
+                      onClick={() => void doc.execute('writer.addTableColumn', { blockId: block.id })}
+                    >
+                      + column
+                    </button>
+                    <button
+                      type="button"
+                      className="px-1.5 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47]"
+                      onClick={() =>
+                        void doc.execute('writer.removeTableRow', {
+                          blockId: block.id,
+                          row: block.table!.rows.length - 1,
+                        })
+                      }
+                    >
+                      − row
+                    </button>
+                    <button
+                      type="button"
+                      className="px-1.5 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47]"
+                      onClick={() =>
+                        void doc.execute('writer.removeTableColumn', {
+                          blockId: block.id,
+                          column: block.table!.rows[0].length - 1,
+                        })
+                      }
+                    >
+                      − column
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2">
+                  <select
+                    value={block.style}
+                    onChange={(event) =>
+                      void doc.execute('writer.setBlockStyle', {
+                        blockId: block.id,
+                        style: event.target.value as WriterBlockStyle,
+                      })
                     }
-                  }}
-                  rows={Math.max(1, Math.min(12, (drafts[block.id] ?? block.text).split('\n').length))}
-                  className={`flex-1 resize-none bg-transparent outline-none px-1 py-0.5 ${STYLE_CLASS[block.style]}`}
-                />
-              </div>
+                    aria-label={`Style for block ${block.id}`}
+                    className="mt-1 text-[10px] uppercase tracking-[0.08em] px-1 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent opacity-60 group-hover:opacity-100"
+                  >
+                    {WRITER_BLOCK_STYLES.map((style) => (
+                      <option key={style} value={style}>
+                        {style}
+                      </option>
+                    ))}
+                  </select>
+                  <textarea
+                    value={drafts[block.id] ?? block.text}
+                    onChange={(event) =>
+                      setDrafts((prev) => ({ ...prev, [block.id]: event.target.value }))
+                    }
+                    onBlur={() => void commitBlock(block.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                        void commitBlock(block.id);
+                      }
+                    }}
+                    rows={Math.max(1, Math.min(12, (drafts[block.id] ?? block.text).split('\n').length))}
+                    className={`flex-1 resize-none bg-transparent outline-none px-1 py-0.5 ${STYLE_CLASS[block.style]}`}
+                  />
+                </div>
+              )}
               <div className="flex gap-1 mt-1 pl-16 text-[10px] opacity-0 group-hover:opacity-100">
                 <button
                   type="button"

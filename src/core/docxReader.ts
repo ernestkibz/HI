@@ -1,12 +1,12 @@
 /**
  * Minimal DOCX reader (M1, original HI-authored code, no third-party library).
  *
- * Reads the body paragraphs of a WordprocessingML package into Hi Writer
- * blocks. Paragraph styles map to Hi Writer styles; runs are concatenated,
- * line breaks and tabs are kept. Table structure is flattened into the cell
- * paragraphs (their text is kept, the table is not); images, headers/footers,
- * footnotes, comments, fields and character formatting are not imported. The
- * report counts what was flattened or left out so the UI can say so.
+ * Reads the body of a WordprocessingML package into Hi Writer blocks:
+ * paragraphs with their mapped styles, and body tables as rectangular grid
+ * tables (each cell's paragraphs joined with newlines). Runs are concatenated,
+ * line breaks and tabs are kept. Images, headers/footers, footnotes, comments,
+ * fields, merged cells and character formatting are not imported. The report
+ * counts what was left out so the UI can say so.
  */
 
 import { readZip, ZipReadError } from './zipReader';
@@ -61,7 +61,7 @@ export function writerStyleFromDocx(styleId: string | null | undefined): WriterB
 
 export interface DocxImportReport {
   paragraphs: number;
-  /** Tables found in the body; their cell paragraphs are imported as flat paragraphs. */
+  /** Tables found in the body (imported as table blocks; merged cells are flattened). */
   tables: number;
   /** Drawings/images found in the body (not imported). */
   images: number;
@@ -79,24 +79,75 @@ interface RawParagraph {
   text: string;
 }
 
+/** A body item in document order: a paragraph or a table. */
+export type DocxContentItem =
+  | { kind: 'paragraph'; styleId: string | null; text: string }
+  | { kind: 'table'; rows: string[][] };
+
+function parseParagraphInner(inner: string): RawParagraph {
+  const styleTag = /<w:pStyle\b[^>]*\/>/.exec(inner)?.[0] ?? '';
+  const styleId = styleTag ? attribute(styleTag, 'w:val') : null;
+  let text = '';
+  const tokenPattern = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:br\b[^>]*\/?>|<w:tab\b[^>]*\/?>/g;
+  for (const token of inner.matchAll(tokenPattern)) {
+    if (token[1] !== undefined) text += unescapeXml(token[1]);
+    else if (token[0].startsWith('<w:tab')) text += '\t';
+    else text += '\n';
+  }
+  return { styleId, text };
+}
+
 /** Split the document body into paragraphs with their style and text. */
 export function parseDocxBody(xml: string): RawParagraph[] {
   const paragraphs: RawParagraph[] = [];
   const paragraphPattern = /<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g;
   for (const match of xml.matchAll(paragraphPattern)) {
-    const inner = match[1];
-    const styleTag = /<w:pStyle\b[^>]*\/>/.exec(inner)?.[0] ?? '';
-    const styleId = styleTag ? attribute(styleTag, 'w:val') : null;
-    let text = '';
-    const tokenPattern = /<w:t\b[^>]*>([\s\S]*?)<\/w:t>|<w:br\b[^>]*\/?>|<w:tab\b[^>]*\/?>/g;
-    for (const token of inner.matchAll(tokenPattern)) {
-      if (token[1] !== undefined) text += unescapeXml(token[1]);
-      else if (token[0].startsWith('<w:tab')) text += '\t';
-      else text += '\n';
-    }
-    paragraphs.push({ styleId, text });
+    paragraphs.push(parseParagraphInner(match[1]));
   }
   return paragraphs;
+}
+
+/** Cell text of one `<w:tc>` element: its paragraphs joined with newlines. */
+function cellText(inner: string): string {
+  const parts: string[] = [];
+  for (const match of inner.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g)) {
+    parts.push(parseParagraphInner(match[1]).text);
+  }
+  return parts.join('\n').replace(/\n+$/, '');
+}
+
+/**
+ * Body content in document order, keeping tables as rectangular grids.
+ * Paragraphs inside a table are not returned again as separate items.
+ */
+export function parseDocxContent(xml: string): DocxContentItem[] {
+  const items: DocxContentItem[] = [];
+  const pattern = /<w:tbl\b[^>]*>([\s\S]*?)<\/w:tbl>|<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g;
+  for (const match of xml.matchAll(pattern)) {
+    if (match[1] !== undefined) {
+      const rows: string[][] = [];
+      for (const rowMatch of match[1].matchAll(/<w:tr\b[^>]*>([\s\S]*?)<\/w:tr>/g)) {
+        const cells: string[] = [];
+        for (const cellMatch of rowMatch[1].matchAll(/<w:tc\b[^>]*>([\s\S]*?)<\/w:tc>/g)) {
+          cells.push(cellText(cellMatch[1]));
+        }
+        if (cells.length > 0) rows.push(cells);
+      }
+      if (rows.length > 0) {
+        const width = Math.max(...rows.map((row) => row.length));
+        items.push({
+          kind: 'table',
+          rows: rows.map((row) =>
+            row.length === width ? row : [...row, ...Array.from({ length: width - row.length }, () => '')],
+          ),
+        });
+      }
+    } else {
+      const paragraph = parseParagraphInner(match[2]);
+      items.push({ kind: 'paragraph', ...paragraph });
+    }
+  }
+  return items;
 }
 
 /** Import a .docx package as a Hi Writer document. */
@@ -121,22 +172,34 @@ export function readDocx(bytes: Uint8Array): DocxImport {
   const bodyMatch = /<w:body\b[^>]*>([\s\S]*)<\/w:body>/.exec(documentXml);
   const bodyXml = bodyMatch ? bodyMatch[1] : documentXml;
 
-  const raw = parseDocxBody(bodyXml);
+  const items = parseDocxContent(bodyXml);
+  const paragraphs = items.filter(
+    (item): item is Extract<DocxContentItem, { kind: 'paragraph' }> => item.kind === 'paragraph',
+  );
   const report: DocxImportReport = {
-    paragraphs: raw.length,
-    tables: (bodyXml.match(/<w:tbl\b/g) ?? []).length,
+    paragraphs: paragraphs.length,
+    tables: items.filter((item) => item.kind === 'table').length,
     images: (bodyXml.match(/<w:drawing\b|<w:pict\b/g) ?? []).length,
     revisions: (bodyXml.match(/<w:(?:ins|del)\b/g) ?? []).length,
   };
-  if (raw.length === 0) {
+  if (items.length === 0) {
     throw new DocxReadError('The document has no paragraphs to import');
   }
 
-  const blocks: WriterBlock[] = raw.map((paragraph, index) => ({
-    id: `block-${index + 1}`,
-    style: writerStyleFromDocx(paragraph.styleId),
-    text: paragraph.text,
-  }));
+  const blocks: WriterBlock[] = items.map((item, index) =>
+    item.kind === 'table'
+      ? {
+          id: `block-${index + 1}`,
+          style: 'normal',
+          text: '',
+          table: { rows: item.rows.map((row) => [...row]) },
+        }
+      : {
+          id: `block-${index + 1}`,
+          style: writerStyleFromDocx(item.styleId),
+          text: item.text,
+        },
+  );
 
   let title = '';
   const core = members.get('docProps/core.xml');
@@ -145,7 +208,9 @@ export function readDocx(bytes: Uint8Array): DocxImport {
     title = titleXml ? unescapeXml(titleXml[1]).trim() : '';
   }
   if (!title) {
-    const firstTitle = raw.find((paragraph) => writerStyleFromDocx(paragraph.styleId) === 'title');
+    const firstTitle = paragraphs.find(
+      (paragraph) => writerStyleFromDocx(paragraph.styleId) === 'title',
+    );
     title = firstTitle?.text.trim() ?? '';
   }
   if (!title) title = 'Imported document';

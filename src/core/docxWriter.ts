@@ -2,9 +2,9 @@
  * Minimal DOCX writer (M1, original HI-authored code, no third-party library).
  *
  * Produces a WordprocessingML package from a Hi Writer document: one paragraph
- * per block, mapped to Title / Subtitle / Heading 1-3 / Quote / Normal styles.
- * Text only: character formatting, images, tables, headers and footers are not
- * part of the Hi Writer model and are not written.
+ * per text block, mapped to Title / Subtitle / Heading 1-3 / Quote / Normal
+ * styles, and a plain bordered table per table block. Character formatting,
+ * images, headers and footers are not part of the Hi Writer model.
  */
 
 import type { WriterBlockStyle, WriterDocumentState } from './writerDocument';
@@ -38,9 +38,45 @@ export function writerBlockToParagraphXml(style: WriterBlockStyle, text: string)
   return `<w:p>${pPr}${runs}</w:p>`;
 }
 
+const TABLE_BORDERS =
+  '<w:tblBorders>' +
+  ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
+    .map((side) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="auto"/>`)
+    .join('') +
+  '</w:tblBorders>';
+
+/** One table as WordprocessingML: fixed equal column widths, simple borders. */
+export function writerTableToXml(rows: string[][]): string {
+  const columns = rows[0]?.length ?? 0;
+  const width = Math.floor(9026 / Math.max(columns, 1));
+  const grid = '<w:tblGrid>' + Array.from({ length: columns }, () => `<w:gridCol w:w="${width}"/>`).join('') + '</w:tblGrid>';
+  const body = rows
+    .map(
+      (row) =>
+        '<w:tr>' +
+        row
+          .map(
+            (cell) =>
+              '<w:tc><w:tcPr>' +
+              `<w:tcW w:w="${width}" w:type="dxa"/>` +
+              '</w:tcPr>' +
+              writerBlockToParagraphXml('normal', cell) +
+              '</w:tc>',
+          )
+          .join('') +
+        '</w:tr>',
+    )
+    .join('');
+  return `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>${TABLE_BORDERS}</w:tblPr>${grid}${body}</w:tbl>`;
+}
+
 export function writerToDocumentXml(state: WriterDocumentState): string {
   const body = state.blocks
-    .map((block) => writerBlockToParagraphXml(block.style, block.text))
+    .map((block) =>
+      block.table
+        ? writerTableToXml(block.table.rows)
+        : writerBlockToParagraphXml(block.style, block.text),
+    )
     .join('');
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +

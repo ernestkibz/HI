@@ -20,10 +20,22 @@ export const WRITER_BLOCK_STYLES: readonly WriterBlockStyle[] = [
   'quote',
 ];
 
+/** A simple grid table: rows of cell text, rectangular (every row same length). */
+export interface WriterTable {
+  rows: string[][];
+}
+
 export interface WriterBlock {
   id: string;
   style: WriterBlockStyle;
   text: string;
+  /** Present only on table blocks; `text` is then empty and `style` is normal. */
+  table?: WriterTable;
+}
+
+/** True when a block is a table (cell text lives in `table.rows`). */
+export function isTableBlock(block: WriterBlock): boolean {
+  return block.table !== undefined;
 }
 
 export interface WriterDocumentState {
@@ -49,6 +61,27 @@ function findBlock(state: WriterDocumentState, id: string): WriterBlock {
   return block;
 }
 
+function findTable(state: WriterDocumentState, blockId: string): { block: WriterBlock; rows: string[][] } {
+  const block = findBlock(state, blockId);
+  if (!block.table) throw new Error('Block is not a table');
+  return { block, rows: block.table.rows };
+}
+
+/** Validate a table grid: at least one non-empty row, every row the same width. */
+export function validateTableRows(rows: unknown): rows is string[][] {
+  if (!Array.isArray(rows) || rows.length === 0) return false;
+  let width = -1;
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length === 0) return false;
+    if (width === -1) width = row.length;
+    if (row.length !== width) return false;
+    for (const cell of row) {
+      if (typeof cell !== 'string') return false;
+    }
+  }
+  return true;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
   {
@@ -56,7 +89,8 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
     risk: 'write',
     reversible: true,
     validate: (state, args: { blockId: string; text: string }) => {
-      findBlock(state, args.blockId);
+      const block = findBlock(state, args.blockId);
+      if (block.table) throw new Error('Table blocks are edited cell by cell');
       if (typeof args.text !== 'string') throw new Error('Block text must be a string');
     },
     apply: (state, args: { blockId: string; text: string }) => ({
@@ -71,7 +105,8 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
     risk: 'write',
     reversible: true,
     validate: (state, args: { blockId: string; style: WriterBlockStyle }) => {
-      findBlock(state, args.blockId);
+      const block = findBlock(state, args.blockId);
+      if (block.table) throw new Error('A table block has no paragraph style');
       if (!isStyle(args.style)) throw new Error(`Unknown style: ${String(args.style)}`);
     },
     apply: (state, args: { blockId: string; style: WriterBlockStyle }) => ({
@@ -150,6 +185,9 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
         ids.add(block.id);
         if (!isStyle(block.style)) throw new Error(`Unknown style: ${String(block.style)}`);
         if (typeof block.text !== 'string') throw new Error('Block text must be a string');
+        if (block.table !== undefined && !validateTableRows(block.table?.rows)) {
+          throw new Error('An imported table needs a rectangular grid of cells');
+        }
       }
       if (args.title !== undefined && !args.title.trim()) {
         throw new Error('Document title cannot be empty');
@@ -157,7 +195,167 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
     },
     apply: (state, args: { blocks: WriterBlock[]; title?: string }) => ({
       title: args.title?.trim() || state.title,
-      blocks: args.blocks.map((block) => ({ id: block.id, style: block.style, text: block.text })),
+      blocks: args.blocks.map((block) => ({
+        id: block.id,
+        style: block.style,
+        text: block.text,
+        ...(block.table ? { table: { rows: block.table.rows.map((row) => [...row]) } } : {}),
+      })),
+    }),
+  },
+  {
+    name: 'writer.insertTable',
+    risk: 'write',
+    reversible: true,
+    validate: (
+      state,
+      args: { id: string; afterId?: string; rows: string[][]; headerRow?: boolean },
+    ) => {
+      if (!args.id) throw new Error('A block id is required');
+      if (state.blocks.some((block) => block.id === args.id)) {
+        throw new Error(`Duplicate block id: ${args.id}`);
+      }
+      if (args.afterId) findBlock(state, args.afterId);
+      if (!validateTableRows(args.rows)) {
+        throw new Error('A table needs a rectangular grid with at least one cell');
+      }
+    },
+    apply: (state, args: { id: string; afterId?: string; rows: string[][]; headerRow?: boolean }) => {
+      const next: WriterBlock = {
+        id: args.id,
+        style: 'normal',
+        text: '',
+        table: { rows: args.rows.map((row) => [...row]) },
+      };
+      if (!args.afterId) return { ...state, blocks: [...state.blocks, next] };
+      const index = state.blocks.findIndex((block) => block.id === args.afterId);
+      const blocks = [...state.blocks];
+      blocks.splice(index + 1, 0, next);
+      return { ...state, blocks };
+    },
+  },
+  {
+    name: 'writer.setTableCell',
+    risk: 'write',
+    reversible: true,
+    validate: (
+      state,
+      args: { blockId: string; row: number; column: number; text: string },
+    ) => {
+      const { rows } = findTable(state, args.blockId);
+      if (!Number.isInteger(args.row) || args.row < 0 || args.row >= rows.length) {
+        throw new Error('Table row is out of range');
+      }
+      if (!Number.isInteger(args.column) || args.column < 0 || args.column >= rows[args.row].length) {
+        throw new Error('Table column is out of range');
+      }
+      if (typeof args.text !== 'string') throw new Error('Cell text must be a string');
+    },
+    apply: (state, args: { blockId: string; row: number; column: number; text: string }) => ({
+      ...state,
+      blocks: state.blocks.map((block) => {
+        if (block.id !== args.blockId || !block.table) return block;
+        return {
+          ...block,
+          table: {
+            rows: block.table.rows.map((row, rowIndex) =>
+              rowIndex === args.row
+                ? row.map((cell, column) => (column === args.column ? args.text : cell))
+                : row,
+            ),
+          },
+        };
+      }),
+    }),
+  },
+  {
+    name: 'writer.addTableRow',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { blockId: string; atIndex?: number }) => {
+      const { rows } = findTable(state, args.blockId);
+      if (
+        args.atIndex !== undefined &&
+        (!Number.isInteger(args.atIndex) || args.atIndex < 0 || args.atIndex > rows.length)
+      ) {
+        throw new Error('Table row position is out of range');
+      }
+    },
+    apply: (state, args: { blockId: string; atIndex?: number }) => ({
+      ...state,
+      blocks: state.blocks.map((block) => {
+        if (block.id !== args.blockId || !block.table) return block;
+        const rows = block.table.rows;
+        const width = rows[0]?.length ?? 1;
+        const next = rows.map((row) => [...row]);
+        const empty = Array.from({ length: width }, () => '');
+        next.splice(args.atIndex ?? rows.length, 0, empty);
+        return { ...block, table: { rows: next } };
+      }),
+    }),
+  },
+  {
+    name: 'writer.removeTableRow',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { blockId: string; row: number }) => {
+      const { rows } = findTable(state, args.blockId);
+      if (!Number.isInteger(args.row) || args.row < 0 || args.row >= rows.length) {
+        throw new Error('Table row is out of range');
+      }
+      if (rows.length <= 1) throw new Error('A table keeps at least one row');
+    },
+    apply: (state, args: { blockId: string; row: number }) => ({
+      ...state,
+      blocks: state.blocks.map((block) => {
+        if (block.id !== args.blockId || !block.table) return block;
+        return {
+          ...block,
+          table: { rows: block.table.rows.filter((_, index) => index !== args.row) },
+        };
+      }),
+    }),
+  },
+  {
+    name: 'writer.addTableColumn',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { blockId: string }) => {
+      findTable(state, args.blockId);
+    },
+    apply: (state, args: { blockId: string }) => ({
+      ...state,
+      blocks: state.blocks.map((block) => {
+        if (block.id !== args.blockId || !block.table) return block;
+        return {
+          ...block,
+          table: { rows: block.table.rows.map((row) => [...row, '']) },
+        };
+      }),
+    }),
+  },
+  {
+    name: 'writer.removeTableColumn',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { blockId: string; column: number }) => {
+      const { rows } = findTable(state, args.blockId);
+      if (!Number.isInteger(args.column) || args.column < 0 || args.column >= rows[0].length) {
+        throw new Error('Table column is out of range');
+      }
+      if (rows[0].length <= 1) throw new Error('A table keeps at least one column');
+    },
+    apply: (state, args: { blockId: string; column: number }) => ({
+      ...state,
+      blocks: state.blocks.map((block) => {
+        if (block.id !== args.blockId || !block.table) return block;
+        return {
+          ...block,
+          table: {
+            rows: block.table.rows.map((row) => row.filter((_, index) => index !== args.column)),
+          },
+        };
+      }),
     }),
   },
 ];
@@ -183,6 +381,12 @@ const PREFIX: Partial<Record<WriterBlockStyle, string>> = {
 export function writerToMarkdown(state: WriterDocumentState): string {
   return state.blocks
     .map((block) => {
+      if (block.table) {
+        const rows = block.table.rows;
+        const line = (cells: string[]) => `| ${cells.map((cell) => cell.replace(/\|/g, '\\|')).join(' | ')} |`;
+        const divider = `| ${rows[0].map(() => '---').join(' | ')} |`;
+        return [line(rows[0]), divider, ...rows.slice(1).map(line)].join('\n');
+      }
       const prefix = PREFIX[block.style] ?? '';
       const text = block.style === 'quote' ? block.text.split('\n').join('\n> ') : block.text;
       return `${prefix}${text}`;

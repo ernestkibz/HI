@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DocxReadError, parseDocxBody, readDocx, writerStyleFromDocx } from './docxReader';
+import { DocxReadError, parseDocxBody, parseDocxContent, readDocx, writerStyleFromDocx } from './docxReader';
 import { writerToDocx } from './docxWriter';
 import type { WriterDocumentState } from './writerDocument';
 
@@ -69,26 +69,59 @@ test('tables are flattened and counted; images are counted and not imported', ()
   assert.equal((xml.match(/<w:tbl\b/g) ?? []).length, 1);
 });
 
-test('a real python-docx workbook imports headings, paragraphs, a table text and its core title', () => {
+test('a real python-docx document imports headings, paragraphs, a table block and its core title', () => {
   const bytes = new Uint8Array(readFileSync('test-fixtures/python-docx-sample.docx'));
   const imported = readDocx(bytes);
 
   assert.equal(imported.state.title, 'Integration Report');
   assert.deepEqual(
-    imported.state.blocks.map((block) => [block.style, block.text]),
+    imported.state.blocks.map((block) =>
+      block.table ? ['table', block.table.rows] : [block.style, block.text],
+    ),
     [
       ['h1', 'Integration Report'],
       ['normal', 'This paragraph came from python-docx.'],
       ['h2', 'Findings'],
       ['normal', 'First line of a normal paragraph.\nSecond line after a soft break.'],
       ['normal', 'Quoted text with & and < symbols.'],
-      ['normal', 'Metric'],
-      ['normal', 'Value'],
+      ['table', [['Metric', 'Value']]],
       ['normal', 'Closing paragraph.'],
     ],
   );
-  assert.equal(imported.report.paragraphs, 8);
+  assert.equal(imported.report.paragraphs, 6);
   assert.equal(imported.report.tables, 1);
+});
+
+test('a table written by HI imports back as the same grid', () => {
+  const withTable = {
+    title: 'Table test',
+    blocks: [
+      { id: 'b1', style: 'title' as const, text: 'Table test' },
+      { id: 'b2', style: 'normal' as const, text: '', table: { rows: [['A', 'B'], ['1', '2']] } },
+      { id: 'b3', style: 'normal' as const, text: 'After' },
+    ],
+  };
+  const imported = readDocx(writerToDocx(withTable));
+  const table = imported.state.blocks.find((block) => block.table);
+  assert.deepEqual(table?.table?.rows, [['A', 'B'], ['1', '2']]);
+  assert.equal(imported.report.tables, 1);
+  assert.equal(imported.report.paragraphs, 2);
+});
+
+test('parseDocxContent keeps tables in document order and pads ragged rows', () => {
+  const xml =
+    '<w:body>' +
+    '<w:p><w:r><w:t>Before</w:t></w:r></w:p>' +
+    '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>A</w:t></w:r></w:p></w:tc>' +
+    '<w:tc><w:p><w:r><w:t>B</w:t></w:r></w:p></w:tc></w:tr>' +
+    '<w:tr><w:tc><w:p><w:r><w:t>C</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
+    '<w:p><w:r><w:t>After</w:t></w:r></w:p>' +
+    '</w:body>';
+  assert.deepEqual(parseDocxContent(xml), [
+    { kind: 'paragraph', styleId: null, text: 'Before' },
+    { kind: 'table', rows: [['A', 'B'], ['C', '']] },
+    { kind: 'paragraph', styleId: null, text: 'After' },
+  ]);
 });
 
 test('a package that is not a DOCX is refused with a clear error', () => {

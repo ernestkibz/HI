@@ -21,6 +21,12 @@ await writeFile(
       { id: 'b2', style: 'h1', text: 'A heading' },
       { id: 'b3', style: 'normal', text: 'A normal paragraph with two\nlines and a <tag> & quote "x".' },
       { id: 'b4', style: 'quote', text: 'A quoted line.' },
+      {
+        id: 'b5',
+        style: 'normal',
+        text: '',
+        table: { rows: [['Metric', 'Value'], ['Latency', '42']] },
+      },
     ],
   }),
 );

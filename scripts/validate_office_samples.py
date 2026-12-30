@@ -43,6 +43,13 @@ try:
         texts[2] == 'A normal paragraph with two\nlines and a <tag> & quote "x".',
         "docx: line break and escaped characters survive",
     )
+    check(len(document.tables) == 1, "docx: python-docx reads one table")
+    table = document.tables[0]
+    check(
+        [[cell.text for cell in row.cells] for row in table.rows]
+        == [["Metric", "Value"], ["Latency", "42"]],
+        "docx: table cells and row order survive",
+    )
 except ImportError:
     check(False, "docx: python-docx is not installed")
 except Exception as error:  # noqa: BLE001

@@ -324,6 +324,13 @@
       "status": "prototype",
       "evidence": "src/core/spellcheck.ts, src/core/spellcheck.test.ts (6 tests: tokenizing with positions, built-in dictionary, word list parsing, plurals, paragraph/table issues, suggestions), Spellcheck panel in HiWriterProjectWorkspace.tsx",
       "notes": "The built-in word list is small (about 430 common English words) so many valid words will be flagged until the user loads a dictionary; no language packs, morphology, autocorrect, or per-project saved dictionary yet. Suggestions are edit distance over the loaded dictionary."
+    },
+    {
+      "id": "WRITER-COMMENTS",
+      "capability": "Hi Writer review comments: add a comment anchored to a block, resolve/reopen, delete, all as reversible commands stored in the document; Comments panel lists them with author, anchor and state",
+      "status": "prototype",
+      "evidence": "WriterComment in src/core/writerDocument.ts (writer.addComment, writer.setCommentResolved, writer.removeComment), src/core/writerDocument.test.ts comments test, Comments panel in HiWriterProjectWorkspace.tsx",
+      "notes": "Comments are not exported to DOCX or Markdown and are cleared when a document is replaced by import; no threaded replies, inline anchors or author identity yet."
     }
   ]
 }

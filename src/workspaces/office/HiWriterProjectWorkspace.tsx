@@ -54,6 +54,9 @@ export const HiWriterProjectWorkspace: React.FC = () => {
   const [ignoredWords, setIgnoredWords] = useState<string[]>([]);
   const [spellNote, setSpellNote] = useState<string | null>(null);
   const dictInputRef = useRef<HTMLInputElement>(null);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentDraft, setCommentDraft] = useState('');
+  const [commentBlockId, setCommentBlockId] = useState('');
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -399,6 +402,14 @@ export const HiWriterProjectWorkspace: React.FC = () => {
         >
           Spellcheck
         </button>
+        <button
+          type="button"
+          onClick={() => setCommentsOpen((open) => !open)}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+          title="Review comments attached to blocks"
+        >
+          Comments{doc.state.comments?.length ? ` (${doc.state.comments.length})` : ''}
+        </button>
         <input
           ref={dictInputRef}
           type="file"
@@ -642,6 +653,104 @@ export const HiWriterProjectWorkspace: React.FC = () => {
                 </div>
               ))}
             </div>
+          )}
+        </div>
+      )}
+
+      {commentsOpen && (
+        <div
+          role="group"
+          aria-label="Comments"
+          className="space-y-1 px-3 py-1.5 text-xs border-b border-[#c9d5e6] dark:border-[#1b2a47]"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Comment target block"
+              value={commentBlockId || doc.state.blocks[0]?.id || ''}
+              onChange={(event) => setCommentBlockId(event.target.value)}
+              className="px-1 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent max-w-56"
+            >
+              {doc.state.blocks.map((block) => (
+                <option key={block.id} value={block.id}>
+                  {block.table
+                    ? `[table] ${block.id}`
+                    : block.image
+                      ? `[image] ${block.id}`
+                      : block.text.slice(0, 36) || `[empty] ${block.id}`}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="Comment text"
+              placeholder="Add a comment"
+              value={commentDraft}
+              onChange={(event) => setCommentDraft(event.target.value)}
+              className="px-1 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent w-48"
+            />
+            <button
+              type="button"
+              disabled={!commentDraft.trim()}
+              onClick={async () => {
+                const blockId = commentBlockId || doc.state.blocks[0]?.id;
+                if (!blockId) return;
+                await doc.execute('writer.addComment', {
+                  id: `comment-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+                  blockId,
+                  text: commentDraft,
+                  author: 'Human',
+                });
+                setCommentDraft('');
+              }}
+              className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] disabled:opacity-40"
+            >
+              Add comment
+            </button>
+            <button
+              type="button"
+              onClick={() => setCommentsOpen(false)}
+              className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+            >
+              Close
+            </button>
+          </div>
+          {(doc.state.comments ?? []).length === 0 ? (
+            <p className="opacity-60">No comments yet.</p>
+          ) : (
+            <ul className="space-y-1 max-h-40 overflow-auto">
+              {(doc.state.comments ?? []).map((comment) => {
+                const block = doc.state.blocks.find((item) => item.id === comment.blockId);
+                return (
+                  <li key={comment.id} className="flex items-start gap-2">
+                    <span className="opacity-60">
+                      {comment.resolved ? '[resolved]' : '[open]'} {comment.author} on "
+                      {block?.text ? block.text.slice(0, 24) : comment.blockId}":
+                    </span>
+                    <span className="flex-1">{comment.text}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void doc.execute('writer.setCommentResolved', {
+                          commentId: comment.id,
+                          resolved: !comment.resolved,
+                        })
+                      }
+                      className="px-1.5 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47]"
+                    >
+                      {comment.resolved ? 'Reopen' : 'Resolve'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void doc.execute('writer.removeComment', { commentId: comment.id })
+                      }
+                      className="px-1.5 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47] hover:border-red-500"
+                    >
+                      Delete
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
       )}

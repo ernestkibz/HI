@@ -103,6 +103,17 @@ export const DEFAULT_WRITER_PAGE_SETUP: WriterPageSetup = {
 export const WRITER_MIN_MARGIN_MM = 5;
 export const WRITER_MAX_MARGIN_MM = 50;
 
+/** A review comment attached to a block. */
+export interface WriterComment {
+  id: string;
+  blockId: string;
+  author: string;
+  text: string;
+  /** ISO timestamp set when the comment was created. */
+  createdAt: string;
+  resolved?: boolean;
+}
+
 export interface WriterDocumentState {
   title: string;
   blocks: WriterBlock[];
@@ -112,6 +123,8 @@ export interface WriterDocumentState {
   header?: string;
   /** Running footer text (empty means no footer). */
   footer?: string;
+  /** Review comments; absent in documents saved before comments existed. */
+  comments?: WriterComment[];
 }
 
 /** Validate page setup fields; throws a readable message when a value is invalid. */
@@ -345,6 +358,8 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
       ...(args.page ? { page: { ...args.page } } : {}),
       ...(args.header !== undefined ? { header: args.header } : {}),
       ...(args.footer !== undefined ? { footer: args.footer } : {}),
+      // Replacing the document invalidates block-anchored comments.
+      comments: [],
     }),
   },
   {
@@ -591,6 +606,65 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
           },
         };
       }),
+    }),
+  },
+  {
+    name: 'writer.addComment',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { id: string; blockId: string; text: string; author?: string; createdAt?: string }) => {
+      findBlock(state, args.blockId);
+      if (!args.id) throw new Error('A comment needs an id');
+      if ((state.comments ?? []).some((comment) => comment.id === args.id)) {
+        throw new Error(`A comment with id ${args.id} already exists`);
+      }
+      if (typeof args.text !== 'string' || !args.text.trim()) {
+        throw new Error('Comment text cannot be empty');
+      }
+    },
+    apply: (state, args: { id: string; blockId: string; text: string; author?: string; createdAt?: string }) => ({
+      ...state,
+      comments: [
+        ...(state.comments ?? []),
+        {
+          id: args.id,
+          blockId: args.blockId,
+          text: args.text.trim(),
+          author: args.author?.trim() || 'Human',
+          createdAt: args.createdAt ?? new Date().toISOString(),
+        },
+      ],
+    }),
+  },
+  {
+    name: 'writer.removeComment',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { commentId: string }) => {
+      if (!(state.comments ?? []).some((comment) => comment.id === args.commentId)) {
+        throw new Error(`Unknown comment: ${args.commentId}`);
+      }
+    },
+    apply: (state, args: { commentId: string }) => ({
+      ...state,
+      comments: (state.comments ?? []).filter((comment) => comment.id !== args.commentId),
+    }),
+  },
+  {
+    name: 'writer.setCommentResolved',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { commentId: string; resolved: boolean }) => {
+      if (!(state.comments ?? []).some((comment) => comment.id === args.commentId)) {
+        throw new Error(`Unknown comment: ${args.commentId}`);
+      }
+      if (typeof args.resolved !== 'boolean') throw new Error('Resolved must be true or false');
+    },
+    apply: (state, args: { commentId: string; resolved: boolean }) => ({
+      ...state,
+      comments: (state.comments ?? []).map((comment) =>
+        comment.id === args.commentId ? { ...comment, resolved: args.resolved } : comment,
+      ),
     }),
   },
 ];

@@ -226,3 +226,59 @@ test('writer.setHeaderFooter stores header and footer text and is reversible', (
     host.execute({ command: 'writer.setHeaderFooter', args: {}, actor: human }),
   );
 });
+
+test('writer comments attach to a block, resolve and are reversible', () => {
+  const host = newHost();
+  const added = host.execute({
+    command: 'writer.addComment',
+    args: {
+      id: 'c1',
+      blockId: 'block-2',
+      text: '  Tighten this paragraph  ',
+      author: 'Ada',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    },
+    actor: human,
+  });
+  assert.deepEqual(host.state.comments, [
+    {
+      id: 'c1',
+      blockId: 'block-2',
+      text: 'Tighten this paragraph',
+      author: 'Ada',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    },
+  ]);
+  const resolved = host.execute({
+    command: 'writer.setCommentResolved',
+    args: { commentId: 'c1', resolved: true },
+    actor: human,
+  });
+  assert.equal(host.state.comments?.[0].resolved, true);
+  host.undo(resolved.id, human);
+  assert.equal(host.state.comments?.[0].resolved, undefined);
+  const removed = host.execute({
+    command: 'writer.removeComment',
+    args: { commentId: 'c1' },
+    actor: human,
+  });
+  assert.equal(host.state.comments?.length, 0);
+  host.undo(removed.id, human);
+  assert.equal(host.state.comments?.[0]?.id, 'c1');
+  host.undo(added.id, human);
+  assert.equal(host.state.comments, undefined);
+  assert.throws(() =>
+    host.execute({
+      command: 'writer.addComment',
+      args: { id: 'c2', blockId: 'missing', text: 'x' },
+      actor: human,
+    }),
+  );
+  assert.throws(() =>
+    host.execute({
+      command: 'writer.addComment',
+      args: { id: 'c2', blockId: 'block-2', text: '   ' },
+      actor: human,
+    }),
+  );
+});

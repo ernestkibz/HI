@@ -56,7 +56,9 @@ Latest local commit: `8ea4dde` — pushed to origin/main (Writer tables, find/re
   panel; PDF export applies the page setup and header/footer). Spellcheck uses
   an original tokenizer with a small built-in word list, a user-loaded
   dictionary file and edit-distance suggestions; issues in paragraphs and table
-  cells are listed in the Spellcheck panel. 291 tests passing;
+  cells are listed in the Spellcheck panel. Review comments can be added to a
+  block, resolved/reopened and deleted as reversible commands (Comments panel;
+  not exported to DOCX yet). 292 tests passing;
   external python-docx validation reads HI's paragraphs, table, inline PNG,
   section geometry and header/footer text, and pypdf reads HI's PDF text.
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):

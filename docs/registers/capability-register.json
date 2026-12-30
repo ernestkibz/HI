@@ -11,6 +11,13 @@
   ],
   "capabilities": [
     {
+      "id": "SHEETS-XLSX-EXPORT",
+      "capability": "Hi Sheets .xlsx export: original ZIP/XLSX writer (no third-party library) with evaluated cell values, inline strings and numbers",
+      "status": "prototype",
+      "evidence": "src/core/xlsxWriter.test.ts",
+      "notes": "Export only, single sheet named Sheet1, values (not formulas or formatting). No xlsx import yet; the generated package's entries and CRCs are validated in tests but it has not been opened in Microsoft Excel."
+    },
+    {
       "id": "CORE-DOCUMENT-HOST",
       "capability": "Shared document host, serialized command path, base-revision checks, proposals, journal, multi-step undo and redo",
       "status": "prototype",

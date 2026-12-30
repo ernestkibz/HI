@@ -25,7 +25,8 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
 - **Project bar** in the app shell: New project / Open project / Close project,
   root path, recovery warning.
 - **Hi Sheets (real document)** (`src/workspaces/office/HiSheetsProjectWorkspace.tsx`):
-  editable grid, deterministic formula evaluation, autosave, undo/redo, CSV export,
+  editable grid, deterministic formula evaluation, autosave, undo/redo, CSV export
+  and .xlsx export (original writer in `src/core/xlsxWriter.ts`, values only),
   reopen from the project folder.
 - **Hi Writer (real document)** (`src/workspaces/office/HiWriterProjectWorkspace.tsx`):
   block list with styles, edits through the document host, autosave, undo/redo,
@@ -82,7 +83,8 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 - No packaging/installer/signing/auto-update yet.
 - Undo/redo walks the in-memory stack, but that stack is not persisted: a
   reopened project starts with no undo history.
-- No xlsx import/export; CSV export only.
+- Hi Sheets can export .xlsx (one sheet, evaluated values, no formatting or
+  formulas). There is no .xlsx import and no .pptx/.docx export yet.
 - AI gateway is a single non-streaming request seed; Autopilot and HWP UI are not
   started.
 - Hi CAD has a 2D kernel (lines/circles/arcs/polylines) and an ASCII DXF subset

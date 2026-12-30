@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useProjectDocument } from '../../context/useProjectDocument';
 import { SHEET_COLS, SHEET_ROWS, sheetDocumentSpec } from '../../core/sheetsDocument';
+import { sheetToXlsx } from '../../core/xlsxWriter';
 import {
   colIndexToLetter,
   evaluateCell,
@@ -78,6 +79,19 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const exportXlsx = () => {
+    const bytes = sheetToXlsx(doc.state);
+    const blob = new Blob([bytes as BlobPart], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${doc.state.title || 'sheet'}.xlsx`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <div className="flex items-center gap-2 px-3 py-2 border-b border-[#c9d5e6] dark:border-[#1b2a47] text-xs">
@@ -128,6 +142,13 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
           className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
         >
           Export CSV
+        </button>
+        <button
+          type="button"
+          onClick={exportXlsx}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+        >
+          Export XLSX
         </button>
         <span className="ml-auto opacity-60">rev {doc.revision}</span>
         {doc.error && <span className="text-red-500">{doc.error}</span>}

@@ -12,8 +12,10 @@ import {
   normalizeSheetState,
   sheetCommands,
   sheetDocumentSpec,
+  sheetResolver,
   type SheetDocumentState,
 } from './sheetsDocument';
+import { evaluateCell } from '../utils/spreadsheetEngine';
 
 const human: Actor = { id: 'human-1', kind: 'human', label: 'You' };
 const now = () => '2026-01-01T00:00:00.000Z';
@@ -578,6 +580,122 @@ test('formats are restored when the workbook is reopened', async () => {
     });
     assert.equal(reopened.state.sheets[0].grid.A1, '1234.5');
   });
+});
+
+test('sheet.insertRow shifts cells, formats and chart ranges and rewrites formulas', () => {
+  const document = host();
+  document.execute({ command: 'sheet.setCell', args: { cell: 'A1', value: 'Top' }, actor: human });
+  document.execute({ command: 'sheet.setCell', args: { cell: 'A2', value: '10' }, actor: human });
+  document.execute({ command: 'sheet.setCell', args: { cell: 'B2', value: '=A2*2' }, actor: human });
+  document.execute({
+    command: 'sheet.formatCells',
+    args: { range: 'A2', patch: { bold: true } },
+    actor: human,
+  });
+  document.execute({
+    command: 'sheet.addChart',
+    args: { id: 'chart-1', kind: 'bar', title: 'T', range: 'A1:B2' },
+    actor: human,
+  });
+  const inserted = document.execute({
+    command: 'sheet.insertRow',
+    args: { row: 2 },
+    actor: human,
+  });
+  const sheet = sheetById(document, 'sheet-1');
+  assert.equal(sheet.grid.A1, 'Top');
+  assert.equal(sheet.grid.A2, undefined);
+  assert.equal(sheet.grid.A3, '10');
+  assert.equal(sheet.grid.B3, '=A3*2');
+  assert.equal(sheet.grid.B2, undefined);
+  assert.equal(sheet.formats?.A3?.bold, true);
+  assert.equal(sheet.formats?.A2, undefined);
+  assert.equal(sheet.charts[0].range, 'A1:B3');
+  assert.equal(evaluateCell('B3', sheet.grid), 20);
+
+  document.undo(inserted.id, human);
+  const restored = sheetById(document, 'sheet-1');
+  assert.equal(restored.grid.A2, '10');
+  assert.equal(restored.grid.B2, '=A2*2');
+  assert.equal(restored.grid.A3, undefined);
+  assert.equal(restored.formats?.A2?.bold, true);
+  assert.equal(restored.charts[0].range, 'A1:B2');
+});
+
+test('row and column edits update other sheets and deleted refs become #REF!', () => {
+  const document = host();
+  document.execute({
+    command: 'sheet.setCell',
+    args: { cell: 'A1', value: '=Data!A2*10' },
+    actor: human,
+  });
+  document.execute({ command: 'sheet.addSheet', args: { id: 'sheet-2', name: 'Data' }, actor: human });
+  document.execute({
+    command: 'sheet.setCell',
+    args: { sheet: 'sheet-2', cell: 'A2', value: '2' },
+    actor: human,
+  });
+  const inserted = document.execute({
+    command: 'sheet.insertRow',
+    args: { sheet: 'sheet-2', row: 1 },
+    actor: human,
+  });
+  assert.equal(sheetById(document, 'sheet-1').grid.A1, '=Data!A3*10');
+  assert.equal(sheetById(document, 'sheet-2').grid.A3, '2');
+  document.undo(inserted.id, human);
+
+  document.execute({ command: 'sheet.deleteRow', args: { sheet: 'sheet-2', row: 2 }, actor: human });
+  assert.equal(sheetById(document, 'sheet-2').grid.A2, undefined);
+  const summary = sheetById(document, 'sheet-1');
+  assert.equal(summary.grid.A1, '=#REF!*10');
+  assert.equal(
+    evaluateCell('A1', summary.grid, new Set(), sheetResolver(document.state)),
+    '#REF!',
+  );
+});
+
+test('column insert and delete shift cells and formulas and invalid indices are rejected', () => {
+  const document = host();
+  document.execute({ command: 'sheet.setCell', args: { cell: 'A1', value: '1' }, actor: human });
+  document.execute({ command: 'sheet.setCell', args: { cell: 'B1', value: '=A1+1' }, actor: human });
+  document.execute({
+    command: 'sheet.setCell',
+    args: { cell: 'B2', value: '=SUM(A1:B1)' },
+    actor: human,
+  });
+  const inserted = document.execute({
+    command: 'sheet.insertColumn',
+    args: { column: 1 },
+    actor: human,
+  });
+  let sheet = sheetById(document, 'sheet-1');
+  assert.equal(sheet.grid.B1, '1');
+  assert.equal(sheet.grid.C1, '=B1+1');
+  assert.equal(sheet.grid.C2, '=SUM(B1:C1)');
+  assert.equal(evaluateCell('C1', sheet.grid), 2);
+
+  document.undo(inserted.id, human);
+  document.execute({ command: 'sheet.deleteColumn', args: { column: 1 }, actor: human });
+  sheet = sheetById(document, 'sheet-1');
+  assert.equal(sheet.grid.A1, '=#REF!+1');
+  assert.equal(sheet.grid.A2, '=SUM(A1:A1)');
+  assert.equal(evaluateCell('A1', sheet.grid), '#REF!');
+
+  assert.throws(() =>
+    document.execute({ command: 'sheet.insertRow', args: { row: 0 }, actor: human }),
+  );
+  assert.throws(() =>
+    document.execute({ command: 'sheet.insertRow', args: { row: 61 }, actor: human }),
+  );
+  assert.throws(() =>
+    document.execute({ command: 'sheet.deleteRow', args: { row: 1.5 }, actor: human }),
+  );
+  assert.throws(() =>
+    document.execute({ command: 'sheet.insertColumn', args: { column: 13 }, actor: human }),
+  );
+  assert.throws(() =>
+    document.execute({ command: 'sheet.deleteColumn', args: { column: 0 }, actor: human }),
+  );
 });
 
 test('a workbook saved before multi-sheet support opens as one sheet named Sheet1', async () => {

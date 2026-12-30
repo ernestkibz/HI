@@ -15,7 +15,11 @@ import {
   expandRange,
   parseCellRef,
   renameSheetRefsInFormula,
+  shiftFormulaReferences,
+  shiftRangeBounds,
+  type GridAxis,
   type SheetResolver,
+  type ShiftFormulaOptions,
 } from '../utils/spreadsheetEngine';
 
 export type CellNumberFormat = 'general' | 'currency' | 'percent' | 'number';
@@ -407,8 +411,136 @@ function rewriteGridFormulas(
   return changed ? next : grid;
 }
 
+function shiftCellKey(
+  ref: string,
+  axis: GridAxis,
+  at: number,
+  delta: 1 | -1,
+): string | null {
+  const position = parseCellRef(ref);
+  if (!position) return null;
+  const index = axis === 'row' ? position.row + 1 : position.col + 1;
+  const max = axis === 'row' ? SHEET_ROWS : SHEET_COLS;
+  let next = index;
+  if (delta === 1) {
+    if (index >= at) next = index + 1;
+    if (next > max) return null;
+  } else {
+    if (index === at) return null;
+    if (index > at) next = index - 1;
+  }
+  return axis === 'row'
+    ? `${colIndexToLetter(position.col)}${next}`
+    : `${colIndexToLetter(next - 1)}${position.row + 1}`;
+}
+
+function shiftRecord<T>(
+  record: Record<string, T>,
+  axis: GridAxis,
+  at: number,
+  delta: 1 | -1,
+): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const [ref, value] of Object.entries(record)) {
+    const shifted = shiftCellKey(ref, axis, at, delta);
+    if (shifted) out[shifted] = value;
+  }
+  return out;
+}
+
+function shiftCharts(
+  charts: SheetChart[],
+  axis: GridAxis,
+  at: number,
+  delta: 1 | -1,
+): SheetChart[] {
+  return charts.map((chart) => {
+    const bounds = chartRangeBounds(chart.range);
+    if (!bounds) return chart;
+    const shifted = shiftRangeBounds(bounds, axis, at, delta, SHEET_ROWS, SHEET_COLS);
+    if (!shifted) return chart;
+    const range = `${colIndexToLetter(shifted.c0)}${shifted.r0 + 1}:${colIndexToLetter(shifted.c1)}${shifted.r1 + 1}`;
+    return range === chart.range ? chart : { ...chart, range };
+  });
+}
+
+function shiftGridFormulas(
+  grid: Record<string, string>,
+  options: ShiftFormulaOptions,
+): Record<string, string> {
+  let changed = false;
+  const next: Record<string, string> = {};
+  for (const [ref, value] of Object.entries(grid)) {
+    const rewritten = shiftFormulaReferences(value, options);
+    if (rewritten !== value) changed = true;
+    next[ref] = rewritten;
+  }
+  return changed ? next : grid;
+}
+
+function shiftWorkbookFormulas(
+  sheets: SheetTab[],
+  targetName: string,
+  axis: GridAxis,
+  at: number,
+  delta: 1 | -1,
+): SheetTab[] {
+  const target = targetName.toLowerCase();
+  return sheets.map((sheet) => {
+    const local = sheet.name.toLowerCase();
+    const grid = shiftGridFormulas(sheet.grid, {
+      axis,
+      at,
+      delta,
+      maxRows: SHEET_ROWS,
+      maxCols: SHEET_COLS,
+      appliesTo: (name) => (name === null ? local === target : name.toLowerCase() === target),
+    });
+    return grid === sheet.grid ? sheet : { ...sheet, grid };
+  });
+}
+
 interface SheetRefArgs {
   sheet?: string;
+}
+
+interface AxisOpArgs {
+  sheet?: string;
+  row?: number;
+  column?: number;
+}
+
+function makeAxisCommand(
+  axis: GridAxis,
+  delta: 1 | -1,
+  name: string,
+): CommandDefinition<SheetDocumentState, AxisOpArgs> {
+  const key = axis === 'row' ? 'row' : 'column';
+  const max = axis === 'row' ? SHEET_ROWS : SHEET_COLS;
+  const label = axis === 'row' ? 'Row' : 'Column';
+  return {
+    name,
+    risk: 'write',
+    reversible: true,
+    validate: (state, args) => {
+      targetSheet(state, args?.sheet);
+      const index = (args as Record<string, unknown> | undefined)?.[key];
+      if (!Number.isInteger(index) || (index as number) < 1 || (index as number) > max) {
+        throw new Error(`${label} index out of range: ${String(index)}`);
+      }
+    },
+    apply: (state, args) => {
+      const { workbook, sheet } = targetSheet(state, args.sheet);
+      const at = (axis === 'row' ? args.row : args.column) as number;
+      const grid = shiftRecord(sheet.grid, axis, at, delta);
+      const formats = sheet.formats ? shiftRecord(sheet.formats, axis, at, delta) : {};
+      const charts = shiftCharts(sheet.charts, axis, at, delta);
+      const sheets = workbook.sheets.map((item) =>
+        item.id === sheet.id ? withFormats({ ...item, grid, charts }, formats) : item,
+      );
+      return { ...workbook, sheets: shiftWorkbookFormulas(sheets, sheet.name, axis, at, delta) };
+    },
+  };
 }
 
 interface ReplaceContentArgs {
@@ -660,6 +792,10 @@ export const sheetCommands: CommandDefinition<SheetDocumentState, any>[] = [
       return updateSheet(workbook, sheet.id, (target) => withFormats(target, formats));
     },
   },
+  makeAxisCommand('row', 1, 'sheet.insertRow'),
+  makeAxisCommand('row', -1, 'sheet.deleteRow'),
+  makeAxisCommand('column', 1, 'sheet.insertColumn'),
+  makeAxisCommand('column', -1, 'sheet.deleteColumn'),
   {
     name: 'sheet.addChart',
     risk: 'write',

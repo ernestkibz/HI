@@ -7,6 +7,10 @@ import {
   formatCellValue,
   gridToCsv,
   renameSheetRefsInFormula,
+  shiftFormulaReferences,
+  shiftRangeBounds,
+  type GridAxis,
+  type GridDelta,
   type SheetResolver,
 } from './spreadsheetEngine';
 
@@ -93,4 +97,59 @@ test('renameSheetRefsInFormula rewrites quoted and unquoted sheet references', (
   assert.equal(renameSheetRefsInFormula('=SUM(Data!A1:A3)*2', 'Data', 'Other'), '=SUM(Other!A1:A3)*2');
   assert.equal(renameSheetRefsInFormula('=MyData!A1', 'Data', 'Raw'), '=MyData!A1');
   assert.equal(renameSheetRefsInFormula('plain Data!A1', 'Data', 'Raw'), 'plain Data!A1');
+});
+
+function shiftOptions(
+  axis: GridAxis,
+  at: number,
+  delta: GridDelta,
+  appliesTo: (sheetName: string | null) => boolean,
+) {
+  return { axis, at, delta, maxRows: 60, maxCols: 12, appliesTo };
+}
+
+test('shiftFormulaReferences shifts local cell refs and ranges on row insert', () => {
+  const insert = shiftOptions('row', 2, 1, (name) => name === null);
+  assert.equal(shiftFormulaReferences('=A1+A2', insert), '=A1+A3');
+  assert.equal(shiftFormulaReferences('=SUM(A1:B3)', insert), '=SUM(A1:B4)');
+  assert.equal(shiftFormulaReferences('=$A$2+B1', insert), '=$A$3+B1');
+  assert.equal(shiftFormulaReferences('=Sheet2!A2+A2', insert), '=Sheet2!A2+A3');
+  assert.equal(shiftFormulaReferences('=A1&"A2"', insert), '=A1&"A2"');
+  assert.equal(shiftFormulaReferences('plain A2', insert), 'plain A2');
+});
+
+test('shiftFormulaReferences only shifts references that target the edited sheet', () => {
+  const data = shiftOptions('row', 2, 1, (name) => name !== null && name.toLowerCase() === 'data');
+  assert.equal(
+    shiftFormulaReferences("=Data!A2+'Data'!B1+Other!A2", data),
+    "=Data!A3+'Data'!B1+Other!A2",
+  );
+  const col = shiftOptions('column', 2, 1, () => true);
+  assert.equal(shiftFormulaReferences('=A1+B1+SUM(A1:C1)', col), '=A1+C1+SUM(A1:D1)');
+});
+
+test('shiftFormulaReferences updates deleted refs to #REF! and shrinks ranges', () => {
+  const del = shiftOptions('row', 2, -1, () => true);
+  assert.equal(shiftFormulaReferences('=A2+1', del), '=#REF!+1');
+  assert.equal(shiftFormulaReferences('=A3+B1', del), '=A2+B1');
+  assert.equal(shiftFormulaReferences('=SUM(A1:A3)', del), '=SUM(A1:A2)');
+  assert.equal(shiftFormulaReferences('=SUM(A3:A5)', del), '=SUM(A2:A4)');
+  assert.equal(shiftFormulaReferences('=SUM(A2:A2)', del), '=SUM(#REF!)');
+  assert.equal(shiftFormulaReferences('=Data!A2*10', del), '=#REF!*10');
+  assert.equal(shiftFormulaReferences("='Raw Data'!A2", del), '=#REF!');
+  assert.equal(evaluateCell('A1', { A1: shiftFormulaReferences('=A2+1', del) }), '#REF!');
+  assert.equal(evaluateCell('A1', { A1: shiftFormulaReferences('=SUM(A2:A2)', del) }), '#REF!');
+  const colDel = shiftOptions('column', 2, -1, () => true);
+  assert.equal(shiftFormulaReferences('=B1+C1', colDel), '=#REF!+B1');
+  assert.equal(shiftFormulaReferences('=SUM(A1:C1)', colDel), '=SUM(A1:B1)');
+});
+
+test('shiftRangeBounds inserts, expands, shrinks and reports deleted ranges', () => {
+  const bounds = { c0: 0, c1: 1, r0: 0, r1: 2 };
+  assert.deepEqual(shiftRangeBounds(bounds, 'row', 2, 1, 60, 12), { c0: 0, c1: 1, r0: 0, r1: 3 });
+  assert.deepEqual(shiftRangeBounds(bounds, 'row', 4, 1, 60, 12), bounds);
+  assert.deepEqual(shiftRangeBounds(bounds, 'row', 2, -1, 60, 12), { c0: 0, c1: 1, r0: 0, r1: 1 });
+  assert.deepEqual(shiftRangeBounds(bounds, 'row', 4, -1, 60, 12), bounds);
+  assert.equal(shiftRangeBounds({ c0: 0, c1: 0, r0: 1, r1: 1 }, 'row', 2, -1, 60, 12), null);
+  assert.deepEqual(shiftRangeBounds(bounds, 'column', 2, -1, 60, 12), { c0: 0, c1: 0, r0: 0, r1: 2 });
 });

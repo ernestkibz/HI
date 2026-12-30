@@ -270,6 +270,22 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
     await doc.execute('sheet.clearCellFormat', { sheet: sheetRef, range: selectionRange });
   };
 
+  const selectedPosition = parseCellRef(selected);
+  const selectedRow = (selectedPosition?.row ?? 0) + 1;
+  const selectedCol = (selectedPosition?.col ?? 0) + 1;
+  const insertRow = async () => {
+    await doc.execute('sheet.insertRow', { sheet: sheetRef, row: selectedRow });
+  };
+  const deleteRow = async () => {
+    await doc.execute('sheet.deleteRow', { sheet: sheetRef, row: selectedRow });
+  };
+  const insertColumn = async () => {
+    await doc.execute('sheet.insertColumn', { sheet: sheetRef, column: selectedCol });
+  };
+  const deleteColumn = async () => {
+    await doc.execute('sheet.deleteColumn', { sheet: sheetRef, column: selectedCol });
+  };
+
   /** Show a sheet tab and reset the cell selection to A1. */
   const activateSheet = (id: string, nextGrid?: Record<string, string>) => {
     const targetGrid = nextGrid ?? sheets.find((sheet) => sheet.id === id)?.grid ?? {};
@@ -554,6 +570,39 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
           title="Remove bold, italic and number format from the selected cells"
         >
           Clear format
+        </button>
+        <span className="w-px h-4 bg-[#c9d5e6] dark:bg-[#1b2a47] mx-1" />
+        <button
+          type="button"
+          onClick={() => void insertRow()}
+          className={TAB_BUTTON}
+          title={`Insert a row at row ${selectedRow}`}
+        >
+          + Row
+        </button>
+        <button
+          type="button"
+          onClick={() => void deleteRow()}
+          className={TAB_BUTTON}
+          title={`Delete row ${selectedRow}`}
+        >
+          - Row
+        </button>
+        <button
+          type="button"
+          onClick={() => void insertColumn()}
+          className={TAB_BUTTON}
+          title={`Insert a column at column ${colIndexToLetter(selectedCol - 1)}`}
+        >
+          + Col
+        </button>
+        <button
+          type="button"
+          onClick={() => void deleteColumn()}
+          className={TAB_BUTTON}
+          title={`Delete column ${colIndexToLetter(selectedCol - 1)}`}
+        >
+          - Col
         </button>
       </div>
 

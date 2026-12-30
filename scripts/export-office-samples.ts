@@ -79,8 +79,29 @@ await writeFile(
   `${out}/hi-sheets-sample.xlsx`,
   sheetToXlsx({
     title: 'HI validation sample',
-    grid: { A1: 'Item', B1: 'Cost', A2: 'Tea', B2: '2', A3: 'Sum', B3: '=SUM(B2:B2)*3', B4: '=B2&"x"' },
-    charts: [{ id: 'chart-1', kind: 'bar', title: 'Cost by item', range: 'A1:B3' }],
+    sheets: [
+      {
+        id: 'sheet-1',
+        name: 'Sheet1',
+        grid: {
+          A1: 'Item',
+          B1: 'Cost',
+          A2: 'Tea',
+          B2: '2',
+          A3: 'Sum',
+          B3: '=SUM(B2:B2)*3',
+          B4: '=B2&"x"',
+          B5: '=Detail!B2*2',
+        },
+        charts: [{ id: 'chart-1', kind: 'bar', title: 'Cost by item', range: 'A1:B3' }],
+      },
+      {
+        id: 'sheet-2',
+        name: 'Detail',
+        grid: { A1: 'Tax', B1: '3', A2: 'Total', B2: '=Sheet1!B2+3' },
+        charts: [{ id: 'chart-1', kind: 'line', title: 'Detail trend', range: 'A1:B2' }],
+      },
+    ],
   }),
 );
 

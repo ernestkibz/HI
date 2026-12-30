@@ -77,14 +77,19 @@ interface Region {
 }
 
 function block(xml: string, tag: string): string | null {
-  const match = new RegExp(`<c:${tag}\\b[^>]*>([\\s\\S]*?)</c:${tag}>`).exec(xml);
+  const match = new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`).exec(xml);
   return match ? match[1] : null;
 }
 
 function formulaOf(fragment: string | null): string | null {
   if (!fragment) return null;
-  const match = /<c:f\b[^>]*>([\s\S]*?)<\/c:f>/.exec(fragment);
+  const match = /<f\b[^>]*>([\s\S]*?)<\/f>/.exec(fragment);
   return match ? unescapeXml(match[1]).trim() : null;
+}
+
+/** Strip the `c:` namespace prefix some writers put on ChartML elements. */
+function stripChartPrefix(xml: string): string {
+  return xml.replace(/<\/?c:/g, (token) => (token === '</c:' ? '</' : '<'));
 }
 
 /** Extract the cell region of a single-sheet chart formula, or null. */
@@ -127,7 +132,7 @@ function rangeLabel(region: Region): string {
 
 function chartKind(xml: string): 'bar' | 'line' | 'pie' | null {
   const tags = new Set(
-    [...xml.matchAll(/<c:([A-Za-z0-9]*Chart)\b/g)].map((match) => match[1]),
+    [...xml.matchAll(/<([A-Za-z0-9]*Chart)\b/g)].map((match) => match[1]),
   );
   if (tags.size !== 1) return null;
   const [tag] = [...tags];
@@ -159,14 +164,15 @@ function parseChart(
   existing: SheetChart[],
   source: string,
 ): ParsedChart {
-  const kind = chartKind(xml);
+  const doc = stripChartPrefix(xml);
+  const kind = chartKind(doc);
   if (!kind) {
     return { chart: null, warning: `${source} uses an unsupported or combined chart type and was skipped` };
   }
 
   // HI stores the original source range as an extension so ranges containing
   // extra columns (notably for single-series pie charts) survive a round trip.
-  const extension = /<hi:sourceRange\b[^>]*>/.exec(xml);
+  const extension = /<hi:sourceRange\b[^>]*>/.exec(doc);
   const extensionRange = extension ? attribute(extension[0], 'range') : null;
   let region: Region | null =
     extensionRange && chartRangeBounds(extensionRange)
@@ -175,7 +181,7 @@ function parseChart(
 
   if (!region) {
     const regions: Region[] = [];
-    for (const match of xml.matchAll(/<c:ser\b[^>]*>([\s\S]*?)<\/c:ser>/g)) {
+    for (const match of doc.matchAll(/<ser\b[^>]*>([\s\S]*?)<\/ser>/g)) {
       const series = match[1];
       const category = formulaRegion(formulaOf(block(series, 'cat')), sheetName);
       const value = formulaRegion(formulaOf(block(series, 'val')), sheetName);
@@ -190,7 +196,7 @@ function parseChart(
   if (!region) {
     return {
       chart: null,
-      warning: `${source} has no supported cell references on the first sheet and was skipped`,
+      warning: `${source} has no supported cell references on its sheet and was skipped`,
     };
   }
 
@@ -198,7 +204,7 @@ function parseChart(
     chart: {
       id: nextChartId(existing),
       kind,
-      title: chartTitle(xml),
+      title: chartTitle(doc),
       range: rangeLabel(region),
     },
     warning: null,
@@ -210,7 +216,7 @@ export interface XlsxChartsImport {
   warnings: string[];
 }
 
-/** Read charts attached to the first worksheet through its drawing part. */
+/** Read charts attached to one worksheet through its drawing part. */
 export function readXlsxCharts(
   members: Map<string, Uint8Array>,
   sheetPath: string,

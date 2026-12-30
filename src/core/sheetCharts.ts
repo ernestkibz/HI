@@ -3,7 +3,7 @@
  * original SVG rendering (no charting library).
  */
 
-import { evaluateCell, parseCellRef } from '../utils/spreadsheetEngine';
+import { evaluateCell, parseCellRef, type SheetResolver } from '../utils/spreadsheetEngine';
 
 export type SheetChartKind = 'bar' | 'line' | 'pie';
 
@@ -78,6 +78,7 @@ export interface ChartRangeLayout {
 export function chartRangeLayout(
   grid: Record<string, string>,
   range: string,
+  resolver?: SheetResolver,
 ): ChartRangeLayout | null {
   const bounds = chartRangeBounds(range);
   if (!bounds) return null;
@@ -86,7 +87,7 @@ export function chartRangeLayout(
   const hasHeaderRow =
     c1 > c0 &&
     valueColumns.every((col) => {
-      const value = evaluateCell(`${columnName(col)}${r0 + 1}`, grid);
+      const value = evaluateCell(`${columnName(col)}${r0 + 1}`, grid, new Set(), resolver);
       return typeof value === 'string' && value.trim() !== '';
     });
   return {
@@ -106,12 +107,17 @@ const isNumber = (value: string | number | null): value is number =>
  * category axis; the remaining columns are series. A first row whose value
  * cells are all text is treated as a header row (series names).
  */
-export function chartData(grid: Record<string, string>, range: string): ChartData | null {
-  const layout = chartRangeLayout(grid, range);
+export function chartData(
+  grid: Record<string, string>,
+  range: string,
+  resolver?: SheetResolver,
+): ChartData | null {
+  const layout = chartRangeLayout(grid, range, resolver);
   if (!layout) return null;
   const { bounds, hasHeaderRow, firstDataRow, categoryColumn, seriesColumns } = layout;
   const { r0, r1 } = bounds;
-  const read = (col: number, row: number) => evaluateCell(`${columnName(col)}${row + 1}`, grid);
+  const read = (col: number, row: number) =>
+    evaluateCell(`${columnName(col)}${row + 1}`, grid, new Set(), resolver);
 
   const categories: string[] = [];
   const rows: number[] = [];

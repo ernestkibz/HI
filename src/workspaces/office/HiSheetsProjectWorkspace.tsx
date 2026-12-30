@@ -1,6 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useProjectDocument } from '../../context/useProjectDocument';
-import { SHEET_COLS, SHEET_ROWS, sheetDocumentSpec } from '../../core/sheetsDocument';
+import {
+  SHEET_COLS,
+  SHEET_ROWS,
+  initialSheetState,
+  nextSheetId,
+  normalizeSheetState,
+  sheetDocumentSpec,
+  sheetResolver,
+  type SheetTab,
+} from '../../core/sheetsDocument';
 import {
   chartData,
   nextChartId,
@@ -18,6 +27,7 @@ import {
   formatCellValue,
   gridToCsv,
   parseCellRef,
+  type SheetResolver,
 } from '../../utils/spreadsheetEngine';
 
 const COLS = Array.from({ length: SHEET_COLS }, (_, i) => colIndexToLetter(i));
@@ -54,6 +64,7 @@ function downloadFile(filename: string, type: string, content: BlobPart): void {
 interface ChartCardProps {
   chart: SheetChart;
   grid: Record<string, string>;
+  resolver: SheetResolver;
   onUpdate: (args: {
     chartId: string;
     kind: SheetChartKind;
@@ -63,7 +74,7 @@ interface ChartCardProps {
   onRemove: () => Promise<void>;
 }
 
-const ChartCard: React.FC<ChartCardProps> = ({ chart, grid, onUpdate, onRemove }) => {
+const ChartCard: React.FC<ChartCardProps> = ({ chart, grid, resolver, onUpdate, onRemove }) => {
   const [kind, setKind] = useState<SheetChartKind>(chart.kind);
   const [title, setTitle] = useState(chart.title);
   const [range, setRange] = useState(chart.range);
@@ -75,7 +86,7 @@ const ChartCard: React.FC<ChartCardProps> = ({ chart, grid, onUpdate, onRemove }
     setRange(chart.range);
   }, [chart.id, chart.kind, chart.title, chart.range]);
 
-  const data = chartData(grid, chart.range);
+  const data = chartData(grid, chart.range, resolver);
   const svg = data ? sheetChartSvg(chart, data) : null;
   const imageSrc = svg
     ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
@@ -170,19 +181,26 @@ const ChartCard: React.FC<ChartCardProps> = ({ chart, grid, onUpdate, onRemove }
   );
 };
 
+const TAB_BUTTON =
+  'px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] text-xs disabled:opacity-40';
+
 /**
  * Hi Sheets on the real project document: edits go through the document host,
- * autosave to the project, and survive reopening. Charts are saved data
- * bindings over ranges, not flattened images.
+ * autosave to the project, and survive reopening. A workbook holds multiple
+ * sheets with cross-sheet formulas; charts are saved data bindings over
+ * ranges, not flattened images.
  */
 export const HiSheetsProjectWorkspace: React.FC = () => {
   const doc = useProjectDocument(sheetDocumentSpec);
+  const [activeSheetId, setActiveSheetId] = useState('sheet-1');
   const [selected, setSelected] = useState('A1');
   const [selectionAnchor, setSelectionAnchor] = useState('A1');
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
+  const [renamingSheetId, setRenamingSheetId] = useState<string | null>(null);
+  const [sheetNameDraft, setSheetNameDraft] = useState('');
   const [importError, setImportError] = useState<string | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -190,14 +208,21 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
   const [chartTitle, setChartTitle] = useState('Chart');
   const [chartRange, setChartRange] = useState('A1:B5');
 
-  const grid = doc?.state.grid ?? {};
+  const workbook = useMemo(
+    () => normalizeSheetState(doc?.state ?? initialSheetState),
+    [doc?.state],
+  );
+  const sheets = workbook.sheets;
+  const activeSheet = sheets.find((sheet) => sheet.id === activeSheetId) ?? sheets[0];
+  const grid = activeSheet?.grid ?? {};
+  const resolver = useMemo(() => sheetResolver(workbook), [workbook]);
   const evaluated = useMemo(() => {
     const out: Record<string, string> = {};
     for (const ref of Object.keys(grid)) {
-      out[ref] = String(formatCellValue(evaluateCell(ref, grid), 'general'));
+      out[ref] = String(formatCellValue(evaluateCell(ref, grid, new Set(), resolver), 'general'));
     }
     return out;
-  }, [grid]);
+  }, [grid, resolver]);
 
   const selectionRange = useMemo(
     () => selectionLabel(selectionAnchor, selected),
@@ -215,12 +240,24 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
         <div className="max-w-md space-y-2">
           <h2 className="text-lg font-bold">Hi Sheets</h2>
           <p className="text-sm opacity-70">
-            Open or create a project from the project bar above to edit a real, saved sheet.
+            Open or create a project from the project bar above to edit a real, saved workbook.
           </p>
         </div>
       </div>
     );
   }
+
+  const sheetRef = activeSheet.id;
+
+  /** Show a sheet tab and reset the cell selection to A1. */
+  const activateSheet = (id: string, nextGrid?: Record<string, string>) => {
+    const targetGrid = nextGrid ?? sheets.find((sheet) => sheet.id === id)?.grid ?? {};
+    setActiveSheetId(id);
+    setSelected('A1');
+    setSelectionAnchor('A1');
+    setEditing(null);
+    setDraft(targetGrid.A1 ?? '');
+  };
 
   const selectCell = (ref: string, extend = false) => {
     setSelected(ref);
@@ -230,7 +267,7 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
   };
 
   const commitDraft = async () => {
-    await doc.execute('sheet.setCell', { cell: selected, value: draft });
+    await doc.execute('sheet.setCell', { sheet: sheetRef, cell: selected, value: draft });
   };
 
   const startEdit = (ref: string) => {
@@ -241,26 +278,73 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
   };
 
   const commitEdit = async (ref: string) => {
-    await doc.execute('sheet.setCell', { cell: ref, value: editValue });
+    await doc.execute('sheet.setCell', { sheet: sheetRef, cell: ref, value: editValue });
     setEditing(null);
     setDraft(editValue);
   };
 
+  const addSheet = async () => {
+    const id = nextSheetId(sheets);
+    await doc.execute('sheet.addSheet', { id });
+    activateSheet(id, {});
+  };
+
+  const duplicateSheet = async () => {
+    const id = nextSheetId(sheets);
+    await doc.execute('sheet.duplicateSheet', { sheetId: sheetRef, id });
+    activateSheet(id, activeSheet.grid);
+  };
+
+  const removeSheet = async () => {
+    if (sheets.length <= 1) return;
+    const index = sheets.findIndex((sheet) => sheet.id === sheetRef);
+    const remaining = sheets.filter((sheet) => sheet.id !== sheetRef);
+    const neighbor = remaining[Math.min(index, remaining.length - 1)];
+    await doc.execute('sheet.removeSheet', { sheetId: sheetRef });
+    activateSheet(neighbor.id, neighbor.grid);
+  };
+
+  const moveSheet = async (delta: number) => {
+    const index = sheets.findIndex((sheet) => sheet.id === sheetRef);
+    const toIndex = index + delta;
+    if (toIndex < 0 || toIndex >= sheets.length) return;
+    await doc.execute('sheet.moveSheet', { sheetId: sheetRef, toIndex });
+  };
+
+  const startRenameSheet = (sheet: SheetTab) => {
+    setRenamingSheetId(sheet.id);
+    setSheetNameDraft(sheet.name);
+  };
+
+  const commitSheetRename = async () => {
+    if (!renamingSheetId) return;
+    const sheetId = renamingSheetId;
+    const name = sheetNameDraft.trim();
+    setRenamingSheetId(null);
+    const current = sheets.find((sheet) => sheet.id === sheetId);
+    if (!name || !current || name === current.name) return;
+    await doc.execute('sheet.renameSheet', { sheetId, name });
+  };
+
   const exportCsv = () => {
-    const csv = gridToCsv(grid, SHEET_ROWS, SHEET_COLS);
-    downloadFile(`${doc.state.title || 'sheet'}.csv`, 'text/csv;charset=utf-8', csv);
+    const csv = gridToCsv(grid, SHEET_ROWS, SHEET_COLS, resolver);
+    downloadFile(
+      `${doc.state.title || 'workbook'}-${activeSheet.name}.csv`,
+      'text/csv;charset=utf-8',
+      csv,
+    );
   };
 
   const exportXlsx = () => {
     const bytes = sheetToXlsx(doc.state);
     downloadFile(
-      `${doc.state.title || 'sheet'}.xlsx`,
+      `${doc.state.title || 'workbook'}.xlsx`,
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       bytes as BlobPart,
     );
   };
 
-  /** Import the first worksheet of an .xlsx file as one reversible command. */
+  /** Import every worksheet of an .xlsx file as one reversible command. */
   const importXlsxFile = async (file: File) => {
     setImporting(true);
     setImportError(null);
@@ -268,11 +352,13 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const { state, warnings } = readXlsx(bytes);
-      await doc.execute('sheet.replaceContent', {
-        title: state.title,
-        grid: state.grid,
-        charts: state.charts ?? [],
-      });
+      await doc.execute('sheet.replaceContent', { title: state.title, sheets: state.sheets });
+      const first = state.sheets[0];
+      setActiveSheetId(first?.id ?? 'sheet-1');
+      setSelected('A1');
+      setSelectionAnchor('A1');
+      setEditing(null);
+      setDraft(first?.grid.A1 ?? '');
       if (warnings.length > 0) setImportNotice(warnings.join(' '));
     } catch (error) {
       setImportError(error instanceof Error ? error.message : String(error));
@@ -287,14 +373,15 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
       return;
     }
     await doc.execute('sheet.addChart', {
-      id: nextChartId(doc.state.charts ?? []),
+      sheet: sheetRef,
+      id: nextChartId(activeSheet.charts),
       kind: chartKind,
       title: chartTitle,
       range,
     });
   };
 
-  const charts = doc.state.charts ?? [];
+  const charts = activeSheet.charts;
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -304,7 +391,7 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
             type="button"
             className="font-bold text-sm hover:underline"
             onClick={() => setTitleDraft(doc.state.title)}
-            title="Rename sheet"
+            title="Rename workbook"
           >
             {doc.state.title}
           </button>
@@ -312,6 +399,7 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
           <input
             autoFocus
             value={titleDraft}
+            aria-label="Workbook title"
             onChange={(event) => setTitleDraft(event.target.value)}
             onBlur={() => setTitleDraft(null)}
             onKeyDown={async (event) => {
@@ -328,7 +416,7 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
           type="button"
           onClick={() => void doc.undo()}
           disabled={!doc.canUndo}
-          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] disabled:opacity-40"
+          className={TAB_BUTTON}
         >
           Undo
         </button>
@@ -336,26 +424,18 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
           type="button"
           onClick={() => void doc.redo()}
           disabled={!doc.canRedo}
-          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] disabled:opacity-40"
+          className={TAB_BUTTON}
         >
           Redo
         </button>
-        <button
-          type="button"
-          onClick={exportCsv}
-          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
-        >
+        <button type="button" onClick={exportCsv} className={TAB_BUTTON}>
           Export CSV
         </button>
-        <button
-          type="button"
-          onClick={exportXlsx}
-          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
-        >
+        <button type="button" onClick={exportXlsx} className={TAB_BUTTON}>
           Export XLSX
         </button>
         <label
-          className={`px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] cursor-pointer ${
+          className={`${TAB_BUTTON} cursor-pointer ${
             importing ? 'opacity-40 pointer-events-none' : ''
           }`}
         >
@@ -386,24 +466,113 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
             if (event.key === 'Enter') void commitDraft();
             if (event.key === 'Escape') setDraft(grid[selected] ?? '');
           }}
-          placeholder="Value or =FORMULA(...)"
+          placeholder="Value or =FORMULA(...) or =Sheet2!A1"
           aria-label="Selected cell value or formula"
           className="flex-1 px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent font-mono"
         />
+        <button type="button" onClick={() => void commitDraft()} className={TAB_BUTTON}>
+          Set
+        </button>
+      </div>
+
+      <div
+        className="flex items-center gap-1 px-3 py-1.5 border-b border-[#c9d5e6] dark:border-[#1b2a47] text-xs overflow-x-auto"
+        role="tablist"
+        aria-label="Workbook sheets"
+      >
+        {sheets.map((sheet) =>
+          renamingSheetId === sheet.id ? (
+            <input
+              key={sheet.id}
+              autoFocus
+              value={sheetNameDraft}
+              aria-label="Sheet name"
+              onChange={(event) => setSheetNameDraft(event.target.value)}
+              onBlur={() => void commitSheetRename()}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') void commitSheetRename();
+                if (event.key === 'Escape') setRenamingSheetId(null);
+              }}
+              className="w-28 px-2 py-1 border border-[#1d4ed8] dark:border-[#38bdf8] bg-transparent text-xs"
+            />
+          ) : (
+            <button
+              key={sheet.id}
+              type="button"
+              role="tab"
+              aria-selected={sheet.id === activeSheet.id}
+              onClick={() => activateSheet(sheet.id)}
+              onDoubleClick={() => startRenameSheet(sheet)}
+              title="Double-click to rename"
+              className={`px-2 py-1 border whitespace-nowrap ${
+                sheet.id === activeSheet.id
+                  ? 'font-bold bg-[#dbeafe] dark:bg-[#13284a] border-[#1d4ed8] dark:border-[#38bdf8]'
+                  : 'border-[#c9d5e6] dark:border-[#1b2a47]'
+              }`}
+            >
+              {sheet.name}
+            </button>
+          ),
+        )}
         <button
           type="button"
-          onClick={() => void commitDraft()}
-          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+          onClick={() => void addSheet()}
+          className={TAB_BUTTON}
+          title="Add a new sheet"
         >
-          Set
+          + Sheet
+        </button>
+        <button
+          type="button"
+          onClick={() => startRenameSheet(activeSheet)}
+          className={TAB_BUTTON}
+          title="Rename the current sheet"
+        >
+          Rename
+        </button>
+        <button
+          type="button"
+          onClick={() => void duplicateSheet()}
+          className={TAB_BUTTON}
+          title="Copy the current sheet"
+        >
+          Duplicate
+        </button>
+        <button
+          type="button"
+          onClick={() => void moveSheet(-1)}
+          disabled={sheets[0]?.id === activeSheet.id}
+          className={TAB_BUTTON}
+          title="Move the current sheet left"
+        >
+          Move left
+        </button>
+        <button
+          type="button"
+          onClick={() => void moveSheet(1)}
+          disabled={sheets[sheets.length - 1]?.id === activeSheet.id}
+          className={TAB_BUTTON}
+          title="Move the current sheet right"
+        >
+          Move right
+        </button>
+        <button
+          type="button"
+          onClick={() => void removeSheet()}
+          disabled={sheets.length <= 1}
+          className={`${TAB_BUTTON} text-red-600`}
+          title={sheets.length <= 1 ? 'A workbook must keep at least one sheet' : 'Delete the current sheet'}
+        >
+          Delete
         </button>
       </div>
 
       <div className="flex flex-1 min-h-0">
         <div className="flex-1 flex flex-col min-w-0">
           <div className="px-3 py-1 border-b border-[#c9d5e6] dark:border-[#1b2a47] text-[11px] opacity-70">
-            Selection: <span className="font-mono">{selectionRange}</span> · Shift+click to select a
-            range for a chart
+            Sheet: <span className="font-mono">{activeSheet.name}</span> · Selection:{' '}
+            <span className="font-mono">{selectionRange}</span> · Shift+click to select a range for
+            a chart · Formula example: <span className="font-mono">=Sheet2!A1</span>
           </div>
           <div className="flex-1 overflow-auto">
             <table className="border-collapse text-xs font-mono select-none">
@@ -471,10 +640,12 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
 
         <aside className="w-80 shrink-0 border-l border-[#c9d5e6] dark:border-[#1b2a47] overflow-auto p-3 space-y-3">
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wide">Charts</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wide">
+              Charts · {activeSheet.name}
+            </h3>
             <p className="text-[11px] opacity-60 mt-1">
               First column = category labels, remaining columns = numeric series. An optional first
-              row of text names the series.
+              row of text names the series. Charts belong to the current sheet.
             </p>
           </div>
 
@@ -537,7 +708,8 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
 
           {charts.length === 0 ? (
             <p className="text-xs opacity-60">
-              No charts yet. Select a range that includes labels and numbers, then add one.
+              No charts on this sheet yet. Select a range that includes labels and numbers, then
+              add one.
             </p>
           ) : (
             <div className="space-y-3">
@@ -546,8 +718,13 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
                   key={chart.id}
                   chart={chart}
                   grid={grid}
-                  onUpdate={(args) => doc.execute('sheet.updateChart', args)}
-                  onRemove={() => doc.execute('sheet.removeChart', { chartId: chart.id })}
+                  resolver={resolver}
+                  onUpdate={(args) =>
+                    doc.execute('sheet.updateChart', { ...args, sheet: sheetRef })
+                  }
+                  onRemove={() =>
+                    doc.execute('sheet.removeChart', { sheet: sheetRef, chartId: chart.id })
+                  }
                 />
               ))}
             </div>

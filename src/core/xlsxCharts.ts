@@ -6,10 +6,10 @@
 
 import type { SheetChart, ChartData, ChartRangeLayout } from './sheetCharts';
 import { chartData, chartRangeLayout } from './sheetCharts';
-import type { SheetDocumentState } from './sheetsDocument';
+import type { SheetDocumentState, SheetTab } from './sheetsDocument';
+import { normalizeSheetState, sheetResolver } from './sheetsDocument';
 import { colIndexToLetter } from '../utils/spreadsheetEngine';
 
-const SHEET_NAME = 'Sheet1';
 const PALETTE = ['2563EB', 'DC2626', '059669', 'D97706', '7C3AED', '0891B2', 'BE185D', '4D7C0F'];
 
 function escapeXml(text: string): string {
@@ -28,8 +28,12 @@ function absoluteRange(range: string): string {
     .join(':');
 }
 
-function sourceRef(range: string): string {
-  return `'${SHEET_NAME.replace(/'/g, "''")}'!${absoluteRange(range)}`;
+function quoteSheetName(name: string): string {
+  return `'${name.replace(/'/g, "''")}'`;
+}
+
+function sourceRef(sheetName: string, range: string): string {
+  return `${quoteSheetName(sheetName)}!${absoluteRange(range)}`;
 }
 
 function cellRef(column: number, row: number): string {
@@ -56,6 +60,7 @@ function numberCache(values: (number | null)[]): string {
 }
 
 function seriesNameXml(
+  sheetName: string,
   layout: ChartRangeLayout,
   data: ChartData,
   seriesIndex: number,
@@ -63,20 +68,27 @@ function seriesNameXml(
   const name = data.series[seriesIndex]?.name ?? 'Series';
   if (!layout.hasHeaderRow) return `<c:tx><c:v>${escapeXml(name)}</c:v></c:tx>`;
   const column = layout.seriesColumns[seriesIndex];
-  const ref = sourceRef(cellRef(column, layout.bounds.r0));
+  const ref = sourceRef(sheetName, cellRef(column, layout.bounds.r0));
   return `<c:tx><c:strRef><c:f>${escapeXml(ref)}</c:f>${stringCache([name])}</c:strRef></c:tx>`;
 }
 
-function categoriesXml(layout: ChartRangeLayout, data: ChartData): string {
+function categoriesXml(sheetName: string, layout: ChartRangeLayout, data: ChartData): string {
   const ref = sourceRef(
+    sheetName,
     `${cellRef(layout.categoryColumn, layout.firstDataRow)}:${cellRef(layout.categoryColumn, layout.bounds.r1)}`,
   );
   return `<c:cat><c:strRef><c:f>${escapeXml(ref)}</c:f>${stringCache(data.categories)}</c:strRef></c:cat>`;
 }
 
-function valuesXml(layout: ChartRangeLayout, data: ChartData, seriesIndex: number): string {
+function valuesXml(
+  sheetName: string,
+  layout: ChartRangeLayout,
+  data: ChartData,
+  seriesIndex: number,
+): string {
   const column = layout.seriesColumns[seriesIndex];
   const ref = sourceRef(
+    sheetName,
     `${cellRef(column, layout.firstDataRow)}:${cellRef(column, layout.bounds.r1)}`,
   );
   const values = data.series[seriesIndex]?.values ?? [];
@@ -84,6 +96,7 @@ function valuesXml(layout: ChartRangeLayout, data: ChartData, seriesIndex: numbe
 }
 
 function seriesXml(
+  sheetName: string,
   chart: SheetChart,
   layout: ChartRangeLayout,
   data: ChartData,
@@ -96,10 +109,10 @@ function seriesXml(
   return (
     '<c:ser>' +
     `<c:idx val="${seriesIndex}"/><c:order val="${seriesIndex}"/>` +
-    seriesNameXml(layout, data, seriesIndex) +
+    seriesNameXml(sheetName, layout, data, seriesIndex) +
     fill +
-    categoriesXml(layout, data) +
-    valuesXml(layout, data, seriesIndex) +
+    categoriesXml(sheetName, layout, data) +
+    valuesXml(sheetName, layout, data, seriesIndex) +
     '</c:ser>'
   );
 }
@@ -113,15 +126,17 @@ function chartTitleXml(title: string): string {
   );
 }
 
-/** Chart XML for one chart, with cached labels and values. */
+/** Chart XML for one chart on a sheet, with cached labels and values. */
 export function buildChartXml(
   chart: SheetChart,
   state: SheetDocumentState,
+  sheet: SheetTab,
   chartIndex: number,
 ): string | null {
-  const layout = chartRangeLayout(state.grid, chart.range);
+  const resolver = sheetResolver(state);
+  const layout = chartRangeLayout(sheet.grid, chart.range, resolver);
   if (!layout) return null;
-  const full = chartData(state.grid, chart.range);
+  const full = chartData(sheet.grid, chart.range, resolver);
   const data: ChartData = full ?? {
     categories: [],
     series: layout.seriesColumns.map((_, index) => ({
@@ -131,7 +146,7 @@ export function buildChartXml(
   };
   const seriesCount = chart.kind === 'pie' ? Math.min(1, data.series.length) : data.series.length;
   const series = Array.from({ length: seriesCount }, (_, index) =>
-    seriesXml(chart, layout, data, index),
+    seriesXml(sheet.name, chart, layout, data, index),
   ).join('');
   const catId = 100000 + chartIndex * 10;
   const valId = catId + 1;
@@ -183,79 +198,101 @@ export function buildChartXml(
   );
 }
 
-export interface XlsxChartParts {
-  chartXmls: string[];
+export interface XlsxDrawingPart {
+  /** 1-based drawing file number across the workbook. */
+  drawingIndex: number;
+  /** 1-based worksheet file number this drawing belongs to. */
+  sheetIndex: number;
   drawingXml: string;
   drawingRelsXml: string;
   sheetRelsXml: string;
 }
 
-/** Build the chart, drawing and relationship parts for one sheet. */
-export function buildChartParts(state: SheetDocumentState): XlsxChartParts | null {
-  const charts = state.charts ?? [];
-  const built = charts
-    .map((chart, index) => ({ chart, xml: buildChartXml(chart, state, index) }))
-    .filter((item): item is { chart: SheetChart; xml: string } => item.xml !== null);
-  if (built.length === 0) return null;
+export interface XlsxChartParts {
+  drawings: XlsxDrawingPart[];
+  /** Chart XML strings in workbook chart file order (chart1.xml, ...). */
+  charts: string[];
+}
 
-  const drawingRels = built
-    .map(
-      (_, index) =>
-        `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${index + 1}.xml"/>`,
-    )
-    .join('');
-
-  const drawingXml =
-    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" ' +
-    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' +
-    built
-      .map((_, index) => {
-        const fromCol = 15;
-        const fromRow = 2 + index * 18;
-        const toCol = fromCol + 8;
-        const toRow = fromRow + 16;
-        return (
-          '<xdr:twoCellAnchor editAs="oneCell">' +
-          `<xdr:from><xdr:col>${fromCol}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${fromRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>` +
-          `<xdr:to><xdr:col>${toCol}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${toRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>` +
-          `<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${index + 2}" name="Chart ${index + 1}"/>` +
-          '<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>' +
-          '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">' +
-          '<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" ' +
-          `xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId${index + 1}"/>` +
-          '</a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>'
-        );
-      })
-      .join('') +
-    '</xdr:wsDr>';
-
+/** Build the chart, drawing and relationship parts for every sheet. */
+export function buildChartParts(state: SheetDocumentState): XlsxChartParts {
+  const workbook = normalizeSheetState(state);
+  const charts: string[] = [];
+  const drawings: XlsxDrawingPart[] = [];
   const relationshipHeader =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
-  const drawingXmlRels = relationshipHeader + drawingRels + '</Relationships>';
-  const sheetRelsXml =
-    relationshipHeader +
-    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>' +
-    '</Relationships>';
 
-  return {
-    chartXmls: built.map((item) => item.xml),
-    drawingXml,
-    drawingRelsXml: drawingXmlRels,
-    sheetRelsXml,
-  };
+  workbook.sheets.forEach((sheet, sheetArrayIndex) => {
+    if (sheet.charts.length === 0) return;
+    const built: string[] = [];
+    for (const chart of sheet.charts) {
+      const xml = buildChartXml(chart, workbook, sheet, charts.length + built.length);
+      if (xml) built.push(xml);
+    }
+    if (built.length === 0) return;
+    const firstChartNumber = charts.length + 1;
+    charts.push(...built);
+    const drawingIndex = drawings.length + 1;
+    const sheetIndex = sheetArrayIndex + 1;
+
+    const drawingRels = built
+      .map(
+        (_, index) =>
+          `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${firstChartNumber + index}.xml"/>`,
+      )
+      .join('');
+
+    const drawingXml =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" ' +
+      'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' +
+      built
+        .map((_, index) => {
+          const fromCol = 15;
+          const fromRow = 2 + index * 18;
+          const toCol = fromCol + 8;
+          const toRow = fromRow + 16;
+          return (
+            '<xdr:twoCellAnchor editAs="oneCell">' +
+            `<xdr:from><xdr:col>${fromCol}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${fromRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>` +
+            `<xdr:to><xdr:col>${toCol}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${toRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>` +
+            `<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${index + 2}" name="Chart ${index + 1}"/>` +
+            '<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>' +
+            '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">' +
+            '<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" ' +
+            `xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId${index + 1}"/>` +
+            '</a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>'
+          );
+        })
+        .join('') +
+      '</xdr:wsDr>';
+
+    const sheetRelsXml =
+      relationshipHeader +
+      `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${drawingIndex}.xml"/>` +
+      '</Relationships>';
+
+    drawings.push({
+      drawingIndex,
+      sheetIndex,
+      drawingXml,
+      drawingRelsXml: relationshipHeader + drawingRels + '</Relationships>',
+      sheetRelsXml,
+    });
+  });
+
+  return { drawings, charts };
 }
 
-/** Content-type overrides for the drawing and chart parts. */
-export function chartContentTypeOverrides(chartCount: number): string {
-  if (chartCount <= 0) return '';
-  return (
-    '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' +
-    Array.from(
-      { length: chartCount },
-      (_, index) =>
-        `<Override PartName="/xl/charts/chart${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`,
-    ).join('')
-  );
+/** Content-type overrides for every drawing and chart part. */
+export function chartContentTypeOverrides(drawingCount: number, chartCount: number): string {
+  let xml = '';
+  for (let index = 1; index <= drawingCount; index += 1) {
+    xml += `<Override PartName="/xl/drawings/drawing${index}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`;
+  }
+  for (let index = 1; index <= chartCount; index += 1) {
+    xml += `<Override PartName="/xl/charts/chart${index}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`;
+  }
+  return xml;
 }

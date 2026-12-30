@@ -80,15 +80,24 @@ try:
     import openpyxl
 
     workbook = openpyxl.load_workbook(f"{OUT}/hi-sheets-sample.xlsx", data_only=False)
-    sheet = workbook.active
+    check(workbook.sheetnames == ["Sheet1", "Detail"], "xlsx: workbook lists both sheets in order")
+    check(workbook.properties.title == "HI validation sample", "xlsx: workbook title read")
+    sheet = workbook["Sheet1"]
     check(sheet.title == "Sheet1", "xlsx: sheet name is Sheet1")
     check(sheet["A1"].value == "Item", "xlsx: inline string read")
     check(sheet["B2"].value == 2, "xlsx: number read")
     check(sheet["B3"].value == "=SUM(B2:B2)*3", "xlsx: formula read")
     check(sheet["B4"].value == '=B2&"x"', 'xlsx: formula with quoted text read')
-    cached = openpyxl.load_workbook(f"{OUT}/hi-sheets-sample.xlsx", data_only=True).active
+    check(sheet["B5"].value == "=Detail!B2*2", "xlsx: cross-sheet formula read")
+    cached_book = openpyxl.load_workbook(f"{OUT}/hi-sheets-sample.xlsx", data_only=True)
+    cached = cached_book["Sheet1"]
     check(cached["B3"].value == 6, "xlsx: cached value for =SUM(B2:B2)*3 is 6")
-    check(len(sheet._charts) == 1, "xlsx: openpyxl reads one native chart")
+    check(cached["B5"].value == 10, "xlsx: cached value for =Detail!B2*2 is 10")
+    detail = workbook["Detail"]
+    check(detail["A2"].value == "Total", "xlsx: second sheet content read")
+    check(detail["B2"].value == "=Sheet1!B2+3", "xlsx: second sheet formula read")
+    check(cached_book["Detail"]["B2"].value == 5, "xlsx: cached value on second sheet is 5")
+    check(len(sheet._charts) == 1, "xlsx: openpyxl reads one native chart on Sheet1")
     chart = sheet._charts[0]
     check(type(chart).__name__ == "BarChart", "xlsx: chart is a BarChart")
     check(chart.title is not None, "xlsx: chart title is present")
@@ -100,6 +109,13 @@ try:
     check(
         chart.series[0].cat.strRef.f.replace("'", "") == "Sheet1!$A$2:$A$3",
         "xlsx: categories reference Sheet1!$A$2:$A$3",
+    )
+    check(len(detail._charts) == 1, "xlsx: openpyxl reads one native chart on Detail")
+    detail_chart = detail._charts[0]
+    check(type(detail_chart).__name__ == "LineChart", "xlsx: Detail chart is a LineChart")
+    check(
+        detail_chart.series[0].val.numRef.f.replace("'", "") == "Detail!$B$1:$B$2",
+        "xlsx: Detail chart values reference Detail!$B$1:$B$2",
     )
 except ImportError:
     check(False, "xlsx: openpyxl is not installed")

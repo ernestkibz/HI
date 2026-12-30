@@ -1,15 +1,17 @@
 /**
- * Minimal XLSX reader (M1, original HI-authored code, no third-party library).
+ * Minimal XLSX reader (original HI-authored code, no third-party library).
  *
- * Reads the first worksheet of a .xlsx package into a Hi Sheets grid: shared
+ * Reads every worksheet of a .xlsx package into a Hi Sheets workbook: shared
  * strings, inline strings, formulas (kept as `=formula` text), booleans and
- * numbers are read as cell text. Styles, number formats, merged cells and
- * further sheets are not imported.
+ * numbers are read as cell text. Styles, number formats and merged cells are
+ * not imported. Supported native charts are read per sheet through the
+ * original chart parser.
  */
 
 import { readZip, ZipReadError } from './zipReader';
 import { readXlsxCharts } from './xlsxChartReader';
-import type { SheetDocumentState } from './sheetsDocument';
+import type { SheetDocumentState, SheetTab } from './sheetsDocument';
+import { MAX_SHEET_NAME_LENGTH } from './sheetsDocument';
 
 export class XlsxReadError extends Error {
   constructor(message: string) {
@@ -95,13 +97,59 @@ export function parseWorksheet(
 
 export interface XlsxImport {
   state: SheetDocumentState;
-  /** Sheet name reported by the workbook, when present. */
+  /** Name of the first sheet reported by the workbook, when present. */
   sheetName: string | null;
+  /** Names of every imported sheet, in workbook order. */
+  sheetNames: string[];
   /** Charts or other imported content that had to be skipped, with reasons. */
   warnings: string[];
 }
 
-/** Import the first worksheet of a .xlsx package as a Hi Sheets document. */
+function resolveWorkbookTarget(target: string): string {
+  if (target.startsWith('/')) return target.slice(1);
+  const parts = ['xl'];
+  for (const segment of target.replace(/\\/g, '/').split('/')) {
+    if (!segment || segment === '.') continue;
+    if (segment === '..') {
+      if (parts.length > 1) parts.pop();
+    } else {
+      parts.push(segment);
+    }
+  }
+  return parts.join('/');
+}
+
+function readCoreTitle(members: Map<string, Uint8Array>): string | null {
+  const xml = xmlText(members.get('docProps/core.xml'));
+  const match = /<dc:title[^>]*>([\s\S]*?)<\/dc:title>/.exec(xml);
+  const title = match ? unescapeXml(match[1]).trim() : '';
+  return title || null;
+}
+
+function worksheetParts(members: Map<string, Uint8Array>): string[] {
+  return [...members.keys()]
+    .filter((name) => /^xl\/worksheets\/[^/]+\.xml$/.test(name))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
+function sanitizeSheetName(raw: string, fallbackIndex: number, used: Set<string>): string {
+  let base = (raw || `Sheet${fallbackIndex + 1}`)
+    .trim()
+    .replace(/[\\/?*[\]:]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .slice(0, MAX_SHEET_NAME_LENGTH);
+  if (!base) base = `Sheet${fallbackIndex + 1}`;
+  let name = base;
+  let suffix = 2;
+  while (used.has(name.toLowerCase())) {
+    name = `${base.slice(0, MAX_SHEET_NAME_LENGTH - 5)} (${suffix})`;
+    suffix += 1;
+  }
+  used.add(name.toLowerCase());
+  return name;
+}
+
+/** Import every worksheet of a .xlsx package as a Hi Sheets workbook. */
 export function readXlsx(bytes: Uint8Array): XlsxImport {
   let members: Map<string, Uint8Array>;
   try {
@@ -116,41 +164,74 @@ export function readXlsx(bytes: Uint8Array): XlsxImport {
   if (!workbook) throw new XlsxReadError('The file is not an .xlsx workbook (no xl/workbook.xml)');
 
   const workbookXml = xmlText(workbook);
-  const sheetTag = /<sheet\b[^>]*>/.exec(workbookXml)?.[0] ?? '';
-  const sheetName = attribute(sheetTag, 'name');
-  const sheetRelId = attribute(sheetTag, 'r:id');
+  const rels = xmlText(members.get('xl/_rels/workbook.xml.rels'));
+  const relTargets = new Map<string, string>();
+  for (const match of rels.matchAll(/<Relationship\b[^>]*\/?>/g)) {
+    const tag = match[0];
+    const id = attribute(tag, 'Id');
+    const target = attribute(tag, 'Target');
+    if (id && target) relTargets.set(id, resolveWorkbookTarget(target));
+  }
 
-  // Resolve the first sheet's part through the workbook relationships.
-  let sheetPath: string | null = null;
-  if (sheetRelId) {
-    const rels = xmlText(members.get('xl/_rels/workbook.xml.rels'));
-    for (const match of rels.matchAll(/<Relationship\b[^>]*\/?>/g)) {
-      const tag = match[0];
-      if (attribute(tag, 'Id') !== sheetRelId) continue;
-      const target = attribute(tag, 'Target');
-      if (!target) continue;
-      sheetPath = target.startsWith('/')
-        ? target.slice(1)
-        : `xl/${target.replace(/^\.\//, '')}`;
-      break;
+  const allParts = worksheetParts(members);
+  const usedParts = new Set<string>();
+  const warnings: string[] = [];
+
+  interface SheetSource {
+    name: string;
+    path: string;
+  }
+  const sources: SheetSource[] = [];
+  const sheetTags = [...workbookXml.matchAll(/<sheet\b[^>]*>/g)].map((match) => match[0]);
+  sheetTags.forEach((tag, index) => {
+    const name = attribute(tag, 'name') ?? `Sheet${index + 1}`;
+    const relId = attribute(tag, 'r:id');
+    let path = relId ? relTargets.get(relId) : undefined;
+    if (!path || !members.has(path) || usedParts.has(path)) {
+      const fallback = allParts.find((part) => !usedParts.has(part));
+      if (fallback) {
+        path = fallback;
+      } else {
+        warnings.push(`Worksheet "${name}" is missing from the package and was skipped`);
+        return;
+      }
+    }
+    usedParts.add(path);
+    sources.push({ name, path });
+  });
+
+  // Some minimal workbooks list no <sheet> entries; read the worksheet parts.
+  if (sources.length === 0) {
+    for (const [index, part] of allParts.entries()) {
+      usedParts.add(part);
+      sources.push({ name: `Sheet${index + 1}`, path: part });
     }
   }
-  if (!sheetPath || !members.has(sheetPath)) {
-    sheetPath = [...members.keys()].find((name) => /^xl\/worksheets\/[^/]+\.xml$/.test(name)) ?? null;
-  }
-  if (!sheetPath) throw new XlsxReadError('The workbook has no worksheet');
+  if (sources.length === 0) throw new XlsxReadError('The workbook has no worksheet');
 
   const sharedStrings = parseSharedStrings(xmlText(members.get('xl/sharedStrings.xml')));
-  const grid = parseWorksheet(xmlText(members.get(sheetPath)), sharedStrings);
-  const chartImport = readXlsxCharts(members, sheetPath, sheetName ?? 'Sheet1');
-
-  return {
-    state: {
-      title: sheetName ?? 'Imported sheet',
+  const usedNames = new Set<string>();
+  const sheets: SheetTab[] = [];
+  sources.forEach((source, index) => {
+    const grid = parseWorksheet(xmlText(members.get(source.path)), sharedStrings);
+    const chartImport = readXlsxCharts(members, source.path, source.name);
+    for (const warning of chartImport.warnings) {
+      warnings.push(`Sheet "${source.name}": ${warning}`);
+    }
+    const name = sanitizeSheetName(source.name, index, usedNames);
+    sheets.push({
+      id: `sheet-${index + 1}`,
+      name,
       grid,
       charts: chartImport.charts,
-    },
-    sheetName,
-    warnings: chartImport.warnings,
+    });
+  });
+
+  const title = readCoreTitle(members) ?? sources[0].name ?? 'Imported workbook';
+  return {
+    state: { title, sheets },
+    sheetName: sheets[0]?.name ?? null,
+    sheetNames: sheets.map((sheet) => sheet.name),
+    warnings,
   };
 }

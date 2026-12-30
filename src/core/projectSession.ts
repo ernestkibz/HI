@@ -45,6 +45,8 @@ export interface DocumentSpec<TState> {
   initialState: TState;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   commands: readonly CommandDefinition<TState, any>[];
+  /** Optional upgrader for states saved by an older document schema. */
+  migrate?: (saved: unknown) => TState;
 }
 
 export interface DocumentSummary {
@@ -158,9 +160,14 @@ export class ProjectSession {
   /** Attach a document, restoring its saved state and revision when present. */
   async attachDocument<TState>(spec: DocumentSpec<TState>): Promise<DocumentHost<TState>> {
     const stored = await this.storage.loadDocument<TState>(this.root, spec.id);
+    const initialState = stored
+      ? spec.migrate
+        ? spec.migrate(stored.state)
+        : stored.state
+      : spec.initialState;
     const host = new DocumentHost<TState>(
       spec.id,
-      stored?.state ?? spec.initialState,
+      initialState,
       spec.commands,
       {
         now: this.now,

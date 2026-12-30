@@ -1,13 +1,14 @@
 /**
- * Minimal XLSX writer (M1, original HI-authored code, no third-party library).
+ * Minimal XLSX writer (original HI-authored code, no third-party library).
  *
  * Produces a valid .xlsx package: a stored (uncompressed) ZIP container with
- * the four required parts and one worksheet holding the evaluated cell values
- * of a Hi Sheets document.
+ * the workbook, one worksheet per Hi Sheets sheet, the evaluated cell values
+ * and formulas, the workbook title and any native charts.
  */
 
-import type { SheetDocumentState } from './sheetsDocument';
-import { evaluateCell, formatCellValue } from '../utils/spreadsheetEngine';
+import type { SheetDocumentState, SheetTab } from './sheetsDocument';
+import { normalizeSheetState, sheetResolver } from './sheetsDocument';
+import { evaluateCell, formatCellValue, type SheetResolver } from '../utils/spreadsheetEngine';
 import { buildChartParts, chartContentTypeOverrides } from './xlsxCharts';
 
 export function xmlEscape(text: string): string {
@@ -27,18 +28,24 @@ export function splitCellRef(ref: string): { column: number; row: number } | nul
   return { column, row: Number(match[2]) };
 }
 
-/** Build the worksheet XML body for a document's evaluated values. */
-export function sheetToWorksheetXml(state: SheetDocumentState): string {
+/** Build the worksheet XML body for one sheet's evaluated values and formulas. */
+export function sheetToWorksheetXml(
+  sheet: Pick<SheetTab, 'grid'>,
+  options: { hasDrawing?: boolean; resolver?: SheetResolver } = {},
+): string {
+  const grid = sheet.grid ?? {};
   const rows = new Map<
     number,
     Array<{ column: number; ref: string; value: string; formula: string | null }>
   >();
-  for (const ref of Object.keys(state.grid)) {
+  for (const ref of Object.keys(grid)) {
     const position = splitCellRef(ref);
     if (!position) continue;
-    const raw = String(state.grid[ref] ?? '');
+    const raw = String(grid[ref] ?? '');
     const formula = raw.startsWith('=') && raw.length > 1 ? raw.slice(1) : null;
-    const value = String(formatCellValue(evaluateCell(ref, state.grid), 'general'));
+    const value = String(
+      formatCellValue(evaluateCell(ref, grid, new Set(), options.resolver), 'general'),
+    );
     if (value === '' && formula === null) continue;
     const list = rows.get(position.row) ?? [];
     list.push({ column: position.column, ref, value, formula });
@@ -64,7 +71,7 @@ export function sheetToWorksheetXml(state: SheetDocumentState): string {
     rowXml.push(`<row r="${rowNumber}">${cellXml}</row>`);
   }
 
-  const drawing = (state.charts?.length ?? 0) > 0 ? '<drawing r:id="rId1"/>' : '';
+  const drawing = options.hasDrawing ? '<drawing r:id="rId1"/>' : '';
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
@@ -73,15 +80,20 @@ export function sheetToWorksheetXml(state: SheetDocumentState): string {
   );
 }
 
-function contentTypesXml(chartCount: number): string {
+function contentTypesXml(sheetCount: number, drawingCount: number, chartCount: number): string {
+  let sheetOverrides = '';
+  for (let index = 1; index <= sheetCount; index += 1) {
+    sheetOverrides += `<Override PartName="/xl/worksheets/sheet${index}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`;
+  }
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
     '<Default Extension="xml" ContentType="application/xml"/>' +
     '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
-    '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
-    chartContentTypeOverrides(chartCount) +
+    sheetOverrides +
+    '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>' +
+    chartContentTypeOverrides(drawingCount, chartCount) +
     '</Types>'
   );
 }
@@ -90,19 +102,46 @@ const ROOT_RELS =
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
   '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
   '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+  '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>' +
   '</Relationships>';
 
-const WORKBOOK =
-  '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-  '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
-  'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-  '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>';
+function coreXml(title: string): string {
+  return (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" ' +
+    'xmlns:dc="http://purl.org/dc/elements/1.1/">' +
+    `<dc:title>${xmlEscape(title)}</dc:title>` +
+    '</cp:coreProperties>'
+  );
+}
 
-const WORKBOOK_RELS =
-  '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-  '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-  '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
-  '</Relationships>';
+function workbookXml(sheets: SheetTab[]): string {
+  const items = sheets
+    .map(
+      (sheet, index) =>
+        `<sheet name="${xmlEscape(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`,
+    )
+    .join('');
+  return (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    `<sheets>${items}</sheets></workbook>`
+  );
+}
+
+function workbookRelsXml(sheetCount: number): string {
+  let rels = '';
+  for (let index = 1; index <= sheetCount; index += 1) {
+    rels += `<Relationship Id="rId${index}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index}.xml"/>`;
+  }
+  return (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    rels +
+    '</Relationships>'
+  );
+}
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
@@ -205,26 +244,54 @@ export function buildZip(entries: ZipEntry[]): Uint8Array {
   return out;
 }
 
-/** Export a Hi Sheets document as .xlsx bytes. */
+/** Export a Hi Sheets workbook as .xlsx bytes. */
 export function sheetToXlsx(state: SheetDocumentState): Uint8Array {
-  const chartParts = buildChartParts(state);
+  const workbook = normalizeSheetState(state);
+  const chartParts = buildChartParts(workbook);
+  const resolver = sheetResolver(workbook);
+  const drawingBySheet = new Map(chartParts.drawings.map((drawing) => [drawing.sheetIndex, drawing]));
   const entries: ZipEntry[] = [
-    { name: '[Content_Types].xml', data: utf8(contentTypesXml(chartParts?.chartXmls.length ?? 0)) },
+    {
+      name: '[Content_Types].xml',
+      data: utf8(
+        contentTypesXml(workbook.sheets.length, chartParts.drawings.length, chartParts.charts.length),
+      ),
+    },
     { name: '_rels/.rels', data: utf8(ROOT_RELS) },
-    { name: 'xl/workbook.xml', data: utf8(WORKBOOK) },
-    { name: 'xl/_rels/workbook.xml.rels', data: utf8(WORKBOOK_RELS) },
-    { name: 'xl/worksheets/sheet1.xml', data: utf8(sheetToWorksheetXml(state)) },
+    { name: 'docProps/core.xml', data: utf8(coreXml(workbook.title)) },
+    { name: 'xl/workbook.xml', data: utf8(workbookXml(workbook.sheets)) },
+    { name: 'xl/_rels/workbook.xml.rels', data: utf8(workbookRelsXml(workbook.sheets.length)) },
   ];
-  if (chartParts) {
-    entries.push(
-      { name: 'xl/worksheets/_rels/sheet1.xml.rels', data: utf8(chartParts.sheetRelsXml) },
-      { name: 'xl/drawings/drawing1.xml', data: utf8(chartParts.drawingXml) },
-      { name: 'xl/drawings/_rels/drawing1.xml.rels', data: utf8(chartParts.drawingRelsXml) },
-      ...chartParts.chartXmls.map((xml, index) => ({
-        name: `xl/charts/chart${index + 1}.xml`,
-        data: utf8(xml),
-      })),
-    );
+
+  workbook.sheets.forEach((sheet, index) => {
+    const sheetIndex = index + 1;
+    const drawing = drawingBySheet.get(sheetIndex);
+    entries.push({
+      name: `xl/worksheets/sheet${sheetIndex}.xml`,
+      data: utf8(sheetToWorksheetXml(sheet, { hasDrawing: Boolean(drawing), resolver })),
+    });
+    if (drawing) {
+      entries.push({
+        name: `xl/worksheets/_rels/sheet${sheetIndex}.xml.rels`,
+        data: utf8(drawing.sheetRelsXml),
+      });
+    }
+  });
+
+  for (const drawing of chartParts.drawings) {
+    entries.push({
+      name: `xl/drawings/drawing${drawing.drawingIndex}.xml`,
+      data: utf8(drawing.drawingXml),
+    });
+    entries.push({
+      name: `xl/drawings/_rels/drawing${drawing.drawingIndex}.xml.rels`,
+      data: utf8(drawing.drawingRelsXml),
+    });
   }
+
+  chartParts.charts.forEach((xml, index) => {
+    entries.push({ name: `xl/charts/chart${index + 1}.xml`, data: utf8(xml) });
+  });
+
   return buildZip(entries);
 }

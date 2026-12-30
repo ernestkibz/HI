@@ -1,5 +1,46 @@
 export type CellGrid = Record<string, string>;
 
+/** Resolve another sheet's grid by name, for `Sheet2!A1` references. */
+export type SheetResolver = (sheetName: string) => CellGrid | null;
+
+function unescapeSheetName(raw: string): string {
+  return raw.replace(/''/g, "'");
+}
+
+/** Split an optional `Sheet!` or `'Sheet name'!` prefix from a reference. */
+function splitSheetPrefix(text: string): { sheet: string | null; rest: string } {
+  const trimmed = text.trim();
+  const match = /^(?:'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_.]*))!(.+)$/.exec(trimmed);
+  if (!match) return { sheet: null, rest: trimmed };
+  const sheet = match[1] !== undefined ? unescapeSheetName(match[1]) : match[2];
+  return { sheet, rest: match[3].trim() };
+}
+
+/** Quote a sheet name for a formula when it is not a plain identifier. */
+export function quoteSheetName(name: string): string {
+  return /^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) ? name : `'${name.replace(/'/g, "''")}'`;
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Rewrite `OldName!` references in a formula after a sheet is renamed. Keeps
+ * quoted names quoted and unquoted names unquoted.
+ */
+export function renameSheetRefsInFormula(raw: string, oldName: string, newName: string): string {
+  if (!raw.startsWith('=') || oldName === newName) return raw;
+  const quotedOld = escapeRegExp(oldName.replace(/'/g, "''"));
+  const replacement = `${quoteSheetName(newName)}!`;
+  let out = raw.replace(new RegExp(`'${quotedOld}'!`, 'gi'), () => replacement);
+  out = out.replace(
+    new RegExp(`(^|[^A-Za-z0-9_'])${escapeRegExp(oldName)}!`, 'gi'),
+    (_match, prefix: string) => `${prefix}${replacement}`,
+  );
+  return out;
+}
+
 export function colIndexToLetter(index: number): string {
   let n = index;
   let result = '';
@@ -45,32 +86,68 @@ export function expandRange(startRef: string, endRef: string): string[] {
   return refs;
 }
 
+interface NumericArgs {
+  values: number[];
+  error: string | null;
+}
+
+function resolveTargetGrid(
+  sheet: string | null,
+  grid: CellGrid,
+  sheetLabel: string | null,
+  resolver?: SheetResolver,
+): { grid: CellGrid | null; label: string | null } {
+  if (sheet === null) return { grid, label: sheetLabel };
+  if (sheetLabel !== null && sheet.toLowerCase() === sheetLabel) {
+    return { grid, label: sheetLabel };
+  }
+  return { grid: resolver ? resolver(sheet) : null, label: sheet.toLowerCase() };
+}
+
 function getNumericValues(
   argStr: string,
   grid: CellGrid,
-  visiting: Set<string>
-): number[] {
+  sheetLabel: string | null,
+  visiting: Set<string>,
+  resolver?: SheetResolver,
+): NumericArgs {
   const parts = argStr.split(',').map((s) => s.trim()).filter(Boolean);
   const values: number[] = [];
+  let error: string | null = null;
   for (const part of parts) {
-    if (part.includes(':')) {
-      const [startRef, endRef] = part.split(':');
-      const refs = expandRange(startRef, endRef);
-      for (const ref of refs) {
-        const val = evaluateCell(ref, grid, visiting);
-        const num = typeof val === 'number' ? val : parseFloat(String(val));
-        if (Number.isFinite(num)) values.push(num);
+    const { sheet, rest } = splitSheetPrefix(part);
+    const target = resolveTargetGrid(sheet, grid, sheetLabel, resolver);
+    const pushValue = (val: string | number) => {
+      if (typeof val === 'string' && val.startsWith('#')) {
+        error = val;
+        return;
       }
-    } else if (/^\$?[A-Za-z]+\$?\d+$/.test(part)) {
-      const val = evaluateCell(part.replace(/\$/g, '').toUpperCase(), grid, visiting);
       const num = typeof val === 'number' ? val : parseFloat(String(val));
       if (Number.isFinite(num)) values.push(num);
+    };
+    if (rest.includes(':')) {
+      if (target.grid === null) {
+        error = '#REF!';
+        continue;
+      }
+      const [startRef, endRef] = rest.split(':');
+      for (const ref of expandRange(startRef, endRef)) {
+        pushValue(evaluateIn(ref, target.grid, target.label, visiting, resolver));
+      }
+    } else if (/^\$?[A-Za-z]+\$?\d+$/.test(rest)) {
+      if (target.grid === null) {
+        error = '#REF!';
+        continue;
+      }
+      pushValue(
+        evaluateIn(rest.replace(/\$/g, '').toUpperCase(), target.grid, target.label, visiting, resolver),
+      );
     } else {
-      const num = parseFloat(part);
+      const num = parseFloat(rest);
       if (Number.isFinite(num)) values.push(num);
     }
   }
-  return values;
+  return { values, error };
 }
 
 function evalArithmetic(expr: string): number | string {
@@ -155,13 +232,16 @@ function evalArithmetic(expr: string): number | string {
   }
 }
 
-export function evaluateCell(
+function evaluateIn(
   cellKey: string,
   grid: CellGrid,
-  visiting: Set<string> = new Set()
+  sheetLabel: string | null,
+  visiting: Set<string>,
+  resolver?: SheetResolver,
 ): string | number {
   const key = cellKey.toUpperCase();
-  if (visiting.has(key)) return '#CYCLE!';
+  const visitKey = sheetLabel ? `${sheetLabel}!${key}` : key;
+  if (visiting.has(visitKey)) return '#CYCLE!';
   const raw = grid[key] ?? '';
   if (!raw.startsWith('=')) {
     const trimmed = raw.trim();
@@ -172,16 +252,27 @@ export function evaluateCell(
   }
 
   const nextVisiting = new Set(visiting);
-  nextVisiting.add(key);
+  nextVisiting.add(visitKey);
 
   let expr = raw.slice(1).trim();
 
   // Resolve built-in Excel functions (innermost first via simple loop)
+  let formulaError: string | null = null;
   const fnRegex = /\b(SUM|AVERAGE|AVG|MIN|MAX|COUNT)\s*\(([^()]*)\)/i;
   let guard = 0;
   while (fnRegex.test(expr) && guard++ < 16) {
     expr = expr.replace(fnRegex, (_match, fnName: string, args: string) => {
-      const nums = getNumericValues(args, grid, nextVisiting);
+      const { values: nums, error } = getNumericValues(
+        args,
+        grid,
+        sheetLabel,
+        nextVisiting,
+        resolver,
+      );
+      if (error) {
+        formulaError = error;
+        return '0';
+      }
       const upper = fnName.toUpperCase();
       if (upper === 'SUM') {
         return String(nums.reduce((a, b) => a + b, 0));
@@ -202,22 +293,64 @@ export function evaluateCell(
       return '0';
     });
   }
+  if (formulaError) return formulaError;
 
-  // Substitute cell references with numeric values
+  // Substitute cell references with numeric values, including Sheet!A1 form.
   let missingError: string | null = null;
-  expr = expr.replace(/\$?([A-Za-z]+)\$?(\d+)/g, (_m, col: string, row: string) => {
-    const refKey = `${col.toUpperCase()}${row}`;
-    const val = evaluateCell(refKey, grid, nextVisiting);
-    if (typeof val === 'string' && val.startsWith('#')) {
-      missingError = val;
-      return '0';
-    }
-    const num = typeof val === 'number' ? val : parseFloat(val);
-    return Number.isFinite(num) ? String(num) : '0';
-  });
+  const refRegex =
+    /(?:'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_.]*))!\$?([A-Za-z]+)\$?(\d+)|\$?([A-Za-z]+)\$?(\d+)/g;
+  expr = expr.replace(
+    refRegex,
+    (
+      _m,
+      quotedSheet: string | undefined,
+      plainSheet: string | undefined,
+      crossCol: string | undefined,
+      crossRow: string | undefined,
+      localCol: string | undefined,
+      localRow: string | undefined,
+    ) => {
+      let target: { grid: CellGrid | null; label: string | null } = {
+        grid,
+        label: sheetLabel,
+      };
+      let col: string;
+      let row: string;
+      if (crossCol !== undefined && crossRow !== undefined) {
+        const sheetName = unescapeSheetName(quotedSheet ?? plainSheet ?? '');
+        target = resolveTargetGrid(sheetName, grid, sheetLabel, resolver);
+        col = crossCol;
+        row = crossRow;
+      } else {
+        col = localCol ?? 'A';
+        row = localRow ?? '1';
+      }
+      if (target.grid === null) {
+        missingError = '#REF!';
+        return '0';
+      }
+      const refKey = `${col.toUpperCase()}${row}`;
+      const val = evaluateIn(refKey, target.grid, target.label, nextVisiting, resolver);
+      if (typeof val === 'string' && val.startsWith('#')) {
+        missingError = val;
+        return '0';
+      }
+      const num = typeof val === 'number' ? val : parseFloat(val);
+      return Number.isFinite(num) ? String(num) : '0';
+    },
+  );
 
   if (missingError) return missingError;
   return evalArithmetic(expr);
+}
+
+export function evaluateCell(
+  cellKey: string,
+  grid: CellGrid,
+  visiting: Set<string> = new Set(),
+  resolver?: SheetResolver,
+): string | number {
+  return evaluateIn(cellKey, grid, null, visiting, resolver);
 }
 
 export function formatCellValue(
@@ -245,13 +378,18 @@ export function formatCellValue(
   return Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100);
 }
 
-export function gridToCsv(grid: CellGrid, rows: number, cols: number): string {
+export function gridToCsv(
+  grid: CellGrid,
+  rows: number,
+  cols: number,
+  resolver?: SheetResolver,
+): string {
   const lines: string[] = [];
   for (let r = 0; r < rows; r++) {
     const rowVals: string[] = [];
     for (let c = 0; c < cols; c++) {
       const key = `${colIndexToLetter(c)}${r + 1}`;
-      const val = String(evaluateCell(key, grid));
+      const val = String(evaluateCell(key, grid, new Set(), resolver));
       rowVals.push(val.includes(',') || val.includes('"') ? `"${val.replace(/"/g, '""')}"` : val);
     }
     lines.push(rowVals.join(','));

@@ -166,6 +166,8 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
   gaps: richer Office export/import, HWP concurrency and recovery breadth, DXF
   beyond the supported entity subset, and DWG (see
   `docs/registers/capability-register.json`).
+- Hi Slides is still text-only (title and body per slide) with no layouts, shapes,
+  images or notes; PPTX import/export covers slide order and text only.
 - Windows packaging exists as an unpacked distribution folder plus a per-user
   PowerShell installer: `bun run package:win` builds the renderer and Electron
   bundles and assembles `release/HI-win32-x64/` (Electron runtime renamed to

@@ -58,9 +58,14 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   audit entry to `.hi/journal/hwp.jsonl`.
 - **HWP pause** (`ProjectBar` Pause AI / Resume AI): while paused the hosts
   refuse machine writes and the human keeps editing; audit entries go to the
-  hwp journal. Session only. **HWP handoff core** (`src/core/hwpHandoff.ts`):
-  offered handoffs, recipient-only accept/decline, stale acceptance refused,
-  human takeover immediate, AI takeover refused. Headless, not persisted.
+  hwp journal. Session only.
+- **HWP handoffs** (`src/core/hwpHandoff.ts`, `ProjectSession` handoff methods,
+  `hi_handoff` tool, Handoffs card in `FloatingAiPanel.tsx`): the assistant can
+  ask the human to take over (tool call → offer at the current revision, shown
+  with Accept / Decline); stale acceptance is refused; every offer / accept /
+  decline / stale / takeover is written to the hwp journal and replayed on
+  reopen; **Take over** is immediate and returns the session to Human-led.
+  No AI-side accept path for a human→AI offer in the UI yet.
 - **Autopilot Review** (`src/core/autopilot.ts` + Proposals tab card in
   `FloatingAiPanel.tsx`): the pending document suggestions become one phase;
   a human approves the phase, runs it (AI commits through the project session,
@@ -146,10 +151,10 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
   A human can **pause/resume AI writes** for the session from the project bar
   (`Pause AI` → hosts treat the session as Human-led for machine actors; human
   editing continues; `hwp.pause`/`hwp.resume` journal entries). The pause is
-  session-only. Handoff records exist as a headless core (`src/core/hwpHandoff.ts`:
-  offered human↔AI handoffs, recipient-only accept/decline, stale acceptance
-  refused, immediate human takeover, AI takeover refused) with **no UI and no
-  persistence** yet.
+  session-only. **Handoffs** are offered, accepted, declined and taken over in
+  the Proposals tab Handoffs card (the AI asks through the `hi_handoff` tool),
+  are journaled in `.hi/journal/hwp.jsonl` and replayed on reopen. There is no
+  audit viewer for them and no AI-side accept path for a human→AI offer.
 - Autopilot Review (core + Proposals tab): a plan of phases, human approval of
   the current phase, AI execution through the session, high-risk commands
   blocking the phase, a checkpoint the human acknowledges. The panel card can
@@ -163,8 +168,8 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 1. Support multi-phase Autopilot plans and per-action approval for high-risk steps.
 2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
-3. Build the HWP handoff UI (offer/accept/decline from the panel and project
-   bar), save handoff records, and add an AI handoff request to the panel.
+3. Give a human→AI handoff an AI-side accept path (or a "Delegated" button),
+   and add a handoff/audit viewer with the hwp journal.
 4. Windows installer (NSIS/WiX), custom icon and code signing on top of the
    packaged folder; then richer Office import/export.
 

@@ -108,6 +108,10 @@ export const FloatingAiPanel: React.FC = () => {
     resetAppProposals,
     telemetry,
     lastActionNote,
+    handoffs,
+    acceptHandoff,
+    declineHandoff,
+    takeoverWork,
     sketchProposals,
     acceptSketchProposal,
     rejectSketchProposal,
@@ -510,6 +514,77 @@ export const FloatingAiPanel: React.FC = () => {
                 </button>
               )
             )}
+            <div className="space-y-2 p-3 border border-[#c9d5e6] dark:border-[#1b2a47] bg-white dark:bg-[#0c1425]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#1d4ed8] dark:text-[#38bdf8]">
+                  Handoffs
+                </div>
+                <button
+                  type="button"
+                  onClick={takeoverWork}
+                  title="Take the work back now. The session returns to Human-led."
+                  className="h-6 px-2 text-[10px] font-bold uppercase tracking-[0.1em] border border-[#c9d5e6] dark:border-[#1b2a47] text-[#465a78] dark:text-[#8ea4c6] hover:text-[#081224] dark:hover:text-[#edf2fa] cursor-pointer"
+                >
+                  Take over
+                </button>
+              </div>
+              {handoffs.filter((record) => record.status === 'offered').length === 0 && (
+                <p className="text-[10.5px] text-[#465a78] dark:text-[#8ea4c6]">
+                  No handoff waiting. The assistant can ask for one when it needs your decision.
+                </p>
+              )}
+              {handoffs
+                .filter((record) => record.status === 'offered')
+                .map((record) => (
+                  <div key={record.id} className="text-[11px] text-[#081224] dark:text-[#edf2fa]">
+                    <p>
+                      {record.from === 'ai' ? 'AI → you' : 'You → AI'}: {record.summary}
+                    </p>
+                    {record.openDecisions.length > 0 && (
+                      <ul className="mt-0.5 space-y-0.5 text-[10.5px] text-[#465a78] dark:text-[#8ea4c6]">
+                        {record.openDecisions.map((decision, index) => (
+                          <li key={index}>· {decision}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {record.to === 'human' ? (
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => acceptHandoff(record.id)}
+                          className="flex-1 h-7 text-[10.5px] font-bold uppercase tracking-[0.1em] bg-[#0f2c59] hover:bg-[#1d4ed8] text-white cursor-pointer"
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => declineHandoff(record.id)}
+                          className="flex-1 h-7 text-[10.5px] font-bold uppercase tracking-[0.1em] border border-[#c9d5e6] dark:border-[#1b2a47] text-[#465a78] dark:text-[#8ea4c6] cursor-pointer"
+                        >
+                          Decline
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="mt-0.5 text-[10px] text-[#465a78] dark:text-[#8ea4c6]">
+                        Waiting for the assistant to accept at the same revision.
+                      </p>
+                    )}
+                  </div>
+                ))}
+              {handoffs.filter((record) => record.status !== 'offered').length > 0 && (
+                <ul className="space-y-0.5 text-[10px] text-[#465a78] dark:text-[#8ea4c6]">
+                  {handoffs
+                    .filter((record) => record.status !== 'offered')
+                    .slice(-3)
+                    .map((record) => (
+                      <li key={record.id}>
+                        · {record.status} — {record.summary}
+                      </li>
+                    ))}
+                </ul>
+              )}
+            </div>
+
             <div className="flex items-center justify-between text-[11px] text-[#465a78] dark:text-[#8ea4c6]">
               <span>Greyed-out draft layers for this workbench</span>
               <button

@@ -189,6 +189,77 @@ test('the project work mode is saved and restored when the project is reopened',
   });
 });
 
+test('a handoff is recorded, accepted by the recipient, and survives reopening', async () => {
+  await withRoot(async (root) => {
+    const session = await ProjectSession.create(root, 'My project', { id: 'p-1', now });
+    await session.attachDocument(sheetSpec);
+    const ai: Actor = { id: 'ai-1', kind: 'ai', label: 'Hi AI' };
+
+    await session.execute('sheet-1', {
+      command: 'sheets.setCell',
+      args: { cell: 'A1', value: 'x' },
+      actor: human,
+    });
+    const offer = session.offerHandoff(
+      { scope: 'sheets', documentId: 'sheet-1', summary: 'Needs your decision' },
+      ai,
+    );
+    assert.equal(offer.from, 'ai');
+    assert.equal(offer.to, 'human');
+    assert.equal(offer.baseRevision, 1);
+    assert.equal(session.pendingHandoffs().length, 1);
+
+    const accepted = session.acceptHandoff(offer.id, human);
+    assert.equal(accepted.status, 'accepted');
+    assert.equal(accepted.decidedBy, human.id);
+    await session.flush();
+
+    const reopened = await ProjectSession.open(root, { now });
+    assert.equal(reopened.handoffs.length, 1);
+    assert.equal(reopened.handoffs[0].status, 'accepted');
+    assert.equal(reopened.handoffs[0].summary, 'Needs your decision');
+  });
+});
+
+test('accepting a handoff after the document changed is refused as stale', async () => {
+  await withRoot(async (root) => {
+    const session = await ProjectSession.create(root, 'My project', { id: 'p-1', now });
+    await session.attachDocument(sheetSpec);
+    const ai: Actor = { id: 'ai-1', kind: 'ai' };
+
+    const offer = session.offerHandoff(
+      { scope: 'sheets', documentId: 'sheet-1', summary: 'Take over' },
+      ai,
+    );
+    await session.execute('sheet-1', {
+      command: 'sheets.setCell',
+      args: { cell: 'A1', value: 'changed' },
+      actor: human,
+    });
+
+    assert.throws(() => session.acceptHandoff(offer.id, human), /reread/);
+    assert.equal(session.handoffs[0].status, 'stale');
+  });
+});
+
+test('a human takeover returns the session to Human-led and is journaled', async () => {
+  await withRoot(async (root) => {
+    const session = await ProjectSession.create(root, 'My project', { id: 'p-1', now });
+    await session.attachDocument(sheetSpec);
+    session.setWorkMode('ai-led');
+
+    const record = session.takeover('sheets', 'sheet-1', human);
+    assert.equal(record.to, 'human');
+    assert.equal(record.status, 'accepted');
+    assert.equal(session.workMode, 'human-led');
+
+    await session.flush();
+    const journal = await readJournal(root, 'hwp');
+    assert.ok(journal.entries.some((entry) => entry.command === 'hwp.handoff.takeover'));
+    assert.ok(journal.entries.some((entry) => entry.command === 'hwp.mode.change'));
+  });
+});
+
 test('a human pause stops AI writes until resumed, and the human can still edit', async () => {
   await withRoot(async (root) => {
     const session = await ProjectSession.create(root, 'My project', { id: 'p-1', now });

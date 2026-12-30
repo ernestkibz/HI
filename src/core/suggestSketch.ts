@@ -115,6 +115,85 @@ export interface SketchToolCall {
   arguments: string;
 }
 
+/** Name of the function the model may call to ask the human to take over. */
+export const HANDOFF_TOOL_NAME = 'hi_handoff';
+
+/**
+ * Tool definition for an AI-side handoff request. Calling it does not move
+ * permissions and does not change the document: it creates a handoff request
+ * the human accepts or declines.
+ */
+export function handoffTool(): {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    name: HANDOFF_TOOL_NAME,
+    description:
+      'Ask the human to take over or make a decision. Use it when the work needs a human choice ' +
+      'you cannot settle from the document. It creates a handoff request the human accepts or ' +
+      'declines; it does not change your permissions or the document.',
+    parameters: {
+      type: 'object',
+      properties: {
+        summary: {
+          type: 'string',
+          description: 'One or two sentences: what is done and what the human is asked to do.',
+        },
+        openDecisions: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Questions or decisions for the human.',
+        },
+      },
+      required: ['summary'],
+      additionalProperties: false,
+    },
+  };
+}
+
+export interface HandoffRequest {
+  summary: string;
+  openDecisions: string[];
+}
+
+/** Pull handoff requests out of model tool calls, reporting the ones that did not parse. */
+export function handoffRequestsFromToolCalls(calls: readonly SketchToolCall[]): {
+  requests: HandoffRequest[];
+  problems: string[];
+} {
+  const requests: HandoffRequest[] = [];
+  const problems: string[] = [];
+
+  for (const call of calls) {
+    if (call.name !== HANDOFF_TOOL_NAME) continue;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(call.arguments || '{}');
+    } catch {
+      problems.push('A handoff request arrived with arguments that were not valid JSON');
+      continue;
+    }
+    if (typeof parsed !== 'object' || parsed === null) {
+      problems.push('A handoff request had no argument object');
+      continue;
+    }
+    const record = parsed as Record<string, unknown>;
+    const summary = typeof record.summary === 'string' ? record.summary.trim() : '';
+    if (!summary) {
+      problems.push('A handoff request was missing its summary');
+      continue;
+    }
+    const openDecisions = Array.isArray(record.openDecisions)
+      ? record.openDecisions.filter((item): item is string => typeof item === 'string' && !!item.trim())
+      : [];
+    requests.push({ summary, openDecisions });
+  }
+
+  return { requests, problems };
+}
+
 /** Turn model tool calls into sketch actions, reporting the ones that did not parse. */
 export function actionsFromToolCalls(calls: readonly SketchToolCall[]): {
   actions: SketchAction[];
@@ -124,6 +203,8 @@ export function actionsFromToolCalls(calls: readonly SketchToolCall[]): {
   const problems: string[] = [];
 
   for (const call of calls) {
+    // Handoff requests are handled by handoffRequestsFromToolCalls.
+    if (call.name === HANDOFF_TOOL_NAME) continue;
     if (call.name !== SKETCH_TOOL_NAME) {
       problems.push(`Ignored an unsupported tool call: ${call.name}`);
       continue;

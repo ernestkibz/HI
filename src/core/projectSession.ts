@@ -20,6 +20,12 @@ import type { WorkMode } from './hwp';
 import { PROJECT_FORMAT_VERSION, ProjectStoreError } from './projectStore';
 import { fsProjectStorage, type ProjectStorage } from './projectStorage';
 import type { ProjectManifest, RecoveryReport, StoredDocument } from './projectStore';
+import {
+  HandoffError,
+  HwpHandoffLog,
+  handoffParty,
+  type HandoffRecord,
+} from './hwpHandoff';
 
 export interface DocumentSpec<TState> {
   id: string;
@@ -62,6 +68,8 @@ export class ProjectSession {
   private workModeValue: WorkMode = 'human-led';
   /** True after a human pressed pause: machine actors cannot write until resumed. */
   private pausedValue = false;
+  /** Human–AI handoff records for this project (persisted in the hwp journal). */
+  private readonly handoffLog: HwpHandoffLog;
 
   private constructor(
     root: string,
@@ -76,6 +84,7 @@ export class ProjectSession {
     this.storage = storage;
     this.now = now;
     this.workModeValue = manifest.workMode ?? 'human-led';
+    this.handoffLog = new HwpHandoffLog({ now });
   }
 
   static async create(
@@ -106,7 +115,18 @@ export class ProjectSession {
     const now = options.now ?? (() => new Date().toISOString());
     const manifest = await storage.openProject(root);
     const recovery = await storage.inspectRecovery(root);
-    return new ProjectSession(root, manifest, recovery, storage, now);
+    const session = new ProjectSession(root, manifest, recovery, storage, now);
+    // Handoff records are replayed from the hwp journal, last state per id.
+    const journal = await storage.readJournal(root, 'hwp');
+    const byId = new Map<string, HandoffRecord>();
+    for (const entry of journal.entries) {
+      if (!entry.command.startsWith('hwp.handoff.')) continue;
+      const record = entry.args as unknown as HandoffRecord | undefined;
+      if (!record || typeof record !== 'object' || typeof record.id !== 'string') continue;
+      byId.set(record.id, record);
+    }
+    session.handoffLog.restore([...byId.values()]);
+    return session;
   }
 
   /** Attach a document, restoring its saved state and revision when present. */
@@ -187,6 +207,109 @@ export class ProjectSession {
       args: { scope: 'session' },
       actor,
       baseRevision: 0,
+      revision: 0,
+      committedAt: this.now(),
+      risk: 'system',
+      reversible: false,
+    };
+    this.pendingWorkModeWrites.push(
+      this.storage.appendJournalEntry(this.root, 'hwp', entry).catch(() => undefined),
+    );
+  }
+
+  /** All handoff records for this project, oldest first. */
+  get handoffs(): readonly HandoffRecord[] {
+    return this.handoffLog.all();
+  }
+
+  /** Handoffs offered and not yet accepted, declined or stale. */
+  pendingHandoffs(): HandoffRecord[] {
+    return this.handoffLog.pending();
+  }
+
+  /**
+   * Offer a handoff for the document: a human offers the AI the work, or the
+   * AI asks the human to take over. The record names the current revision.
+   */
+  offerHandoff(
+    input: {
+      scope: string;
+      documentId: string;
+      summary: string;
+      openDecisions?: string[];
+    },
+    actor: Actor,
+  ): HandoffRecord {
+    const host = this.hosts.get(input.documentId);
+    if (!host) {
+      throw new ProjectStoreError('UNKNOWN_DOCUMENT', `Not attached: ${input.documentId}`);
+    }
+    const from = handoffParty(actor);
+    const record = this.handoffLog.offer({
+      from,
+      to: from === 'human' ? 'ai' : 'human',
+      scope: input.scope,
+      documentId: input.documentId,
+      baseRevision: host.revision,
+      checkpointRevision: host.revision,
+      summary: input.summary,
+      openDecisions: input.openDecisions,
+    });
+    this.auditHandoff('hwp.handoff.offer', record, actor);
+    return record;
+  }
+
+  /** The recipient accepts; refused as stale when the document has moved. */
+  acceptHandoff(id: string, actor: Actor): HandoffRecord {
+    const record = this.handoffLog.find(id);
+    if (!record) throw new HandoffError('UNKNOWN_HANDOFF', `No handoff with id ${id}`);
+    const host = this.hosts.get(record.documentId);
+    if (!host) {
+      throw new ProjectStoreError('UNKNOWN_DOCUMENT', `Not attached: ${record.documentId}`);
+    }
+    try {
+      const accepted = this.handoffLog.accept(id, actor, host.revision);
+      this.auditHandoff('hwp.handoff.accept', accepted, actor);
+      return accepted;
+    } catch (error) {
+      if (error instanceof HandoffError && error.code === 'STALE') {
+        this.auditHandoff('hwp.handoff.stale', record, actor);
+      }
+      throw error;
+    }
+  }
+
+  /** The recipient declines; the work stays where it is. */
+  declineHandoff(id: string, actor: Actor): HandoffRecord {
+    const declined = this.handoffLog.decline(id, actor);
+    this.auditHandoff('hwp.handoff.decline', declined, actor);
+    return declined;
+  }
+
+  /**
+   * A human takes over: immediate, unilateral, and the session returns to
+   * Human-led (so no machine actor can keep writing).
+   */
+  takeover(scope: string, documentId: string, actor: Actor): HandoffRecord {
+    const host = this.hosts.get(documentId);
+    if (!host) throw new ProjectStoreError('UNKNOWN_DOCUMENT', `Not attached: ${documentId}`);
+    const record = this.handoffLog.takeover(actor, {
+      scope,
+      documentId,
+      baseRevision: host.revision,
+    });
+    this.auditHandoff('hwp.handoff.takeover', record, actor);
+    this.setWorkMode('human-led');
+    return record;
+  }
+
+  private auditHandoff(command: string, record: HandoffRecord, actor: Actor): void {
+    const entry: JournalEntry = {
+      id: `hwp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      command,
+      args: { ...record, openDecisions: [...record.openDecisions] },
+      actor,
+      baseRevision: record.baseRevision,
       revision: 0,
       committedAt: this.now(),
       risk: 'system',

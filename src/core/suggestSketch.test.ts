@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  HANDOFF_TOOL_NAME,
   SKETCH_TOOL_NAME,
   actionsFromToolCalls,
   checkSketchActions,
   extractSketchProposal,
+  handoffRequestsFromToolCalls,
+  handoffTool,
   sketchActionLabel,
   sketchTool,
 } from './suggestSketch';
@@ -108,4 +111,35 @@ test('actionsFromToolCalls reports unsupported tools and bad arguments', () => {
   assert.equal(result.actions.length, 0);
   assert.equal(result.problems.length, 3);
   assert.match(result.problems[0], /other_tool/);
+});
+
+test('handoffTool describes hi_handoff and needs a summary', () => {
+  const tool = handoffTool();
+  assert.equal(tool.name, HANDOFF_TOOL_NAME);
+  assert.deepEqual(tool.parameters.required, ['summary']);
+});
+
+test('handoffRequestsFromToolCalls reads requests and reports bad ones', () => {
+  const result = handoffRequestsFromToolCalls([
+    {
+      name: HANDOFF_TOOL_NAME,
+      arguments: '{"summary":"Pick a currency","openDecisions":["USD or EUR?",3,"Keep totals?"]}',
+    },
+    { name: HANDOFF_TOOL_NAME, arguments: 'not json' },
+    { name: HANDOFF_TOOL_NAME, arguments: '{"summary":"  "}' },
+    { name: 'hi_command', arguments: '{}' },
+  ]);
+  assert.deepEqual(result.requests, [
+    { summary: 'Pick a currency', openDecisions: ['USD or EUR?', 'Keep totals?'] },
+  ]);
+  assert.equal(result.problems.length, 2);
+});
+
+test('a handoff tool call is not mistaken for a document command suggestion', () => {
+  const result = actionsFromToolCalls([
+    { name: HANDOFF_TOOL_NAME, arguments: '{"summary":"Your call"}' },
+    { name: SKETCH_TOOL_NAME, arguments: '{"command":"sheet.setCell","args":{"cell":"A1","value":"1"}}' },
+  ]);
+  assert.equal(result.actions.length, 1);
+  assert.equal(result.problems.length, 0);
 });

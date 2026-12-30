@@ -73,6 +73,19 @@ export class HwpHandoffLog {
     return this.recordsList;
   }
 
+  /** Replace the log with records read back from the project journal. */
+  restore(records: readonly HandoffRecord[]): void {
+    this.recordsList.length = 0;
+    let highest = 0;
+    for (const record of records) {
+      const copy: HandoffRecord = { ...record, openDecisions: [...(record.openDecisions ?? [])] };
+      this.recordsList.push(copy);
+      const match = /^handoff-(\d+)$/.exec(copy.id);
+      if (match) highest = Math.max(highest, Number(match[1]));
+    }
+    this.sequence = Math.max(this.sequence, highest);
+  }
+
   /** Handoffs offered and not yet accepted, declined or stale. */
   pending(): HandoffRecord[] {
     return this.recordsList.filter((record) => record.status === 'offered');

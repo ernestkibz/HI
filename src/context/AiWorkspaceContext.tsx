@@ -23,9 +23,12 @@ import {
   actionsFromToolCalls,
   checkSketchActions,
   extractSketchProposal,
+  handoffRequestsFromToolCalls,
+  handoffTool,
   sketchActionLabel,
   sketchTool,
 } from '../core/suggestSketch';
+import type { HandoffRecord } from '../core/hwpHandoff';
 import {
   DEFAULT_AI_SETTINGS,
   DEFAULT_PRIVACY_CONTROLS,
@@ -82,6 +85,12 @@ interface AiWorkspaceContextValue {
   isSending: boolean;
   clearMessages: () => void;
   lastActionNote: string | null;
+  /** Human–AI handoff records for the open project. */
+  handoffs: readonly HandoffRecord[];
+  acceptHandoff: (id: string) => void;
+  declineHandoff: (id: string) => void;
+  /** The human takes over the active document; the session returns to Human-led. */
+  takeoverWork: () => void;
   /** The current Autopilot Review run, or null when none was started. */
   autopilot: AutopilotView | null;
   startAutopilotFromSuggestions: () => void;
@@ -188,7 +197,14 @@ export const AiWorkspaceProvider: React.FC<{
   const savedSnapshotRef = useRef<AutopilotRunSnapshot | null>(null);
   const [autopilot, setAutopilot] = useState<AutopilotView | null>(null);
   const [threads, setThreads] = useState<Partial<Record<AppModuleId, ChatMessage[]>>>({});
-  const { root: projectRoot } = useProject();
+  const { root: projectRoot, session } = useProject();
+  const [handoffs, setHandoffs] = useState<readonly HandoffRecord[]>([]);
+
+  const refreshHandoffs = () => setHandoffs(session ? [...session.handoffs] : []);
+
+  useEffect(() => {
+    setHandoffs(session ? [...session.handoffs] : []);
+  }, [session, projectRoot]);
 
   const autopilotStorage = (): ProjectStorage =>
     typeof window !== 'undefined' && window.hi?.project ? ipcProjectStorage : localProjectStorage;
@@ -363,15 +379,17 @@ export const AiWorkspaceProvider: React.FC<{
         // Desktop: the configured provider goes through the main-process
         // gateway, so API keys stay out of the page.
         const commandNames = activeDocumentCommandNames();
-        const tools = commandNames.length > 0 ? [sketchTool(commandNames)] : undefined;
+        const tools =
+          commandNames.length > 0 ? [sketchTool(commandNames), handoffTool()] : [handoffTool()];
         const proposalHint =
-          commandNames.length > 0
-            ? `\n\nTo suggest a change to the open document, call the ${tools![0].name} tool when the model supports tools; ` +
+          (commandNames.length > 0
+            ? `\n\nTo suggest a change to the open document, call the ${tools[0].name} tool when the model supports tools; ` +
               'otherwise end your reply with a fenced block:\n' +
               '```hi-proposal\n{"actions":[{"command":"<name>","args":{...},"summary":"..."}]}\n```\n' +
               `Commands available on the open document: ${commandNames.join(', ')}. ` +
               'Only propose changes the user asked for; the human decides whether to apply them.'
-            : '';
+            : '') +
+          `\n\nIf the work needs a human decision or the human to take over, call the ${handoffTool().name} tool with a short summary and the open decisions. It only creates a handoff request; it changes no permissions.`;
         const conversation = [
           {
             role: 'system' as const,
@@ -478,6 +496,39 @@ export const AiWorkspaceProvider: React.FC<{
       }
       if (toolActions.problems.length > 0) {
         setLastActionNote(toolActions.problems.join(' '));
+      }
+
+      // An AI handoff request: it becomes a reviewable offer; nothing moves
+      // until the human accepts or declines it.
+      const handoffResult = handoffRequestsFromToolCalls(replyToolCalls);
+      const askedToHandOver: string[] = [];
+      for (const request of handoffResult.requests) {
+        const target = activeDocumentTarget();
+        if (!session || !target) {
+          handoffResult.problems.push('A handoff request arrived with no open project document');
+          continue;
+        }
+        try {
+          session.offerHandoff(
+            {
+              scope: activeApp,
+              documentId: target.host.documentId,
+              summary: request.summary,
+              openDecisions: request.openDecisions,
+            },
+            { id: 'hi-ai', kind: 'ai', label: 'Hi AI' },
+          );
+          askedToHandOver.push(request.summary);
+        } catch (error) {
+          handoffResult.problems.push(error instanceof Error ? error.message : String(error));
+        }
+      }
+      if (askedToHandOver.length > 0) {
+        refreshHandoffs();
+        setLastActionNote(`The assistant asked you to take over: ${askedToHandOver[0]}`);
+      }
+      if (handoffResult.problems.length > 0) {
+        setLastActionNote(handoffResult.problems.join(' '));
       }
 
       if (streamedAssistantId) {
@@ -641,6 +692,43 @@ export const AiWorkspaceProvider: React.FC<{
     persistAutopilot(null);
   };
 
+  const acceptHandoff = (id: string) => {
+    if (!session) return;
+    try {
+      const record = session.acceptHandoff(id, AUTOPILOT_HUMAN);
+      setLastActionNote(`Handoff accepted: ${record.summary}`);
+    } catch (error) {
+      setLastActionNote(error instanceof Error ? error.message : String(error));
+    }
+    refreshHandoffs();
+  };
+
+  const declineHandoff = (id: string) => {
+    if (!session) return;
+    try {
+      session.declineHandoff(id, AUTOPILOT_HUMAN);
+      setLastActionNote('Handoff declined — nothing moved');
+    } catch (error) {
+      setLastActionNote(error instanceof Error ? error.message : String(error));
+    }
+    refreshHandoffs();
+  };
+
+  const takeoverWork = () => {
+    const target = activeDocumentTarget();
+    if (!session || !target) {
+      setLastActionNote('Open a document to take over the work');
+      return;
+    }
+    try {
+      session.takeover(activeApp, target.host.documentId, AUTOPILOT_HUMAN);
+      setLastActionNote('You took over — the session is back to Human-led');
+    } catch (error) {
+      setLastActionNote(error instanceof Error ? error.message : String(error));
+    }
+    refreshHandoffs();
+  };
+
   const clearMessages = () => {
     setThreads((prev) => ({ ...prev, [activeApp]: [] }));
   };
@@ -672,6 +760,10 @@ export const AiWorkspaceProvider: React.FC<{
         isSending,
         clearMessages,
         lastActionNote,
+        handoffs,
+        acceptHandoff,
+        declineHandoff,
+        takeoverWork,
         autopilot,
         startAutopilotFromSuggestions,
         approveAutopilotPhase,

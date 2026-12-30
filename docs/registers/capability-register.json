@@ -201,10 +201,10 @@
     },
     {
       "id": "HWP-HANDOFF",
-      "capability": "Handoff records core: offered human↔AI handoffs with scope, document, base revision, checkpoint, summary and open decisions; only the named recipient accepts or declines; acceptance against a moved document is refused as stale; a human takeover is immediate while an AI cannot take over on its own",
+      "capability": "Handoff records: human↔AI handoffs with scope, document, base revision, checkpoint, summary and open decisions, created on the open project's document at its current revision; only the named recipient accepts or declines; acceptance against a moved document is refused as stale; the AI can ask the human to take over through the hi_handoff tool call; every handoff offer/accept/decline/stale/takeover is written to the project's hwp journal and replayed on reopen; a human takeover is immediate and returns the session to Human-led; an AI cannot take over on its own",
       "status": "prototype",
-      "evidence": "src/core/hwpHandoff.ts, src/core/hwpHandoff.test.ts (8 tests)",
-      "notes": "Headless core only: records are in memory, not saved or journaled, and there is no UI or AI-side handoff request yet. Whether the AI may actually write after a handoff is still decided by the work mode."
+      "evidence": "src/core/hwpHandoff.ts, src/core/hwpHandoff.test.ts (8 tests), src/core/projectSession.test.ts (handoff offer/accept/reopen, stale refusal, takeover), src/core/suggestSketch.test.ts (hi_handoff tool + request parsing), src/core/projectSession.ts (offerHandoff/acceptHandoff/declineHandoff/takeover), Handoffs card in src/components/FloatingAiPanel.tsx (Accept / Decline / Take over), wired in src/context/AiWorkspaceContext.tsx",
+      "notes": "The UI flow has not been exercised against a live model (request creation depends on a model calling hi_handoff). A human→AI offer has no acceptance path in the UI yet (no AI-side accept action); the session exposes acceptHandoff for any actor, but the panel only offers Accept/Decline when the human is the recipient. Records are journaled, not shown in an audit viewer. Whether the AI may write is still decided by the work mode."
     },
     {
       "id": "CORE-JOBS-CENTER",

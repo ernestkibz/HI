@@ -3,6 +3,7 @@ import type { AppModuleId } from '../types/workspace';
 import type { Actor } from '../core/documentHost';
 import {
   AutopilotRun,
+  autopilotPlanFromActions,
   type AutopilotPhaseStatus,
   type AutopilotPlan,
   type AutopilotRunStatus,
@@ -97,6 +98,7 @@ interface AiWorkspaceContextValue {
   autopilot: AutopilotView | null;
   startAutopilotFromSuggestions: () => void;
   approveAutopilotPhase: () => void;
+  approveAutopilotAction: () => void;
   runAutopilotPhase: () => void;
   acknowledgeAutopilotCheckpoint: () => void;
   discardAutopilot: () => void;
@@ -114,6 +116,7 @@ export interface AutopilotView {
     appliedActions: number;
     totalActions: number;
     blockedReason: string | null;
+    pendingAction: { index: number; command: string; summary?: string } | null;
   }>;
   events: Array<{ at: string; message: string }>;
 }
@@ -133,6 +136,7 @@ function autopilotView(run: AutopilotRun): AutopilotView {
       appliedActions: phase.appliedActions,
       totalActions: phase.actions.length,
       blockedReason: phase.blockedReason,
+      pendingAction: phase.pendingAction ? { ...phase.pendingAction } : null,
     })),
     events: run.events().slice(-6).map((event) => ({ at: event.at, message: event.message })),
   };
@@ -611,22 +615,17 @@ export const AiWorkspaceProvider: React.FC<{
       setLastActionNote('There are no document suggestions to run');
       return;
     }
-    const plan: AutopilotPlan = {
+    const plan: AutopilotPlan = autopilotPlanFromActions({
       id: `plan-${Date.now().toString(36)}`,
       title: 'Document suggestions',
-      goal: 'Apply the reviewed suggestions in one approved phase',
-      phases: [
-        {
-          id: 'phase-1',
-          title: `Suggestions (${ready.length})`,
-          actions: ready.map((item) => ({
-            command: item.command,
-            args: item.args,
-            summary: item.summary,
-          })),
-        },
-      ],
-    };
+      goal: 'Apply the reviewed suggestions in approved phases, one checkpoint at a time',
+      actions: ready.map((item) => ({
+        command: item.command,
+        args: item.args,
+        summary: item.summary,
+      })),
+      phaseSize: 4,
+    });
     const run = new AutopilotRun(target.host, plan, {
       ai: AUTOPILOT_AI,
       // Bound to the document the run was created on, so switching workspaces
@@ -638,7 +637,9 @@ export const AiWorkspaceProvider: React.FC<{
     setAutopilot(autopilotView(run));
     setSketchProposals((prev) => prev.filter((item) => item.blocked));
     persistAutopilot(run);
-    setLastActionNote('Autopilot phase ready — review it, then approve');
+    setLastActionNote(
+      `Autopilot plan ready — ${plan.phases.length} phase(s); review it, then approve`,
+    );
   };
 
   const approveAutopilotPhase = () => {
@@ -649,6 +650,19 @@ export const AiWorkspaceProvider: React.FC<{
       setAutopilot(autopilotView(run));
       persistAutopilot(run);
       setLastActionNote('Phase approved. Run it when you are ready');
+    } catch (error) {
+      setLastActionNote(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const approveAutopilotAction = () => {
+    const run = autopilotRef.current;
+    if (!run) return;
+    try {
+      run.approveAction(AUTOPILOT_HUMAN);
+      setAutopilot(autopilotView(run));
+      persistAutopilot(run);
+      setLastActionNote('High-risk action approved. Run the phase to apply it');
     } catch (error) {
       setLastActionNote(error instanceof Error ? error.message : String(error));
     }
@@ -668,6 +682,10 @@ export const AiWorkspaceProvider: React.FC<{
       const phase = run.phases()[run.currentPhaseIndex()];
       if (run.status === 'blocked') {
         setLastActionNote(`Blocked: ${phase?.blockedReason ?? 'the phase could not run'}`);
+      } else if (run.status === 'awaiting-action-approval') {
+        setLastActionNote(
+          `${phase?.pendingAction?.command ?? 'A high-risk action'} needs your approval before it can run`,
+        );
       } else if (run.status === 'awaiting-review') {
         setLastActionNote(`Checkpoint at revision ${phase?.checkpointRevision ?? '?'} — review it`);
       }
@@ -769,6 +787,7 @@ export const AiWorkspaceProvider: React.FC<{
         autopilot,
         startAutopilotFromSuggestions,
         approveAutopilotPhase,
+        approveAutopilotAction,
         runAutopilotPhase,
         acknowledgeAutopilotCheckpoint,
         discardAutopilot,

@@ -5,6 +5,7 @@ import type { WorkMode } from './hwp';
 import {
   AutopilotError,
   AutopilotRun,
+  autopilotPlanFromActions,
   type AutopilotPlan,
   type AutopilotRunSnapshot,
 } from './autopilot';
@@ -141,7 +142,7 @@ test('the next phase waits for a human to acknowledge the checkpoint', async () 
   assert.deepEqual(host.state, { A1: 'Name', B1: 'Total', A2: 'Rent' });
 });
 
-test('a high-risk action blocks the phase and does not run', async () => {
+test('a high-risk action pauses the phase until a human approves that action', async () => {
   const host = makeHost();
   const risky: AutopilotPlan = {
     ...plan,
@@ -160,10 +161,120 @@ test('a high-risk action blocks the phase and does not run', async () => {
   autopilot.approvePhase(0, human);
   await autopilot.runPhase();
 
+  // The low-risk action ran; the destructive one waits for its own approval.
   assert.deepEqual(host.state, { A1: 'kept' });
+  assert.equal(host.revision, 1);
+  assert.equal(autopilot.status, 'awaiting-action-approval');
+  assert.equal(autopilot.phases()[0].status, 'awaiting-action-approval');
+  assert.deepEqual(autopilot.phases()[0].pendingAction, {
+    index: 1,
+    command: 'doc.clear',
+  });
+  assert.throws(() => autopilot.approveAction(ai), AutopilotError);
+  await assert.rejects(() => autopilot.runPhase(), AutopilotError);
+
+  autopilot.approveAction(human);
+  assert.equal(autopilot.status, 'ready');
+  await autopilot.runPhase();
+
+  assert.deepEqual(host.state, {});
+  assert.equal(autopilot.status, 'awaiting-review');
+  assert.ok(
+    autopilot.events().some((event) => event.kind === 'action-approval-requested'),
+  );
+  assert.ok(autopilot.events().some((event) => event.kind === 'action-approved'));
+  // The approval was consumed by the action it covered.
+  assert.deepEqual(autopilot.phases()[0].approvedActions, []);
+  assert.equal(autopilot.phases()[0].pendingAction, null);
+});
+
+test('approval of one high-risk action does not carry over to the next', async () => {
+  const host = makeHost();
+  const risky: AutopilotPlan = {
+    ...plan,
+    phases: [
+      {
+        id: 'phase-1',
+        title: 'Two dangers',
+        actions: [
+          { command: 'doc.clear', args: { key: 'A1' } },
+          { command: 'doc.clear', args: { key: 'B1' } },
+        ],
+      },
+    ],
+  };
+  const autopilot = run(host, risky);
+  autopilot.approvePhase(0, human);
+  await autopilot.runPhase();
+  assert.equal(autopilot.phases()[0].pendingAction?.index, 0);
+  autopilot.approveAction(human);
+  await autopilot.runPhase();
+
+  assert.equal(autopilot.phases()[0].pendingAction?.index, 1);
+  assert.equal(autopilot.status, 'awaiting-action-approval');
+  assert.throws(() => autopilot.approveAction(ai), AutopilotError);
+  autopilot.approveAction(human);
+  await autopilot.runPhase();
+  assert.equal(autopilot.status, 'awaiting-review');
+});
+
+test('a paused high-risk approval survives a snapshot and keeps waiting', async () => {
+  const host = makeHost();
+  const risky: AutopilotPlan = {
+    ...plan,
+    phases: [
+      {
+        id: 'phase-1',
+        title: 'Danger',
+        actions: [{ command: 'doc.clear', args: { key: 'A1' } }],
+      },
+    ],
+  };
+  const autopilot = run(host, risky);
+  autopilot.approvePhase(0, human);
+  await autopilot.runPhase();
+
+  const snapshot = JSON.parse(JSON.stringify(autopilot.snapshot())) as AutopilotRunSnapshot;
+  assert.equal(snapshot.phases[0].pendingAction?.command, 'doc.clear');
+  const restored = AutopilotRun.restore(host, snapshot, { ai });
+  assert.equal(restored.status, 'awaiting-action-approval');
+  assert.equal(restored.phases()[0].pendingAction?.index, 0);
+  restored.approveAction(human);
+  await restored.runPhase();
+  assert.equal(restored.status, 'awaiting-review');
+});
+
+test('a verification failure blocks the phase after the actions committed', async () => {
+  const host = makeHost();
+  const autopilot = new AutopilotRun(host, plan, {
+    ai,
+    verify: () => {
+      throw new Error('A1 is empty');
+    },
+  });
+  autopilot.approvePhase(0, human);
+  await autopilot.runPhase();
+
+  assert.deepEqual(host.state, { A1: 'Name', B1: 'Total' });
   assert.equal(autopilot.status, 'blocked');
-  assert.equal(autopilot.phases()[0].status, 'blocked');
-  assert.match(autopilot.phases()[0].blockedReason ?? '', /destructive/);
+  assert.match(autopilot.phases()[0].blockedReason ?? '', /Verification failed: A1 is empty/);
+  assert.ok(autopilot.events().some((event) => event.kind === 'verification-failed'));
+});
+
+test('a passing verification reaches the checkpoint', async () => {
+  const host = makeHost();
+  const phases: string[] = [];
+  const autopilot = new AutopilotRun(host, plan, {
+    ai,
+    verify: (phase) => {
+      phases.push(phase.id);
+    },
+  });
+  autopilot.approvePhase(0, human);
+  await autopilot.runPhase();
+
+  assert.deepEqual(phases, ['phase-1']);
+  assert.equal(autopilot.status, 'awaiting-review');
 });
 
 test('a human edit made between phases is preserved when the run resumes', async () => {
@@ -310,6 +421,34 @@ test('a snapshot with an unknown version is refused and a bad status falls back 
   odd.phases[0].status = 'mystery' as never;
   const restored = AutopilotRun.restore(host, odd, { ai });
   assert.equal(restored.phases()[0].status, 'pending');
+});
+
+test('a flat action list becomes a multi-phase plan in bounded batches', () => {
+  const actions = Array.from({ length: 9 }, (_, index) => ({
+    command: 'doc.set',
+    args: { key: `A${index + 1}`, value: String(index) },
+    summary: `Set A${index + 1}`,
+  }));
+  const built = autopilotPlanFromActions({
+    id: 'plan-x',
+    title: 'Batch',
+    goal: 'Apply nine suggestions',
+    actions,
+    phaseSize: 4,
+  });
+
+  assert.equal(built.phases.length, 3);
+  assert.deepEqual(
+    built.phases.map((phase) => phase.actions.length),
+    [4, 4, 1],
+  );
+  assert.equal(built.phases[0].title, 'Suggestions 1–4 of 9');
+  assert.equal(built.phases[2].title, 'Suggestions 9–9 of 9');
+  assert.deepEqual(built.phases[1].actions[0], actions[4]);
+  assert.throws(
+    () => autopilotPlanFromActions({ id: 'x', title: 'x', goal: 'x', actions: [] }),
+    AutopilotError,
+  );
 });
 
 test('an empty plan or a phase with no actions is refused', () => {

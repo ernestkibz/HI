@@ -72,14 +72,16 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   reopen; **Take over** is immediate and returns the session to Human-led.
   No AI-side accept path for a human→AI offer in the UI yet.
 - **Autopilot Review** (`src/core/autopilot.ts` + Proposals tab card in
-  `FloatingAiPanel.tsx`): the pending document suggestions become one phase;
-  a human approves the phase, runs it (AI commits through the project session,
-  journaled and persisted), and acknowledges the checkpoint. High-risk
-  commands block the phase; Human-led work mode blocks it too. The plan is
-  one phase from the unblocked suggestions. The run snapshot is saved to
-  `.hi/autopilot.json` after every step and restored when its document becomes
-  active again (workspace switch or project reopen). One run per project;
-  closing a run clears it. 14 core tests.
+  `FloatingAiPanel.tsx`): pending suggestions are split into a multi-phase plan
+  (batches of 4); a human approves the current phase, runs it (AI commits
+  through the project session, journaled and persisted), and acknowledges the
+  checkpoint before the next phase. Low-risk actions run inside the approved
+  phase; a high-risk action pauses the phase and needs its own explicit human
+  approval (consumed by that action only). An optional verify hook blocks a
+  phase whose verification fails. Human-led work mode blocks execution. The
+  run snapshot is saved to `.hi/autopilot.json` after every step and restored
+  when its document becomes active again (workspace switch or project reopen).
+  One run per project; closing a run clears it. 20 core tests.
 - **Hi CAD (real document)** (`src/workspaces/arch/HiCadProjectWorkspace.tsx`):
   line/circle/arc/polyline entities on layers, SVG plan preview, ASCII DXF
   export and import through the original HI-authored codec in
@@ -168,11 +170,11 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
   approve → run → acknowledge. The run snapshot is saved to the project
   (`.hi/autopilot.json`) and restored when its document becomes active again.
   Multi-phase plans, a budget, a scheduler and per-action high-risk approval
-  are not built, and the UI flow has not been exercised against a live model.
+  are not built; a verify hook exists in the core but no UI verification check
+  is wired. The UI flow has not been exercised against a live model.
 
 ## Next action
 
-1. Support multi-phase Autopilot plans and per-action approval for high-risk steps.
 2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
 3. Give a human→AI handoff an AI-side accept path (or a "Delegated" button).
 4. Windows installer (NSIS/WiX), custom icon and code signing on top of the

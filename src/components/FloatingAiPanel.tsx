@@ -124,6 +124,7 @@ export const FloatingAiPanel: React.FC = () => {
     autopilot,
     startAutopilotFromSuggestions,
     approveAutopilotPhase,
+    approveAutopilotAction,
     runAutopilotPhase,
     acknowledgeAutopilotCheckpoint,
     discardAutopilot,
@@ -439,6 +440,13 @@ export const FloatingAiPanel: React.FC = () => {
                         document, then acknowledge the checkpoint.
                       </p>
                     )}
+                    {phase.status === 'awaiting-action-approval' && phase.pendingAction && (
+                      <p className="mt-0.5 text-[10.5px] text-amber-700 dark:text-amber-400">
+                        High-risk action {phase.pendingAction.index + 1} of {phase.totalActions}:{' '}
+                        {phase.pendingAction.summary ?? phase.pendingAction.command} — needs your approval
+                        before it can run.
+                      </p>
+                    )}
                     {phase.blockedReason && (
                       <p className="mt-0.5 text-[10.5px] text-red-600 dark:text-red-400">{phase.blockedReason}</p>
                     )}
@@ -452,6 +460,15 @@ export const FloatingAiPanel: React.FC = () => {
                       className="flex-1 h-7 text-[10.5px] font-bold uppercase tracking-[0.1em] bg-[#0f2c59] hover:bg-[#1d4ed8] text-white cursor-pointer"
                     >
                       Approve phase
+                    </button>
+                  )}
+                  {autopilot.status === 'awaiting-action-approval' && (
+                    <button
+                      type="button"
+                      onClick={approveAutopilotAction}
+                      className="flex-1 h-7 text-[10.5px] font-bold uppercase tracking-[0.1em] bg-amber-600 hover:bg-amber-500 text-white cursor-pointer"
+                    >
+                      Approve high-risk action
                     </button>
                   )}
                   {autopilot.status === 'ready' && (
@@ -493,7 +510,9 @@ export const FloatingAiPanel: React.FC = () => {
                     </>
                   )}
                 </div>
-                {(autopilot.status === 'awaiting-approval' || autopilot.status === 'ready') && (
+                {(autopilot.status === 'awaiting-approval' ||
+                  autopilot.status === 'ready' ||
+                  autopilot.status === 'awaiting-action-approval') && (
                   <p className="text-[10px] text-[#465a78] dark:text-[#8ea4c6]">
                     The project must be in a non-Human-led work mode for the AI to run the phase.
                   </p>

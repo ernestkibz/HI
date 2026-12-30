@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useProjectDocument } from '../../context/useProjectDocument';
+import { writerToDocx } from '../../core/docxWriter';
 import {
   WRITER_BLOCK_STYLES,
   writerDocumentSpec,
@@ -60,6 +61,19 @@ export const HiWriterProjectWorkspace: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const exportDocx = () => {
+    const bytes = writerToDocx(doc.state);
+    const blob = new Blob([bytes as BlobPart], {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${doc.state.title || 'document'}.docx`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <div className="flex items-center gap-2 px-3 py-2 border-b border-[#c9d5e6] dark:border-[#1b2a47] text-xs">
@@ -110,6 +124,13 @@ export const HiWriterProjectWorkspace: React.FC = () => {
           className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
         >
           Export Markdown
+        </button>
+        <button
+          type="button"
+          onClick={exportDocx}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+        >
+          Export DOCX
         </button>
         <span className="ml-auto opacity-60">rev {doc.revision}</span>
         {doc.error && <span className="text-red-500">{doc.error}</span>}

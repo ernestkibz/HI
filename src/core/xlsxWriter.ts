@@ -9,7 +9,7 @@
 import type { SheetDocumentState } from './sheetsDocument';
 import { evaluateCell, formatCellValue } from '../utils/spreadsheetEngine';
 
-function xmlEscape(text: string): string {
+export function xmlEscape(text: string): string {
   return text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

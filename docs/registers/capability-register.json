@@ -18,6 +18,13 @@
       "notes": "Export only, single sheet named Sheet1, values (not formulas or formatting). No xlsx import yet; the generated package's entries and CRCs are validated in tests but it has not been opened in Microsoft Excel."
     },
     {
+      "id": "WRITER-DOCX-EXPORT",
+      "capability": "Hi Writer .docx export: original WordprocessingML package writer (no third-party library) mapping each block to Title, Subtitle, Heading 1-3, Quote or Normal, with XML escaping and line breaks",
+      "status": "prototype",
+      "evidence": "src/core/docxWriter.test.ts, Writer workspace Export DOCX button",
+      "notes": "Text only: no images, tables, headers/footers, character formatting or fields. The package parts, style references and XML escaping are checked in tests but the file has not yet been opened in Microsoft Word."
+    },
+    {
       "id": "CORE-DOCUMENT-HOST",
       "capability": "Shared document host, serialized command path, base-revision checks, proposals, journal, multi-step undo and redo",
       "status": "prototype",

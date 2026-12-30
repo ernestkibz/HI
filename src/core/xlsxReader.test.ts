@@ -19,15 +19,22 @@ test('reads strings, numbers, booleans and formulas from an openpyxl workbook', 
   assert.equal(state.grid.C1, 'a < b');
 });
 
-test('reads shared strings and cached formula results from an xlsxwriter workbook', () => {
+test('reads shared strings and the formula itself from an xlsxwriter workbook', () => {
   const { state } = readXlsx(fixture('xlsxwriter-sample.xlsx'));
 
   assert.equal(state.grid.A1, 'Hello');
   assert.equal(state.grid.A2, 'World');
   assert.equal(state.grid.B1, '42');
-  // xlsxwriter stores the cached result it is given; this fixture has none, so 0.
-  assert.equal(state.grid.B2, '0');
+  // The formula is kept; its cached result is not needed.
+  assert.equal(state.grid.B2, '=B1*2');
   assert.equal(state.grid.C1, 'FALSE');
+});
+
+test('a formula written by HI imports back as the same formula', () => {
+  const original = { title: 'Sheet1', grid: { A1: '2', B1: '=A1*3', C1: '=SUM(A1:B1)', D1: '=A1&"x"' } };
+  const { state } = readXlsx(sheetToXlsx(original));
+
+  assert.deepEqual(state.grid, original.grid);
 });
 
 test('a sheet written by the HI xlsx writer imports back with the same values', () => {

@@ -49,7 +49,7 @@ test('crc32 matches the standard check value', () => {
 test('sheetToWorksheetXml writes inline strings, numbers and escaped text', () => {
   const xml = sheetToWorksheetXml(state);
   assert.match(xml, /<c r="A1" t="inlineStr"><is><t>Item<\/t><\/is><\/c>/);
-  assert.match(xml, /<c r="B2"><v>6<\/v><\/c>/);
+  assert.match(xml, /<c r="B2"><f>2\*3<\/f><v>6<\/v><\/c>/);
   assert.match(xml, /a&lt;b &amp; &quot;c&quot;/);
   assert.match(xml, /<row r="1">.*<\/row><row r="2">/);
 });

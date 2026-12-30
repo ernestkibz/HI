@@ -28,14 +28,19 @@ export function splitCellRef(ref: string): { column: number; row: number } | nul
 
 /** Build the worksheet XML body for a document's evaluated values. */
 export function sheetToWorksheetXml(state: SheetDocumentState): string {
-  const rows = new Map<number, Array<{ column: number; ref: string; value: string }>>();
+  const rows = new Map<
+    number,
+    Array<{ column: number; ref: string; value: string; formula: string | null }>
+  >();
   for (const ref of Object.keys(state.grid)) {
     const position = splitCellRef(ref);
     if (!position) continue;
+    const raw = String(state.grid[ref] ?? '');
+    const formula = raw.startsWith('=') && raw.length > 1 ? raw.slice(1) : null;
     const value = String(formatCellValue(evaluateCell(ref, state.grid), 'general'));
-    if (value === '') continue;
+    if (value === '' && formula === null) continue;
     const list = rows.get(position.row) ?? [];
-    list.push({ column: position.column, ref, value });
+    list.push({ column: position.column, ref, value, formula });
     rows.set(position.row, list);
   }
 
@@ -46,6 +51,11 @@ export function sheetToWorksheetXml(state: SheetDocumentState): string {
     const cellXml = cells
       .map((cell) => {
         const numeric = /^-?\d+(\.\d+)?$/.test(cell.value.trim());
+        if (cell.formula !== null) {
+          const formulaXml = `<f>${xmlEscape(cell.formula)}</f>`;
+          if (numeric) return `<c r="${cell.ref}">${formulaXml}<v>${cell.value.trim()}</v></c>`;
+          return `<c r="${cell.ref}" t="str">${formulaXml}<v>${xmlEscape(cell.value)}</v></c>`;
+        }
         if (numeric) return `<c r="${cell.ref}"><v>${cell.value.trim()}</v></c>`;
         return `<c r="${cell.ref}" t="inlineStr"><is><t>${xmlEscape(cell.value)}</t></is></c>`;
       })

@@ -2,9 +2,9 @@
  * Minimal XLSX reader (M1, original HI-authored code, no third-party library).
  *
  * Reads the first worksheet of a .xlsx package into a Hi Sheets grid: shared
- * strings, inline strings, formula results, booleans and numbers are read as
- * cell text. Formulas, styles, number formats, merged cells and further sheets
- * are not imported.
+ * strings, inline strings, formulas (kept as `=formula` text), booleans and
+ * numbers are read as cell text. Styles, number formats, merged cells and
+ * further sheets are not imported.
  */
 
 import { readZip, ZipReadError } from './zipReader';
@@ -66,7 +66,12 @@ export function parseWorksheet(
     const type = attribute(tag, 't') ?? 'n';
 
     let value: string;
-    if (type === 'inlineStr') {
+    const formula = /<f\b[^>]*>([\s\S]*?)<\/f>/.exec(inner)?.[1];
+    if (formula !== undefined && formula.trim() !== '') {
+      // Keep the formula, not just its cached result, so the document stays
+      // a spreadsheet after an import/export round trip.
+      value = `=${unescapeXml(formula)}`;
+    } else if (type === 'inlineStr') {
       value = [...inner.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)]
         .map((run) => unescapeXml(run[1]))
         .join('');

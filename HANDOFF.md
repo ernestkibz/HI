@@ -26,7 +26,8 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   root path, recovery warning.
 - **Hi Sheets (real document)** (`src/workspaces/office/HiSheetsProjectWorkspace.tsx`):
   editable grid, deterministic formula evaluation, autosave, undo/redo, CSV export,
-  .xlsx export (original writer in `src/core/xlsxWriter.ts`, values only) and
+  .xlsx export (original writer in `src/core/xlsxWriter.ts`, formulas + evaluated
+  values, no formatting) and
   .xlsx import (original ZIP reader + DEFLATE inflater in `src/core/zipReader.ts`
   and `src/core/inflate.ts`, first sheet as one reversible `sheet.replaceGrid`
   command), reopen from the project folder.
@@ -141,10 +142,10 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
   title and stayed up. No installer, code signing, auto-update or custom icon yet.
 - Undo/redo walks the in-memory stack, but that stack is not persisted: a
   reopened project starts with no undo history.
-- Hi Sheets can export .xlsx (one sheet, evaluated values, no formatting or
-  formulas) and import the first sheet of an .xlsx (original ZIP reader and
-  DEFLATE inflater in `src/core/zipReader.ts` / `inflate.ts`; formulas import as
-  their cached values, styles and merged cells are ignored). Hi Writer can
+- Hi Sheets can export .xlsx (one sheet, formulas + evaluated values, no
+  formatting) and import the first sheet of an .xlsx (original ZIP reader and
+  DEFLATE inflater in `src/core/zipReader.ts` / `inflate.ts`; formulas are kept
+  as `=formula` text, styles and merged cells are ignored). Hi Writer can
   import/export .docx and Hi Slides can import/export .pptx (text-only). No generated Office file has
   been opened in Microsoft Office here; the import has been tested against two
   real third-party-generated workbooks.

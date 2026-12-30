@@ -2,7 +2,7 @@
 
 Updated: 2026-12-30
 Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
-Pushed session commits on `main`: `1a484b1` (Sheets charts), `2045f23` (Slides layouts/backgrounds/shapes), `72041dd` (Writer DOCX comments), `0df718d` (CAD 3D solids slice), `496072a` (Code import, find/replace, highlight view), `e5445d5` (Code docs), `3dd4a71` (Sheets multi-sheet workbooks, cross-sheet formulas, multi-sheet xlsx), `a461847` (Sheets docs), `197939d` (Slides PDF export), `3270ff5` (Slides docs), `7a8a8da` (Sheets cell formatting with xlsx styles export/import), followed by this docs commit. Verified at HEAD `7a8a8da`: `bun run verify` 354/354 tests, `bun run validate:office` all checks (including pypdf on the two-page slides PDF and openpyxl style checks on the styled workbook sample), `bun run build` succeeds. Earlier browser preview smoke of Hi Sheets drove the sheet tabs (added Sheet2, entered `=Sheet1!A1*2` and saw 20, renamed the tab to Calc, screenshot checked). Browser preview smoke of Sheets formatting entered 1234.5 in A1, applied Bold and Currency, and saw the bold cell class with $1,234.50; the Slides Export PDF button was not clicked in a browser.
+Pushed session commits on `main`: `1a484b1` (Sheets charts), `2045f23` (Slides layouts/backgrounds/shapes), `72041dd` (Writer DOCX comments), `0df718d` (CAD 3D solids slice), `496072a` (Code import, find/replace, highlight view), `e5445d5` (Code docs), `3dd4a71` (Sheets multi-sheet workbooks, cross-sheet formulas, multi-sheet xlsx), `a461847` (Sheets docs), `197939d` (Slides PDF export), `3270ff5` (Slides docs), `7a8a8da` (Sheets cell formatting with xlsx styles export/import), `a6ce808` (Sheets formatting docs), `e75ddb3` (Sheets row/column insert/delete with formula adjustment), followed by this docs commit. Verified at HEAD `e75ddb3`: `bun run verify` 361/361 tests, `bun run validate:office` all checks (including pypdf on the two-page slides PDF and openpyxl style checks on the styled workbook sample), `bun run build` succeeds. Earlier browser preview smoke of Hi Sheets drove the sheet tabs (added Sheet2, entered `=Sheet1!A1*2` and saw 20, renamed the tab to Calc, screenshot checked). Browser preview smoke of Sheets formatting entered 1234.5 in A1, applied Bold and Currency, and saw the bold cell class with $1,234.50. Browser preview smoke of Sheets row insert entered 5 in A1, 7 in A2 and =SUM(A1:A2) in B1, clicked + Row at A1 and saw A1 empty, A2=5, A3=7, B2=12; the Slides Export PDF button was not clicked in a browser.
 
 ## What works today (verified)
 
@@ -39,7 +39,13 @@ Pushed session commits on `main`: `1a484b1` (Sheets charts), `2045f23` (Slides l
   `sheet.formatCells` / `sheet.clearCellFormat` commands over a cell or range,
   with a formatting toolbar (Bold, Italic, Number format, Clear format) that
   reflects the selected cell; formatted values are shown in the grid and bold/
-  italic cells render bold/italic. New:
+  italic cells render bold/italic. Row and column operations: insert or delete a
+  row/column at the selected cell through reversible
+  `sheet.insertRow`/`deleteRow`/`insertColumn`/`deleteColumn` commands; cells,
+  formats and chart ranges on that sheet shift (cells pushed past row 60 or
+  column L are dropped), formulas in every sheet are rewritten for local refs
+  and cross-sheet refs naming the edited sheet, deleted cells become `#REF!`
+  and ranges shrink. New:
   multi-sheet workbooks with sheet tabs (add, rename, move, duplicate, remove as
   reversible commands with name validation), per-sheet grids and charts, and
   cross-sheet formulas such as `=Sheet2!A1`, `SUM(Sheet2!A1:B3)` and
@@ -241,8 +247,12 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
   colors, font size/family, borders, alignment, wrapped text or per-part rich
   text). Multi-sheet limits: the
   active tab is UI state only (not saved; reopen shows the first sheet), no
-  row/column insert/delete, no defined names, no cross-sheet chart ranges, and
-  removing a sheet leaves formulas that referenced it as `#REF!`. Hi Writer can
+  defined names, no cross-sheet chart ranges, and removing a sheet leaves
+  formulas that referenced it as `#REF!`. Row/column operations apply only to
+  the 60-row x 12-column editable sheet: cells pushed past the last row/column
+  are dropped and references shifted out of bounds become `#REF!`; a chart whose
+  whole range is deleted keeps its old range; formulas are rewritten by scanning
+  A1-style references outside quoted strings. Hi Writer can
   import/export .docx and Hi Slides can import/export .pptx (text-only). No generated Office file has
   been opened in Microsoft Office here; the import has been tested against two
   real third-party-generated workbooks. Files produced by HI's own writers are
@@ -295,8 +305,7 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
    (the Settings "List models" picker can fill the model id once a local
    OpenAI-compatible endpoint is running; it has not been tried against one here).
 2. Continue the next PCG gaps: Code/Design workspaces, CAD booleans/fillets and
-   more 3D modelling tools, Writer table/image comment export and PDF comments,
-   Sheets row/column operations.
+   more 3D modelling tools, Writer table/image comment export and PDF comments.
 3. Windows installer (NSIS/WiX), custom icon and code signing on top of the
    packaged folder.
 

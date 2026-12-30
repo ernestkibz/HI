@@ -260,6 +260,72 @@ test('a human takeover returns the session to Human-led and is journaled', async
   });
 });
 
+test('the audit trail merges HWP and document journals newest first with titles', async () => {
+  await withRoot(async (root) => {
+    const session = await ProjectSession.create(root, 'My project', { id: 'p-1', now });
+    await session.attachDocument(sheetSpec);
+    const ai: Actor = { id: 'ai-1', kind: 'ai', label: 'Hi AI' };
+
+    session.setWorkMode('collaborative');
+    await session.execute('sheet-1', {
+      command: 'sheets.setCell',
+      args: { cell: 'A1', value: '42' },
+      actor: human,
+    });
+    const offer = session.offerHandoff(
+      { scope: 'sheets', documentId: 'sheet-1', summary: 'Check the total' },
+      ai,
+    );
+    session.acceptHandoff(offer.id, human);
+
+    // No explicit flush: reading the trail must include the pending writes.
+    const trail = await session.auditTrail();
+    const commands = trail.map((record) => record.command);
+    assert.ok(commands.includes('sheets.setCell'));
+    assert.ok(commands.includes('hwp.mode.change'));
+    assert.ok(commands.includes('hwp.handoff.offer'));
+    assert.ok(commands.includes('hwp.handoff.accept'));
+
+    const cell = trail.find((record) => record.command === 'sheets.setCell');
+    assert.equal(cell?.source, 'document');
+    assert.equal(cell?.documentId, 'sheet-1');
+    assert.equal(cell?.documentTitle, 'Budget');
+    assert.equal(cell?.actor, human.id);
+    assert.equal(cell?.revision, 1);
+
+    const mode = trail.find((record) => record.command === 'hwp.mode.change');
+    assert.equal(mode?.source, 'hwp');
+    assert.equal(mode?.documentId, null);
+    assert.equal(mode?.revision, null);
+    assert.match(mode?.detail ?? '', /human-led → collaborative/);
+
+    const offerRecord = trail.find((record) => record.command === 'hwp.handoff.offer');
+    assert.match(offerRecord?.detail ?? '', /Check the total/);
+  });
+});
+
+test('the audit trail survives closing and reopening the project', async () => {
+  await withRoot(async (root) => {
+    const first = await ProjectSession.create(root, 'My project', { id: 'p-1', now });
+    await first.attachDocument(sheetSpec);
+    first.setWorkMode('collaborative');
+    await first.execute('sheet-1', {
+      command: 'sheets.setCell',
+      args: { cell: 'A1', value: 'kept' },
+      actor: human,
+    });
+    await first.auditTrail();
+
+    const reopened = await ProjectSession.open(root, { now: () => '2026-01-02T00:00:00.000Z' });
+    const trail = await reopened.auditTrail();
+    const cell = trail.find((record) => record.command === 'sheets.setCell');
+    assert.equal(cell?.documentTitle, 'Budget');
+    assert.equal(cell?.actor, human.id);
+    assert.equal(cell?.revision, 1);
+    assert.ok(trail.some((record) => record.command === 'hwp.mode.change'));
+  });
+});
+
 test('a human pause stops AI writes until resumed, and the human can still edit', async () => {
   await withRoot(async (root) => {
     const session = await ProjectSession.create(root, 'My project', { id: 'p-1', now });

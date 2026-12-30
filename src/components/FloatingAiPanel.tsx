@@ -16,8 +16,10 @@ import {
   ShieldCheck,
   Lock,
   Pencil,
+  History,
 } from 'lucide-react';
 import { useAiWorkspace } from '../context/AiWorkspaceContext';
+import { AuditPanel } from './AuditPanel';
 import {
   DEFAULT_PRIVACY_CONTROLS,
   LOCAL_HF_MODELS,
@@ -259,11 +261,12 @@ export const FloatingAiPanel: React.FC = () => {
         </div>
 
         {/* Tab switcher */}
-        <div className="grid grid-cols-3 border-b border-[#c9d5e6] dark:border-[#1b2a47] text-[10.5px] font-bold uppercase tracking-[0.12em]">
+        <div className="grid grid-cols-4 border-b border-[#c9d5e6] dark:border-[#1b2a47] text-[10.5px] font-bold uppercase tracking-[0.12em]">
           {(
             [
               { id: 'chat', label: 'Chat', icon: MessageSquare },
               { id: 'proposals', label: `Ghost (${telemetry.pendingCount})`, icon: SlidersHorizontal },
+              { id: 'audit', label: 'Audit', icon: History },
               { id: 'settings', label: 'Settings', icon: Settings2 },
             ] as const
           ).map(({ id, label, icon: Icon }) => {
@@ -681,6 +684,8 @@ export const FloatingAiPanel: React.FC = () => {
             })}
           </div>
         )}
+
+        {panelTab === 'audit' && <AuditPanel />}
 
         {panelTab === 'settings' && (
           <div className="flex-1 overflow-y-auto p-4 space-y-4 text-[12px]">

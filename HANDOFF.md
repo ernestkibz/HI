@@ -59,6 +59,11 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
 - **HWP pause** (`ProjectBar` Pause AI / Resume AI): while paused the hosts
   refuse machine writes and the human keeps editing; audit entries go to the
   hwp journal. Session only.
+- **Audit trail viewer** (`src/core/audit.ts`, `src/components/AuditPanel.tsx`,
+  project bar Audit button, AI panel Audit tab): the persisted HWP journal and
+  every document journal are read into one newest-first list with actor, kind,
+  command, detail, risk, reversibility, revision and document, plus a source
+  filter, text search and refresh. Read-only; survives reopen. 6 core tests.
 - **HWP handoffs** (`src/core/hwpHandoff.ts`, `ProjectSession` handoff methods,
   `hi_handoff` tool, Handoffs card in `FloatingAiPanel.tsx`): the assistant can
   ask the human to take over (tool call → offer at the current revision, shown
@@ -153,8 +158,9 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
   editing continues; `hwp.pause`/`hwp.resume` journal entries). The pause is
   session-only. **Handoffs** are offered, accepted, declined and taken over in
   the Proposals tab Handoffs card (the AI asks through the `hi_handoff` tool),
-  are journaled in `.hi/journal/hwp.jsonl` and replayed on reopen. There is no
-  audit viewer for them and no AI-side accept path for a human→AI offer.
+  are journaled in `.hi/journal/hwp.jsonl` and replayed on reopen, and are now
+  visible in the audit trail. There is no AI-side accept path for a human→AI
+  offer yet.
 - Autopilot Review (core + Proposals tab): a plan of phases, human approval of
   the current phase, AI execution through the session, high-risk commands
   blocking the phase, a checkpoint the human acknowledges. The panel card can
@@ -168,8 +174,7 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 1. Support multi-phase Autopilot plans and per-action approval for high-risk steps.
 2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
-3. Give a human→AI handoff an AI-side accept path (or a "Delegated" button),
-   and add a handoff/audit viewer with the hwp journal.
+3. Give a human→AI handoff an AI-side accept path (or a "Delegated" button).
 4. Windows installer (NSIS/WiX), custom icon and code signing on top of the
    packaged folder; then richer Office import/export.
 

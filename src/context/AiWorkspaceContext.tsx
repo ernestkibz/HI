@@ -60,14 +60,16 @@ export interface SketchProposalItem {
   blocked?: string;
 }
 
+export type AiPanelTab = 'chat' | 'proposals' | 'audit' | 'settings';
+
 interface AiWorkspaceContextValue {
   activeApp: AppModuleId;
   settings: AiSettings;
   updateSettings: (patch: Partial<AiSettings>) => void;
   panelOpen: boolean;
   setPanelOpen: (open: boolean) => void;
-  panelTab: 'chat' | 'proposals' | 'settings';
-  setPanelTab: (tab: 'chat' | 'proposals' | 'settings') => void;
+  panelTab: AiPanelTab;
+  setPanelTab: (tab: AiPanelTab) => void;
   proposals: GhostProposal[];
   proposalStatuses: Record<string, ProposalStatus>;
   editedPreviews: Record<string, string>;
@@ -189,7 +191,7 @@ export const AiWorkspaceProvider: React.FC<{
 
   const hiSettings = useSettings();
   const [panelOpen, setPanelOpen] = useState(false);
-  const [panelTab, setPanelTab] = useState<'chat' | 'proposals' | 'settings'>('chat');
+  const [panelTab, setPanelTab] = useState<AiPanelTab>('chat');
   const [isSending, setIsSending] = useState(false);
   const [lastActionNote, setLastActionNote] = useState<string | null>(null);
   const [sketchProposals, setSketchProposals] = useState<SketchProposalItem[]>([]);

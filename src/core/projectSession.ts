@@ -17,15 +17,25 @@ import {
   type JournalEntry,
 } from './documentHost';
 import type { WorkMode } from './hwp';
-import { PROJECT_FORMAT_VERSION, ProjectStoreError } from './projectStore';
-import { fsProjectStorage, type ProjectStorage } from './projectStorage';
-import type { ProjectManifest, RecoveryReport, StoredDocument } from './projectStore';
+import {
+  PROJECT_FORMAT_VERSION,
+  ProjectStoreError,
+  type ProjectManifest,
+  type RecoveryReport,
+  type StoredDocument,
+} from './projectFormat';
+import type { ProjectStorage } from './projectStorage';
 import {
   HandoffError,
   HwpHandoffLog,
   handoffParty,
   type HandoffRecord,
 } from './hwpHandoff';
+import {
+  auditRecordsFromJournal,
+  sortAuditRecords,
+  type AuditRecord,
+} from './audit';
 
 export interface DocumentSpec<TState> {
   id: string;
@@ -47,6 +57,16 @@ export interface DocumentSummary {
 export interface ProjectSessionOptions {
   storage?: ProjectStorage;
   now?: () => string;
+}
+
+/**
+ * Default storage is the Node filesystem, loaded lazily so the browser
+ * renderer never imports Node APIs when it supplies its own storage.
+ */
+async function resolveStorage(options: ProjectSessionOptions): Promise<ProjectStorage> {
+  if (options.storage) return options.storage;
+  const { fsProjectStorage } = await import('./fsProjectStorage');
+  return fsProjectStorage;
 }
 
 export class ProjectSession {
@@ -92,7 +112,7 @@ export class ProjectSession {
     name: string,
     options: { id?: string } & ProjectSessionOptions = {},
   ): Promise<ProjectSession> {
-    const storage = options.storage ?? fsProjectStorage;
+    const storage = await resolveStorage(options);
     const now = options.now ?? (() => new Date().toISOString());
     const manifest = await storage.createProject(root, { name, id: options.id, now: now() });
     return new ProjectSession(root, manifest, [], storage, now);
@@ -105,13 +125,19 @@ export class ProjectSession {
     recovery: RecoveryReport[] = [],
     options: ProjectSessionOptions = {},
   ): ProjectSession {
-    const storage = options.storage ?? fsProjectStorage;
+    if (!options.storage) {
+      throw new ProjectStoreError(
+        'STORAGE_REQUIRED',
+        'ProjectSession.hydrate needs a storage implementation; the renderer supplies the Electron IPC or browser storage',
+      );
+    }
+    const storage = options.storage;
     const now = options.now ?? (() => new Date().toISOString());
     return new ProjectSession(root, manifest, recovery, storage, now);
   }
 
   static async open(root: string, options: ProjectSessionOptions = {}): Promise<ProjectSession> {
-    const storage = options.storage ?? fsProjectStorage;
+    const storage = await resolveStorage(options);
     const now = options.now ?? (() => new Date().toISOString());
     const manifest = await storage.openProject(root);
     const recovery = await storage.inspectRecovery(root);
@@ -339,6 +365,35 @@ export class ProjectSession {
   /** Read the stored document list without attaching the documents. */
   async storedDocuments(): Promise<StoredDocument<unknown>[]> {
     return this.storage.listDocuments(this.root);
+  }
+
+  /**
+   * The project's full activity trail: project-level HWP entries and every
+   * document journal, newest first. Pending autosave and HWP journal writes
+   * are flushed first so the viewer never shows a stale history. Reading the
+   * trail changes no document.
+   */
+  async auditTrail(): Promise<AuditRecord[]> {
+    await this.flush();
+    const hwpJournal = await this.storage.readJournal(this.root, 'hwp');
+    const records = auditRecordsFromJournal(hwpJournal.entries, 'hwp', null);
+
+    const documents = await this.storage.listDocuments(this.root);
+    const titles = new Map<string, string>();
+    for (const document of documents) {
+      if (document.title) titles.set(document.id, document.title);
+    }
+    // A document can be attached before its first save; no journal exists for
+    // it yet, so it contributes nothing to the trail.
+    const ids = new Set<string>([...documents.map((document) => document.id), ...this.hosts.keys()]);
+    for (const id of [...ids].sort()) {
+      if (id === 'hwp') continue;
+      const journal = await this.storage.readJournal(this.root, id);
+      records.push(
+        ...auditRecordsFromJournal(journal.entries, 'document', id, titles.get(id) ?? null),
+      );
+    }
+    return sortAuditRecords(records);
   }
 
   /** Execute a command and schedule an autosave of the result. */

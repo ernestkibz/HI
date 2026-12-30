@@ -207,6 +207,13 @@
       "notes": "The UI flow has not been exercised against a live model (request creation depends on a model calling hi_handoff). A human→AI offer has no acceptance path in the UI yet (no AI-side accept action); the session exposes acceptHandoff for any actor, but the panel only offers Accept/Decline when the human is the recipient. Records are journaled, not shown in an audit viewer. Whether the AI may write is still decided by the work mode."
     },
     {
+      "id": "CORE-AUDIT-TRAIL",
+      "capability": "Project audit trail viewer: reads the project hwp journal and every document journal into one newest-first list (actor, kind, command, detail, risk, reversible, revision, document), with source filter, text search and refresh; opened from the project bar or the AI panel Audit tab; read-only and persisted (survives reopen)",
+      "status": "prototype",
+      "evidence": "src/core/audit.ts, src/core/audit.test.ts (6 tests), src/core/projectSession.test.ts (audit trail from project and document journals), src/components/AuditPanel.tsx, ProjectBar Audit button and AI panel Audit tab",
+      "notes": "Shows the newest 300 matching entries; there is no export, pagination or tamper-evident hash chain. The trail is assembled from the per-document journals and the hwp journal, which are append-only JSONL files."
+    },
+    {
       "id": "CORE-JOBS-CENTER",
       "capability": "Tracked jobs with progress reporting, abort signal on cancel, success/failure/cancel states, jobs drawer",
       "status": "prototype",

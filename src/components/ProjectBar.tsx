@@ -3,6 +3,7 @@ import { useProject } from '../context/ProjectContext';
 import { useJobs } from '../context/JobsContext';
 import { useWorkMode, WORK_MODE_LABELS } from '../context/useWorkMode';
 import { WORK_MODES, type WorkMode } from '../core/hwp';
+import { useAiWorkspace } from '../context/AiWorkspaceContext';
 
 /**
  * Project strip shown across the shell: create/open a real HI project folder,
@@ -15,6 +16,7 @@ export const ProjectBar: React.FC<{ onOpenSettings: () => void; onOpenJobs: () =
   const project = useProject();
   const jobs = useJobs();
   const workMode = useWorkMode();
+  const { setPanelOpen, setPanelTab } = useAiWorkspace();
   const runningJobs = jobs.jobs.filter((job) => job.status === 'running').length;
   const session = project.session;
   const issues = session ? session.recovery.filter((report) => report.issue !== 'ok') : [];
@@ -111,6 +113,19 @@ export const ProjectBar: React.FC<{ onOpenSettings: () => void; onOpenJobs: () =
         <span className="px-1.5 py-0.5 border border-amber-500 text-amber-600 dark:text-amber-400 uppercase tracking-[0.08em]">
           AI paused
         </span>
+      )}
+      {session && (
+        <button
+          type="button"
+          onClick={() => {
+            setPanelOpen(true);
+            setPanelTab('audit');
+          }}
+          title="Open the project audit trail"
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] hover:border-[#1d4ed8] dark:hover:border-[#38bdf8]"
+        >
+          Audit
+        </button>
       )}
       <button
         type="button"

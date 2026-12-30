@@ -1,12 +1,12 @@
 /**
  * Storage boundary for a HI project.
  *
- * Node (tests, tools, workers) uses the filesystem implementation. The
- * sandboxed renderer uses the Electron IPC implementation in
- * `src/core/ipcProjectStorage.ts`. ProjectSession only depends on this surface.
+ * Node (tests, tools, workers) uses the filesystem implementation in
+ * `fsProjectStorage.ts`; the sandboxed renderer uses the Electron IPC
+ * implementation in `ipcProjectStorage.ts`. ProjectSession only depends on
+ * this surface, so this module stays free of Node imports.
  */
 
-import * as store from './projectStore';
 import type { JournalEntry } from './documentHost';
 import type { AutopilotRunSnapshot } from './autopilot';
 import type { WorkMode } from './hwp';
@@ -15,7 +15,7 @@ import type {
   ProjectManifest,
   RecoveryReport,
   StoredDocument,
-} from './projectStore';
+} from './projectFormat';
 
 export interface ProjectStorage {
   createProject(
@@ -34,17 +34,3 @@ export interface ProjectStorage {
   saveAutopilotRun(root: string, snapshot: AutopilotRunSnapshot | null): Promise<void>;
   loadAutopilotRun(root: string): Promise<AutopilotRunSnapshot | null>;
 }
-
-export const fsProjectStorage: ProjectStorage = {
-  createProject: store.createProject,
-  openProject: store.openProject,
-  saveDocument: store.saveDocument,
-  loadDocument: store.loadDocument,
-  appendJournalEntry: store.appendJournalEntry,
-  readJournal: store.readJournal,
-  inspectRecovery: store.inspectRecovery,
-  listDocuments: store.listDocuments,
-  setWorkMode: store.setProjectWorkMode,
-  saveAutopilotRun: store.saveAutopilotRun,
-  loadAutopilotRun: store.loadAutopilotRun,
-};

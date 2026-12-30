@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DocumentHost } from './documentHost';
 import {
+  findWriterMatches,
   initialWriterState,
+  replaceLiteral,
   writerCommands,
   writerToMarkdown,
   type WriterDocumentState,
@@ -129,4 +131,51 @@ test('writerToMarkdown renders a table as a Markdown grid', () => {
     blocks: [{ id: 'b1', style: 'normal', text: '', table: { rows: [['A', 'B'], ['1', '2']] } }],
   });
   assert.equal(markdown, '| A | B |\n| --- | --- |\n| 1 | 2 |');
+});
+
+test('findWriterMatches scans paragraphs and table cells with case options', () => {
+  const state: WriterDocumentState = {
+    title: 'x',
+    blocks: [
+      { id: 'b1', style: 'normal', text: 'Tea and tea.' },
+      { id: 'b2', style: 'normal', text: '', table: { rows: [['Tea', 'coffee'], ['tea', 'Tea']] } },
+    ],
+  };
+  const insensitive = findWriterMatches(state, 'tea');
+  assert.equal(insensitive.length, 5);
+  assert.deepEqual(
+    insensitive.map((match) => [match.blockId, match.row, match.column]),
+    [
+      ['b1', undefined, undefined],
+      ['b1', undefined, undefined],
+      ['b2', 0, 0],
+      ['b2', 1, 0],
+      ['b2', 1, 1],
+    ],
+  );
+  assert.equal(findWriterMatches(state, 'tea', { matchCase: true }).length, 2);
+  assert.deepEqual(findWriterMatches(state, ''), []);
+  assert.equal(replaceLiteral('a.b a.b', 'a.b', 'x', false), 'x x');
+  assert.equal(replaceLiteral('Tea tea', 'tea', 'coffee', false), 'coffee coffee');
+});
+
+test('writer.replaceAll replaces every literal match in one reversible command', () => {
+  const host = newHost();
+  host.execute(
+    { command: 'writer.setBlockText', args: { blockId: 'block-2', text: 'Tea is tea.' }, actor: human },
+  );
+  host.execute({ command: 'writer.insertTable', args: { id: 't1', rows: [['tea', 'cake']] }, actor: human });
+  const entry = host.execute({
+    command: 'writer.replaceAll',
+    args: { query: 'tea', replacement: 'coffee' },
+    actor: human,
+  });
+  assert.equal(host.state.blocks.find((b) => b.id === 'block-2')?.text, 'coffee is coffee.');
+  assert.deepEqual(host.state.blocks.find((b) => b.id === 't1')?.table?.rows, [['coffee', 'cake']]);
+  host.undo(entry.id, human);
+  assert.equal(host.state.blocks.find((b) => b.id === 'block-2')?.text, 'Tea is tea.');
+  assert.deepEqual(host.state.blocks.find((b) => b.id === 't1')?.table?.rows, [['tea', 'cake']]);
+  assert.throws(() =>
+    host.execute({ command: 'writer.replaceAll', args: { query: '', replacement: 'x' }, actor: human }),
+  );
 });

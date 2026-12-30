@@ -335,6 +335,35 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
     }),
   },
   {
+    name: 'writer.replaceAll',
+    risk: 'write',
+    reversible: true,
+    validate: (_state, args: { query: string; replacement: string; matchCase?: boolean }) => {
+      if (typeof args.query !== 'string' || args.query.length === 0) {
+        throw new Error('Search text cannot be empty');
+      }
+      if (typeof args.replacement !== 'string') {
+        throw new Error('Replacement text must be a string');
+      }
+    },
+    apply: (state, args: { query: string; replacement: string; matchCase?: boolean }) => ({
+      ...state,
+      blocks: state.blocks.map((block) => {
+        if (block.table) {
+          return {
+            ...block,
+            table: {
+              rows: block.table.rows.map((row) =>
+                row.map((cell) => replaceLiteral(cell, args.query, args.replacement, args.matchCase === true)),
+              ),
+            },
+          };
+        }
+        return { ...block, text: replaceLiteral(block.text, args.query, args.replacement, args.matchCase === true) };
+      }),
+    }),
+  },
+  {
     name: 'writer.removeTableColumn',
     risk: 'write',
     reversible: true,
@@ -376,6 +405,61 @@ const PREFIX: Partial<Record<WriterBlockStyle, string>> = {
   h3: '### ',
   quote: '> ',
 };
+
+/** One find match: a block paragraph, or a cell when `row`/`column` are set. */
+export interface WriterMatch {
+  blockId: string;
+  row?: number;
+  column?: number;
+  /** Offsets in the block text or cell text. */
+  start: number;
+  end: number;
+}
+
+/** Replace every literal (non-overlapping) occurrence; case-insensitive unless asked. */
+export function replaceLiteral(
+  text: string,
+  query: string,
+  replacement: string,
+  matchCase: boolean,
+): string {
+  if (!query) return text;
+  const pattern = new RegExp(
+    query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    matchCase ? 'g' : 'gi',
+  );
+  return text.replace(pattern, () => replacement);
+}
+
+/** Find literal matches in text blocks and table cells, in document order. */
+export function findWriterMatches(
+  state: WriterDocumentState,
+  query: string,
+  options: { matchCase?: boolean } = {},
+): WriterMatch[] {
+  if (!query) return [];
+  const pattern = new RegExp(
+    query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    options.matchCase ? 'g' : 'gi',
+  );
+  const matches: WriterMatch[] = [];
+  const scan = (text: string, base: Pick<WriterMatch, 'blockId' | 'row' | 'column'>) => {
+    for (const found of text.matchAll(pattern)) {
+      const start = found.index ?? 0;
+      matches.push({ ...base, start, end: start + found[0].length });
+    }
+  };
+  for (const block of state.blocks) {
+    if (block.table) {
+      block.table.rows.forEach((row, rowIndex) =>
+        row.forEach((cell, column) => scan(cell, { blockId: block.id, row: rowIndex, column })),
+      );
+    } else {
+      scan(block.text, { blockId: block.id });
+    }
+  }
+  return matches;
+}
 
 /** Render the document as Markdown (for export). */
 export function writerToMarkdown(state: WriterDocumentState): string {

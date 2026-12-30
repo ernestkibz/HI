@@ -138,7 +138,7 @@
     },
     {
       "id": "WRITER-DOCUMENT",
-      "capability": "Hi Writer real document: block list with styles, edits through the document host, autosave, undo/redo, Markdown export",
+      "capability": "Hi Writer real document: block list with styles and tables, edits through the document host, autosave, undo/redo, find/replace, Markdown export",
       "status": "prototype",
       "evidence": "src/core/writerDocument.test.ts, src/workspaces/office/HiWriterProjectWorkspace.tsx",
       "notes": "Second vertical slice on the project core. No docx import/export yet; block styles are limited to the listed set."
@@ -289,6 +289,13 @@
       "capability": "Grid tables in Hi Writer: insert a table, edit cells, add/remove rows and columns through reversible commands, Markdown and DOCX round-trip; UI renders tables inline",
       "evidence": "writerCommands (writer.insertTable, setTableCell, addTableRow/removeTableRow, addTableColumn/removeTableColumn) in src/core/writerDocument.ts with tests; table editor in HiWriterProjectWorkspace.tsx",
       "notes": "Plain rectangular tables only: no merged cells, borders/styling, column widths, captions or header-row formatting; insertion always adds a 2x2 table at the end of the document."
+    },
+    {
+      "id": "WRITER-FIND-REPLACE",
+      "capability": "Hi Writer find and replace across paragraphs and table cells: literal search with optional case matching, next-match cycling, replace one, and replace all as a single reversible writer.replaceAll command; Find bar with Ctrl+F",
+      "status": "prototype",
+      "evidence": "findWriterMatches / replaceLiteral / writer.replaceAll in src/core/writerDocument.ts and tests; Find bar in HiWriterProjectWorkspace.tsx",
+      "notes": "Literal text only (no regular expressions, formats or whole-word option); matches are listed, not highlighted in the page; no replace within table headers specially."
     }
   ]
 }

@@ -1,12 +1,14 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectDocument } from '../../context/useProjectDocument';
 import { writerToDocx } from '../../core/docxWriter';
 import { readDocx } from '../../core/docxReader';
 import {
   WRITER_BLOCK_STYLES,
+  findWriterMatches,
   writerDocumentSpec,
   writerToMarkdown,
   type WriterBlockStyle,
+  type WriterMatch,
 } from '../../core/writerDocument';
 
 const STYLE_CLASS: Record<WriterBlockStyle, string> = {
@@ -27,6 +29,22 @@ export const HiWriterProjectWorkspace: React.FC = () => {
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [importNote, setImportNote] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [findOpen, setFindOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [replacement, setReplacement] = useState('');
+  const [matchCase, setMatchCase] = useState(false);
+  const [matchIndex, setMatchIndex] = useState(0);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        setFindOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const markdown = useMemo(() => (doc ? writerToMarkdown(doc.state) : ''), [doc]);
 
@@ -77,6 +95,49 @@ export const HiWriterProjectWorkspace: React.FC = () => {
         ['', ''],
       ],
     });
+  };
+
+  const matches = findWriterMatches(doc.state, query, { matchCase });
+  const currentMatch = matches.length > 0 ? matches[matchIndex % matches.length] : null;
+
+  const sourceOfMatch = (match: WriterMatch): string => {
+    const block = doc.state.blocks.find((item) => item.id === match.blockId);
+    if (!block) return '';
+    if (match.row !== undefined && match.column !== undefined) {
+      return block.table?.rows[match.row]?.[match.column] ?? '';
+    }
+    return block.text;
+  };
+
+  const replaceCurrent = async () => {
+    if (!currentMatch) return;
+    const source = sourceOfMatch(currentMatch);
+    const updated =
+      source.slice(0, currentMatch.start) + replacement + source.slice(currentMatch.end);
+    const { blockId, row, column } = currentMatch;
+    if (row !== undefined && column !== undefined) {
+      await doc.execute('writer.setTableCell', { blockId, row, column, text: updated });
+      const key = `${blockId}:${row}:${column}`;
+      setCellDrafts((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    } else {
+      await doc.execute('writer.setBlockText', { blockId, text: updated });
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[blockId];
+        return next;
+      });
+    }
+  };
+
+  const replaceEverywhere = async () => {
+    if (!query || matches.length === 0) return;
+    await doc.execute('writer.replaceAll', { query, replacement, matchCase });
+    setDrafts({});
+    setCellDrafts({});
   };
 
   const exportMarkdown = () => {
@@ -207,9 +268,93 @@ export const HiWriterProjectWorkspace: React.FC = () => {
         >
           Insert table
         </button>
+        <button
+          type="button"
+          onClick={() => setFindOpen((open) => !open)}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+          title="Find and replace (Ctrl+F)"
+        >
+          Find
+        </button>
         <span className="ml-auto opacity-60">rev {doc.revision}</span>
         {doc.error && <span className="text-red-500">{doc.error}</span>}
       </div>
+
+      {findOpen && (
+        <div
+          role="search"
+          aria-label="Find and replace"
+          className="flex flex-wrap items-center gap-2 px-3 py-1.5 text-xs border-b border-[#c9d5e6] dark:border-[#1b2a47]"
+        >
+          <input
+            autoFocus
+            value={query}
+            placeholder="Find"
+            aria-label="Find text"
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setMatchIndex(0);
+            }}
+            className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent w-40"
+          />
+          <input
+            value={replacement}
+            placeholder="Replace with"
+            aria-label="Replace text"
+            onChange={(event) => setReplacement(event.target.value)}
+            className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent w-40"
+          />
+          <label className="flex items-center gap-1">
+            <input
+              type="checkbox"
+              checked={matchCase}
+              onChange={(event) => {
+                setMatchCase(event.target.checked);
+                setMatchIndex(0);
+              }}
+            />
+            Match case
+          </label>
+          <span className="opacity-70" aria-live="polite">
+            {query
+              ? matches.length > 0
+                ? `${(matchIndex % matches.length) + 1} of ${matches.length}`
+                : 'No matches'
+              : ''}
+          </span>
+          <button
+            type="button"
+            disabled={matches.length === 0}
+            onClick={() => setMatchIndex((index) => (index + 1) % Math.max(matches.length, 1))}
+            className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] disabled:opacity-40"
+          >
+            Next
+          </button>
+          <button
+            type="button"
+            disabled={!currentMatch}
+            onClick={() => void replaceCurrent()}
+            className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] disabled:opacity-40"
+          >
+            Replace
+          </button>
+          <button
+            type="button"
+            disabled={matches.length === 0}
+            onClick={() => void replaceEverywhere()}
+            className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] disabled:opacity-40"
+          >
+            Replace all
+          </button>
+          <button
+            type="button"
+            onClick={() => setFindOpen(false)}
+            className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+          >
+            Close
+          </button>
+        </div>
+      )}
 
       {importNote && (
         <div

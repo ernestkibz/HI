@@ -40,9 +40,11 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   `src/core/docxReader.ts`) maps body paragraphs to blocks and body tables to
   editable table blocks in one reversible `writer.replaceDocument` command;
   images/headers are skipped and reported. Tested against HI's own output and a
-  real python-docx fixture (259 tests passing; external python-docx validation
-  reads HI's exported table). Known limits: no merged cells, borders/styling,
-  column widths or captions; nested tables flatten.
+  real python-docx fixture. Find/replace bar (Ctrl+F) searches paragraphs and
+  table cells, replaces one match or all matches in a single reversible command.
+  Known limits: no merged cells, borders/styling, column widths or captions;
+  nested tables flatten. 261 tests passing; external python-docx validation
+  reads HI's exported table.
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):
   ordered slides with title/body, add/remove/move, autosave, undo/redo, outline
   export and .pptx export (original writer in `src/core/pptxWriter.ts`, text only).

@@ -53,6 +53,13 @@
       "notes": "Text only: no images, tables, headers/footers, character formatting or fields. The package parts, style references and XML escaping are checked in tests but the file has not yet been opened in Microsoft Word."
     },
     {
+      "id": "WRITER-DOCX-IMPORT",
+      "capability": "Hi Writer .docx import: original ZIP/WordprocessingML reader mapping body paragraphs to Title/Subtitle/Heading 1-3/Quote/Normal blocks, keeping runs, line breaks and tabs; table cell paragraphs are imported as flat paragraphs; core title read when present; one reversible writer.replaceDocument command; import report shown in the UI",
+      "status": "prototype",
+      "evidence": "src/core/docxReader.ts, src/core/docxReader.test.ts (6 tests, including a real python-docx-generated fixture in test-fixtures/python-docx-sample.docx), src/core/writerDocument.ts (writer.replaceDocument), Writer workspace Import DOCX button",
+      "notes": "Baseline import: tables are flattened to text, images, headers/footers, footnotes, comments, fields and character formatting are not imported (counted and reported where detected); only body paragraphs and the core title are read. Round-trip tested against HI's own DOCX output and one python-docx document, not against Microsoft Word."
+    },
+    {
       "id": "SLIDES-PPTX-EXPORT",
       "capability": "Hi Slides .pptx export: original PresentationML package writer (no third-party library) with one slide per deck slide, a title and body text box, a blank master/layout and a theme",
       "status": "prototype",

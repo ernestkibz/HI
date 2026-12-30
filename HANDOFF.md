@@ -33,7 +33,10 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
 - **Hi Writer (real document)** (`src/workspaces/office/HiWriterProjectWorkspace.tsx`):
   block list with styles, edits through the document host, autosave, undo/redo,
   Markdown export and .docx export (original writer in `src/core/docxWriter.ts`,
-  text styles only).
+  text styles only). .docx import (original reader in `src/core/docxReader.ts`)
+  maps body paragraphs to blocks in one reversible `writer.replaceDocument`
+  command, flattens table cells to text and reports skipped images/revisions.
+  Tested against HI's own output and a real python-docx fixture.
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):
   ordered slides with title/body, add/remove/move, autosave, undo/redo, outline
   export and .pptx export (original writer in `src/core/pptxWriter.ts`, text only).
@@ -137,8 +140,8 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 - Hi Sheets can export .xlsx (one sheet, evaluated values, no formatting or
   formulas) and import the first sheet of an .xlsx (original ZIP reader and
   DEFLATE inflater in `src/core/zipReader.ts` / `inflate.ts`; formulas import as
-  their cached values, styles and merged cells are ignored). Hi Writer can export
-  .docx and Hi Slides can export .pptx (text-only). No generated Office file has
+  their cached values, styles and merged cells are ignored). Hi Writer can
+  import/export .docx and Hi Slides can export .pptx (text-only). No generated Office file has
   been opened in Microsoft Office here; the import has been tested against two
   real third-party-generated workbooks.
 - AI gateway streams replies (SSE/NDJSON) into the panel and now sends and reads
@@ -178,6 +181,7 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 ## Next action
 
 2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
+   Then: Slides .pptx import, DOCX tables/images, and the next PCG gaps.
 3. Give a human→AI handoff an AI-side accept path (or a "Delegated" button).
 4. Windows installer (NSIS/WiX), custom icon and code signing on top of the
    packaged folder; then richer Office import/export.

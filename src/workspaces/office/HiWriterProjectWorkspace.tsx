@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useProjectDocument } from '../../context/useProjectDocument';
 import { writerToDocx } from '../../core/docxWriter';
+import { readDocx } from '../../core/docxReader';
 import {
   WRITER_BLOCK_STYLES,
   writerDocumentSpec,
@@ -23,6 +24,8 @@ export const HiWriterProjectWorkspace: React.FC = () => {
   const doc = useProjectDocument(writerDocumentSpec);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
+  const [importNote, setImportNote] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const markdown = useMemo(() => (doc ? writerToMarkdown(doc.state) : ''), [doc]);
 
@@ -72,6 +75,27 @@ export const HiWriterProjectWorkspace: React.FC = () => {
     link.download = `${doc.state.title || 'document'}.docx`;
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const importDocx = async (file: File) => {
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const imported = readDocx(bytes);
+      const reports: string[] = [];
+      if (imported.report.tables > 0) reports.push(`${imported.report.tables} table(s) flattened to text`);
+      if (imported.report.images > 0) reports.push(`${imported.report.images} image(s) skipped`);
+      if (imported.report.revisions > 0) reports.push('tracked changes read as current text');
+      await doc.execute('writer.replaceDocument', {
+        blocks: imported.state.blocks,
+        title: imported.state.title,
+      });
+      setImportNote(
+        `Imported ${imported.report.paragraphs} paragraph(s)` +
+          (reports.length ? ` — ${reports.join(', ')}` : ''),
+      );
+    } catch (error) {
+      setImportNote(`Import failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
   };
 
   return (
@@ -132,9 +156,43 @@ export const HiWriterProjectWorkspace: React.FC = () => {
         >
           Export DOCX
         </button>
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+        >
+          Import DOCX
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) void importDocx(file);
+          }}
+        />
         <span className="ml-auto opacity-60">rev {doc.revision}</span>
         {doc.error && <span className="text-red-500">{doc.error}</span>}
       </div>
+
+      {importNote && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 px-3 py-1 text-[11px] border-b border-[#c9d5e6] dark:border-[#1b2a47] bg-[#eef4fd] dark:bg-[#0c1730]"
+        >
+          <span>{importNote}</span>
+          <button
+            type="button"
+            onClick={() => setImportNote(null)}
+            className="text-[10px] uppercase tracking-[0.08em] underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div className="flex-1 overflow-auto px-4 py-6">
         <div className="max-w-3xl mx-auto space-y-3">

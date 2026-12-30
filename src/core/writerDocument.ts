@@ -130,6 +130,36 @@ export const writerCommands: CommandDefinition<WriterDocumentState, any>[] = [
     },
     apply: (state, args: { title: string }) => ({ ...state, title: args.title.trim() }),
   },
+  {
+    name: 'writer.replaceDocument',
+    risk: 'write',
+    reversible: true,
+    validate: (
+      _state,
+      args: { blocks: WriterBlock[]; title?: string },
+    ) => {
+      if (!Array.isArray(args.blocks) || args.blocks.length === 0) {
+        throw new Error('An imported document needs at least one block');
+      }
+      const ids = new Set<string>();
+      for (const block of args.blocks) {
+        if (!block || typeof block.id !== 'string' || !block.id) {
+          throw new Error('Every imported block needs an id');
+        }
+        if (ids.has(block.id)) throw new Error(`Duplicate block id: ${block.id}`);
+        ids.add(block.id);
+        if (!isStyle(block.style)) throw new Error(`Unknown style: ${String(block.style)}`);
+        if (typeof block.text !== 'string') throw new Error('Block text must be a string');
+      }
+      if (args.title !== undefined && !args.title.trim()) {
+        throw new Error('Document title cannot be empty');
+      }
+    },
+    apply: (state, args: { blocks: WriterBlock[]; title?: string }) => ({
+      title: args.title?.trim() || state.title,
+      blocks: args.blocks.map((block) => ({ id: block.id, style: block.style, text: block.text })),
+    }),
+  },
 ];
 
 export const writerDocumentSpec: DocumentSpec<WriterDocumentState> = {

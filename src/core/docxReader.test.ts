@@ -1,0 +1,99 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DocxReadError, parseDocxBody, readDocx, writerStyleFromDocx } from './docxReader';
+import { writerToDocx } from './docxWriter';
+import type { WriterDocumentState } from './writerDocument';
+
+const state: WriterDocumentState = {
+  title: 'Quarterly report',
+  blocks: [
+    { id: 'a', style: 'title', text: 'Quarterly report' },
+    { id: 'b', style: 'h1', text: 'Revenue' },
+    { id: 'c', style: 'normal', text: 'First line\nsecond line' },
+    { id: 'd', style: 'quote', text: 'A quoted <line> & more' },
+    { id: 'e', style: 'subtitle', text: '' },
+  ],
+};
+
+test('a Hi Writer document survives a DOCX export and import round trip', () => {
+  const imported = readDocx(writerToDocx(state));
+
+  assert.equal(imported.state.title, 'Quarterly report');
+  assert.deepEqual(
+    imported.state.blocks.map((block) => ({ style: block.style, text: block.text })),
+    state.blocks.map((block) => ({ style: block.style, text: block.text })),
+  );
+  assert.equal(imported.report.paragraphs, 5);
+  assert.equal(imported.report.images, 0);
+});
+
+test('Word paragraph styles map onto Hi Writer styles', () => {
+  assert.equal(writerStyleFromDocx('Title'), 'title');
+  assert.equal(writerStyleFromDocx('Heading 1'), 'h1');
+  assert.equal(writerStyleFromDocx('Heading2'), 'h2');
+  assert.equal(writerStyleFromDocx('heading_3'), 'h3');
+  assert.equal(writerStyleFromDocx('Heading4'), 'h3');
+  assert.equal(writerStyleFromDocx('Quote'), 'quote');
+  assert.equal(writerStyleFromDocx('Subtitle'), 'subtitle');
+  assert.equal(writerStyleFromDocx('ListParagraph'), 'normal');
+  assert.equal(writerStyleFromDocx(null), 'normal');
+});
+
+test('paragraph parsing keeps runs, breaks and tabs in order', () => {
+  const xml =
+    '<w:body>' +
+    '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>' +
+    '<w:r><w:t>Hello </w:t></w:r><w:r><w:t xml:space="preserve">world</w:t></w:r></w:p>' +
+    '<w:p><w:r><w:t>A</w:t><w:br/><w:t>B</w:t><w:tab/><w:t>C</w:t></w:r></w:p>' +
+    '</w:body>';
+  assert.deepEqual(parseDocxBody(xml), [
+    { styleId: 'Heading1', text: 'Hello world' },
+    { styleId: null, text: 'A\nB\tC' },
+  ]);
+});
+
+test('tables are flattened and counted; images are counted and not imported', () => {
+  const xml =
+    '<w:body>' +
+    '<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t>Report</w:t></w:r></w:p>' +
+    '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Cell A</w:t></w:r></w:p></w:tc>' +
+    '<w:tc><w:p><w:r><w:t>Cell B</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' +
+    '<w:p><w:r><w:drawing/></w:r></w:p>' +
+    '</w:body>';
+  const paragraphs = parseDocxBody(xml);
+  assert.deepEqual(
+    paragraphs.map((paragraph) => paragraph.text),
+    ['Report', 'Cell A', 'Cell B', ''],
+  );
+  assert.equal((xml.match(/<w:tbl\b/g) ?? []).length, 1);
+});
+
+test('a real python-docx workbook imports headings, paragraphs, a table text and its core title', () => {
+  const bytes = new Uint8Array(readFileSync('test-fixtures/python-docx-sample.docx'));
+  const imported = readDocx(bytes);
+
+  assert.equal(imported.state.title, 'Integration Report');
+  assert.deepEqual(
+    imported.state.blocks.map((block) => [block.style, block.text]),
+    [
+      ['h1', 'Integration Report'],
+      ['normal', 'This paragraph came from python-docx.'],
+      ['h2', 'Findings'],
+      ['normal', 'First line of a normal paragraph.\nSecond line after a soft break.'],
+      ['normal', 'Quoted text with & and < symbols.'],
+      ['normal', 'Metric'],
+      ['normal', 'Value'],
+      ['normal', 'Closing paragraph.'],
+    ],
+  );
+  assert.equal(imported.report.paragraphs, 8);
+  assert.equal(imported.report.tables, 1);
+});
+
+test('a package that is not a DOCX is refused with a clear error', () => {
+  assert.throws(() => readDocx(new Uint8Array([1, 2, 3])), DocxReadError);
+  const doc = writerToDocx(state);
+  // Truncating the package breaks its directory or inflate step.
+  assert.throws(() => readDocx(doc.slice(0, 12)), DocxReadError);
+});

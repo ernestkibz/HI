@@ -38,7 +38,7 @@ async function withRoot(run: (root: string) => Promise<void>): Promise<void> {
   try {
     await run(root);
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 25 }).catch(() => {});
   }
 }
 
@@ -96,6 +96,7 @@ test('a reopened project restores state and continues the revision', async () =>
       actor: human,
     });
     assert.equal(next.revision, 2);
+    await second.flush();
   });
 });
 

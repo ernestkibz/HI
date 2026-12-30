@@ -66,11 +66,13 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   filter, text search and refresh. Read-only; survives reopen. 6 core tests.
 - **HWP handoffs** (`src/core/hwpHandoff.ts`, `ProjectSession` handoff methods,
   `hi_handoff` tool, Handoffs card in `FloatingAiPanel.tsx`): the assistant can
-  ask the human to take over (tool call → offer at the current revision, shown
-  with Accept / Decline); stale acceptance is refused; every offer / accept /
+  ask the human to take over; the human can also **Delegate** the active
+  document to the AI from the Handoffs card, and the panel offers **Accept as
+  AI** / **Withdraw** on an offer addressed to the AI (acceptance does not
+  change the work mode). Handoffs from the AI appear at the current revision
+  with Accept / Decline; stale acceptance is refused; every offer / accept /
   decline / stale / takeover is written to the hwp journal and replayed on
   reopen; **Take over** is immediate and returns the session to Human-led.
-  No AI-side accept path for a human→AI offer in the UI yet.
 - **Autopilot Review** (`src/core/autopilot.ts` + Proposals tab card in
   `FloatingAiPanel.tsx`): pending suggestions are split into a multi-phase plan
   (batches of 4); a human approves the current phase, runs it (AI commits

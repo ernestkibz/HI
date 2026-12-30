@@ -221,6 +221,29 @@ test('a handoff is recorded, accepted by the recipient, and survives reopening',
   });
 });
 
+test('a human can delegate to the AI and the AI side accepts at the same revision', async () => {
+  await withRoot(async (root) => {
+    const session = await ProjectSession.create(root, 'My project', { id: 'p-1', now });
+    await session.attachDocument(sheetSpec);
+    const ai: Actor = { id: 'ai-1', kind: 'ai', label: 'Hi AI' };
+
+    const offer = session.offerHandoff(
+      { scope: 'sheets', documentId: 'sheet-1', summary: 'Fill in the totals' },
+      human,
+    );
+    assert.equal(offer.from, 'human');
+    assert.equal(offer.to, 'ai');
+    assert.equal(offer.baseRevision, 0);
+    assert.throws(() => session.acceptHandoff(offer.id, human), /offered to/);
+
+    const accepted = session.acceptHandoff(offer.id, ai);
+    assert.equal(accepted.status, 'accepted');
+    assert.equal(accepted.decidedBy, 'Hi AI');
+    // Acceptance is accountability, not permission: the work mode is unchanged.
+    assert.equal(session.workMode, 'human-led');
+  });
+});
+
 test('accepting a handoff after the document changed is refused as stale', async () => {
   await withRoot(async (root) => {
     const session = await ProjectSession.create(root, 'My project', { id: 'p-1', now });

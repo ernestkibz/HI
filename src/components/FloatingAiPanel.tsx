@@ -113,6 +113,8 @@ export const FloatingAiPanel: React.FC = () => {
     handoffs,
     acceptHandoff,
     declineHandoff,
+    delegateToAi,
+    acceptHandoffAsAi,
     takeoverWork,
     sketchProposals,
     acceptSketchProposal,
@@ -131,6 +133,7 @@ export const FloatingAiPanel: React.FC = () => {
   } = useAiWorkspace();
 
   const [draft, setDraft] = useState('');
+  const [handoffDraft, setHandoffDraft] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const privacy = settings.privacy ?? DEFAULT_PRIVACY_CONTROLS;
@@ -550,6 +553,27 @@ export const FloatingAiPanel: React.FC = () => {
                   Take over
                 </button>
               </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  aria-label="What should the AI do?"
+                  value={handoffDraft}
+                  onChange={(event) => setHandoffDraft(event.target.value)}
+                  placeholder="Delegate to the AI: what should it do?"
+                  className="min-w-0 flex-1 h-7 px-2 text-[11px] bg-white dark:bg-[#05080f] border border-[#c9d5e6] dark:border-[#1b2a47] text-[#081224] dark:text-[#edf2fa] placeholder:text-[#64748b]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    delegateToAi(handoffDraft);
+                    setHandoffDraft('');
+                  }}
+                  title="Offer this work to the AI at the document's current revision"
+                  className="shrink-0 h-7 px-2 text-[10px] font-bold uppercase tracking-[0.1em] border border-[#0f2c59] dark:border-[#38bdf8]/45 text-[#1d4ed8] dark:text-[#38bdf8] hover:bg-[#0f2c59] hover:text-white cursor-pointer"
+                >
+                  Delegate
+                </button>
+              </div>
               {handoffs.filter((record) => record.status === 'offered').length === 0 && (
                 <p className="text-[10.5px] text-[#465a78] dark:text-[#8ea4c6]">
                   No handoff waiting. The assistant can ask for one when it needs your decision.
@@ -587,9 +611,23 @@ export const FloatingAiPanel: React.FC = () => {
                         </button>
                       </div>
                     ) : (
-                      <p className="mt-0.5 text-[10px] text-[#465a78] dark:text-[#8ea4c6]">
-                        Waiting for the assistant to accept at the same revision.
-                      </p>
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => acceptHandoffAsAi(record.id)}
+                          title="The AI side accepts this offer at the same revision"
+                          className="flex-1 h-7 text-[10.5px] font-bold uppercase tracking-[0.1em] bg-[#0f2c59] hover:bg-[#1d4ed8] text-white cursor-pointer"
+                        >
+                          Accept as AI
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => declineHandoff(record.id)}
+                          className="flex-1 h-7 text-[10.5px] font-bold uppercase tracking-[0.1em] border border-[#c9d5e6] dark:border-[#1b2a47] text-[#465a78] dark:text-[#8ea4c6] cursor-pointer"
+                        >
+                          Withdraw
+                        </button>
+                      </div>
                     )}
                   </div>
                 ))}

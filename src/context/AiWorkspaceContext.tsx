@@ -92,6 +92,10 @@ interface AiWorkspaceContextValue {
   handoffs: readonly HandoffRecord[];
   acceptHandoff: (id: string) => void;
   declineHandoff: (id: string) => void;
+  /** Human delegates the active document's work to the AI (an offer). */
+  delegateToAi: (summary: string) => void;
+  /** The AI side accepts a handoff offered to it. */
+  acceptHandoffAsAi: (id: string) => void;
   /** The human takes over the active document; the session returns to Human-led. */
   takeoverWork: () => void;
   /** The current Autopilot Review run, or null when none was started. */
@@ -734,6 +738,41 @@ export const AiWorkspaceProvider: React.FC<{
     refreshHandoffs();
   };
 
+  const delegateToAi = (summary: string) => {
+    const target = activeDocumentTarget();
+    if (!session || !target) {
+      setLastActionNote('Open a project document before delegating to the AI');
+      return;
+    }
+    const text = summary.trim() || 'Human delegated this work to the AI';
+    try {
+      const record = session.offerHandoff(
+        { scope: activeApp, documentId: target.host.documentId, summary: text },
+        AUTOPILOT_HUMAN,
+      );
+      setLastActionNote(`Handoff offered to the AI: ${record.summary}`);
+    } catch (error) {
+      setLastActionNote(error instanceof Error ? error.message : String(error));
+    }
+    refreshHandoffs();
+  };
+
+  const acceptHandoffAsAi = (id: string) => {
+    if (!session) return;
+    try {
+      const record = session.acceptHandoff(id, AUTOPILOT_AI);
+      setLastActionNote(`AI accepted the handoff: ${record.summary}`);
+      if (session.workMode === 'human-led') {
+        setLastActionNote(
+          'AI accepted the handoff. The project is still Human-led — change the work mode for the AI to write',
+        );
+      }
+    } catch (error) {
+      setLastActionNote(error instanceof Error ? error.message : String(error));
+    }
+    refreshHandoffs();
+  };
+
   const takeoverWork = () => {
     const target = activeDocumentTarget();
     if (!session || !target) {
@@ -783,6 +822,8 @@ export const AiWorkspaceProvider: React.FC<{
         handoffs,
         acceptHandoff,
         declineHandoff,
+        delegateToAi,
+        acceptHandoffAsAi,
         takeoverWork,
         autopilot,
         startAutopilotFromSuggestions,

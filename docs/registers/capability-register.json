@@ -32,11 +32,18 @@
       "notes": "Pre-existing prototype seed. Not yet a shared Suggest Sketch service or native tool; no UI wiring."
     },
     {
-      "id": "CORE-COMMAND-BUS-PERSISTENCE",
-      "capability": "Project storage, autosave, crash recovery, journal persistence",
-      "status": "not-started",
-      "evidence": null,
-      "notes": "Planned M1."
+      "id": "CORE-PROJECT-STORE",
+      "capability": "Project folder storage: manifest, atomic document save/load, append-only journal, recovery inspection",
+      "status": "prototype",
+      "evidence": "src/core/projectStore.test.ts",
+      "notes": "M1 foundation service with unit tests. Atomic document writes, torn-journal tolerance, and recovery reporting exist. No autosave timer, no UI, no document-host coupling yet."
+    },
+    {
+      "id": "SHELL-ELECTRON",
+      "capability": "Hardened Electron desktop shell: context isolation, sandboxed renderer, denied popups, confined navigation, one IPC channel",
+      "status": "prototype",
+      "evidence": "Launch smoke test on Windows: shell stays up and renders the built app; electron/main.ts, electron/preload.ts",
+      "notes": "M1 foundation. No packaging, signing, auto-update, file dialogs, or project open/save UI yet."
     },
     {
       "id": "AI-GATEWAY-MODEL-LIFECYCLE",

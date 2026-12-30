@@ -9,6 +9,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type { JournalEntry } from '../src/core/documentHost';
 import type { ProjectManifest, RecoveryReport, StoredDocument } from '../src/core/projectStore';
 import type { JournalReadResult } from '../src/core/projectStore';
+import type { HiSettings, SecretStatus } from '../src/core/settings';
 
 interface HiAppInfo {
   name: string;
@@ -56,8 +57,20 @@ const project = {
     ipcRenderer.invoke('hi:project:list-documents', { root }),
 };
 
+const settings = {
+  get: (): Promise<HiSettings> => ipcRenderer.invoke('hi:settings:get'),
+  update: (patch: Partial<HiSettings>): Promise<HiSettings> =>
+    ipcRenderer.invoke('hi:settings:update', patch),
+  secretsStatus: (ids: string[]): Promise<SecretStatus[]> =>
+    ipcRenderer.invoke('hi:secrets:status', ids),
+  setSecret: (id: string, value: string): Promise<void> =>
+    ipcRenderer.invoke('hi:secrets:set', { id, value }),
+  deleteSecret: (id: string): Promise<void> => ipcRenderer.invoke('hi:secrets:delete', id),
+};
+
 contextBridge.exposeInMainWorld('hi', {
   appInfo: (): Promise<HiAppInfo> => ipcRenderer.invoke('hi:app-info'),
   isDesktop: true as const,
   project,
+  settings,
 });

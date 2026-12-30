@@ -53,6 +53,13 @@
       "notes": "M1 foundation. No packaging, signing, or auto-update yet."
     },
     {
+      "id": "SETTINGS-SECRETS",
+      "capability": "Local settings store (default work mode, model providers) and OS-keychain API key storage via Electron safeStorage",
+      "status": "prototype",
+      "evidence": "src/core/settings.test.ts, electron/main.ts (hi:settings, hi:secrets channels)",
+      "notes": "Settings persist to the Electron user data folder; browser preview uses localStorage and does not persist keys. Keys are write-only from the renderer (status only, never read back)."
+    },
+    {
       "id": "SHEETS-DOCUMENT",
       "capability": "Hi Sheets real document: editable grid, formulas evaluated deterministically, autosave, undo/redo, CSV export, project open/save",
       "status": "prototype",

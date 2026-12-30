@@ -27,6 +27,10 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
 - **Hi Sheets (real document)** (`src/workspaces/office/HiSheetsProjectWorkspace.tsx`):
   editable grid, deterministic formula evaluation, autosave, undo/redo, CSV export,
   reopen from the project folder.
+- **Settings** (`src/core/settings.ts`, `src/components/SettingsPanel.tsx`): default
+  work mode, model providers (local or cloud), API keys stored through Electron
+  safeStorage (write-only from the renderer). Telemetry is hard-off in the model and
+  forced off on every load.
 
 Run: `bun run dev` (browser preview), `bun run electron:dev` (desktop, dev server),
 `bun run electron:build && bun run electron:start` (desktop, built assets).
@@ -45,9 +49,9 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 ## Next action
 
 1. Bring Hi Writer (and then Slides) onto the same project document pattern.
-2. Settings + keychain storage (local model endpoints, API keys) with no telemetry.
-3. Jobs center for long-running work with progress + cancel.
-4. AI gateway with user-supplied local models; Suggest Sketch, then Autopilot.
+2. Jobs center for long-running work with progress + cancel.
+3. AI gateway with user-supplied local models; Suggest Sketch, then Autopilot.
+4. Wire the saved default work mode into the HWP session on project open.
 
 ## Notes
 

@@ -9,10 +9,12 @@
  * through the preload bridge; the renderer never touches the filesystem.
  */
 
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from 'electron';
 import path from 'node:path';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import * as projectStore from '../src/core/projectStore';
 import type { JournalEntry } from '../src/core/documentHost';
+import { mergeSettings, normalizeSettings, type HiSettings } from '../src/core/settings';
 
 const devServerUrl = process.env.HI_DEV_SERVER_URL;
 const isDev = !app.isPackaged && !!devServerUrl;
@@ -144,6 +146,82 @@ function registerProjectIpc(): void {
     return projectStore.listDocuments(assertRoot(payload.root));
   });
 }
+
+// ---------------------------------------------------------------------------
+// Settings + secrets (local only, no telemetry)
+// ---------------------------------------------------------------------------
+
+function settingsFile(): string {
+  return path.join(app.getPath('userData'), 'settings.json');
+}
+
+function secretsFile(): string {
+  return path.join(app.getPath('userData'), 'secrets.json');
+}
+
+async function readSettings(): Promise<HiSettings> {
+  try {
+    const raw = await readFile(settingsFile(), 'utf8');
+    return normalizeSettings(JSON.parse(raw));
+  } catch {
+    return normalizeSettings(null);
+  }
+}
+
+async function writeSettings(settings: HiSettings): Promise<void> {
+  await mkdir(path.dirname(settingsFile()), { recursive: true });
+  await writeFile(settingsFile(), JSON.stringify(settings, null, 2), 'utf8');
+}
+
+async function readSecrets(): Promise<Record<string, string>> {
+  try {
+    const raw = await readFile(secretsFile(), 'utf8');
+    const parsed: unknown = JSON.parse(raw);
+    return typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function writeSecrets(secrets: Record<string, string>): Promise<void> {
+  await mkdir(path.dirname(secretsFile()), { recursive: true });
+  await writeFile(secretsFile(), JSON.stringify(secrets), { encoding: 'utf8', mode: 0o600 });
+}
+
+function registerSettingsIpc(): void {
+  ipcMain.handle('hi:settings:get', () => readSettings());
+
+  ipcMain.handle('hi:settings:update', async (_event, patch: Partial<HiSettings>) => {
+    const next = mergeSettings(await readSettings(), patch);
+    await writeSettings(next);
+    return next;
+  });
+
+  ipcMain.handle('hi:secrets:status', async (_event, ids: string[]) => {
+    const secrets = await readSecrets();
+    return ids.map((id) => ({ id, hasKey: Object.prototype.hasOwnProperty.call(secrets, id) }));
+  });
+
+  ipcMain.handle('hi:secrets:set', async (_event, payload: { id: string; value: string }) => {
+    if (!safeStorage.isEncryptionAvailable()) {
+      throw new Error('OS keychain encryption is unavailable on this machine');
+    }
+    if (!payload.id || typeof payload.value !== 'string' || payload.value.length === 0) {
+      throw new Error('A provider id and a non-empty key are required');
+    }
+    const secrets = await readSecrets();
+    secrets[payload.id] = safeStorage.encryptString(payload.value).toString('base64');
+    await writeSecrets(secrets);
+  });
+
+  ipcMain.handle('hi:secrets:delete', async (_event, id: string) => {
+    const secrets = await readSecrets();
+    delete secrets[id];
+    await writeSecrets(secrets);
+  });
+}
+
+registerSettingsIpc();
 
 ipcMain.handle('hi:app-info', () => ({
   name: app.getName(),

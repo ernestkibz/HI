@@ -5,7 +5,7 @@ import { useProject } from '../context/ProjectContext';
  * Project strip shown across the shell: create/open a real HI project folder,
  * see where it lives, and see recovery warnings reported on open.
  */
-export const ProjectBar: React.FC = () => {
+export const ProjectBar: React.FC<{ onOpenSettings: () => void }> = ({ onOpenSettings }) => {
   const project = useProject();
   const session = project.session;
   const issues = session ? session.recovery.filter((report) => report.issue !== 'ok') : [];
@@ -63,6 +63,14 @@ export const ProjectBar: React.FC = () => {
         </>
       )}
       {project.error && <span className="text-red-500 truncate">{project.error}</span>}
+
+      <button
+        type="button"
+        onClick={onOpenSettings}
+        className="ml-auto px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] hover:border-[#1d4ed8] dark:hover:border-[#38bdf8]"
+      >
+        Settings
+      </button>
     </div>
   );
 };

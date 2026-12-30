@@ -5,6 +5,7 @@ import type {
   RecoveryReport,
   StoredDocument,
 } from '../core/projectStore';
+import type { HiSettings, SecretStatus } from '../core/settings';
 
 interface HiProjectApi {
   pickCreate(): Promise<{
@@ -45,6 +46,13 @@ declare global {
       }>;
       isDesktop: true;
       project: HiProjectApi;
+      settings: {
+        get(): Promise<HiSettings>;
+        update(patch: Partial<HiSettings>): Promise<HiSettings>;
+        secretsStatus(ids: string[]): Promise<SecretStatus[]>;
+        setSecret(id: string, value: string): Promise<void>;
+        deleteSecret(id: string): Promise<void>;
+      };
     };
   }
 }

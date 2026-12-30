@@ -40,6 +40,7 @@ import { HiWriterWorkspace } from './workspaces/office/HiWriterWorkspace';
 import { HiSheetsProjectWorkspace } from './workspaces/office/HiSheetsProjectWorkspace';
 import { ProjectProvider } from './context/ProjectContext';
 import { ProjectBar } from './components/ProjectBar';
+import { SettingsPanel } from './components/SettingsPanel';
 import { HiSlidesWorkspace } from './workspaces/office/HiSlidesWorkspace';
 import { HiClinicalWorkspace } from './workspaces/medical/HiClinicalWorkspace';
 import { APP_MODULES, type AppModuleId } from './types/workspace';
@@ -62,6 +63,7 @@ function AppShell({
   setDarkShell: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
   const [quickOpen, setQuickOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const { panelOpen, setPanelOpen, telemetry } = useAiWorkspace();
@@ -583,7 +585,7 @@ function AppShell({
         )}
 
         <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-          <ProjectBar />
+          <ProjectBar onOpenSettings={() => setSettingsOpen(true)} />
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden">{renderWorkbench()}</div>
         </main>
       </div>
@@ -599,6 +601,8 @@ function AppShell({
         onClose={() => setQuickOpen(false)}
         onOpenApp={handleOpen}
       />
+
+      <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }

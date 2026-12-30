@@ -81,6 +81,13 @@
       "notes": "Third vertical slice on the project core. No pptx import/export and no rendered slide canvas yet."
     },
     {
+      "id": "RASTER-DOCUMENT",
+      "capability": "Hi Raster document: background plus ordered rect/ellipse paint operations, canvas preview, PNG export, autosave and undo/redo",
+      "status": "prototype",
+      "evidence": "src/core/rasterDocument.test.ts, src/workspaces/design/HiRasterProjectWorkspace.tsx",
+      "notes": "Sixth workspace document. Vector-operation raster, not a general pixel editor: no image import, brushes, selections, layers or adjustments yet."
+    },
+    {
       "id": "VECTOR-DOCUMENT",
       "capability": "Hi Vector document: rect/ellipse/line/text shapes with editable fields, SVG preview and SVG export, autosave and undo/redo",
       "status": "prototype",

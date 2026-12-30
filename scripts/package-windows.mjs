@@ -61,7 +61,20 @@ const appDir = path.join(outDir, 'resources', 'app');
 mkdirSync(appDir, { recursive: true });
 cpSync(dist, path.join(appDir, 'dist'), { recursive: true });
 cpSync(distElectron, path.join(appDir, 'dist-electron'), { recursive: true });
+const iconPath = path.join(root, 'build', 'icon.ico');
+if (existsSync(iconPath)) {
+  mkdirSync(path.join(appDir, 'build'), { recursive: true });
+  cpSync(iconPath, path.join(appDir, 'build', 'icon.ico'));
+}
 writeFileSync(path.join(appDir, 'package.json'), `${JSON.stringify(appPackage, null, 2)}\n`);
+
+// Installer: a self-contained PowerShell script that copies the app folder,
+// creates Start Menu/Desktop shortcuts and registers an uninstall entry.
+const installerDir = path.join(root, 'installer');
+if (existsSync(installerDir)) {
+  cpSync(installerDir, path.join(outDir, 'installer'), { recursive: true });
+  console.log(`  installer scripts -> ${path.join('release', 'HI-win32-x64', 'installer')}`);
+}
 
 function directorySize(dir) {
   let total = 0;

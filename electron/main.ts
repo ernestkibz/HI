@@ -39,6 +39,7 @@ function createWindow(): BrowserWindow {
     minWidth: 1024,
     minHeight: 640,
     backgroundColor: '#0b0d12',
+    icon: path.join(__dirname, '..', 'build', 'icon.ico'),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

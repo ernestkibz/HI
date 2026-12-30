@@ -42,8 +42,15 @@
       "id": "APP-PACKAGING-WINDOWS",
       "capability": "Windows unpacked distribution: `bun run package:win` builds the renderer and Electron bundles and assembles release/HI-win32-x64 with the Electron runtime renamed to HI.exe and the app in resources/app; `package:win:zip` zips the folder",
       "status": "prototype",
-      "evidence": "scripts/package-windows.mjs, package.json scripts, a launch smoke test of the packaged HI.exe (window opened with the HI title and stayed up), package:win:zip produced a 157 MB zip",
-      "notes": "Unpacked folder only: no installer, no code signing, no auto-update, no custom icon and no uninstall entry. Uses the locally installed Electron runtime, not a downloaded packager."
+      "evidence": "scripts/package-windows.mjs, package.json scripts, a launch smoke test of the packaged HI.exe (window opened with the HI title and stayed up), package:win:zip produced a 157 MB zip, build/icon.ico window icon, installer/ copied into release/HI-win32-x64/installer",
+      "notes": "Unpacked folder plus a per-user PowerShell installer (installer/install.ps1, install.cmd, uninstall.ps1): copies the app to %LOCALAPPDATA%\\Programs\\HI, creates Start Menu/Desktop shortcuts, registers an HKCU uninstall entry and uninstalls. No NSIS/WiX installer executable, no code signing, no auto-update; the HI.exe file icon is still Electron's because rcedit is not available offline. Uses the locally installed Electron runtime, not a downloaded packager."
+    },
+    {
+      "id": "APP-INSTALLER-WINDOWS",
+      "capability": "Per-user Windows install/uninstall scripts for the packed HI distribution: copy to a chosen folder, Start Menu and Desktop shortcuts, HKCU uninstall entry, guarded uninstall that only removes the folder when HI.exe is present",
+      "status": "prototype",
+      "evidence": "installer/install.ps1, installer/install.cmd, installer/uninstall.ps1; package-windows.mjs copies installer/ into the release folder; tested with -NoShortcuts -NoRegistry into a temporary folder (HI.exe present), and uninstall -KeepUserData left files intact",
+      "notes": "PowerShell script installer, not a signed .exe installer and not registered via an MSI/MSIX. The default shortcut/registry path and the actual folder deletion were not exercised to avoid changing this machine's Start Menu and registry; the guarded deletion code path was only reviewed. No admin elevation is required or requested."
     },
     {
       "id": "WRITER-DOCX-EXPORT",

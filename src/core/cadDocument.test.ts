@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DocumentHost } from './documentHost';
+import { makeCadSolid } from './cadSolid';
 import {
   arcPoints,
   cadCommands,
@@ -87,4 +88,47 @@ test('cadEntityBounds and cadToSvg cover all entities', () => {
 test('empty CAD document renders an empty svg', () => {
   const svg = cadToSvg({ ...initialCadState, entities: [] });
   assert.match(svg, /^<svg /);
+});
+
+test('solid commands add, update and remove 3D solids as reversible edits', () => {
+  const host = newHost();
+  host.execute({
+    command: 'cad.addSolid',
+    args: { solid: makeCadSolid('box', 'solid-1', 0) },
+    actor: human,
+  });
+  assert.equal(host.state.solids?.length, 1);
+  assert.equal(host.state.solids?.[0].kind, 'box');
+
+  assert.throws(() =>
+    host.execute({
+      command: 'cad.addSolid',
+      args: { solid: makeCadSolid('box', 'solid-1', 1) },
+      actor: human,
+    }),
+  );
+
+  const updated = host.execute({
+    command: 'cad.updateSolid',
+    args: { id: 'solid-1', patch: { name: 'Plinth', color: '#DC2626', h: 300 } },
+    actor: human,
+  });
+  const solid = host.state.solids?.[0];
+  assert.equal(solid?.name, 'Plinth');
+  assert.equal(solid?.color, '#dc2626');
+  if (solid?.kind === 'box') assert.equal(solid.h, 300);
+
+  assert.throws(() =>
+    host.execute({ command: 'cad.updateSolid', args: { id: 'solid-1', patch: { h: -5 } }, actor: human }),
+  );
+  assert.throws(() =>
+    host.execute({ command: 'cad.updateSolid', args: { id: 'missing', patch: { name: 'x' } }, actor: human }),
+  );
+
+  host.undo(updated.id, human);
+  assert.equal(host.state.solids?.[0].name, 'Box');
+  assert.equal(host.state.solids?.[0].color, '#93c5fd');
+
+  host.execute({ command: 'cad.removeSolid', args: { id: 'solid-1' }, actor: human });
+  assert.deepEqual(host.state.solids, []);
 });

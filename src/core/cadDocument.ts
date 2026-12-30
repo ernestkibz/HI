@@ -13,6 +13,18 @@ import {
   type Bounds,
   type Point2,
 } from './cadGeometry';
+import {
+  normalizeSolid,
+  validateSolid,
+  type CadBoxSolid,
+  type CadCylinderSolid,
+  type CadExtrudeSolid,
+  type CadSolid,
+} from './cadSolid';
+
+export type CadSolidPatch = Partial<Omit<CadBoxSolid, 'id' | 'kind'>> &
+  Partial<Omit<CadCylinderSolid, 'id' | 'kind'>> &
+  Partial<Omit<CadExtrudeSolid, 'id' | 'kind'>>;
 
 export type CadEntityKind = 'line' | 'circle' | 'arc' | 'polyline';
 
@@ -56,11 +68,14 @@ export interface CadDocumentState {
   title: string;
   units: 'mm';
   entities: CadEntity[];
+  /** 3D solids; absent in drawings saved before the 3D slice. */
+  solids?: CadSolid[];
 }
 
 export const initialCadState: CadDocumentState = {
   title: 'Untitled drawing',
   units: 'mm',
+  solids: [],
   entities: [
     { id: 'ent-1', layer: '0', kind: 'line', start: { x: 0, y: 0 }, end: { x: 4000, y: 0 } },
     { id: 'ent-2', layer: '0', kind: 'line', start: { x: 4000, y: 0 }, end: { x: 4000, y: 2600 } },
@@ -244,6 +259,56 @@ export const cadCommands: CommandDefinition<CadDocumentState, any>[] = [
       entities: state.entities.map((entity) =>
         entity.id === args.id ? translateEntity(entity, args.dx, args.dy) : entity,
       ),
+    }),
+  },
+  {
+    name: 'cad.addSolid',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { solid: CadSolid }) => {
+      validateSolid(args.solid);
+      if ((state.solids ?? []).some((solid) => solid.id === args.solid.id)) {
+        throw new Error(`Duplicate solid id: ${args.solid.id}`);
+      }
+    },
+    apply: (state, args: { solid: CadSolid }) => ({
+      ...state,
+      solids: [...(state.solids ?? []), normalizeSolid(args.solid)],
+    }),
+  },
+  {
+    name: 'cad.updateSolid',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { id: string; patch: CadSolidPatch }) => {
+      const solid = (state.solids ?? []).find((item) => item.id === args.id);
+      if (!solid) throw new Error(`Unknown CAD solid: ${args.id}`);
+      if ((args.patch as { kind?: unknown }).kind !== undefined) {
+        throw new Error('A solid kind cannot be changed; add a new solid instead');
+      }
+      validateSolid({ ...solid, ...args.patch, id: solid.id } as CadSolid);
+    },
+    apply: (state, args: { id: string; patch: CadSolidPatch }) => ({
+      ...state,
+      solids: (state.solids ?? []).map((solid) =>
+        solid.id === args.id
+          ? normalizeSolid({ ...solid, ...args.patch, id: solid.id } as CadSolid)
+          : solid,
+      ),
+    }),
+  },
+  {
+    name: 'cad.removeSolid',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { id: string }) => {
+      if (!(state.solids ?? []).some((solid) => solid.id === args.id)) {
+        throw new Error(`Unknown CAD solid: ${args.id}`);
+      }
+    },
+    apply: (state, args: { id: string }) => ({
+      ...state,
+      solids: (state.solids ?? []).filter((solid) => solid.id !== args.id),
     }),
   },
   {

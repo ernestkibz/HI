@@ -69,7 +69,7 @@ Latest local commit: `8ea4dde` — pushed to origin/main (Writer tables, find/re
   note). Bulleted and numbered list blocks export to
   Markdown, PDF and DOCX (ListBullet/ListNumber with numbering.xml) and import
   back from DOCX; one list level, numbering restarts per block in Markdown/PDF
-  but shares one DOCX numbering id. 318 tests passing;
+  but shares one DOCX numbering id. 324 tests passing;
   external python-docx validation reads HI's paragraphs, table, inline PNG,
   section geometry and header/footer text, and pypdf reads HI's PDF text.
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):
@@ -135,7 +135,13 @@ Latest local commit: `8ea4dde` — pushed to origin/main (Writer tables, find/re
 - **Hi CAD (real document)** (`src/workspaces/arch/HiCadProjectWorkspace.tsx`):
   line/circle/arc/polyline entities on layers, SVG plan preview, ASCII DXF
   export and import through the original HI-authored codec in
-  `src/core/dxfCodec.ts`.
+  `src/core/dxfCodec.ts`. New 3D Solids view: parametric box, cylinder and
+  polygon-extrusion solids as reversible commands (`cad.addSolid`/
+  `updateSolid`/`removeSolid`) with persistence, original tessellation and
+  ear-clipping kernel (`src/core/cadSolid.ts`), mesh volume/surface area/
+  centroid/size/triangles, editable solid panel, original isometric SVG
+  viewport (back-face culling, painter sort, flat shading), Export 3D SVG and
+  Export OBJ. 6 kernel tests + solid command/undo tests.
 - **Hi Render (real document)** (`src/workspaces/arch/HiRenderProjectWorkspace.tsx`):
   sphere scene with one point light, original CPU ray tracer preview and
   960×720 PNG export.
@@ -217,8 +223,10 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
   suggestions live only in page state (lost on restart) and target the most
   recently mounted document. Command names are validated; argument shapes are
   only checked when the command runs on Accept.
-- Hi CAD has a 2D kernel (lines/circles/arcs/polylines) and an ASCII DXF subset
-  codec (AC1009, one ENTITIES section). No DWG, no 3D solids, no dimensions.
+- Hi CAD has a 2D kernel (lines/circles/arcs/polylines) with an ASCII DXF subset
+  codec (AC1009, one ENTITIES section), and a first 3D slice (box, cylinder,
+  extrusion; mass properties; isometric SVG viewport; OBJ export). No DWG, no
+  booleans/fillets/feature history, no dimensions, no 3D-to-2D drawings.
 - HWP: the work mode is enforced by the document hosts and saved on the project
   manifest (`workMode`, restored on reopen; unknown/missing reads as Human-led).
   New projects start Human-led rather than inheriting a changed global default.
@@ -246,8 +254,9 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
 1. Exercise Suggest Sketch against a live local model and tighten the proposal prompt
    (the Settings "List models" picker can fill the model id once a local
    OpenAI-compatible endpoint is running; it has not been tried against one here).
-2. Continue the next PCG gaps: Code/Design workspaces, CAD 3D vertical slice,
-   Writer table/image comment export and PDF comments, Sheets multi-sheet.
+2. Continue the next PCG gaps: Code/Design workspaces, CAD booleans/fillets and
+   more 3D modelling tools, Writer table/image comment export and PDF comments,
+   Sheets multi-sheet.
 3. Windows installer (NSIS/WiX), custom icon and code signing on top of the
    packaged folder.
 

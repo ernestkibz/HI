@@ -102,6 +102,13 @@
       "notes": "Unsupported preset geometries, tables, pictures, charts, notes, animations, grouping and theme formatting are not imported (shapes/tables/pictures are counted and reported). Layout is inferred from title/body presence, so a section layout imports as title-only; line/connector shapes are not read. Slide order follows the presentation list. Round-trip tested against HI's own PPTX output and one python-pptx deck, not against Microsoft PowerPoint."
     },
     {
+      "id": "SLIDES-PDF-EXPORT",
+      "capability": "Hi Slides PDF export: original dependency-free PDF 1.4 writer (shared HI PDF assembler) renders one 720x405 pt 16:9 landscape page per slide with the background color, layout placeholder title/body text wrapped and placed by layout, and rect/ellipse/text shapes with fills and centered or left-aligned text; reports characters outside WinAnsi that became '?'",
+      "status": "prototype",
+      "evidence": "src/core/slidesPdf.ts, src/core/slidesPdf.test.ts (header/trailer/xref offsets, page size and count, background and shape color operators, escaped and wrapped text, ellipse Bezier path, blank/title-only placeholder hiding, WinAnsi replacement report, determinism), src/core/pdfWriter.ts (assemblePdf/toWinAnsi exported), Export PDF button in src/workspaces/office/HiSlidesProjectWorkspace.tsx, scripts/validate_office_samples.py (pypdf reads two pages, 720x405 point boxes and slide text from validate/hi-slides-sample.pdf)",
+      "notes": "Vector shapes and standard Helvetica text only: no embedded fonts (WinAnsi only; other characters become '?'), no slide images, tables, charts, speaker notes, animations or transitions, and no PDF export of handouts or notes pages. Ellipses are approximated with four cubic Bezier segments, and text is wrapped with the same character estimate as the preview. Not opened in Adobe Acrobat; validated with pypdf, the unit tests and the HI PDF assembler tests."
+    },
+    {
       "id": "CORE-DOCUMENT-HOST",
       "capability": "Shared document host, serialized command path, base-revision checks, proposals, journal, multi-step undo and redo",
       "status": "prototype",
@@ -166,10 +173,10 @@
     },
     {
       "id": "SLIDES-DOCUMENT",
-      "capability": "Hi Slides real document: ordered slides, titles and bodies, add/remove/move, layouts (title-body, title-only, section, blank), per-slide background color, positioned rect/ellipse/text shapes with add/update/remove as reversible commands, original SVG slide preview and SVG export, autosave, undo/redo, outline export",
+      "capability": "Hi Slides real document: ordered slides, titles and bodies, add/remove/move, layouts (title-body, title-only, section, blank), per-slide background color, positioned rect/ellipse/text shapes with add/update/remove as reversible commands, original SVG slide preview and SVG export, autosave, undo/redo, outline export and PDF export",
       "status": "prototype",
-      "evidence": "src/core/slidesDocument.ts, src/core/slidesDocument.test.ts, src/core/slidesRender.ts, src/core/slidesRender.test.ts, src/workspaces/office/HiSlidesProjectWorkspace.tsx",
-      "notes": "Preview is a static SVG rendering (no drag-to-move, resize handles or slide-show mode). Shapes are placed by numeric percent fields; a fixed small color picker is used. Has .pptx import/export (see SLIDES-PPTX-EXPORT / SLIDES-PPTX-IMPORT)."
+      "evidence": "src/core/slidesDocument.ts, src/core/slidesDocument.test.ts, src/core/slidesRender.ts, src/core/slidesRender.test.ts, src/core/slidesPdf.ts, src/core/slidesPdf.test.ts, src/workspaces/office/HiSlidesProjectWorkspace.tsx",
+      "notes": "Preview is a static SVG rendering (no drag-to-move, resize handles or slide-show mode). Shapes are placed by numeric percent fields; a fixed small color picker is used. Has .pptx import/export (see SLIDES-PPTX-EXPORT / SLIDES-PPTX-IMPORT) and PDF export (see SLIDES-PDF-EXPORT); no images, tables, charts or speaker notes yet."
     },
     {
       "id": "CAD-DXF-DOCUMENT",

@@ -2,7 +2,7 @@
 
 Updated: 2026-12-30
 Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
-Pushed session commits on `main`: `1a484b1` (Sheets charts), `2045f23` (Slides layouts/backgrounds/shapes), `72041dd` (Writer DOCX comments), `0df718d` (CAD 3D solids slice), `496072a` (Code import, find/replace, highlight view), `e5445d5` (Code docs), `3dd4a71` (Sheets multi-sheet workbooks, cross-sheet formulas, multi-sheet xlsx); followed by this HANDOFF header update. Verified at this point: `bun run verify` 343/343 tests, `bun run validate:office` all checks, `bun run build` succeeds, and a browser preview smoke of Hi Sheets drove the new sheet tabs (added Sheet2, entered `=Sheet1!A1*2` and saw 20, renamed the tab to Calc, screenshot checked).
+Pushed session commits on `main`: `1a484b1` (Sheets charts), `2045f23` (Slides layouts/backgrounds/shapes), `72041dd` (Writer DOCX comments), `0df718d` (CAD 3D solids slice), `496072a` (Code import, find/replace, highlight view), `e5445d5` (Code docs), `3dd4a71` (Sheets multi-sheet workbooks, cross-sheet formulas, multi-sheet xlsx), `a461847` (Sheets docs), followed by the Slides PDF export commit and this HANDOFF header update. Verified at this point: `bun run verify` 348/348 tests, `bun run validate:office` all checks (including pypdf on the two-page slides PDF), `bun run build` succeeds. Earlier browser preview smoke of Hi Sheets drove the sheet tabs (added Sheet2, entered `=Sheet1!A1*2` and saw 20, renamed the tab to Calc, screenshot checked); the Slides Export PDF button was not clicked in a browser.
 
 ## What works today (verified)
 
@@ -94,7 +94,12 @@ Pushed session commits on `main`: `1a484b1` (Sheets charts), `2045f23` (Slides l
   and body shape text, background color, supported rect/ellipse/text shapes and
   infers layout, in one reversible `slides.replaceDeck` command; skipped shapes,
   tables and pictures are reported. 8 new tests; python-pptx validates the
-  exported background and rectangle shape.
+  exported background and rectangle shape. PDF export uses the original HI
+  PDF 1.4 assembler (`src/core/slidesPdf.ts`): one 720x405 pt 16:9 landscape
+  page per slide with the background color, layout title/body text, and
+  rect/ellipse/text shapes with fills and text; ellipse Bezier paths; WinAnsi
+  replacement count reported. pypdf reads the two-page sample (page size and
+  slide text) in `bun run validate:office`.
 - **AI gateway** (`src/core/aiGateway.ts`, `hi:ai:chat` / `hi:ai:chat-stream` in main):
   OpenAI-compatible chat against a user-configured endpoint, key decrypted in main only,
   streamed deltas rendered in the panel. Settings has a Test button; the floating AI
@@ -201,9 +206,12 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
   gaps: richer Office export/import, HWP concurrency and recovery breadth, DXF
   beyond the supported entity subset, and DWG (see
   `docs/registers/capability-register.json`).
-- Hi Slides has no images, speaker notes, charts, animations/transitions,
+- Hi Slides has no images, speaker notes, tables, charts, animations/transitions,
   lines/connectors or drag-to-resize on the canvas; PPTX import reads only
-  rect/ellipse/text shapes and infers layout from title/body presence.
+  rect/ellipse/text shapes and infers layout from title/body presence. The PDF
+  export uses vector shapes and standard Helvetica text with no embedded fonts
+  (characters outside WinAnsi become '?') and does not include notes pages or
+  handouts; it was validated with pypdf and unit tests, not opened in Acrobat.
 - Windows packaging exists as an unpacked distribution folder plus a per-user
   PowerShell installer: `bun run package:win` builds the renderer and Electron
   bundles and assembles `release/HI-win32-x64/` (Electron runtime renamed to

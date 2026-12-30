@@ -48,3 +48,46 @@ test('a file that is not a workbook is refused', () => {
   assert.throws(() => readXlsx(new Uint8Array([1, 2, 3])), XlsxReadError);
   assert.throws(() => readXlsx(new TextEncoder().encode('plain text, not a workbook')), XlsxReadError);
 });
+
+test('native charts survive an xlsx export/import round trip', () => {
+  const charts = [
+    { id: 'a', kind: 'bar' as const, title: 'Sales', range: 'A1:C3' },
+    { id: 'b', kind: 'line' as const, title: 'Trend', range: 'A1:C3' },
+    { id: 'c', kind: 'pie' as const, title: 'Share', range: 'A1:C3' },
+  ];
+  const original = {
+    title: 'Sheet1',
+    grid: {
+      A1: 'Month',
+      B1: 'Sales',
+      C1: 'Cost',
+      A2: 'Jan',
+      B2: '10',
+      C2: '4',
+      A3: 'Feb',
+      B3: '20',
+      C3: '8',
+    },
+    charts,
+  };
+  const { state, warnings } = readXlsx(sheetToXlsx(original));
+
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(state.grid, original.grid);
+  assert.deepEqual(
+    state.charts?.map((chart) => ({
+      kind: chart.kind,
+      title: chart.title,
+      range: chart.range,
+    })),
+    [
+      { kind: 'bar', title: 'Sales', range: 'A1:C3' },
+      { kind: 'line', title: 'Trend', range: 'A1:C3' },
+      { kind: 'pie', title: 'Share', range: 'A1:C3' },
+    ],
+  );
+  assert.deepEqual(
+    state.charts?.map((chart) => chart.id),
+    ['chart-1', 'chart-2', 'chart-3'],
+  );
+});

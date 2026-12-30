@@ -8,6 +8,7 @@
 
 import type { SheetDocumentState } from './sheetsDocument';
 import { evaluateCell, formatCellValue } from '../utils/spreadsheetEngine';
+import { buildChartParts, chartContentTypeOverrides } from './xlsxCharts';
 
 export function xmlEscape(text: string): string {
   return text
@@ -63,21 +64,27 @@ export function sheetToWorksheetXml(state: SheetDocumentState): string {
     rowXml.push(`<row r="${rowNumber}">${cellXml}</row>`);
   }
 
+  const drawing = (state.charts?.length ?? 0) > 0 ? '<drawing r:id="rId1"/>' : '';
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    `<sheetData>${rowXml.join('')}</sheetData></worksheet>`
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    `<sheetData>${rowXml.join('')}</sheetData>${drawing}</worksheet>`
   );
 }
 
-const CONTENT_TYPES =
-  '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-  '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
-  '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
-  '<Default Extension="xml" ContentType="application/xml"/>' +
-  '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
-  '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
-  '</Types>';
+function contentTypesXml(chartCount: number): string {
+  return (
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+    chartContentTypeOverrides(chartCount) +
+    '</Types>'
+  );
+}
 
 const ROOT_RELS =
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -200,11 +207,24 @@ export function buildZip(entries: ZipEntry[]): Uint8Array {
 
 /** Export a Hi Sheets document as .xlsx bytes. */
 export function sheetToXlsx(state: SheetDocumentState): Uint8Array {
-  return buildZip([
-    { name: '[Content_Types].xml', data: utf8(CONTENT_TYPES) },
+  const chartParts = buildChartParts(state);
+  const entries: ZipEntry[] = [
+    { name: '[Content_Types].xml', data: utf8(contentTypesXml(chartParts?.chartXmls.length ?? 0)) },
     { name: '_rels/.rels', data: utf8(ROOT_RELS) },
     { name: 'xl/workbook.xml', data: utf8(WORKBOOK) },
     { name: 'xl/_rels/workbook.xml.rels', data: utf8(WORKBOOK_RELS) },
     { name: 'xl/worksheets/sheet1.xml', data: utf8(sheetToWorksheetXml(state)) },
-  ]);
+  ];
+  if (chartParts) {
+    entries.push(
+      { name: 'xl/worksheets/_rels/sheet1.xml.rels', data: utf8(chartParts.sheetRelsXml) },
+      { name: 'xl/drawings/drawing1.xml', data: utf8(chartParts.drawingXml) },
+      { name: 'xl/drawings/_rels/drawing1.xml.rels', data: utf8(chartParts.drawingRelsXml) },
+      ...chartParts.chartXmls.map((xml, index) => ({
+        name: `xl/charts/chart${index + 1}.xml`,
+        data: utf8(xml),
+      })),
+    );
+  }
+  return buildZip(entries);
 }

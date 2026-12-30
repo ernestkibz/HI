@@ -229,8 +229,8 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
 1. Exercise Suggest Sketch against a live local model and tighten the proposal prompt
    (the Settings "List models" picker can fill the model id once a local
    OpenAI-compatible endpoint is running; it has not been tried against one here).
-2. Continue the next PCG gaps: Writer spellcheck/headers and footers/PDF export,
-   Slides layouts/shapes, Sheets charts, Code/Design workspaces.
+2. Continue the next PCG gaps: Slides layouts/shapes, Writer comments in DOCX,
+   Code/Design workspaces, CAD 3D vertical slice.
 3. Windows installer (NSIS/WiX), custom icon and code signing on top of the
    packaged folder.
 

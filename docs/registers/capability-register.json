@@ -25,6 +25,13 @@
       "notes": "First sheet only; formulas are imported as formulas (cached values are used only when the formula part is absent); styles, number formats, merged cells, dates and ZIP64/encrypted archives are not supported. Tested against two real third-party-generated workbooks and HI's own writer, not against files produced by Microsoft Excel itself."
     },
     {
+      "id": "SHEETS-CHARTS",
+      "capability": "Hi Sheets native charts: bar, line and pie charts bound to cell ranges, rendered as original SVG (no charting library), stored as reversible document commands with undo/redo and project persistence, exported as native DrawingML chart parts with cached values in .xlsx, and read back from .xlsx by an original chart parser",
+      "status": "prototype",
+      "evidence": "src/core/sheetCharts.ts, src/core/sheetCharts.test.ts, src/core/sheetsDocument.test.ts, src/core/xlsxCharts.ts, src/core/xlsxChartReader.ts, src/core/xlsxWriter.test.ts, src/core/xlsxReader.test.ts, scripts/validate_office_samples.py (openpyxl reads the native BarChart, title, series and category references), Charts panel in src/workspaces/office/HiSheetsProjectWorkspace.tsx",
+      "notes": "First column is the category axis and remaining columns are numeric series; an optional text first row names the series. Range is selected by Shift+click in the grid and charts update when cells change. Supported kinds: bar, line, pie (first series only). No scatter, area, stacked/100% variants, axis formatting, data labels, custom colors, move/resize within the sheet or chart editing of series names. .xlsx import reads charts from the first sheet's drawing; charts of unsupported or combined types are skipped with a warning. Not opened in Microsoft Excel; validated with openpyxl and HI round-trip."
+    },
+    {
       "id": "HWP-AUTOPILOT-REVIEW",
       "capability": "Autopilot Review: a multi-phase plan built from the pending document suggestions (batches of 4), human approval of the current phase only, AI execution through the project session (journaled and persisted), low-risk actions run within an approved phase, a high-risk action pauses the phase and requires its own explicit human approval (consumed by that action only), checkpoint acknowledgement before the next phase, optional verify hook that blocks a phase whose verification fails, human edits at a pause preserved",
       "status": "prototype",

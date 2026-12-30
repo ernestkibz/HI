@@ -69,6 +69,62 @@ test('sheetToXlsx contains the five required parts', () => {
   assert.match(new TextDecoder().decode(parts['xl/workbook.xml']), /Sheet1/);
 });
 
+test('charts add native DrawingML parts with cached data and relationships', () => {
+  const withCharts: SheetDocumentState = {
+    title: 'Budget',
+    grid: { A1: 'Month', B1: 'Sales', A2: 'Jan', B2: '10', A3: 'Feb', B3: '20' },
+    charts: [{ id: 'chart-1', kind: 'bar', title: 'Sales <2026>', range: 'A1:B3' }],
+  };
+  const parts = readZip(sheetToXlsx(withCharts));
+  assert.ok(parts['xl/charts/chart1.xml']);
+  assert.ok(parts['xl/drawings/drawing1.xml']);
+  assert.ok(parts['xl/drawings/_rels/drawing1.xml.rels']);
+  assert.ok(parts['xl/worksheets/_rels/sheet1.xml.rels']);
+
+  const chart = new TextDecoder().decode(parts['xl/charts/chart1.xml']);
+  assert.match(chart, /<c:barChart>/);
+  assert.match(chart, /<a:t>Sales &lt;2026&gt;<\/a:t>/);
+  assert.match(chart, /'Sheet1'!\$A\$2:\$A\$3/);
+  assert.match(chart, /'Sheet1'!\$B\$2:\$B\$3/);
+  assert.match(chart, /<c:numCache>.*<c:ptCount val="2"\/>.*<c:v>10<\/c:v>.*<c:v>20<\/c:v>/);
+  assert.match(chart, /<c:f>'Sheet1'!\$B\$1<\/c:f>/);
+
+  const sheet = new TextDecoder().decode(parts['xl/worksheets/sheet1.xml']);
+  assert.match(sheet, /<drawing r:id="rId1"\/>/);
+  const drawing = new TextDecoder().decode(parts['xl/drawings/drawing1.xml']);
+  assert.match(drawing, /r:id="rId1"/);
+  const rels = new TextDecoder().decode(parts['xl/drawings/_rels/drawing1.xml.rels']);
+  assert.match(rels, /Target="\.\.\/charts\/chart1\.xml"/);
+  const contentTypes = new TextDecoder().decode(parts['[Content_Types].xml']);
+  assert.match(contentTypes, /PartName="\/xl\/charts\/chart1\.xml"/);
+  assert.match(contentTypes, /PartName="\/xl\/drawings\/drawing1\.xml"/);
+});
+
+test('pie charts emit one series and line charts emit line chart markup', () => {
+  const base = { title: 'Budget', grid: { A1: 'K', B1: 'V', C1: 'W', A2: 'a', B2: '1', C2: '2', A3: 'b', B3: '3', C3: '4' } };
+  const parts = readZip(
+    sheetToXlsx({
+      ...base,
+      charts: [
+        { id: 'c1', kind: 'pie', title: 'Share', range: 'A1:C3' },
+        { id: 'c2', kind: 'line', title: 'Trend', range: 'A1:C3' },
+      ],
+    }),
+  );
+  const pie = new TextDecoder().decode(parts['xl/charts/chart1.xml']);
+  assert.match(pie, /<c:pieChart>/);
+  assert.equal((pie.match(/<c:ser>/g) ?? []).length, 1);
+  assert.match(pie, /<c:legend>/);
+  const line = new TextDecoder().decode(parts['xl/charts/chart2.xml']);
+  assert.match(line, /<c:lineChart>/);
+  assert.equal((line.match(/<c:ser>/g) ?? []).length, 2);
+  assert.match(line, /<c:catAx>/);
+  const drawing = new TextDecoder().decode(parts['xl/drawings/drawing1.xml']);
+  assert.equal((drawing.match(/<xdr:twoCellAnchor /g) ?? []).length, 2);
+  const rels = new TextDecoder().decode(parts['xl/drawings/_rels/drawing1.xml.rels']);
+  assert.match(rels, /chart2\.xml/);
+});
+
 test('buildZip ends with an end-of-central-directory record', () => {
   const zip = buildZip([{ name: 'a.txt', data: new TextEncoder().encode('hi') }]);
   const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);

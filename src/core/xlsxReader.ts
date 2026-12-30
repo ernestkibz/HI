@@ -8,6 +8,7 @@
  */
 
 import { readZip, ZipReadError } from './zipReader';
+import { readXlsxCharts } from './xlsxChartReader';
 import type { SheetDocumentState } from './sheetsDocument';
 
 export class XlsxReadError extends Error {
@@ -96,6 +97,8 @@ export interface XlsxImport {
   state: SheetDocumentState;
   /** Sheet name reported by the workbook, when present. */
   sheetName: string | null;
+  /** Charts or other imported content that had to be skipped, with reasons. */
+  warnings: string[];
 }
 
 /** Import the first worksheet of a .xlsx package as a Hi Sheets document. */
@@ -139,9 +142,15 @@ export function readXlsx(bytes: Uint8Array): XlsxImport {
 
   const sharedStrings = parseSharedStrings(xmlText(members.get('xl/sharedStrings.xml')));
   const grid = parseWorksheet(xmlText(members.get(sheetPath)), sharedStrings);
+  const chartImport = readXlsxCharts(members, sheetPath, sheetName ?? 'Sheet1');
 
   return {
-    state: { title: sheetName ?? 'Imported sheet', grid },
+    state: {
+      title: sheetName ?? 'Imported sheet',
+      grid,
+      charts: chartImport.charts,
+    },
     sheetName,
+    warnings: chartImport.warnings,
   };
 }

@@ -70,6 +70,7 @@ await writeFile(
   sheetToXlsx({
     title: 'HI validation sample',
     grid: { A1: 'Item', B1: 'Cost', A2: 'Tea', B2: '2', A3: 'Sum', B3: '=SUM(B2:B2)*3', B4: '=B2&"x"' },
+    charts: [{ id: 'chart-1', kind: 'bar', title: 'Cost by item', range: 'A1:B3' }],
   }),
 );
 

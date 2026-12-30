@@ -76,6 +76,19 @@ try:
     check(sheet["B4"].value == '=B2&"x"', 'xlsx: formula with quoted text read')
     cached = openpyxl.load_workbook(f"{OUT}/hi-sheets-sample.xlsx", data_only=True).active
     check(cached["B3"].value == 6, "xlsx: cached value for =SUM(B2:B2)*3 is 6")
+    check(len(sheet._charts) == 1, "xlsx: openpyxl reads one native chart")
+    chart = sheet._charts[0]
+    check(type(chart).__name__ == "BarChart", "xlsx: chart is a BarChart")
+    check(chart.title is not None, "xlsx: chart title is present")
+    check(
+        len(chart.series) == 1
+        and chart.series[0].val.numRef.f.replace("'", "") == "Sheet1!$B$2:$B$3",
+        "xlsx: series values reference Sheet1!$B$2:$B$3",
+    )
+    check(
+        chart.series[0].cat.strRef.f.replace("'", "") == "Sheet1!$A$2:$A$3",
+        "xlsx: categories reference Sheet1!$A$2:$A$3",
+    )
 except ImportError:
     check(False, "xlsx: openpyxl is not installed")
 except Exception as error:  # noqa: BLE001

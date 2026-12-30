@@ -159,7 +159,7 @@ test('changing the work mode makes AI execution possible and is audited', async 
     });
     assert.equal(host.state.cells.A1, '9');
 
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await session.flush();
     const journal = await readJournal(root, 'hwp');
     const entry = journal.entries.find((item) => item.command === 'hwp.mode.change');
     assert.ok(entry, 'mode change entry is written');
@@ -172,7 +172,7 @@ test('the project work mode is saved and restored when the project is reopened',
   await withRoot(async (root) => {
     const session = await ProjectSession.create(root, 'My project', { id: 'p-1', now });
     session.setWorkMode('collaborative');
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await session.flush();
 
     const reopened = await ProjectSession.open(root, { now });
     assert.equal(reopened.workMode, 'collaborative');

@@ -54,6 +54,8 @@ export class ProjectSession {
   private readonly meta = new Map<string, { app: string; title: string }>();
   private readonly savedRevision = new Map<string, number>();
   private readonly pending = new Map<string, Promise<void>>();
+  /** Work-mode audit and manifest writes queued by setWorkMode. */
+  private readonly pendingWorkModeWrites: Promise<unknown>[] = [];
   private readonly saveErrors: unknown[] = [];
   private readonly now: () => string;
   /** Resolved HWP work mode for this session; hosts read it on every command. */
@@ -153,8 +155,10 @@ export class ProjectSession {
       risk: 'system',
       reversible: false,
     };
-    void this.storage.appendJournalEntry(this.root, 'hwp', entry).catch(() => undefined);
-    void this.storage.setWorkMode(this.root, mode).catch(() => undefined);
+    this.pendingWorkModeWrites.push(
+      this.storage.appendJournalEntry(this.root, 'hwp', entry).catch(() => undefined),
+      this.storage.setWorkMode(this.root, mode).catch(() => undefined),
+    );
   }
 
   hasDocument(documentId: string): boolean {
@@ -240,9 +244,9 @@ export class ProjectSession {
     this.savedRevision.set(documentId, host.revision);
   }
 
-  /** Wait for every queued autosave to finish. */
+  /** Wait for every queued autosave, mode audit and manifest write to finish. */
   async flush(): Promise<void> {
-    await Promise.all([...this.pending.values()]);
+    await Promise.all([...this.pending.values(), ...this.pendingWorkModeWrites]);
   }
 
   get lastSaveError(): unknown {

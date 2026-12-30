@@ -9,15 +9,18 @@ import {
   assertSafeDocumentId,
   createProject,
   inspectRecovery,
+  loadAutopilotRun,
   loadDocument,
   openProject,
   projectPaths,
   readJournal,
+  saveAutopilotRun,
   saveDocument,
   setProjectWorkMode,
   type StoredDocument,
 } from './projectStore';
 import type { JournalEntry } from './documentHost';
+import type { AutopilotRunSnapshot } from './autopilot';
 
 const actor = { id: 'human-1', kind: 'human' as const };
 
@@ -174,5 +177,61 @@ test('a manifest with no work mode reads as Human-led', async () => {
     const file = projectPaths(root).manifest;
     await writeFile(file, JSON.stringify({ formatVersion: 1, id: 'p-1', name: 'Old', createdAt: 'x' }));
     assert.equal((await openProject(root)).workMode, 'human-led');
+  });
+});
+
+const snapshot: AutopilotRunSnapshot = {
+  version: 1,
+  documentId: 'doc-1',
+  plan: {
+    id: 'plan-1',
+    title: 'Fill the sheet',
+    goal: 'Header row',
+    phases: [
+      {
+        id: 'phase-1',
+        title: 'Header',
+        actions: [{ command: 'doc.set', args: { key: 'A1', value: 'Name' }, summary: 'Set A1' }],
+      },
+    ],
+  },
+  phases: [
+    {
+      id: 'phase-1',
+      status: 'awaiting-review',
+      appliedActions: 1,
+      checkpointRevision: 1,
+      acknowledgedBy: null,
+      blockedReason: null,
+    },
+  ],
+  events: [
+    {
+      at: '2026-01-01T00:00:00.000Z',
+      kind: 'checkpoint',
+      phaseId: 'phase-1',
+      message: 'Checkpoint at revision 1',
+      revision: 1,
+    },
+  ],
+  savedAt: '2026-01-01T00:00:00.000Z',
+};
+
+test('an Autopilot run snapshot is saved in the project and can be cleared', async () => {
+  await withProject(async (root) => {
+    assert.equal(await loadAutopilotRun(root), null);
+
+    await saveAutopilotRun(root, snapshot);
+    assert.deepEqual(await loadAutopilotRun(root), snapshot);
+
+    await saveAutopilotRun(root, null);
+    assert.equal(await loadAutopilotRun(root), null);
+  });
+});
+
+test('a malformed Autopilot snapshot file reads as no run', async () => {
+  await withProject(async (root) => {
+    await writeFile(projectPaths(root).autopilot, '{not json');
+    assert.equal(await loadAutopilotRun(root), null);
   });
 });

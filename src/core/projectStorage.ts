@@ -8,6 +8,7 @@
 
 import * as store from './projectStore';
 import type { JournalEntry } from './documentHost';
+import type { AutopilotRunSnapshot } from './autopilot';
 import type { WorkMode } from './hwp';
 import type {
   JournalReadResult,
@@ -29,6 +30,9 @@ export interface ProjectStorage {
   inspectRecovery(root: string): Promise<RecoveryReport[]>;
   listDocuments(root: string): Promise<StoredDocument<unknown>[]>;
   setWorkMode(root: string, mode: WorkMode): Promise<ProjectManifest>;
+  /** Save the Autopilot Review run, or clear it when null. */
+  saveAutopilotRun(root: string, snapshot: AutopilotRunSnapshot | null): Promise<void>;
+  loadAutopilotRun(root: string): Promise<AutopilotRunSnapshot | null>;
 }
 
 export const fsProjectStorage: ProjectStorage = {
@@ -41,4 +45,6 @@ export const fsProjectStorage: ProjectStorage = {
   inspectRecovery: store.inspectRecovery,
   listDocuments: store.listDocuments,
   setWorkMode: store.setProjectWorkMode,
+  saveAutopilotRun: store.saveAutopilotRun,
+  loadAutopilotRun: store.loadAutopilotRun,
 };

@@ -61,8 +61,10 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   a human approves the phase, runs it (AI commits through the project session,
   journaled and persisted), and acknowledges the checkpoint. High-risk
   commands block the phase; Human-led work mode blocks it too. The plan is
-  one phase from the unblocked suggestions, and the run lives in memory only.
-  12 core tests.
+  one phase from the unblocked suggestions. The run snapshot is saved to
+  `.hi/autopilot.json` after every step and restored when its document becomes
+  active again (workspace switch or project reopen). One run per project;
+  closing a run clears it. 14 core tests.
 - **Hi CAD (real document)** (`src/workspaces/arch/HiCadProjectWorkspace.tsx`):
   line/circle/arc/polyline entities on layers, SVG plan preview, ASCII DXF
   export and import through the original HI-authored codec in
@@ -141,15 +143,14 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
   the current phase, AI execution through the session, high-risk commands
   blocking the phase, a checkpoint the human acknowledges. The panel card can
   start a one-phase run from the pending suggestions and step it through
-  approve → run → acknowledge. **No persistence**: a run and its events live in
-  memory and are lost on restart; multi-phase plans, a budget, a scheduler and
-  per-action high-risk approval are not built, and the UI flow has not been
-  exercised against a live model.
+  approve → run → acknowledge. The run snapshot is saved to the project
+  (`.hi/autopilot.json`) and restored when its document becomes active again.
+  Multi-phase plans, a budget, a scheduler and per-action high-risk approval
+  are not built, and the UI flow has not been exercised against a live model.
 
 ## Next action
 
-1. Persist Autopilot Review run/checkpoint state in the project and allow
-   multi-phase plans; then per-action approval for high-risk steps.
+1. Support multi-phase Autopilot plans and per-action approval for high-risk steps.
 2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
 3. Build HWP handoff requests and pause/takeover.
 4. Windows installer (NSIS/WiX), custom icon and code signing on top of the

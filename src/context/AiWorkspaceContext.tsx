@@ -8,7 +8,17 @@ import {
   type AutopilotRunStatus,
 } from '../core/autopilot';
 import { useSettings } from './useSettings';
-import { activeDocumentCommandNames, activeDocumentTarget, executeOnActiveDocument } from './activeDocument';
+import { useProject } from './ProjectContext';
+import { ipcProjectStorage } from '../core/ipcProjectStorage';
+import { localProjectStorage } from '../core/localProjectStorage';
+import type { ProjectStorage } from '../core/projectStorage';
+import type { AutopilotRunSnapshot } from '../core/autopilot';
+import {
+  activeDocumentCommandNames,
+  activeDocumentTarget,
+  executeOnActiveDocument,
+  onActiveDocumentChange,
+} from './activeDocument';
 import {
   actionsFromToolCalls,
   checkSketchActions,
@@ -175,8 +185,66 @@ export const AiWorkspaceProvider: React.FC<{
   const [lastActionNote, setLastActionNote] = useState<string | null>(null);
   const [sketchProposals, setSketchProposals] = useState<SketchProposalItem[]>([]);
   const autopilotRef = useRef<AutopilotRun | null>(null);
+  const savedSnapshotRef = useRef<AutopilotRunSnapshot | null>(null);
   const [autopilot, setAutopilot] = useState<AutopilotView | null>(null);
   const [threads, setThreads] = useState<Partial<Record<AppModuleId, ChatMessage[]>>>({});
+  const { root: projectRoot } = useProject();
+
+  const autopilotStorage = (): ProjectStorage =>
+    typeof window !== 'undefined' && window.hi?.project ? ipcProjectStorage : localProjectStorage;
+
+  /** Save (or clear, with null) the remembered run in the project folder. */
+  const persistAutopilot = (run: AutopilotRun | null): void => {
+    if (!projectRoot) return;
+    autopilotStorage()
+      .saveAutopilotRun(projectRoot, run ? run.snapshot() : null)
+      .catch(() => undefined);
+  };
+
+  // Restore a saved Autopilot Review run when its document becomes active,
+  // including after switching workspaces or reopening the project.
+  useEffect(() => {
+    savedSnapshotRef.current = null;
+    autopilotRef.current = null;
+    setAutopilot(null);
+    if (!projectRoot) return;
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    const tryRestore = (snapshot: AutopilotRunSnapshot) => {
+      if (cancelled || autopilotRef.current) return;
+      const target = activeDocumentTarget();
+      if (!target || target.host.documentId !== snapshot.documentId) return;
+      try {
+        const run = AutopilotRun.restore(target.host, snapshot, {
+          ai: AUTOPILOT_AI,
+          execute: (change) => target.execute(change.command, change.args, change.actor),
+        });
+        autopilotRef.current = run;
+        setAutopilot(autopilotView(run));
+        setLastActionNote('Autopilot run restored from this project');
+      } catch {
+        savedSnapshotRef.current = null;
+      }
+    };
+    autopilotStorage()
+      .loadAutopilotRun(projectRoot)
+      .then((snapshot) => {
+        if (cancelled || !snapshot) return;
+        savedSnapshotRef.current = snapshot;
+        tryRestore(snapshot);
+        unsubscribe = onActiveDocumentChange(() => {
+          const saved = savedSnapshotRef.current;
+          if (saved) tryRestore(saved);
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+    // The run is reloaded only when the project itself changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectRoot]);
 
   useEffect(() => {
     try {
@@ -513,8 +581,10 @@ export const AiWorkspaceProvider: React.FC<{
       execute: (change) => target.execute(change.command, change.args, change.actor),
     });
     autopilotRef.current = run;
+    savedSnapshotRef.current = run.snapshot();
     setAutopilot(autopilotView(run));
     setSketchProposals((prev) => prev.filter((item) => item.blocked));
+    persistAutopilot(run);
     setLastActionNote('Autopilot phase ready — review it, then approve');
   };
 
@@ -524,6 +594,7 @@ export const AiWorkspaceProvider: React.FC<{
     try {
       run.approvePhase(run.currentPhaseIndex(), AUTOPILOT_HUMAN);
       setAutopilot(autopilotView(run));
+      persistAutopilot(run);
       setLastActionNote('Phase approved. Run it when you are ready');
     } catch (error) {
       setLastActionNote(error instanceof Error ? error.message : String(error));
@@ -540,6 +611,7 @@ export const AiWorkspaceProvider: React.FC<{
         setLastActionNote(error instanceof Error ? error.message : String(error));
       }
       setAutopilot(autopilotView(run));
+      persistAutopilot(run);
       const phase = run.phases()[run.currentPhaseIndex()];
       if (run.status === 'blocked') {
         setLastActionNote(`Blocked: ${phase?.blockedReason ?? 'the phase could not run'}`);
@@ -555,6 +627,7 @@ export const AiWorkspaceProvider: React.FC<{
     try {
       run.acknowledgeCheckpoint(run.currentPhaseIndex(), AUTOPILOT_HUMAN);
       setAutopilot(autopilotView(run));
+      persistAutopilot(run);
       setLastActionNote(run.status === 'completed' ? 'Autopilot run complete' : 'Checkpoint acknowledged');
     } catch (error) {
       setLastActionNote(error instanceof Error ? error.message : String(error));
@@ -563,7 +636,9 @@ export const AiWorkspaceProvider: React.FC<{
 
   const discardAutopilot = () => {
     autopilotRef.current = null;
+    savedSnapshotRef.current = null;
     setAutopilot(null);
+    persistAutopilot(null);
   };
 
   const clearMessages = () => {

@@ -4,6 +4,7 @@
  * A project is a normal folder with a `.hi/` directory:
  *
  *   <project>/.hi/project.json            project manifest
+ *   <project>/.hi/autopilot.json          saved Autopilot Review run
  *   <project>/.hi/documents/<id>.json     last committed document state
  *   <project>/.hi/journal/<id>.jsonl      append-only command journal
  *
@@ -15,9 +16,10 @@
  * yet and holds no Electron imports.
  */
 
-import { appendFile, mkdir, readFile, rename, writeFile, readdir } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, rename, rm, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import type { JournalEntry } from './documentHost';
+import type { AutopilotRunSnapshot } from './autopilot';
 import { WORK_MODES, type WorkMode } from './hwp';
 
 export const PROJECT_FORMAT_VERSION = 1;
@@ -25,6 +27,7 @@ export const PROJECT_FORMAT_VERSION = 1;
 export const HI_DIR = '.hi';
 export const DOCUMENTS_DIR = 'documents';
 export const JOURNAL_DIR = 'journal';
+export const AUTOPILOT_FILE = 'autopilot.json';
 
 export interface ProjectManifest {
   formatVersion: number;
@@ -95,6 +98,7 @@ export function projectPaths(root: string) {
   return {
     hi,
     manifest: path.join(hi, 'project.json'),
+    autopilot: path.join(hi, AUTOPILOT_FILE),
     documents: path.join(hi, DOCUMENTS_DIR),
     journal: path.join(hi, JOURNAL_DIR),
     document: (id: string) =>
@@ -177,6 +181,38 @@ export async function loadDocument<TState>(
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw error;
+  }
+}
+
+/**
+ * Save (or, with null, clear) the Autopilot Review run of the project.
+ * The snapshot is plain JSON; a malformed file is ignored by loadAutopilotRun.
+ */
+export async function saveAutopilotRun(
+  root: string,
+  snapshot: AutopilotRunSnapshot | null,
+): Promise<void> {
+  const paths = projectPaths(root);
+  if (snapshot === null) {
+    await rm(paths.autopilot, { force: true });
+    return;
+  }
+  await mkdir(paths.hi, { recursive: true });
+  await writeFileAtomic(paths.autopilot, `${JSON.stringify(snapshot, null, 2)}\n`);
+}
+
+export async function loadAutopilotRun(root: string): Promise<AutopilotRunSnapshot | null> {
+  let raw: string;
+  try {
+    raw = await readFile(projectPaths(root).autopilot, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+  try {
+    return JSON.parse(raw) as AutopilotRunSnapshot;
+  } catch {
+    return null;
   }
 }
 

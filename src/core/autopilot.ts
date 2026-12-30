@@ -77,6 +77,32 @@ export interface AutopilotEvent {
   revision?: number;
 }
 
+/** What is saved in the project so a run survives an app restart. */
+export interface AutopilotRunSnapshot {
+  version: 1;
+  /** The project document the run writes to. */
+  documentId: string;
+  plan: AutopilotPlan;
+  phases: Array<{
+    id: string;
+    status: AutopilotPhaseStatus;
+    appliedActions: number;
+    checkpointRevision: number | null;
+    acknowledgedBy: string | null;
+    blockedReason: string | null;
+  }>;
+  events: AutopilotEvent[];
+  savedAt: string;
+}
+
+const PHASE_STATUSES: readonly AutopilotPhaseStatus[] = [
+  'pending',
+  'approved',
+  'awaiting-review',
+  'done',
+  'blocked',
+];
+
 export interface AutopilotRunOptions {
   /** The AI actor that executes approved, permitted actions. */
   ai: Actor;
@@ -153,6 +179,58 @@ export class AutopilotRun<TState = unknown> {
 
   events(): readonly AutopilotEvent[] {
     return this.eventLog;
+  }
+
+  /** A plain-data copy of the run, safe to write to the project. */
+  snapshot(): AutopilotRunSnapshot {
+    return {
+      version: 1,
+      documentId: this.host.documentId,
+      plan: {
+        ...this.plan,
+        phases: this.plan.phases.map((phase) => ({
+          ...phase,
+          actions: phase.actions.map((action) => ({ ...action })),
+        })),
+      },
+      phases: this.phasesState.map((phase) => ({
+        id: phase.id,
+        status: phase.status,
+        appliedActions: phase.appliedActions,
+        checkpointRevision: phase.checkpointRevision,
+        acknowledgedBy: phase.acknowledgedBy,
+        blockedReason: phase.blockedReason,
+      })),
+      events: this.eventLog.map((event) => ({ ...event })),
+      savedAt: this.now(),
+    };
+  }
+
+  /**
+   * Rebuild a run from a saved snapshot. Phase statuses are restored as they
+   * were, so a run that was waiting for approval or review continues there.
+   * Unknown phase status values fall back to `pending`.
+   */
+  static restore<TState>(
+    host: DocumentHost<TState>,
+    snapshot: AutopilotRunSnapshot,
+    options: AutopilotRunOptions,
+  ): AutopilotRun<TState> {
+    if (snapshot.version !== 1) {
+      throw new AutopilotError(`Autopilot snapshot version ${String(snapshot.version)} is not supported`);
+    }
+    const run = new AutopilotRun<TState>(host, snapshot.plan, options);
+    for (const saved of snapshot.phases) {
+      const phase = run.phasesState.find((candidate) => candidate.id === saved.id);
+      if (!phase) continue;
+      phase.status = PHASE_STATUSES.includes(saved.status) ? saved.status : 'pending';
+      phase.appliedActions = Math.max(0, Math.min(saved.appliedActions, phase.actions.length));
+      phase.checkpointRevision = saved.checkpointRevision;
+      phase.acknowledgedBy = saved.acknowledgedBy;
+      phase.blockedReason = saved.blockedReason;
+    }
+    run.eventLog.push(...snapshot.events.map((event) => ({ ...event })));
+    return run;
   }
 
   /**

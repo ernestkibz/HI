@@ -165,6 +165,17 @@ function registerProjectIpc(): void {
       return projectStore.setProjectWorkMode(assertRoot(payload.root), payload.mode);
     },
   );
+
+  ipcMain.handle(
+    'hi:project:save-autopilot',
+    async (_event, payload: { root: string; snapshot: unknown }) => {
+      await projectStore.saveAutopilotRun(assertRoot(payload.root), payload.snapshot as never);
+    },
+  );
+
+  ipcMain.handle('hi:project:load-autopilot', async (_event, payload: { root: string }) => {
+    return projectStore.loadAutopilotRun(assertRoot(payload.root));
+  });
 }
 
 // ---------------------------------------------------------------------------

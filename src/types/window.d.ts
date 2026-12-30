@@ -34,6 +34,8 @@ interface HiProjectApi {
   inspectRecovery(root: string): Promise<RecoveryReport[]>;
   listDocuments(root: string): Promise<StoredDocument<unknown>[]>;
   setWorkMode(root: string, mode: string): Promise<ProjectManifest>;
+  saveAutopilot(root: string, snapshot: unknown): Promise<void>;
+  loadAutopilot(root: string): Promise<unknown>;
 }
 
 declare global {

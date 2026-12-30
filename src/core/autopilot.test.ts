@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DocumentHost, type Actor, type CommandDefinition } from './documentHost';
 import type { WorkMode } from './hwp';
-import { AutopilotError, AutopilotRun, type AutopilotPlan } from './autopilot';
+import {
+  AutopilotError,
+  AutopilotRun,
+  type AutopilotPlan,
+  type AutopilotRunSnapshot,
+} from './autopilot';
 
 type Fields = Record<string, string>;
 
@@ -264,6 +269,47 @@ test('an injected executor is used for each approved action', async () => {
     { command: 'doc.set', actor: 'ai' },
   ]);
   assert.deepEqual(host.state, { A1: 'Name', B1: 'Total' });
+});
+
+test('a snapshot restores the run at the same phase and can carry on', async () => {
+  const host = makeHost();
+  const autopilot = run(host);
+  autopilot.approvePhase(0, human);
+  await autopilot.runPhase();
+
+  const snapshot = JSON.parse(JSON.stringify(autopilot.snapshot())) as AutopilotRunSnapshot;
+  assert.equal(snapshot.documentId, 'doc-1');
+  assert.equal(snapshot.phases[0].status, 'awaiting-review');
+
+  const restored = AutopilotRun.restore(host, snapshot, {
+    ai,
+    now: () => '2026-01-01T00:00:00.000Z',
+  });
+  assert.equal(restored.status, 'awaiting-review');
+  assert.equal(restored.phases()[0].appliedActions, 2);
+  assert.equal(restored.phases()[0].checkpointRevision, 2);
+  assert.equal(restored.events().length, autopilot.events().length);
+  assert.equal(restored.phases()[1].status, 'pending');
+
+  restored.acknowledgeCheckpoint(0, human);
+  restored.approvePhase(1, human);
+  await restored.runPhase();
+  assert.deepEqual(host.state, { A1: 'Name', B1: 'Total', A2: 'Rent' });
+});
+
+test('a snapshot with an unknown version is refused and a bad status falls back to pending', () => {
+  const host = makeHost();
+  const source = run(host).snapshot();
+
+  assert.throws(
+    () => AutopilotRun.restore(host, { ...source, version: 99 as never }, { ai }),
+    AutopilotError,
+  );
+
+  const odd = JSON.parse(JSON.stringify(source)) as AutopilotRunSnapshot;
+  odd.phases[0].status = 'mystery' as never;
+  const restored = AutopilotRun.restore(host, odd, { ai });
+  assert.equal(restored.phases()[0].status, 'pending');
 });
 
 test('an empty plan or a phase with no actions is refused', () => {

@@ -28,4 +28,7 @@ export const ipcProjectStorage: ProjectStorage = {
   inspectRecovery: (root) => bridge().inspectRecovery(root),
   listDocuments: (root) => bridge().listDocuments(root),
   setWorkMode: (root, mode) => bridge().setWorkMode(root, mode),
+  saveAutopilotRun: (root, snapshot) => bridge().saveAutopilot(root, snapshot),
+  loadAutopilotRun: (root) =>
+    bridge().loadAutopilot(root) as Promise<import('./autopilot').AutopilotRunSnapshot | null>,
 };

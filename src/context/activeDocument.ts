@@ -17,9 +17,19 @@ export interface ActiveDocumentTarget {
 }
 
 let active: ActiveDocument | null = null;
+const listeners = new Set<() => void>();
+
+/** Called when the open document changes (workspace switch, project open/close). */
+export function onActiveDocumentChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
 export function setActiveDocument(host: DocumentHost<unknown> | null, execute: ActiveDocument['execute']): void {
   active = host ? { host, execute } : null;
+  for (const listener of listeners) listener();
 }
 
 export function activeDocument(): DocumentHost<unknown> | null {

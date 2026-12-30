@@ -58,6 +58,10 @@ const project = {
     ipcRenderer.invoke('hi:project:list-documents', { root }),
   setWorkMode: (root: string, mode: string): Promise<ProjectManifest> =>
     ipcRenderer.invoke('hi:project:set-work-mode', { root, mode }),
+  saveAutopilot: (root: string, snapshot: unknown): Promise<void> =>
+    ipcRenderer.invoke('hi:project:save-autopilot', { root, snapshot }),
+  loadAutopilot: (root: string): Promise<unknown> =>
+    ipcRenderer.invoke('hi:project:load-autopilot', { root }),
 };
 
 const settings = {

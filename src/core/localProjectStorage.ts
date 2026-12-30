@@ -6,6 +6,7 @@
  */
 
 import type { JournalEntry } from './documentHost';
+import type { AutopilotRunSnapshot } from './autopilot';
 import type { ProjectStorage } from './projectStorage';
 import type {
   JournalReadResult,
@@ -18,6 +19,7 @@ interface LocalProject {
   manifest: ProjectManifest;
   documents: Record<string, StoredDocument<unknown>>;
   journals: Record<string, JournalEntry[]>;
+  autopilot?: AutopilotRunSnapshot | null;
 }
 
 function keyFor(root: string): string {
@@ -110,5 +112,15 @@ export const localProjectStorage: ProjectStorage = {
     project.manifest = { ...project.manifest, workMode: mode };
     writeProject(root, project);
     return project.manifest;
+  },
+
+  async saveAutopilotRun(root, snapshot) {
+    const project = readProject(root);
+    project.autopilot = snapshot;
+    writeProject(root, project);
+  },
+
+  async loadAutopilotRun(root) {
+    return readProject(root).autopilot ?? null;
   },
 };

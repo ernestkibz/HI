@@ -74,6 +74,13 @@
       "notes": "Second vertical slice on the project core. No docx import/export yet; block styles are limited to the listed set."
     },
     {
+      "id": "SLIDES-DOCUMENT",
+      "capability": "Hi Slides real document: ordered slides, titles and bodies, add/remove/move, autosave, undo/redo, outline export",
+      "status": "prototype",
+      "evidence": "src/core/slidesDocument.test.ts, src/workspaces/office/HiSlidesProjectWorkspace.tsx",
+      "notes": "Third vertical slice on the project core. No pptx import/export and no rendered slide canvas yet."
+    },
+    {
       "id": "AI-GATEWAY-MODEL-LIFECYCLE",
       "capability": "Local/cloud model gateway, user model onboarding, per-model capability certification, orchestration",
       "status": "not-started",

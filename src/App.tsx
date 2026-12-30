@@ -39,6 +39,7 @@ import { HiRenderWorkspace } from './workspaces/arch/HiRenderWorkspace';
 import { HiWriterWorkspace } from './workspaces/office/HiWriterWorkspace';
 import { HiSheetsProjectWorkspace } from './workspaces/office/HiSheetsProjectWorkspace';
 import { HiWriterProjectWorkspace } from './workspaces/office/HiWriterProjectWorkspace';
+import { HiSlidesProjectWorkspace } from './workspaces/office/HiSlidesProjectWorkspace';
 import { ProjectProvider } from './context/ProjectContext';
 import { ProjectBar } from './components/ProjectBar';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -128,7 +129,7 @@ function AppShell({
       case 'sheets':
         return <HiSheetsProjectWorkspace />;
       case 'slides':
-        return <HiSlidesWorkspace />;
+        return <HiSlidesProjectWorkspace />;
       case 'clinical':
         return <HiClinicalWorkspace />;
       default:

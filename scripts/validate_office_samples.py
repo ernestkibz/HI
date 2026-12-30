@@ -94,6 +94,23 @@ except ImportError:
 except Exception as error:  # noqa: BLE001
     check(False, f"pptx: python-pptx could not read the file ({error})")
 
+try:
+    from pypdf import PdfReader
+
+    reader = PdfReader(f"{OUT}/hi-writer-sample.pdf")
+    check(len(reader.pages) == 1, "pdf: pypdf reads one page")
+    page_text = reader.pages[0].extract_text()
+    check("HI validation sample" in page_text, "pdf: title text is extractable")
+    check(
+        "A normal paragraph with text (and parentheses)." in page_text,
+        "pdf: paragraph text is extractable",
+    )
+    check("Latency" in page_text and "42" in page_text, "pdf: table cell text is extractable")
+except ImportError:
+    check(False, "pdf: pypdf is not installed")
+except Exception as error:  # noqa: BLE001
+    check(False, f"pdf: pypdf could not read the file ({error})")
+
 if failures:
     print(f"\n{len(failures)} check(s) failed")
     sys.exit(1)

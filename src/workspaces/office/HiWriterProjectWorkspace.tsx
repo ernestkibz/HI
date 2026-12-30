@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectDocument } from '../../context/useProjectDocument';
 import { writerToDocx } from '../../core/docxWriter';
+import { writerToPdf } from '../../core/pdfWriter';
 import { readDocx } from '../../core/docxReader';
 import { bytesToBase64, imageDimensions } from '../../core/imageData';
 import {
@@ -195,6 +196,25 @@ export const HiWriterProjectWorkspace: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const exportPdf = () => {
+    const { bytes, report } = writerToPdf(doc.state);
+    const blob = new Blob([bytes as BlobPart], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${doc.state.title || 'document'}.pdf`;
+    link.click();
+    URL.revokeObjectURL(url);
+    const notes: string[] = [`Exported PDF (${report.pages} page${report.pages === 1 ? '' : 's'})`];
+    if (report.skippedImages > 0) {
+      notes.push(`${report.skippedImages} image(s) were not included in the PDF`);
+    }
+    if (report.replacedCharacters > 0) {
+      notes.push(`${report.replacedCharacters} character(s) outside the PDF font set became '?'`);
+    }
+    setImportNote(notes.join(' — '));
+  };
+
   const importDocx = async (file: File) => {
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
@@ -273,6 +293,14 @@ export const HiWriterProjectWorkspace: React.FC = () => {
           className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
         >
           Export DOCX
+        </button>
+        <button
+          type="button"
+          onClick={exportPdf}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+          title="Export a text-and-table PDF (images are not embedded yet)"
+        >
+          Export PDF
         </button>
         <button
           type="button"

@@ -47,8 +47,12 @@ Latest local commit: `8ea4dde` — pushed to origin/main (Writer tables, find/re
   document, renders inline, exports as DOCX inline pictures (media parts +
   relationships) and imports DOCX inline images. Known limits: no merged cells,
   borders/styling, column widths or captions; nested tables flatten; images
-  cannot be resized and alt text is not read back. 265 tests passing; external
-  python-docx validation reads HI's paragraphs, table and inline PNG.
+  cannot be resized and alt text is not read back. PDF export uses an original
+  dependency-free PDF 1.4 writer (`src/core/pdfWriter.ts`): Helvetica text,
+  wrapped paragraphs, bordered tables, page numbers and multiple pages, with
+  skipped images reported (no embedded images/fonts yet). 275 tests passing;
+  external python-docx validation reads HI's paragraphs, table and inline PNG,
+  and pypdf reads HI's PDF text.
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):
   ordered slides with title/body, add/remove/move, autosave, undo/redo, outline
   export and .pptx export (original writer in `src/core/pptxWriter.ts`, text only).

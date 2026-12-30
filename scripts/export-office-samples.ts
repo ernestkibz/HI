@@ -5,6 +5,7 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { writerToDocx } from '../src/core/docxWriter';
+import { writerToPdf } from '../src/core/pdfWriter';
 import { sheetToXlsx } from '../src/core/xlsxWriter';
 import { slidesToPptx } from '../src/core/pptxWriter';
 
@@ -41,6 +42,24 @@ await writeFile(
       },
     ],
   }),
+);
+
+await writeFile(
+  `${out}/hi-writer-sample.pdf`,
+  writerToPdf({
+    title: 'HI validation sample',
+    blocks: [
+      { id: 'b1', style: 'title', text: 'HI validation sample' },
+      { id: 'b2', style: 'h1', text: 'A heading' },
+      { id: 'b3', style: 'normal', text: 'A normal paragraph with text (and parentheses).' },
+      {
+        id: 'b4',
+        style: 'normal',
+        text: '',
+        table: { rows: [['Metric', 'Value'], ['Latency', '42']] },
+      },
+    ],
+  }).bytes,
 );
 
 await writeFile(

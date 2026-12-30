@@ -303,6 +303,13 @@
       "status": "prototype",
       "evidence": "src/core/imageData.ts + tests, writer.insertImage in writerDocument.ts, docxWriter image parts, docxReader image import, HiWriterProjectWorkspace Insert image UI; python-docx reads HI inline image",
       "notes": "No resizing, cropping, wrapping, captions or alignment; alt text is written to DOCX but not read back on import; images are not extracted on Markdown export (data URLs embedded); SVG and WebP are not supported."
+    },
+    {
+      "id": "WRITER-PDF-EXPORT",
+      "capability": "Hi Writer PDF export: original dependency-free PDF 1.4 writer (standard Helvetica family, wrapped block styles, bordered table cells, page numbers, multiple pages), with a truthful report of skipped images and characters outside WinAnsi",
+      "status": "prototype",
+      "evidence": "src/core/pdfWriter.ts, src/core/pdfWriter.test.ts (10 tests: header/trailer/xref offsets, fonts, styled text and escaping, wrapping, pages, tables, skipped images, replacement count, determinism), Export PDF button in HiWriterProjectWorkspace.tsx, scripts/validate_office_samples.py (pypdf reads page, paragraph and table text from validate/hi-writer-sample.pdf)",
+      "notes": "Text and tables only: image blocks are skipped and reported, no hyperlinks, fonts are not embedded (WinAnsi only; characters outside it become '?'), no page setup/headers/footers yet. Validated with pypdf, not opened in Adobe Reader."
     }
   ]
 }

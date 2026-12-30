@@ -2,7 +2,7 @@
 
 Updated: 2026-12-30
 Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
-Latest local commit: `8ea4dde` — pushed to origin/main (Writer tables, find/replace, images).
+Latest local commit: `8ea4dde` — pushed to origin/main (Writer tables, find/replace, images); followed by documentation reconciliation commits on `main`.
 
 ## What works today (verified)
 
@@ -146,9 +146,10 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
 ## Known limits / honest state
 
 - All 11 workspaces now use the project document core (Sheets, Writer, Slides,
-  Code, Struct, Clinical, Vector, Raster, Arch, Render, CAD). The remaining
-  gaps are in foundation features: richer Office export/import, Autopilot and
-  HWP handoff, DXF beyond the supported entity subset, and DWG (see
+  Code, Struct, Clinical, Vector, Raster, Arch, Render, CAD). Autopilot Review
+  and HWP handoffs are implemented and tested at the core/UI level. Remaining
+  gaps: richer Office export/import, HWP concurrency and recovery breadth, DXF
+  beyond the supported entity subset, and DWG (see
   `docs/registers/capability-register.json`).
 - Windows packaging exists as an unpacked distribution folder plus a per-user
   PowerShell installer: `bun run package:win` builds the renderer and Electron
@@ -195,27 +196,28 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
   session-only. **Handoffs** are offered, accepted, declined and taken over in
   the Proposals tab Handoffs card (the AI asks through the `hi_handoff` tool),
   are journaled in `.hi/journal/hwp.jsonl` and replayed on reopen, and are now
-  visible in the audit trail. There is no AI-side accept path for a human→AI
-  offer yet.
+  visible in the audit trail. A human→AI offer is created from the Handoffs card
+  Delegate input and the AI side accepts it at the same revision; acceptance
+  does not change the work mode.
 - Autopilot Review (core + Proposals tab): a plan of phases, human approval of
   the current phase, AI execution through the session, high-risk commands
   blocking the phase, a checkpoint the human acknowledges. The panel card can
-  start a one-phase run from the pending suggestions and step it through
-  approve → run → acknowledge. The run snapshot is saved to the project
-  (`.hi/autopilot.json`) and restored when its document becomes active again.
-  Multi-phase plans, a budget, a scheduler and per-action high-risk approval
-  are not built; a verify hook exists in the core but no UI verification check
-  is wired. The UI flow has not been exercised against a live model.
+  start a multi-phase run from the pending suggestions and step it through
+  approve → run → acknowledge, with per-action high-risk approval. The run
+  snapshot is saved to the project (`.hi/autopilot.json`) and restored when its
+  document becomes active again. A verify hook exists in the core but no UI
+  verification check is wired; there is no scheduler or budget yet. The UI flow
+  has not been exercised against a live model.
 
 ## Next action
 
-2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt
+1. Exercise Suggest Sketch against a live local model and tighten the proposal prompt
    (the Settings "List models" picker can fill the model id once a local
    OpenAI-compatible endpoint is running; it has not been tried against one here).
+2. Continue the next PCG gaps: Writer spellcheck/headers and footers/PDF export,
+   Slides layouts/shapes, Sheets charts, Code/Design workspaces.
 3. Windows installer (NSIS/WiX), custom icon and code signing on top of the
-   packaged folder; then richer Office import/export (DOCX images, XLSX
-   styles/multiple sheets) and the next PCG gaps (Writer find/replace and
-   spellcheck, Slides layouts, Code/Design workspaces).
+   packaged folder.
 
 ## Notes
 

@@ -57,7 +57,7 @@
       "capability": "Hi Writer .docx export: original WordprocessingML package writer (no third-party library) mapping each block to styles, plain bordered tables and inline PNG/JPEG/GIF pictures with their media parts and relationships",
       "status": "prototype",
       "evidence": "src/core/docxWriter.ts, src/core/docxReader.test.ts round-trip tests, scripts/validate_office_samples.py (python-docx reads paragraphs, a 2x2 table and an inline PNG)",
-      "notes": "Text only: no images, tables, headers/footers, character formatting or fields. The package parts, style references and XML escaping are checked in tests but the file has not yet been opened in Microsoft Word. HI-written output was read back by the independent Python library in the validation script (npm run validate:office, scripts/validate_office_samples.py)."
+      "notes": "Supports styled paragraphs, plain bordered tables and inline PNG/JPEG/GIF pictures (media parts + relationships). No headers/footers, character formatting or fields. The package parts, style references and XML escaping are checked in tests but the file has not yet been opened in Microsoft Word. HI-written output was read back by the independent Python library in the validation script (npm run validate:office, scripts/validate_office_samples.py)."
     },
     {
       "id": "WRITER-DOCX-IMPORT",
@@ -134,21 +134,21 @@
       "capability": "Hi Sheets real document: editable grid, formulas evaluated deterministically, autosave, undo/redo, CSV export, project open/save",
       "status": "prototype",
       "evidence": "src/core/sheetsDocument.ts, src/workspaces/office/HiSheetsProjectWorkspace.tsx; unit tests cover the command path",
-      "notes": "First vertical slice on the project core. No xlsx import/export yet; formatting is limited to the deterministic formatter."
+      "notes": "First vertical slice on the project core. Has .xlsx import/export (see SHEETS-XLSX-EXPORT / SHEETS-XLSX-IMPORT); formatting is limited to the deterministic formatter."
     },
     {
       "id": "WRITER-DOCUMENT",
       "capability": "Hi Writer real document: block list with styles and tables, edits through the document host, autosave, undo/redo, find/replace, Markdown export",
       "status": "prototype",
       "evidence": "src/core/writerDocument.test.ts, src/workspaces/office/HiWriterProjectWorkspace.tsx",
-      "notes": "Second vertical slice on the project core. No docx import/export yet; block styles are limited to the listed set."
+      "notes": "Second vertical slice on the project core. Has .docx import/export, tables, find/replace and images (see the WRITER-TABLES, WRITER-FIND-REPLACE, WRITER-IMAGES and WRITER-DOCX-* entries); block styles are limited to the listed set."
     },
     {
       "id": "SLIDES-DOCUMENT",
       "capability": "Hi Slides real document: ordered slides, titles and bodies, add/remove/move, autosave, undo/redo, outline export",
       "status": "prototype",
       "evidence": "src/core/slidesDocument.test.ts, src/workspaces/office/HiSlidesProjectWorkspace.tsx",
-      "notes": "Third vertical slice on the project core. No pptx import/export and no rendered slide canvas yet."
+      "notes": "Third vertical slice on the project core. Has .pptx import/export (see SLIDES-PPTX-EXPORT / SLIDES-PPTX-IMPORT); no rendered slide canvas yet."
     },
     {
       "id": "CAD-DXF-DOCUMENT",
@@ -211,7 +211,7 @@
       "capability": "Hybrid Work Protocol work mode resolved as session override over the saved global default; the open project session enforces it in the document hosts: in Human-led an AI or automation actor cannot execute, undo or redo (only propose), and only a human can accept a proposal in any mode; a mode change is written to the project's hwp journal with actor, scope, previous and new mode",
       "status": "prototype",
       "evidence": "src/core/hwp.test.ts, src/core/workModePolicy.test.ts, src/core/documentHost.test.ts (mode enforcement), src/core/projectSession.test.ts, src/context/useWorkMode.ts, project bar Mode selector",
-      "notes": "M1/M2 kernel only: the work mode is saved on the project manifest (.hi/project.json workMode) and restored on reopen; an unknown or missing value reads as Human-led. New projects start Human-led rather than inheriting a changed global default. The AI cannot request a handoff yet, and handoff records have no UI."
+      "notes": "M1/M2 kernel only: the work mode is saved on the project manifest (.hi/project.json workMode) and restored on reopen; an unknown or missing value reads as Human-led. New projects start Human-led rather than inheriting a changed global default. Handoffs are available both ways (HWP-HANDOFF)."
     },
     {
       "id": "HWP-PAUSE",

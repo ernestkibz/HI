@@ -167,3 +167,24 @@ test('changing the work mode makes AI execution possible and is audited', async 
     assert.equal(entry!.actor.kind, 'human');
   });
 });
+
+test('the project work mode is saved and restored when the project is reopened', async () => {
+  await withRoot(async (root) => {
+    const session = await ProjectSession.create(root, 'My project', { id: 'p-1', now });
+    session.setWorkMode('collaborative');
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    const reopened = await ProjectSession.open(root, { now });
+    assert.equal(reopened.workMode, 'collaborative');
+
+    // A reopened session keeps the AI's write access it had before closing.
+    const host = await reopened.attachDocument(sheetSpec);
+    reopened.setWorkMode('collaborative');
+    host.execute({
+      command: 'sheets.setCell',
+      args: { cell: 'B2', value: '7' },
+      actor: { id: 'ai-1', kind: 'ai' },
+    });
+    assert.equal(host.state.cells.B2, '7');
+  });
+});

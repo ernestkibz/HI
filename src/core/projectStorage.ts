@@ -8,6 +8,7 @@
 
 import * as store from './projectStore';
 import type { JournalEntry } from './documentHost';
+import type { WorkMode } from './hwp';
 import type {
   JournalReadResult,
   ProjectManifest,
@@ -27,6 +28,7 @@ export interface ProjectStorage {
   readJournal(root: string, documentId: string): Promise<JournalReadResult>;
   inspectRecovery(root: string): Promise<RecoveryReport[]>;
   listDocuments(root: string): Promise<StoredDocument<unknown>[]>;
+  setWorkMode(root: string, mode: WorkMode): Promise<ProjectManifest>;
 }
 
 export const fsProjectStorage: ProjectStorage = {
@@ -38,4 +40,5 @@ export const fsProjectStorage: ProjectStorage = {
   readJournal: store.readJournal,
   inspectRecovery: store.inspectRecovery,
   listDocuments: store.listDocuments,
+  setWorkMode: store.setProjectWorkMode,
 };

@@ -56,6 +56,8 @@ const project = {
     ipcRenderer.invoke('hi:project:recovery', { root }),
   listDocuments: (root: string): Promise<StoredDocument<unknown>[]> =>
     ipcRenderer.invoke('hi:project:list-documents', { root }),
+  setWorkMode: (root: string, mode: string): Promise<ProjectManifest> =>
+    ipcRenderer.invoke('hi:project:set-work-mode', { root, mode }),
 };
 
 const settings = {

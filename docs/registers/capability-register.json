@@ -148,7 +148,7 @@
       "capability": "Hybrid Work Protocol work mode resolved as session override over the saved global default; the open project session enforces it in the document hosts: in Human-led an AI or automation actor cannot execute, undo or redo (only propose), and only a human can accept a proposal in any mode; a mode change is written to the project's hwp journal with actor, scope, previous and new mode",
       "status": "prototype",
       "evidence": "src/core/hwp.test.ts, src/core/workModePolicy.test.ts, src/core/documentHost.test.ts (mode enforcement), src/core/projectSession.test.ts, src/context/useWorkMode.ts, project bar Mode selector",
-      "notes": "M1/M2 kernel only: the work mode is not yet persisted per project (session override resets on restart), the AI cannot request a handoff, and pause/takeover and phase review are not built. No mode switch in the UI is blocked for an AI because the AI has no UI path to it."
+      "notes": "M1/M2 kernel only: the work mode is saved on the project manifest (.hi/project.json workMode) and restored on reopen; an unknown or missing value reads as Human-led. New projects start Human-led rather than inheriting a changed global default. The AI cannot request a handoff, and pause/takeover and phase review are not built."
     },
     {
       "id": "CORE-JOBS-CENTER",

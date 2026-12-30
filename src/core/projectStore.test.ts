@@ -14,6 +14,7 @@ import {
   projectPaths,
   readJournal,
   saveDocument,
+  setProjectWorkMode,
   type StoredDocument,
 } from './projectStore';
 import type { JournalEntry } from './documentHost';
@@ -154,5 +155,24 @@ test('recovery flags a document with no journal', async () => {
 
     const reports = await inspectRecovery(root);
     assert.equal(reports[0].issue, 'journal-missing');
+  });
+});
+
+test('a new project is Human-led and the work mode survives a reload', async () => {
+  await withProject(async (root) => {
+    assert.equal((await openProject(root)).workMode, 'human-led');
+
+    await setProjectWorkMode(root, 'collaborative');
+    assert.equal((await openProject(root)).workMode, 'collaborative');
+
+    await assert.rejects(() => setProjectWorkMode(root, 'yolo' as never), ProjectStoreError);
+  });
+});
+
+test('a manifest with no work mode reads as Human-led', async () => {
+  await withProject(async (root) => {
+    const file = projectPaths(root).manifest;
+    await writeFile(file, JSON.stringify({ formatVersion: 1, id: 'p-1', name: 'Old', createdAt: 'x' }));
+    assert.equal((await openProject(root)).workMode, 'human-led');
   });
 });

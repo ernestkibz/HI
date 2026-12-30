@@ -107,15 +107,16 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
   validated; argument shapes are only checked when the command runs on Accept.
 - Hi CAD has a 2D kernel (lines/circles/arcs/polylines) and an ASCII DXF subset
   codec (AC1009, one ENTITIES section). No DWG, no 3D solids, no dimensions.
-- HWP: the work mode is enforced by the document hosts, but it is not persisted per
-  project (a reopened project is Human-led until the user changes it again), and
-  mode handoff requests, pause/takeover and phase review are not built.
+- HWP: the work mode is enforced by the document hosts and saved on the project
+  manifest (`workMode`, restored on reopen; unknown/missing reads as Human-led).
+  New projects start Human-led rather than inheriting a changed global default.
+  Mode handoff requests, pause/takeover and phase review are not built.
 
 ## Next action
 
 1. Add tool calls to the gateway, then Autopilot with approvals and checkpoints.
 2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
-3. Persist the project work mode in the manifest and surface the mode history.
+3. Build HWP handoff requests, pause/takeover and phase review checkpoints.
 4. Real xlsx import and pptx/docx export; then packaging/installer.
 
 ## Notes

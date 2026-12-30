@@ -18,6 +18,7 @@
 import { appendFile, mkdir, readFile, rename, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import type { JournalEntry } from './documentHost';
+import { WORK_MODES, type WorkMode } from './hwp';
 
 export const PROJECT_FORMAT_VERSION = 1;
 
@@ -30,6 +31,15 @@ export interface ProjectManifest {
   id: string;
   name: string;
   createdAt: string;
+  /** Resolved HWP work mode for the project; Human-led unless changed. */
+  workMode: WorkMode;
+}
+
+const WORK_MODE_VALUES: readonly WorkMode[] = WORK_MODES;
+
+/** Older manifests have no mode; an unknown value falls back to Human-led. */
+export function normalizeProjectWorkMode(value: unknown): WorkMode {
+  return WORK_MODE_VALUES.includes(value as WorkMode) ? (value as WorkMode) : 'human-led';
 }
 
 export interface StoredDocument<TState = unknown> {
@@ -110,6 +120,7 @@ export async function createProject(
     id: input.id ?? `project-${Date.now().toString(36)}`,
     name: input.name,
     createdAt: input.now ?? new Date().toISOString(),
+    workMode: 'human-led',
   };
   await mkdir(paths.documents, { recursive: true });
   await mkdir(paths.journal, { recursive: true });
@@ -126,7 +137,21 @@ export async function openProject(root: string): Promise<ProjectManifest> {
       `Project format ${manifest.formatVersion} is not supported by this build`,
     );
   }
-  return manifest;
+  return { ...manifest, workMode: normalizeProjectWorkMode(manifest.workMode) };
+}
+
+/** Persist the resolved HWP work mode on the project manifest. */
+export async function setProjectWorkMode(
+  root: string,
+  mode: WorkMode,
+): Promise<ProjectManifest> {
+  if (!WORK_MODES.includes(mode)) {
+    throw new ProjectStoreError('INVALID_WORK_MODE', `Unknown work mode: ${String(mode)}`);
+  }
+  const manifest = await openProject(root);
+  const next: ProjectManifest = { ...manifest, workMode: mode };
+  await writeFileAtomic(projectPaths(root).manifest, `${JSON.stringify(next, null, 2)}\n`);
+  return next;
 }
 
 /** Atomically save the last committed state of one document. */

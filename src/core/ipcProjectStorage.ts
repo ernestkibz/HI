@@ -27,4 +27,5 @@ export const ipcProjectStorage: ProjectStorage = {
   readJournal: (root, documentId) => bridge().readJournal(root, documentId),
   inspectRecovery: (root) => bridge().inspectRecovery(root),
   listDocuments: (root) => bridge().listDocuments(root),
+  setWorkMode: (root, mode) => bridge().setWorkMode(root, mode),
 };

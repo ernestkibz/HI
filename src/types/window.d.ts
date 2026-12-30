@@ -33,6 +33,7 @@ interface HiProjectApi {
   readJournal(root: string, documentId: string): Promise<JournalReadResult>;
   inspectRecovery(root: string): Promise<RecoveryReport[]>;
   listDocuments(root: string): Promise<StoredDocument<unknown>[]>;
+  setWorkMode(root: string, mode: string): Promise<ProjectManifest>;
 }
 
 declare global {

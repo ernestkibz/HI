@@ -71,6 +71,7 @@ export class ProjectSession {
     this.recovery = recovery;
     this.storage = storage;
     this.now = now;
+    this.workModeValue = manifest.workMode ?? 'human-led';
   }
 
   static async create(
@@ -153,6 +154,7 @@ export class ProjectSession {
       reversible: false,
     };
     void this.storage.appendJournalEntry(this.root, 'hwp', entry).catch(() => undefined);
+    void this.storage.setWorkMode(this.root, mode).catch(() => undefined);
   }
 
   hasDocument(documentId: string): boolean {

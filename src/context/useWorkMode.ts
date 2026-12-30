@@ -26,7 +26,12 @@ export function useWorkMode(): WorkModeHandle {
   const { session } = useProject();
   const [override, setOverride] = useState<WorkMode | null>(null);
   const globalDefault = settings.settings?.defaultWorkMode;
-  const mode = resolveWorkMode({ session: override ?? undefined, global: globalDefault });
+  // override (this session) → saved project mode → global default
+  const mode = resolveWorkMode({
+    session: override ?? undefined,
+    project: session?.workMode,
+    global: globalDefault,
+  });
 
   // The open project session enforces the mode in the document hosts.
   useEffect(() => {

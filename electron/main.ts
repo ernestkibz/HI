@@ -14,6 +14,7 @@ import path from 'node:path';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import * as projectStore from '../src/core/projectStore';
 import type { JournalEntry } from '../src/core/documentHost';
+import type { WorkMode } from '../src/core/hwp';
 import {
   mergeSettings,
   normalizeSettings,
@@ -156,6 +157,13 @@ function registerProjectIpc(): void {
   ipcMain.handle('hi:project:list-documents', async (_event, payload: { root: string }) => {
     return projectStore.listDocuments(assertRoot(payload.root));
   });
+
+  ipcMain.handle(
+    'hi:project:set-work-mode',
+    async (_event, payload: { root: string; mode: WorkMode }) => {
+      return projectStore.setProjectWorkMode(assertRoot(payload.root), payload.mode);
+    },
+  );
 }
 
 // ---------------------------------------------------------------------------

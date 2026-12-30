@@ -41,6 +41,7 @@ export const localProjectStorage: ProjectStorage = {
       id: input.id ?? `project-${Date.now().toString(36)}`,
       name: input.name,
       createdAt: input.now ?? new Date().toISOString(),
+      workMode: 'human-led',
     };
     writeProject(root, { manifest, documents: {}, journals: {} });
     return manifest;
@@ -102,5 +103,12 @@ export const localProjectStorage: ProjectStorage = {
 
   async listDocuments(root) {
     return Object.values(readProject(root).documents);
+  },
+
+  async setWorkMode(root, mode) {
+    const project = readProject(root);
+    project.manifest = { ...project.manifest, workMode: mode };
+    writeProject(root, project);
+    return project.manifest;
   },
 };

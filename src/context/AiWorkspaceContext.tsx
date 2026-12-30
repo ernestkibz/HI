@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { AppModuleId } from '../types/workspace';
+import { useSettings } from './useSettings';
 import {
   DEFAULT_AI_SETTINGS,
   DEFAULT_PRIVACY_CONTROLS,
@@ -95,6 +96,7 @@ export const AiWorkspaceProvider: React.FC<{
     return {};
   });
 
+  const hiSettings = useSettings();
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelTab, setPanelTab] = useState<'chat' | 'proposals' | 'settings'>('chat');
   const [isSending, setIsSending] = useState(false);
@@ -209,6 +211,21 @@ export const AiWorkspaceProvider: React.FC<{
     setIsSending(true);
     try {
       let replyText: string;
+      const provider = hiSettings.settings?.providers?.[0];
+
+      if (typeof window !== 'undefined' && window.hi?.ai && provider) {
+        // Desktop: the configured provider goes through the main-process
+        // gateway, so API keys stay out of the page.
+        const result = await window.hi.ai.chat(provider.id, [
+          {
+            role: 'system',
+            content: `You are the Hi assistant inside Hi ${activeApp}. Be concise and practical.`,
+          },
+          { role: 'user', content: clean },
+        ]);
+        if (!result.ok) throw new Error(result.error);
+        replyText = result.text;
+      } else {
       const isLiveCustomEndpoint =
         settings.endpointUrl.startsWith('http://') || settings.endpointUrl.startsWith('https://');
 
@@ -239,6 +256,7 @@ export const AiWorkspaceProvider: React.FC<{
       } else {
         await new Promise((r) => setTimeout(r, 220));
         replyText = generateContextualPreviewReply(activeApp, clean, settings);
+      }
       }
 
       const aiMsg: ChatMessage = {

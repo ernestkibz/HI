@@ -34,7 +34,8 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   ordered slides with title/body, add/remove/move, autosave, undo/redo, outline export.
 - **AI gateway seed** (`src/core/aiGateway.ts`, `hi:ai:chat` in main): OpenAI-compatible
   chat against a user-configured endpoint, key decrypted in main only. Settings has a
-  Test button. Non-streaming, single request; no tool calls yet.
+  Test button; the floating AI panel uses the first configured provider on desktop
+  (offline preview replies otherwise). Non-streaming, single request; no tool calls yet.
 - **Jobs center** (`src/core/jobs.ts`, `src/components/JobsPanel.tsx`): tracked jobs
   with progress, cancel (abort signal) and status; provider tests run as jobs.
 - **Settings** (`src/core/settings.ts`, `src/components/SettingsPanel.tsx`): default
@@ -60,10 +61,10 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 ## Next action
 
-1. Wire the floating AI panel (Suggest Sketch entry point) to the real gateway.
-2. Wire the saved default work mode into the HWP session on project open.
-3. Bring Hi Code onto the project document pattern.
-4. Add streaming + tool calls to the gateway, then Autopilot with approvals.
+1. Wire the saved default work mode into the HWP session on project open.
+2. Bring Hi Code onto the project document pattern.
+3. Add streaming + tool calls to the gateway, then Autopilot with approvals.
+4. Replace the floating panel's preview proposals with real Suggest Sketch proposals.
 
 ## Notes
 

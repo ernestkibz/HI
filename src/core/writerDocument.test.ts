@@ -282,3 +282,17 @@ test('writer comments attach to a block, resolve and are reversible', () => {
     }),
   );
 });
+
+test('list blocks export as Markdown list items', () => {
+  const listDoc: WriterDocumentState = {
+    title: 'List',
+    blocks: [
+      { id: 'b1', style: 'bullet', text: 'First item' },
+      { id: 'b2', style: 'numbered', text: 'Second item\nThird item' },
+    ],
+  };
+  const markdown = writerToMarkdown(listDoc);
+  assert.ok(markdown.includes('- First item'));
+  assert.ok(markdown.includes('1. Second item'));
+  assert.ok(markdown.includes('2. Third item'));
+});

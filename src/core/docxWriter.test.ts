@@ -110,3 +110,22 @@ test('no header or footer parts when they are empty', () => {
   assert.equal(text.includes('header1.xml'), false);
   assert.equal(text.includes('footer1.xml'), false);
 });
+
+test('list blocks get numbering properties and a numbering part', () => {
+  const listState: WriterDocumentState = {
+    title: 'List',
+    blocks: [
+      { id: 'b1', style: 'bullet', text: 'First item' },
+      { id: 'b2', style: 'numbered', text: 'Second item' },
+    ],
+  };
+  const documentXml = writerToDocumentXml(listState);
+  assert.match(documentXml, /<w:pStyle w:val="ListBullet"\/><w:numPr><w:ilvl w:val="0"\/><w:numId w:val="1"\/>/);
+  assert.match(documentXml, /<w:pStyle w:val="ListNumber"\/><w:numPr><w:ilvl w:val="0"\/><w:numId w:val="2"\/>/);
+  const text = new TextDecoder('latin1').decode(writerToDocx(listState));
+  assert.ok(text.includes('word/numbering.xml'));
+  assert.ok(text.includes('wordprocessingml.numbering+xml'));
+  assert.ok(text.includes('relationships/numbering'));
+  const plain = new TextDecoder('latin1').decode(writerToDocx(state));
+  assert.equal(plain.includes('word/numbering.xml'), false);
+});

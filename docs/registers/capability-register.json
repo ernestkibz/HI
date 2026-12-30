@@ -331,6 +331,13 @@
       "status": "prototype",
       "evidence": "WriterComment in src/core/writerDocument.ts (writer.addComment, writer.setCommentResolved, writer.removeComment), src/core/writerDocument.test.ts comments test, Comments panel in HiWriterProjectWorkspace.tsx",
       "notes": "Comments are not exported to DOCX or Markdown and are cleared when a document is replaced by import; no threaded replies, inline anchors or author identity yet."
+    },
+    {
+      "id": "WRITER-LISTS",
+      "capability": "Hi Writer bulleted and numbered list blocks: style picker, bullet/number markers, Markdown export, PDF export with list prefixes, DOCX export with ListBullet/ListNumber styles and inline numbering (numbering.xml), DOCX import of those styles",
+      "status": "prototype",
+      "evidence": "bullet/numbered styles in src/core/writerDocument.ts (WRITER_BLOCK_STYLES, Markdown list export), src/core/docxWriter.ts (numPr, numbering part), src/core/docxReader.ts style map, src/core/pdfWriter.ts list prefixes, tests in src/core/docxWriter.test.ts, src/core/writerDocument.test.ts and src/core/docxReader.test.ts",
+      "notes": "One list level only; each text line in a block is an item. Numbering restarts per block in Markdown and PDF, but DOCX numbered blocks all share one numbering id so Word continues numbering across separate blocks. Word lists with pStyle List Paragraph are imported as normal paragraphs because numPr is not inspected."
     }
   ]
 }

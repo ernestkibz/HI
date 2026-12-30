@@ -38,6 +38,8 @@ const STYLE_FONT: Record<WriterBlockStyle, FontSpec> = {
   h3: { resource: 'F2', base: 'Helvetica-Bold', size: 13, leading: 18 },
   normal: { resource: 'F1', base: 'Helvetica', size: 11, leading: 15 },
   quote: { resource: 'F3', base: 'Helvetica-Oblique', size: 11, leading: 15 },
+  bullet: { resource: 'F1', base: 'Helvetica', size: 11, leading: 15 },
+  numbered: { resource: 'F1', base: 'Helvetica', size: 11, leading: 15 },
 };
 
 export interface PdfExportReport {
@@ -331,6 +333,16 @@ export function writerToPdf(state: WriterDocumentState): PdfExportResult {
     }
     if (block.table) {
       assembler.table(block.table.rows);
+      continue;
+    }
+    if (block.style === 'bullet' || block.style === 'numbered') {
+      const listText = block.text
+        .split('\n')
+        .map((line, index) =>
+          block.style === 'bullet' ? `\u2022 ${line}` : `${index + 1}. ${line}`,
+        )
+        .join('\n');
+      assembler.paragraph(listText, STYLE_FONT.normal);
       continue;
     }
     assembler.paragraph(block.text, STYLE_FONT[block.style]);

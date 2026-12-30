@@ -37,6 +37,8 @@ test('Word paragraph styles map onto Hi Writer styles', () => {
   assert.equal(writerStyleFromDocx('Quote'), 'quote');
   assert.equal(writerStyleFromDocx('Subtitle'), 'subtitle');
   assert.equal(writerStyleFromDocx('ListParagraph'), 'normal');
+  assert.equal(writerStyleFromDocx('ListBullet'), 'bullet');
+  assert.equal(writerStyleFromDocx('List Number'), 'numbered');
   assert.equal(writerStyleFromDocx(null), 'normal');
 });
 

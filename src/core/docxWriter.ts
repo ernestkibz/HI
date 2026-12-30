@@ -22,12 +22,24 @@ const DOCX_STYLE: Partial<Record<WriterBlockStyle, string>> = {
   h2: 'Heading2',
   h3: 'Heading3',
   quote: 'Quote',
+  bullet: 'ListBullet',
+  numbered: 'ListNumber',
+};
+
+const DOCX_LIST_NUM: Partial<Record<WriterBlockStyle, string>> = {
+  bullet: '1',
+  numbered: '2',
 };
 
 /** One wordprocessingml paragraph; text newlines become line breaks. */
 export function writerBlockToParagraphXml(style: WriterBlockStyle, text: string): string {
   const styleId = DOCX_STYLE[style];
-  const pPr = styleId ? `<w:pPr><w:pStyle w:val="${styleId}"/></w:pPr>` : '';
+  const numId = DOCX_LIST_NUM[style];
+  const pPr = styleId
+    ? `<w:pPr><w:pStyle w:val="${styleId}"/>` +
+      (numId ? `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${numId}"/></w:numPr>` : '') +
+      '</w:pPr>'
+    : '';
   if (!text) return `<w:p>${pPr}</w:p>`;
 
   const runs = text
@@ -204,7 +216,22 @@ const STYLES =
   styleXml('Heading2', 'heading 2', 30, true, false, '1F3864') +
   styleXml('Heading3', 'heading 3', 26, true, false, '1F3864') +
   styleXml('Quote', 'Quote', 22, false, true, '444444') +
+  styleXml('ListBullet', 'List Bullet', 22, false, false, '111111') +
+  styleXml('ListNumber', 'List Number', 22, false, false, '111111') +
   '</w:styles>';
+
+const NUMBERING =
+  '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+  '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+  '<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/>' +
+  '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/>' +
+  '<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>' +
+  '<w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="singleLevel"/>' +
+  '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/>' +
+  '<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>' +
+  '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>' +
+  '<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>' +
+  '</w:numbering>';
 
 const CONTENT_TYPES =
   '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -235,12 +262,18 @@ export function writerToDocx(state: WriterDocumentState): Uint8Array {
   if (headerText) context.headerRelationshipId = `rId${context.nextRelationship++}`;
   if (footerText) context.footerRelationshipId = `rId${context.nextRelationship++}`;
   const documentXml = writerToDocumentXml(state, context);
+  const hasLists = state.blocks.some(
+    (block) => block.style === 'bullet' || block.style === 'numbered',
+  );
   const extraOverrides =
     (headerText
       ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>'
       : '') +
     (footerText
       ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>'
+      : '') +
+    (hasLists
+      ? '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'
       : '');
   const contentTypes = CONTENT_TYPES.replace(
     '</Types>',
@@ -256,6 +289,9 @@ export function writerToDocx(state: WriterDocumentState): Uint8Array {
       : '') +
     (context.footerRelationshipId
       ? `<Relationship Id="${context.footerRelationshipId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>`
+      : '') +
+    (hasLists
+      ? '<Relationship Id="rIdNumbering" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>'
       : '');
   const documentRels = DOCUMENT_RELS.replace(
     '</Relationships>',
@@ -273,6 +309,7 @@ export function writerToDocx(state: WriterDocumentState): Uint8Array {
     ...(footerText
       ? [{ name: 'word/footer1.xml', data: xml(headerOrFooterXml('ftr', footerText)) }]
       : []),
+    ...(hasLists ? [{ name: 'word/numbering.xml', data: xml(NUMBERING) }] : []),
     ...context.media.map((part) => ({ name: `word/media/${part.name}`, data: part.bytes })),
   ]);
 }

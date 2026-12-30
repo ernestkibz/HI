@@ -30,6 +30,8 @@ const STYLE_CLASS: Record<WriterBlockStyle, string> = {
   h3: 'text-lg font-semibold',
   normal: 'text-sm',
   quote: 'text-sm italic border-l-2 border-[#1d4ed8] dark:border-[#38bdf8] pl-3 opacity-80',
+  bullet: 'text-sm',
+  numbered: 'text-sm',
 };
 
 /** Hi Writer on the real project document: blocks, styles, autosave, undo/redo, Markdown export. */
@@ -879,6 +881,14 @@ export const HiWriterProjectWorkspace: React.FC = () => {
                       </option>
                     ))}
                   </select>
+                  {(block.style === 'bullet' || block.style === 'numbered') && (
+                    <span
+                      aria-hidden
+                      className="mt-0.5 text-sm opacity-70 select-none w-4 text-right"
+                    >
+                      {block.style === 'bullet' ? '•' : '1.'}
+                    </span>
+                  )}
                   <textarea
                     value={drafts[block.id] ?? block.text}
                     onChange={(event) =>

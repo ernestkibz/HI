@@ -9,7 +9,16 @@ import type { CommandDefinition } from './documentHost';
 import type { DocumentSpec } from './projectSession';
 import { base64ToBytes, isImageMime, type ImageMime } from './imageData';
 
-export type WriterBlockStyle = 'normal' | 'title' | 'subtitle' | 'h1' | 'h2' | 'h3' | 'quote';
+export type WriterBlockStyle =
+  | 'normal'
+  | 'title'
+  | 'subtitle'
+  | 'h1'
+  | 'h2'
+  | 'h3'
+  | 'quote'
+  | 'bullet'
+  | 'numbered';
 
 export const WRITER_BLOCK_STYLES: readonly WriterBlockStyle[] = [
   'title',
@@ -19,6 +28,8 @@ export const WRITER_BLOCK_STYLES: readonly WriterBlockStyle[] = [
   'h3',
   'normal',
   'quote',
+  'bullet',
+  'numbered',
 ];
 
 /** A simple grid table: rows of cell text, rectangular (every row same length). */
@@ -686,6 +697,14 @@ const PREFIX: Partial<Record<WriterBlockStyle, string>> = {
   quote: '> ',
 };
 
+/** Markdown for a list block: one item per text line. */
+function markdownList(style: 'bullet' | 'numbered', text: string): string {
+  return text
+    .split('\n')
+    .map((line, index) => (style === 'bullet' ? `- ${line}` : `${index + 1}. ${line}`))
+    .join('\n');
+}
+
 /** One find match: a block paragraph, or a cell when `row`/`column` are set. */
 export interface WriterMatch {
   blockId: string;
@@ -753,6 +772,9 @@ export function writerToMarkdown(state: WriterDocumentState): string {
         const line = (cells: string[]) => `| ${cells.map((cell) => cell.replace(/\|/g, '\\|')).join(' | ')} |`;
         const divider = `| ${rows[0].map(() => '---').join(' | ')} |`;
         return [line(rows[0]), divider, ...rows.slice(1).map(line)].join('\n');
+      }
+      if (block.style === 'bullet' || block.style === 'numbered') {
+        return markdownList(block.style, block.text);
       }
       const prefix = PREFIX[block.style] ?? '';
       const text = block.style === 'quote' ? block.text.split('\n').join('\n> ') : block.text;

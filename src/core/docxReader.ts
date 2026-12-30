@@ -54,6 +54,8 @@ const STYLE_BY_ID: Record<string, WriterBlockStyle> = {
   heading3: 'h3',
   quote: 'quote',
   normal: 'normal',
+  listbullet: 'bullet',
+  listnumber: 'numbered',
 };
 
 /** Map a WordprocessingML paragraph style id onto a Hi Writer style. */

@@ -1,0 +1,258 @@
+/**
+ * Autopilot Review (M2 seed) — human-approved phases over a document host.
+ *
+ * A run is a plan of phases, each a list of document commands. Nothing runs
+ * until a human approves a phase; only reversible low/medium-risk commands may
+ * run; after a phase runs, its result is a checkpoint the human acknowledges
+ * before the next phase may be approved. High-risk commands (destructive,
+ * external, spend, system) block the phase instead of running.
+ *
+ * The run is headless and testable without Electron. Its events are an
+ * in-memory audit trail; durable storage of runs is not built yet.
+ */
+
+import type { Actor, DocumentHost } from './documentHost';
+import { isHighRisk } from './workModePolicy';
+
+export interface AutopilotAction {
+  command: string;
+  args?: unknown;
+  summary?: string;
+}
+
+export interface AutopilotPhase {
+  id: string;
+  title: string;
+  actions: AutopilotAction[];
+}
+
+export interface AutopilotPlan {
+  id: string;
+  title: string;
+  goal: string;
+  phases: AutopilotPhase[];
+}
+
+export type AutopilotPhaseStatus =
+  | 'pending'
+  | 'approved'
+  | 'awaiting-review'
+  | 'done'
+  | 'blocked';
+
+export type AutopilotRunStatus =
+  | 'awaiting-approval'
+  | 'ready'
+  | 'awaiting-review'
+  | 'completed'
+  | 'blocked';
+
+export interface AutopilotPhaseState {
+  id: string;
+  title: string;
+  actions: AutopilotAction[];
+  status: AutopilotPhaseStatus;
+  /** How many of this phase's actions have committed. */
+  appliedActions: number;
+  /** Revision recorded when the phase finished, before human review. */
+  checkpointRevision: number | null;
+  /** Human who acknowledged the checkpoint, or null. */
+  acknowledgedBy: string | null;
+  /** Reason a phase was blocked, or null. */
+  blockedReason: string | null;
+}
+
+export interface AutopilotEvent {
+  at: string;
+  kind:
+    | 'phase-approved'
+    | 'phase-started'
+    | 'action-applied'
+    | 'phase-blocked'
+    | 'checkpoint'
+    | 'checkpoint-acknowledged'
+    | 'run-completed';
+  phaseId: string;
+  message: string;
+  revision?: number;
+}
+
+export interface AutopilotRunOptions {
+  /** The AI actor that executes approved, permitted actions. */
+  ai: Actor;
+  now?: () => string;
+}
+
+export class AutopilotError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AutopilotError';
+  }
+}
+
+export class AutopilotRun<TState = unknown> {
+  readonly plan: AutopilotPlan;
+  private readonly host: DocumentHost<TState>;
+  private readonly ai: Actor;
+  private readonly now: () => string;
+  private readonly phasesState: AutopilotPhaseState[];
+  private readonly eventLog: AutopilotEvent[] = [];
+
+  constructor(host: DocumentHost<TState>, plan: AutopilotPlan, options: AutopilotRunOptions) {
+    if (plan.phases.length === 0) throw new AutopilotError('An autopilot plan needs at least one phase');
+    const ids = new Set<string>();
+    for (const phase of plan.phases) {
+      if (!phase.id || ids.has(phase.id)) throw new AutopilotError('Autopilot phase ids must be unique');
+      ids.add(phase.id);
+      if (phase.actions.length === 0) {
+        throw new AutopilotError(`Autopilot phase ${phase.id} has no actions`);
+      }
+    }
+    this.host = host;
+    this.plan = plan;
+    this.ai = options.ai;
+    this.now = options.now ?? (() => new Date().toISOString());
+    this.phasesState = plan.phases.map((phase) => ({
+      id: phase.id,
+      title: phase.title,
+      actions: phase.actions.map((action) => ({ ...action })),
+      status: 'pending' as const,
+      appliedActions: 0,
+      checkpointRevision: null,
+      acknowledgedBy: null,
+      blockedReason: null,
+    }));
+  }
+
+  get status(): AutopilotRunStatus {
+    const index = this.currentPhaseIndex();
+    if (index < 0) return 'completed';
+    const phase = this.phasesState[index];
+    if (phase.status === 'approved') return 'ready';
+    if (phase.status === 'awaiting-review') return 'awaiting-review';
+    if (phase.status === 'blocked') return 'blocked';
+    return 'awaiting-approval';
+  }
+
+  /** The first phase that is not finished (done); -1 when every phase is done. */
+  currentPhaseIndex(): number {
+    return this.phasesState.findIndex((phase) => phase.status !== 'done');
+  }
+
+  phases(): AutopilotPhaseState[] {
+    return this.phasesState.map((phase) => ({ ...phase, actions: [...phase.actions] }));
+  }
+
+  events(): readonly AutopilotEvent[] {
+    return this.eventLog;
+  }
+
+  /**
+   * A human approves the current pending phase, bound to that phase only.
+   * Phases are approved in order and only after the previous checkpoint was
+   * acknowledged, so an approval never carries over to another phase.
+   */
+  approvePhase(index: number, approver: Actor): void {
+    if (approver.kind !== 'human') {
+      throw new AutopilotError('Only a human can approve an autopilot phase');
+    }
+    const phase = this.phasesState[index];
+    if (!phase) throw new AutopilotError(`There is no autopilot phase ${index}`);
+    if (index !== this.currentPhaseIndex()) {
+      throw new AutopilotError('Phases must be approved in order, after the previous checkpoint');
+    }
+    if (phase.status !== 'pending') {
+      throw new AutopilotError(`Phase "${phase.title}" is not waiting for approval`);
+    }
+    phase.status = 'approved';
+    phase.blockedReason = null;
+    this.record('phase-approved', phase, `Approved by ${approver.label ?? approver.id}`);
+  }
+
+  /**
+   * Execute the approved current phase. Each action runs through the same
+   * command path as a human edit, in the AI's name, and is journaled. A
+   * high-risk command or a failing command blocks the phase; earlier commits
+   * of the phase remain (they are ordinary reversible revisions).
+   */
+  runPhase(): void {
+    const index = this.currentPhaseIndex();
+    if (index < 0) throw new AutopilotError('This autopilot run is complete');
+    const phase = this.phasesState[index];
+    if (phase.status !== 'approved') {
+      throw new AutopilotError(`Approve phase "${phase.title}" before running it`);
+    }
+    this.record('phase-started', phase, `Running ${phase.actions.length} action(s)`);
+
+    for (let actionIndex = 0; actionIndex < phase.actions.length; actionIndex += 1) {
+      const action = phase.actions[actionIndex];
+      const info = this.host.describeCommand(action.command);
+      if (!info) {
+        this.blockPhase(phase, `Unknown command: ${action.command}`);
+        return;
+      }
+      if (isHighRisk(info.risk)) {
+        this.blockPhase(
+          phase,
+          `${action.command} is a ${info.risk}-risk action and needs explicit approval of its own`,
+        );
+        return;
+      }
+      try {
+        this.host.execute({ command: action.command, args: action.args, actor: this.ai });
+      } catch (error) {
+        this.blockPhase(phase, error instanceof Error ? error.message : String(error));
+        return;
+      }
+      phase.appliedActions = actionIndex + 1;
+      this.record('action-applied', phase, action.summary ?? action.command, this.host.revision);
+    }
+
+    phase.status = 'awaiting-review';
+    phase.checkpointRevision = this.host.revision;
+    this.record('checkpoint', phase, `Checkpoint at revision ${this.host.revision}`, this.host.revision);
+  }
+
+  /**
+   * A human acknowledges the checkpoint after reviewing the result. Only then
+   * may the next phase be approved; the next phase runs against whatever the
+   * document state is at that time, so human edits made at the pause are kept.
+   */
+  acknowledgeCheckpoint(index: number, reviewer: Actor): void {
+    if (reviewer.kind !== 'human') {
+      throw new AutopilotError('Only a human can acknowledge an autopilot checkpoint');
+    }
+    const phase = this.phasesState[index];
+    if (!phase) throw new AutopilotError(`There is no autopilot phase ${index}`);
+    if (index !== this.currentPhaseIndex() || phase.status !== 'awaiting-review') {
+      throw new AutopilotError('There is no checkpoint waiting for review in that phase');
+    }
+    phase.status = 'done';
+    phase.acknowledgedBy = reviewer.label ?? reviewer.id;
+    this.record('checkpoint-acknowledged', phase, `Checkpoint acknowledged by ${phase.acknowledgedBy}`);
+    if (this.currentPhaseIndex() < 0) {
+      this.record('run-completed', phase, 'Every phase is done; the run is complete', this.host.revision);
+    }
+  }
+
+  private blockPhase(phase: AutopilotPhaseState, reason: string): void {
+    phase.status = 'blocked';
+    phase.blockedReason = reason;
+    this.record('phase-blocked', phase, reason, this.host.revision);
+  }
+
+  private record(
+    kind: AutopilotEvent['kind'],
+    phase: AutopilotPhaseState,
+    message: string,
+    revision?: number,
+  ): void {
+    this.eventLog.push({
+      at: this.now(),
+      kind,
+      phaseId: phase.id,
+      message,
+      ...(revision === undefined ? {} : { revision }),
+    });
+  }
+}

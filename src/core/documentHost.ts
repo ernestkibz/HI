@@ -184,6 +184,13 @@ export class DocumentHost<TState> {
     return [...this.commands.keys()];
   }
 
+  /** Risk class and reversibility of one command, for callers that gate on it. */
+  describeCommand(name: string): { name: string; risk: CommandRisk; reversible: boolean } | null {
+    const def = this.commands.get(name);
+    if (!def) return null;
+    return { name, risk: def.risk, reversible: def.reversible };
+  }
+
   /** Apply a command immediately (human edit or an approved AI write). */
   execute(request: ExecuteRequest): JournalEntry {
     const def = this.commands.get(request.command);

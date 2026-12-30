@@ -25,6 +25,13 @@
       "notes": "First sheet only; formulas are imported as their cached values (a formula cell with no cached value imports empty), and styles, number formats, merged cells, dates and ZIP64/encrypted archives are not supported. Tested against two real third-party-generated workbooks, not against files produced by Microsoft Excel itself."
     },
     {
+      "id": "HWP-AUTOPILOT-REVIEW",
+      "capability": "Autopilot Review run core (headless): phased plan, human approval of the current phase only, AI execution through the same command path, high-risk commands block the phase, checkpoint acknowledgement before the next phase, human edits at a pause preserved",
+      "status": "prototype",
+      "evidence": "src/core/autopilot.ts, src/core/autopilot.test.ts (11 tests: approval order, AI attribution, checkpoint flow, high-risk block, Human-led refusal, failed validation, unknown command, preserved human edits)",
+      "notes": "Core only: no UI surface, no persistence of run or checkpoint state (a run lives in memory and is lost on restart), no budgets, no scheduler, no per-action approval path for high-risk commands (they block the phase), and no live-model test. The Autopilot Review work mode still has to be selected for the run to execute."
+    },
+    {
       "id": "AI-GATEWAY-TOOL-CALLS",
       "capability": "AI gateway native tool calls: OpenAI-style function tools sent with a chat request, tool-call parsing and streaming tool-call fragment assembly, and Suggest Sketch proposals built from tool calls (the hi_command tool lists only the open document's commands)",
       "status": "prototype",

@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DocumentHost } from './documentHost';
-import { initialCodeState, codeCommands, type CodeDocumentState } from './codeDocument';
+import {
+  codeCommands,
+  codeLanguageFromFileName,
+  findCodeMatches,
+  initialCodeState,
+  replaceCodeMatches,
+  type CodeDocumentState,
+} from './codeDocument';
 
 function newHost() {
   return new DocumentHost<CodeDocumentState>('code-test', initialCodeState, codeCommands);
@@ -33,5 +40,73 @@ test('code.setLanguage accepts known languages and rejects unknown ones', () => 
   assert.equal(host.state.language, 'python');
   assert.throws(() =>
     host.execute({ command: 'code.setLanguage', args: { language: 'cobol' as never }, actor: human }),
+  );
+});
+
+test('codeLanguageFromFileName maps common extensions and falls back to plaintext', () => {
+  assert.equal(codeLanguageFromFileName('main.ts'), 'typescript');
+  assert.equal(codeLanguageFromFileName('App.tsx'), 'tsx');
+  assert.equal(codeLanguageFromFileName('script.js'), 'javascript');
+  assert.equal(codeLanguageFromFileName('README.MD'), 'markdown');
+  assert.equal(codeLanguageFromFileName('query.sql'), 'sql');
+  assert.equal(codeLanguageFromFileName('Makefile'), 'plaintext');
+  assert.equal(codeLanguageFromFileName('data.xyz'), 'plaintext');
+});
+
+test('findCodeMatches reports positions and replaceCodeMatches handles case and all', () => {
+  const content = 'let Foo = 1;\nfoo += Foo;';
+  const matches = findCodeMatches(content, 'foo', { matchCase: false });
+  assert.deepEqual(
+    matches.map((match) => [match.line, match.column]),
+    [
+      [1, 5],
+      [2, 1],
+      [2, 8],
+    ],
+  );
+  assert.equal(findCodeMatches(content, 'foo', { matchCase: true }).length, 1);
+  assert.deepEqual(replaceCodeMatches(content, 'Foo', 'bar', { matchCase: true, all: false }), {
+    content: 'let bar = 1;\nfoo += Foo;',
+    replaced: 1,
+  });
+  assert.deepEqual(replaceCodeMatches(content, 'foo', 'x', { matchCase: false, all: true }), {
+    content: 'let x = 1;\nx += x;',
+    replaced: 3,
+  });
+  assert.deepEqual(replaceCodeMatches(content, 'none', 'x'), { content, replaced: 0 });
+});
+
+test('code.replaceText and code.replaceFile are reversible commands', () => {
+  const host = newHost();
+  host.execute({
+    command: 'code.replaceFile',
+    args: { fileName: ' data.json ', language: 'json', content: '{"a": "old"}' },
+    actor: human,
+  });
+  assert.equal(host.state.fileName, 'data.json');
+  assert.equal(host.state.language, 'json');
+
+  const replaced = host.execute({
+    command: 'code.replaceText',
+    args: { query: 'old', replacement: 'new', all: true },
+    actor: human,
+  });
+  assert.equal(host.state.content, '{"a": "new"}');
+  host.undo(replaced.id, human);
+  assert.equal(host.state.content, '{"a": "old"}');
+
+  assert.throws(() =>
+    host.execute({
+      command: 'code.replaceText',
+      args: { query: 'missing', replacement: 'x' },
+      actor: human,
+    }),
+  );
+  assert.throws(() =>
+    host.execute({
+      command: 'code.replaceFile',
+      args: { fileName: 'a/b.ts', language: 'typescript', content: '' },
+      actor: human,
+    }),
   );
 });

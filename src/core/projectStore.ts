@@ -35,6 +35,10 @@ export interface ProjectManifest {
 export interface StoredDocument<TState = unknown> {
   formatVersion: number;
   id: string;
+  /** HI app that owns this document, e.g. `sheets`. */
+  app?: string;
+  /** Human-readable document title. */
+  title?: string;
   revision: number;
   state: TState;
   savedAt: string;
@@ -248,4 +252,23 @@ export async function inspectRecovery(root: string): Promise<RecoveryReport[]> {
     });
   }
   return reports;
+}
+
+/** Read every stored document in the project. */
+export async function listDocuments(root: string): Promise<StoredDocument<unknown>[]> {
+  const paths = projectPaths(root);
+  let files: string[];
+  try {
+    files = await readdir(paths.documents);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+
+  const documents: StoredDocument<unknown>[] = [];
+  for (const file of files.filter((name) => name.endsWith('.json')).sort()) {
+    const document = await loadDocument(root, file.slice(0, -'.json'.length));
+    if (document) documents.push(document);
+  }
+  return documents;
 }

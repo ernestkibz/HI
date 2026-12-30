@@ -1,27 +1,24 @@
 /**
  * Project session (M1 foundation).
  *
- * Glues the document host (command core) to the project folder store:
- * attach a document, execute commands, autosave its state + journal, and
- * reopen it later at the same revision.
+ * Glues the document host (command core) to a project folder: attach a
+ * document, execute commands, autosave its state + journal, and reopen it
+ * later at the same revision.
  *
- * Plain Node; no Electron imports. The shell/UI talks to this through the
- * desktop bridge or the browser fallback.
+ * Storage comes from a ProjectStorage implementation: the filesystem in Node,
+ * or the Electron IPC bridge in the renderer.
  */
 
-import { DocumentHost, type Actor, type CommandDefinition, type ExecuteRequest, type JournalEntry } from './documentHost';
 import {
-  PROJECT_FORMAT_VERSION,
-  ProjectStoreError,
-  appendJournalEntry,
-  createProject,
-  inspectRecovery,
-  loadDocument,
-  openProject,
-  saveDocument,
-  type ProjectManifest,
-  type RecoveryReport,
-} from './projectStore';
+  DocumentHost,
+  type Actor,
+  type CommandDefinition,
+  type ExecuteRequest,
+  type JournalEntry,
+} from './documentHost';
+import { PROJECT_FORMAT_VERSION, ProjectStoreError } from './projectStore';
+import { fsProjectStorage, type ProjectStorage } from './projectStorage';
+import type { ProjectManifest, RecoveryReport, StoredDocument } from './projectStore';
 
 export interface DocumentSpec<TState> {
   id: string;
@@ -40,12 +37,18 @@ export interface DocumentSummary {
   revision: number;
 }
 
+export interface ProjectSessionOptions {
+  storage?: ProjectStorage;
+  now?: () => string;
+}
+
 export class ProjectSession {
   readonly root: string;
   readonly manifest: ProjectManifest;
   /** Recovery findings captured when the project was opened. */
   recovery: RecoveryReport[];
 
+  private readonly storage: ProjectStorage;
   private readonly hosts = new Map<string, DocumentHost<unknown>>();
   private readonly meta = new Map<string, { app: string; title: string }>();
   private readonly savedRevision = new Map<string, number>();
@@ -57,37 +60,50 @@ export class ProjectSession {
     root: string,
     manifest: ProjectManifest,
     recovery: RecoveryReport[],
+    storage: ProjectStorage,
     now: () => string,
   ) {
     this.root = root;
     this.manifest = manifest;
     this.recovery = recovery;
+    this.storage = storage;
     this.now = now;
   }
 
   static async create(
     root: string,
     name: string,
-    options: { id?: string; now?: () => string } = {},
+    options: { id?: string } & ProjectSessionOptions = {},
   ): Promise<ProjectSession> {
+    const storage = options.storage ?? fsProjectStorage;
     const now = options.now ?? (() => new Date().toISOString());
-    const manifest = await createProject(root, { name, id: options.id, now: now() });
-    return new ProjectSession(root, manifest, [], now);
+    const manifest = await storage.createProject(root, { name, id: options.id, now: now() });
+    return new ProjectSession(root, manifest, [], storage, now);
   }
 
-  static async open(
+  /** Bind to a project whose manifest the caller already loaded. */
+  static hydrate(
     root: string,
-    options: { now?: () => string } = {},
-  ): Promise<ProjectSession> {
+    manifest: ProjectManifest,
+    recovery: RecoveryReport[] = [],
+    options: ProjectSessionOptions = {},
+  ): ProjectSession {
+    const storage = options.storage ?? fsProjectStorage;
     const now = options.now ?? (() => new Date().toISOString());
-    const manifest = await openProject(root);
-    const recovery = await inspectRecovery(root);
-    return new ProjectSession(root, manifest, recovery, now);
+    return new ProjectSession(root, manifest, recovery, storage, now);
+  }
+
+  static async open(root: string, options: ProjectSessionOptions = {}): Promise<ProjectSession> {
+    const storage = options.storage ?? fsProjectStorage;
+    const now = options.now ?? (() => new Date().toISOString());
+    const manifest = await storage.openProject(root);
+    const recovery = await storage.inspectRecovery(root);
+    return new ProjectSession(root, manifest, recovery, storage, now);
   }
 
   /** Attach a document, restoring its saved state and revision when present. */
   async attachDocument<TState>(spec: DocumentSpec<TState>): Promise<DocumentHost<TState>> {
-    const stored = await loadDocument<TState>(this.root, spec.id);
+    const stored = await this.storage.loadDocument<TState>(this.root, spec.id);
     const host = new DocumentHost<TState>(
       spec.id,
       stored?.state ?? spec.initialState,
@@ -120,6 +136,11 @@ export class ProjectSession {
         revision: host.revision,
       };
     });
+  }
+
+  /** Read the stored document list without attaching the documents. */
+  async storedDocuments(): Promise<StoredDocument<unknown>[]> {
+    return this.storage.listDocuments(this.root);
   }
 
   /** Execute a command and schedule an autosave of the result. */
@@ -161,11 +182,14 @@ export class ProjectSession {
     const saved = this.savedRevision.get(documentId) ?? 0;
     const fresh = host.journal().filter((entry) => entry.revision > saved);
     for (const entry of fresh) {
-      await appendJournalEntry(this.root, documentId, entry);
+      await this.storage.appendJournalEntry(this.root, documentId, entry);
     }
-    await saveDocument(this.root, {
+    const meta = this.meta.get(documentId);
+    await this.storage.saveDocument(this.root, {
       formatVersion: PROJECT_FORMAT_VERSION,
       id: documentId,
+      app: meta?.app,
+      title: meta?.title,
       revision: host.revision,
       state: host.state,
       savedAt: this.now(),

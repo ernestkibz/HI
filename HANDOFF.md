@@ -40,6 +40,10 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):
   ordered slides with title/body, add/remove/move, autosave, undo/redo, outline
   export and .pptx export (original writer in `src/core/pptxWriter.ts`, text only).
+  .pptx import (original reader in `src/core/pptxReader.ts`) follows the
+  presentation slide order, reads title and body shape text in one reversible
+  `slides.replaceDeck` command and reports skipped tables/pictures. Tested
+  against HI's own output and a real python-pptx fixture.
 - **AI gateway** (`src/core/aiGateway.ts`, `hi:ai:chat` / `hi:ai:chat-stream` in main):
   OpenAI-compatible chat against a user-configured endpoint, key decrypted in main only,
   streamed deltas rendered in the panel. Settings has a Test button; the floating AI
@@ -141,7 +145,7 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
   formulas) and import the first sheet of an .xlsx (original ZIP reader and
   DEFLATE inflater in `src/core/zipReader.ts` / `inflate.ts`; formulas import as
   their cached values, styles and merged cells are ignored). Hi Writer can
-  import/export .docx and Hi Slides can export .pptx (text-only). No generated Office file has
+  import/export .docx and Hi Slides can import/export .pptx (text-only). No generated Office file has
   been opened in Microsoft Office here; the import has been tested against two
   real third-party-generated workbooks.
 - AI gateway streams replies (SSE/NDJSON) into the panel and now sends and reads

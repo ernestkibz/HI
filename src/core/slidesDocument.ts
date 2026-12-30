@@ -104,6 +104,34 @@ export const slidesCommands: CommandDefinition<SlidesDocumentState, any>[] = [
     }),
   },
   {
+    name: 'slides.replaceDeck',
+    risk: 'write',
+    reversible: true,
+    validate: (_state, args: { slides: Slide[]; title?: string }) => {
+      if (!Array.isArray(args.slides) || args.slides.length === 0) {
+        throw new Error('An imported deck needs at least one slide');
+      }
+      const ids = new Set<string>();
+      for (const slide of args.slides) {
+        if (!slide || typeof slide.id !== 'string' || !slide.id) {
+          throw new Error('Every imported slide needs an id');
+        }
+        if (ids.has(slide.id)) throw new Error(`Duplicate slide id: ${slide.id}`);
+        ids.add(slide.id);
+        if (typeof slide.title !== 'string' || typeof slide.body !== 'string') {
+          throw new Error('Slide title and body must be strings');
+        }
+      }
+      if (args.title !== undefined && !args.title.trim()) {
+        throw new Error('Deck title cannot be empty');
+      }
+    },
+    apply: (state, args: { slides: Slide[]; title?: string }) => ({
+      title: args.title?.trim() || state.title,
+      slides: args.slides.map((slide) => ({ id: slide.id, title: slide.title, body: slide.body })),
+    }),
+  },
+  {
     name: 'slides.moveSlide',
     risk: 'write',
     reversible: true,

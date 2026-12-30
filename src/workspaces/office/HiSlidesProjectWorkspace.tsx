@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useProjectDocument } from '../../context/useProjectDocument';
 import { slidesDocumentSpec, slidesToText } from '../../core/slidesDocument';
 import { slidesToPptx } from '../../core/pptxWriter';
+import { readPptx } from '../../core/pptxReader';
 
 /** Hi Slides on the real project document: ordered slides, autosave, undo/redo, outline export. */
 export const HiSlidesProjectWorkspace: React.FC = () => {
@@ -10,6 +11,8 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
   const [slideTitle, setSlideTitle] = useState<string | null>(null);
   const [slideBody, setSlideBody] = useState<string | null>(null);
+  const [importNote, setImportNote] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!doc) {
     return (
@@ -54,6 +57,25 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
     link.download = `${doc.state.title || 'deck'}.pptx`;
     link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const importPptx = async (file: File) => {
+    try {
+      const imported = readPptx(new Uint8Array(await file.arrayBuffer()));
+      const notes: string[] = [];
+      if (imported.report.tables > 0) notes.push(`${imported.report.tables} table(s) skipped`);
+      if (imported.report.images > 0) notes.push(`${imported.report.images} picture(s) skipped`);
+      await doc.execute('slides.replaceDeck', {
+        slides: imported.state.slides,
+        title: imported.state.title,
+      });
+      setSelectedId(imported.state.slides[0]?.id ?? null);
+      setImportNote(
+        `Imported ${imported.report.slides} slide(s)` + (notes.length ? ` — ${notes.join(', ')}` : ''),
+      );
+    } catch (error) {
+      setImportNote(`Import failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
   };
 
   return (
@@ -114,9 +136,43 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
         >
           Export PPTX
         </button>
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+        >
+          Import PPTX
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file) void importPptx(file);
+          }}
+        />
         <span className="ml-auto opacity-60">rev {doc.revision}</span>
         {doc.error && <span className="text-red-500">{doc.error}</span>}
       </div>
+
+      {importNote && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 px-3 py-1 text-[11px] border-b border-[#c9d5e6] dark:border-[#1b2a47] bg-[#eef4fd] dark:bg-[#0c1730]"
+        >
+          <span>{importNote}</span>
+          <button
+            type="button"
+            onClick={() => setImportNote(null)}
+            className="text-[10px] uppercase tracking-[0.08em] underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div className="flex-1 flex min-h-0">
         <aside className="w-48 shrink-0 border-r border-[#c9d5e6] dark:border-[#1b2a47] overflow-auto p-2 space-y-1">

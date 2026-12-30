@@ -67,6 +67,13 @@
       "notes": "Text only: no images, media, charts, speaker notes, animations or transitions. Package parts, slide ids and content types are checked in tests but the file has not yet been opened in Microsoft PowerPoint."
     },
     {
+      "id": "SLIDES-PPTX-IMPORT",
+      "capability": "Hi Slides .pptx import: original ZIP/PresentationML reader following the presentation slide-id order and relationship targets, reading title placeholders and other shape text (paragraphs as lines), core deck title when present, reporting skipped tables and pictures, as one reversible slides.replaceDeck command",
+      "status": "prototype",
+      "evidence": "src/core/pptxReader.ts, src/core/pptxReader.test.ts (4 tests, including a real python-pptx-generated fixture in test-fixtures/python-pptx-sample.pptx), src/core/slidesDocument.ts (slides.replaceDeck), Slides workspace Import PPTX button",
+      "notes": "Baseline import: slide text only. Tables, pictures, charts, notes, animations, grouping and layout/theme formatting are not imported (tables and pictures are counted and reported). Slide order follows the presentation list. Round-trip tested against HI's own PPTX output and one python-pptx deck, not against Microsoft PowerPoint."
+    },
+    {
       "id": "CORE-DOCUMENT-HOST",
       "capability": "Shared document host, serialized command path, base-revision checks, proposals, journal, multi-step undo and redo",
       "status": "prototype",

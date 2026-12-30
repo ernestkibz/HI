@@ -36,6 +36,10 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   chat against a user-configured endpoint, key decrypted in main only. Settings has a
   Test button; the floating AI panel uses the first configured provider on desktop
   (offline preview replies otherwise). Non-streaming, single request; no tool calls yet.
+- **Hi CAD (real document)** (`src/workspaces/arch/HiCadProjectWorkspace.tsx`):
+  line/circle/arc/polyline entities on layers, SVG plan preview, ASCII DXF
+  export and import through the original HI-authored codec in
+  `src/core/dxfCodec.ts`.
 - **Hi Render (real document)** (`src/workspaces/arch/HiRenderProjectWorkspace.tsx`):
   sphere scene with one point light, original CPU ray tracer preview and
   960×720 PNG export.
@@ -70,9 +74,11 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 ## Known limits / honest state
 
-- Hi Sheets, Hi Writer, Hi Slides, Hi Code, Hi Struct, Hi Clinical, Hi Vector,
-  Hi Raster, Hi Arch and Hi Render use the project document core. Hi CAD is the
-  last workspace still prototype UI over mock state (see
+- All 11 workspaces now use the project document core (Sheets, Writer, Slides,
+  Code, Struct, Clinical, Vector, Raster, Arch, Render, CAD). The remaining
+  gaps are in foundation features, not in mock-state workspaces: multi-step
+  undo, real xlsx/pptx/docx import/export, streaming AI with tool calls, DXF
+  beyond the supported entity subset, and DWG (see
   `docs/registers/capability-register.json`).
 - No packaging/installer/signing/auto-update yet.
 - Undo is one step per undo (the undo entry itself is not reversible).

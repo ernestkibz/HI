@@ -81,6 +81,13 @@
       "notes": "Third vertical slice on the project core. No pptx import/export and no rendered slide canvas yet."
     },
     {
+      "id": "CAD-DXF-DOCUMENT",
+      "capability": "Hi CAD 2D document: line/circle/arc/polyline entities on layers, original HI geometry kernel, SVG plan preview, ASCII DXF (AC1009) export and import",
+      "status": "prototype",
+      "evidence": "src/core/cadDocument.test.ts, src/core/cadGeometry.test.ts, src/core/dxfCodec.test.ts, src/workspaces/arch/HiCadProjectWorkspace.tsx",
+      "notes": "DXF support is a limited subset (LINE/CIRCLE/ARC/LWPOLYLINE, one ENTITIES section); other entity types are skipped and reported. No DWG, 3D solids, constraints, trims or dimensions yet."
+    },
+    {
       "id": "RENDER-DOCUMENT",
       "capability": "Hi Render scene document: spheres with one point light, original CPU ray tracer preview, 960x720 PNG export, autosave and undo/redo",
       "status": "prototype",

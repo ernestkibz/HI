@@ -188,3 +188,47 @@ test('the project work mode is saved and restored when the project is reopened',
     assert.equal(host.state.cells.B2, '7');
   });
 });
+
+test('a human pause stops AI writes until resumed, and the human can still edit', async () => {
+  await withRoot(async (root) => {
+    const session = await ProjectSession.create(root, 'My project', { id: 'p-1', now });
+    const host = await session.attachDocument(sheetSpec);
+    const ai: Actor = { id: 'ai-1', kind: 'ai' };
+    session.setWorkMode('collaborative');
+
+    assert.equal(session.aiPaused, false);
+    assert.throws(() => session.setAiPaused(true, ai), /human can pause/);
+
+    session.setAiPaused(true, human);
+    assert.equal(session.aiPaused, true);
+    assert.throws(
+      () => host.execute({ command: 'sheets.setCell', args: { cell: 'A1', value: 'ai' }, actor: ai }),
+      /human-led/,
+    );
+    assert.equal(host.state.cells.A1, undefined);
+
+    // The human can still edit while the AI is paused.
+    await session.execute('sheet-1', {
+      command: 'sheets.setCell',
+      args: { cell: 'A1', value: 'human' },
+      actor: human,
+    });
+    assert.equal(host.state.cells.A1, 'human');
+
+    session.setAiPaused(false, human);
+    await session.execute('sheet-1', {
+      command: 'sheets.setCell',
+      args: { cell: 'B1', value: 'ai' },
+      actor: ai,
+    });
+    assert.equal(host.state.cells.B1, 'ai');
+
+    await session.flush();
+    const journal = await readJournal(root, 'hwp');
+    const pause = journal.entries.find((item) => item.command === 'hwp.pause');
+    const resume = journal.entries.find((item) => item.command === 'hwp.resume');
+    assert.ok(pause, 'pause is audited');
+    assert.ok(resume, 'resume is audited');
+    assert.equal(pause!.actor.kind, 'human');
+  });
+});

@@ -60,6 +60,8 @@ export class ProjectSession {
   private readonly now: () => string;
   /** Resolved HWP work mode for this session; hosts read it on every command. */
   private workModeValue: WorkMode = 'human-led';
+  /** True after a human pressed pause: machine actors cannot write until resumed. */
+  private pausedValue = false;
 
   private constructor(
     root: string,
@@ -117,7 +119,8 @@ export class ProjectSession {
       {
         now: this.now,
         startRevision: stored?.revision ?? 0,
-        workMode: () => this.workModeValue,
+        // While paused, the host sees Human-led, so no machine actor can write.
+        workMode: () => (this.pausedValue ? 'human-led' : this.workModeValue),
       },
     );
     this.hosts.set(spec.id, host as DocumentHost<unknown>);
@@ -158,6 +161,39 @@ export class ProjectSession {
     this.pendingWorkModeWrites.push(
       this.storage.appendJournalEntry(this.root, 'hwp', entry).catch(() => undefined),
       this.storage.setWorkMode(this.root, mode).catch(() => undefined),
+    );
+  }
+
+  /** True when a human paused AI/automation writes for this session. */
+  get aiPaused(): boolean {
+    return this.pausedValue;
+  }
+
+  /**
+   * A human pauses or resumes AI/automation work. A pause takes effect at the
+   * next command boundary: every command is atomic here, so no machine write
+   * lands while paused. The human can still edit; the pause is audited in the
+   * HWP journal. It is remembered for this session only.
+   */
+  setAiPaused(paused: boolean, actor: Actor): void {
+    if (actor.kind !== 'human') {
+      throw new ProjectStoreError('HUMAN_ONLY', 'Only a human can pause or resume AI work');
+    }
+    if (this.pausedValue === paused) return;
+    this.pausedValue = paused;
+    const entry: JournalEntry = {
+      id: `hwp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      command: paused ? 'hwp.pause' : 'hwp.resume',
+      args: { scope: 'session' },
+      actor,
+      baseRevision: 0,
+      revision: 0,
+      committedAt: this.now(),
+      risk: 'system',
+      reversible: false,
+    };
+    this.pendingWorkModeWrites.push(
+      this.storage.appendJournalEntry(this.root, 'hwp', entry).catch(() => undefined),
     );
   }
 

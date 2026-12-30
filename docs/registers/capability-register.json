@@ -190,7 +190,21 @@
       "capability": "Hybrid Work Protocol work mode resolved as session override over the saved global default; the open project session enforces it in the document hosts: in Human-led an AI or automation actor cannot execute, undo or redo (only propose), and only a human can accept a proposal in any mode; a mode change is written to the project's hwp journal with actor, scope, previous and new mode",
       "status": "prototype",
       "evidence": "src/core/hwp.test.ts, src/core/workModePolicy.test.ts, src/core/documentHost.test.ts (mode enforcement), src/core/projectSession.test.ts, src/context/useWorkMode.ts, project bar Mode selector",
-      "notes": "M1/M2 kernel only: the work mode is saved on the project manifest (.hi/project.json workMode) and restored on reopen; an unknown or missing value reads as Human-led. New projects start Human-led rather than inheriting a changed global default. The AI cannot request a handoff, and pause/takeover and phase review are not built."
+      "notes": "M1/M2 kernel only: the work mode is saved on the project manifest (.hi/project.json workMode) and restored on reopen; an unknown or missing value reads as Human-led. New projects start Human-led rather than inheriting a changed global default. The AI cannot request a handoff yet, and handoff records have no UI."
+    },
+    {
+      "id": "HWP-PAUSE",
+      "capability": "Human pause and resume of AI/automation work for the open project session: while paused the document hosts refuse machine writes (the human can still edit), and pause/resume are written to the project's hwp journal as hwp.pause / hwp.resume entries",
+      "status": "prototype",
+      "evidence": "src/core/projectSession.test.ts (human pause blocks AI execute, human edit still allowed, resume restores AI writes, journal entries written, non-human actor refused), src/context/useWorkMode.ts, Pause AI / Resume AI button and 'AI paused' badge in src/components/ProjectBar.tsx",
+      "notes": "Session only: the pause does not survive closing or reopening the project, and the badge is not shown in the AI panel. Paused mode is enforced by treating the session as Human-led for machine actors; no UI test."
+    },
+    {
+      "id": "HWP-HANDOFF",
+      "capability": "Handoff records core: offered human↔AI handoffs with scope, document, base revision, checkpoint, summary and open decisions; only the named recipient accepts or declines; acceptance against a moved document is refused as stale; a human takeover is immediate while an AI cannot take over on its own",
+      "status": "prototype",
+      "evidence": "src/core/hwpHandoff.ts, src/core/hwpHandoff.test.ts (8 tests)",
+      "notes": "Headless core only: records are in memory, not saved or journaled, and there is no UI or AI-side handoff request yet. Whether the AI may actually write after a handoff is still decided by the work mode."
     },
     {
       "id": "CORE-JOBS-CENTER",

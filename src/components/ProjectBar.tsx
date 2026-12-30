@@ -93,6 +93,25 @@ export const ProjectBar: React.FC<{ onOpenSettings: () => void; onOpenJobs: () =
           ))}
         </select>
       </label>
+      {session && (
+        <button
+          type="button"
+          onClick={() => workMode.setPaused(!workMode.paused)}
+          title="A pause takes effect at the next command boundary: no AI or automation writes while paused. You can still edit."
+          className={
+            workMode.paused
+              ? 'px-2 py-1 border border-amber-500 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10'
+              : 'px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] hover:border-[#1d4ed8] dark:hover:border-[#38bdf8]'
+          }
+        >
+          {workMode.paused ? 'Resume AI' : 'Pause AI'}
+        </button>
+      )}
+      {workMode.paused && (
+        <span className="px-1.5 py-0.5 border border-amber-500 text-amber-600 dark:text-amber-400 uppercase tracking-[0.08em]">
+          AI paused
+        </span>
+      )}
       <button
         type="button"
         onClick={onOpenJobs}

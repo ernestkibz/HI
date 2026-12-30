@@ -56,6 +56,11 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   in the other three modes it may execute through the same command path. Only a
   human can accept a proposal in any mode. A mode change appends an `hwp.mode.change`
   audit entry to `.hi/journal/hwp.jsonl`.
+- **HWP pause** (`ProjectBar` Pause AI / Resume AI): while paused the hosts
+  refuse machine writes and the human keeps editing; audit entries go to the
+  hwp journal. Session only. **HWP handoff core** (`src/core/hwpHandoff.ts`):
+  offered handoffs, recipient-only accept/decline, stale acceptance refused,
+  human takeover immediate, AI takeover refused. Headless, not persisted.
 - **Autopilot Review** (`src/core/autopilot.ts` + Proposals tab card in
   `FloatingAiPanel.tsx`): the pending document suggestions become one phase;
   a human approves the phase, runs it (AI commits through the project session,
@@ -138,7 +143,13 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 - HWP: the work mode is enforced by the document hosts and saved on the project
   manifest (`workMode`, restored on reopen; unknown/missing reads as Human-led).
   New projects start Human-led rather than inheriting a changed global default.
-  Mode handoff requests and pause/takeover are not built.
+  A human can **pause/resume AI writes** for the session from the project bar
+  (`Pause AI` → hosts treat the session as Human-led for machine actors; human
+  editing continues; `hwp.pause`/`hwp.resume` journal entries). The pause is
+  session-only. Handoff records exist as a headless core (`src/core/hwpHandoff.ts`:
+  offered human↔AI handoffs, recipient-only accept/decline, stale acceptance
+  refused, immediate human takeover, AI takeover refused) with **no UI and no
+  persistence** yet.
 - Autopilot Review (core + Proposals tab): a plan of phases, human approval of
   the current phase, AI execution through the session, high-risk commands
   blocking the phase, a checkpoint the human acknowledges. The panel card can
@@ -152,7 +163,8 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 1. Support multi-phase Autopilot plans and per-action approval for high-risk steps.
 2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
-3. Build HWP handoff requests and pause/takeover.
+3. Build the HWP handoff UI (offer/accept/decline from the panel and project
+   bar), save handoff records, and add an AI handoff request to the panel.
 4. Windows installer (NSIS/WiX), custom icon and code signing on top of the
    packaged folder; then richer Office import/export.
 

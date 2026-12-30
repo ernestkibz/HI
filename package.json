@@ -1,10 +1,12 @@
 {
-  "name": "react-example",
+  "name": "hi",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "main": "dist-electron/main.cjs",
   "scripts": {
+    "package:win": "bun run build && node scripts/build-electron.mjs && node scripts/package-windows.mjs",
+    "package:win:zip": "node scripts/package-windows.mjs && powershell -NoProfile -Command \"Compress-Archive -Path release/HI-win32-x64 -DestinationPath release/HI-win32-x64.zip -Force; if ($?) { Remove-Item release/HI-win32-x64 -Recurse -Force }\"",
     "electron:build": "node scripts/build-electron.mjs",
     "electron:start": "bun run electron:build && node scripts/start-electron.mjs",
     "electron:dev": "bun run electron:build && node scripts/dev-electron.mjs",

@@ -25,6 +25,13 @@
       "notes": "First sheet only; formulas are imported as their cached values (a formula cell with no cached value imports empty), and styles, number formats, merged cells, dates and ZIP64/encrypted archives are not supported. Tested against two real third-party-generated workbooks, not against files produced by Microsoft Excel itself."
     },
     {
+      "id": "APP-PACKAGING-WINDOWS",
+      "capability": "Windows unpacked distribution: `bun run package:win` builds the renderer and Electron bundles and assembles release/HI-win32-x64 with the Electron runtime renamed to HI.exe and the app in resources/app; `package:win:zip` zips the folder",
+      "status": "prototype",
+      "evidence": "scripts/package-windows.mjs, package.json scripts, a launch smoke test of the packaged HI.exe (window opened with the HI title and stayed up)",
+      "notes": "Unpacked folder only: no installer, no code signing, no auto-update, no custom icon and no uninstall entry. Uses the locally installed Electron runtime, not a downloaded packager."
+    },
+    {
       "id": "WRITER-DOCX-EXPORT",
       "capability": "Hi Writer .docx export: original WordprocessingML package writer (no third-party library) mapping each block to Title, Subtitle, Heading 1-3, Quote or Normal, with XML escaping and line breaks",
       "status": "prototype",

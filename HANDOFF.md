@@ -97,7 +97,11 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
   gaps are in foundation features: richer Office export/import, streaming AI
   with tool calls, DXF beyond the supported entity subset, and DWG (see
   `docs/registers/capability-register.json`).
-- No packaging/installer/signing/auto-update yet.
+- Windows packaging exists as an unpacked distribution folder, not an installer:
+  `bun run package:win` builds the renderer and Electron bundles and assembles
+  `release/HI-win32-x64/` (Electron runtime renamed to `HI.exe`, app inside
+  `resources/app/`). It was launched once here: the window opened with the HI
+  title and stayed up. No installer, code signing, auto-update or custom icon yet.
 - Undo/redo walks the in-memory stack, but that stack is not persisted: a
   reopened project starts with no undo history.
 - Hi Sheets can export .xlsx (one sheet, evaluated values, no formatting or
@@ -126,7 +130,8 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 1. Add tool calls to the gateway, then Autopilot with approvals and checkpoints.
 2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
 3. Build HWP handoff requests, pause/takeover and phase review checkpoints.
-4. Packaging/installer for Windows (electron-builder); then richer Office import/export.
+4. Windows installer (NSIS/WiX), custom icon and code signing on top of the
+   packaged folder; then richer Office import/export.
 
 ## Notes
 

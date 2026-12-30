@@ -121,3 +121,39 @@ test('the same document always renders identical bytes', () => {
   const second = writerToPdf(simple).bytes;
   assert.deepEqual(first, second);
 });
+
+test('PDF page setup sets the MediaBox, orientation and margins', () => {
+  const text = asText(
+    writerToPdf({
+      ...simple,
+      page: { size: 'letter', orientation: 'landscape', marginMm: 25 },
+    }).bytes,
+  );
+  assert.ok(text.includes('/MediaBox [0 0 792 612]'));
+  // 25 mm = 70.87 pt; paragraph text starts at the left margin.
+  assert.ok(text.includes('Tm (First paragraph \\(with parentheses\\).) Tj'));
+  assert.ok(text.includes(' 71 '));
+});
+
+test('PDF header and footer text is drawn on every page', () => {
+  const blocks = Array.from({ length: 120 }, (_, index) => ({
+    id: `b${index}`,
+    style: 'normal' as const,
+    text: 'lorem ipsum dolor sit amet '.repeat(4),
+  }));
+  const { bytes, report } = writerToPdf({
+    title: 'Long',
+    blocks,
+    header: 'HI header',
+    footer: 'HI footer',
+  });
+  const text = asText(bytes);
+  assert.ok(report.pages > 1);
+  assert.equal(text.split('(HI header) Tj').length - 1, report.pages);
+  assert.equal(text.split('(HI footer) Tj').length - 1, report.pages);
+});
+
+test('PDF defaults stay A4 portrait', () => {
+  const text = asText(writerToPdf(simple).bytes);
+  assert.ok(text.includes('/MediaBox [0 0 595 842]'));
+});

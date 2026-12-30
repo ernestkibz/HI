@@ -7,11 +7,21 @@
  */
 
 import type { WriterBlockStyle, WriterDocumentState } from './writerDocument';
+import { writerPageSetup } from './writerDocument';
 
 const PAGE_WIDTH = 595;
 const PAGE_HEIGHT = 842;
 const MARGIN = 56;
-const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
+const POINTS_PER_MM = 72 / 25.4;
+
+interface PdfLayout {
+  width: number;
+  height: number;
+  margin: number;
+  contentWidth: number;
+  header: string;
+  footer: string;
+}
 
 interface FontSpec {
   resource: 'F1' | 'F2' | 'F3';
@@ -110,29 +120,36 @@ function latin1Bytes(value: string): Uint8Array {
 
 class PdfAssembler {
   private readonly content: string[][] = [];
-  private y = PAGE_HEIGHT - MARGIN;
-  private readonly lines: string[] = [];
+  private y = 0;
+  private lines: string[] = [];
   replacedCharacters = 0;
 
-  constructor() {
+  constructor(private readonly layout: PdfLayout) {
     this.newPage();
   }
 
   newPage(): void {
-    this.lines.length = 0;
+    this.lines = [];
     this.content.push(this.lines);
-    this.y = PAGE_HEIGHT - MARGIN;
-  }
-
-  get atBottom(): boolean {
-    return this.y < MARGIN + 40;
+    this.y = this.layout.height - this.layout.margin;
+    if (this.layout.header) {
+      this.drawLineAt(this.layout.header, STYLE_FONT.normal, this.layout.margin, this.layout.height - this.layout.margin + 12);
+    }
   }
 
   ensureSpace(height: number): void {
-    if (this.y - height < MARGIN) this.newPage();
+    if (this.y - height < this.layout.margin) this.newPage();
   }
 
-  text(line: string, font: FontSpec, x = MARGIN): void {
+  /** Draw one line at an explicit baseline without moving the cursor. */
+  private drawLineAt(line: string, font: FontSpec, x: number, y: number): void {
+    const saved = this.y;
+    this.y = y;
+    this.text(line, font, x);
+    this.y = saved;
+  }
+
+  text(line: string, font: FontSpec, x = this.layout.margin): void {
     const encoded = toWinAnsi(line);
     this.replacedCharacters += encoded.replaced;
     this.lines.push(
@@ -141,7 +158,7 @@ class PdfAssembler {
   }
 
   paragraph(text: string, font: FontSpec): void {
-    for (const line of wrapPdfText(text, font.size, CONTENT_WIDTH)) {
+    for (const line of wrapPdfText(text, font.size, this.layout.contentWidth)) {
       this.ensureSpace(font.leading);
       this.text(line, font);
       this.y -= font.leading;
@@ -153,7 +170,7 @@ class PdfAssembler {
     const columns = rows[0]?.length ?? 0;
     if (columns === 0) return;
     const cellFont = STYLE_FONT.normal;
-    const cellWidth = CONTENT_WIDTH / columns;
+    const cellWidth = this.layout.contentWidth / columns;
     const padding = 4;
 
     for (const row of rows) {
@@ -161,10 +178,10 @@ class PdfAssembler {
         wrapPdfText(cell, cellFont.size, cellWidth - padding * 2),
       );
       const height = Math.max(...cellLines.map((list) => list.length)) * cellFont.leading + padding * 2;
-      if (this.y - height < MARGIN) this.newPage();
+      if (this.y - height < this.layout.margin) this.newPage();
       const top = this.y;
       for (let column = 0; column < row.length; column += 1) {
-        const x = MARGIN + column * cellWidth;
+        const x = this.layout.margin + column * cellWidth;
         this.lines.push(
           `0 0 0 RG 0.5 w ${x} ${top - height} ${cellWidth} ${height} re S`,
         );
@@ -185,12 +202,18 @@ class PdfAssembler {
   }
 
   addPageNumbers(): void {
+    const baseline = Math.max(12, this.layout.margin / 2);
     this.content.forEach((lines, index) => {
       const label = `${index + 1} / ${this.content.length}`;
-      const x = PAGE_WIDTH / 2 - estimatedWidth(label, 9) / 2;
-      lines.push(
-        `BT /F1 9 Tf 1 0 0 1 ${x} ${MARGIN / 2} Tm (${pdfString(label)}) Tj ET`,
-      );
+      const x = this.layout.width / 2 - estimatedWidth(label, 9) / 2;
+      lines.push(`BT /F1 9 Tf 1 0 0 1 ${x} ${baseline} Tm (${pdfString(label)}) Tj ET`);
+      if (this.layout.footer) {
+        const encoded = toWinAnsi(this.layout.footer);
+        this.replacedCharacters += encoded.replaced;
+        lines.push(
+          `BT /F1 9 Tf 1 0 0 1 ${this.layout.margin} ${baseline} Tm (${pdfString(encoded.value)}) Tj ET`,
+        );
+      }
     });
   }
 
@@ -204,7 +227,7 @@ class PdfAssembler {
 }
 
 /** Assemble a PDF file from raw page content streams. */
-function assemblePdf(pageStreams: string[]): Uint8Array {
+function assemblePdf(pageStreams: string[], width: number, height: number): Uint8Array {
   const objects: string[] = [];
   const add = (body: string): number => {
     objects.push(body);
@@ -236,7 +259,7 @@ function assemblePdf(pageStreams: string[]): Uint8Array {
   for (const stream of pageStreams) {
     const contentId = add(`<< /Length ${latin1Bytes(stream).length} >>\nstream\n${stream}\nendstream`);
     const pageId = add(
-      `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] ` +
+      `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${width} ${height}] ` +
         `/Resources << /Font ${fontDictionary} >> /Contents ${contentId} 0 R >>`,
     );
     pageIds.push(pageId);
@@ -283,7 +306,22 @@ function assemblePdf(pageStreams: string[]): Uint8Array {
 
 /** Render a Hi Writer document as PDF bytes plus a truthful report. */
 export function writerToPdf(state: WriterDocumentState): PdfExportResult {
-  const assembler = new PdfAssembler();
+  const page = writerPageSetup(state);
+  const shortSide = page.size === 'letter' ? 612 : PAGE_WIDTH;
+  const longSide = page.size === 'letter' ? 792 : PAGE_HEIGHT;
+  const landscape = page.orientation === 'landscape';
+  const width = landscape ? longSide : shortSide;
+  const height = landscape ? shortSide : longSide;
+  const margin = Math.round(page.marginMm * POINTS_PER_MM);
+  const layout: PdfLayout = {
+    width,
+    height,
+    margin,
+    contentWidth: width - margin * 2,
+    header: (state.header ?? '').trim(),
+    footer: (state.footer ?? '').trim(),
+  };
+  const assembler = new PdfAssembler(layout);
   let skippedImages = 0;
 
   for (const block of state.blocks) {
@@ -300,7 +338,7 @@ export function writerToPdf(state: WriterDocumentState): PdfExportResult {
 
   assembler.addPageNumbers();
   const streams = assembler.pages().map((lines) => lines.join('\n'));
-  const bytes = assemblePdf(streams);
+  const bytes = assemblePdf(streams, width, height);
 
   return {
     bytes,

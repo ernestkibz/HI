@@ -308,8 +308,8 @@
       "id": "WRITER-PDF-EXPORT",
       "capability": "Hi Writer PDF export: original dependency-free PDF 1.4 writer (standard Helvetica family, wrapped block styles, bordered table cells, page numbers, multiple pages), with a truthful report of skipped images and characters outside WinAnsi",
       "status": "prototype",
-      "evidence": "src/core/pdfWriter.ts, src/core/pdfWriter.test.ts (10 tests: header/trailer/xref offsets, fonts, styled text and escaping, wrapping, pages, tables, skipped images, replacement count, determinism), Export PDF button in HiWriterProjectWorkspace.tsx, scripts/validate_office_samples.py (pypdf reads page, paragraph and table text from validate/hi-writer-sample.pdf)",
-      "notes": "Text and tables only: image blocks are skipped and reported, no hyperlinks, fonts are not embedded (WinAnsi only; characters outside it become '?'), A4 portrait only up to this entry (page setup and headers/footers are not applied to the PDF yet). Validated with pypdf, not opened in Adobe Reader."
+      "evidence": "src/core/pdfWriter.ts, src/core/pdfWriter.test.ts (13 tests: header/trailer/xref offsets, fonts, styled text and escaping, wrapping, pages, tables, skipped images, replacement count, determinism, page setup, header/footer on every page), Export PDF button in HiWriterProjectWorkspace.tsx, scripts/validate_office_samples.py (pypdf reads page, paragraph and table text from validate/hi-writer-sample.pdf)",
+      "notes": "Text and tables only: image blocks are skipped and reported, no hyperlinks, fonts are not embedded (WinAnsi only; characters outside it become '?'). Applies the document page size, orientation, margins and running header/footer. Validated with pypdf, not opened in Adobe Reader."
     },
     {
       "id": "WRITER-PAGE-SETUP",

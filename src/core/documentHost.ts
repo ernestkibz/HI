@@ -12,6 +12,9 @@
 
 export type ActorKind = 'human' | 'ai' | 'automation' | 'import' | 'connector';
 
+import type { WorkMode } from './hwp';
+import { aiMayExecute, isMachineActor } from './workModePolicy';
+
 export interface Actor {
   id: string;
   kind: ActorKind;
@@ -114,6 +117,8 @@ export interface DocumentHostOptions {
   now?: () => string;
   /** Revision to continue from when a saved document is reopened. */
   startRevision?: number;
+  /** Resolved HWP work mode; human-led unless the session says otherwise. */
+  workMode?: () => WorkMode;
 }
 
 /**
@@ -138,6 +143,7 @@ export class DocumentHost<TState> {
   }> = [];
   private readonly redoStack: Array<{ command: string; args: unknown; state: TState }> = [];
   private readonly now: () => string;
+  private readonly getWorkMode: () => WorkMode;
   private sequence = 0;
 
   constructor(
@@ -152,6 +158,7 @@ export class DocumentHost<TState> {
     this.revisionValue = options.startRevision ?? 0;
     this.sequence = this.revisionValue;
     this.now = options.now ?? (() => new Date().toISOString());
+    this.getWorkMode = options.workMode ?? (() => 'human-led');
     for (const command of commands) {
       if (this.commands.has(command.name)) {
         throw new HiCoreError('DUPLICATE_COMMAND', `Duplicate command: ${command.name}`);
@@ -186,6 +193,8 @@ export class DocumentHost<TState> {
     if (base !== this.revisionValue) {
       throw new StaleRevisionError(base, this.revisionValue);
     }
+
+    this.assertMachineMayWrite(request.actor);
 
     const next = this.applyCommand(def, this.current, request.args);
     return this.commit({
@@ -233,6 +242,13 @@ export class DocumentHost<TState> {
       throw new StaleRevisionError(proposal.baseRevision, this.revisionValue);
     }
 
+    if (actor.kind !== 'human') {
+      throw new HiCoreError(
+        'APPROVAL_REQUIRED',
+        'A proposal can only be accepted by a human — the AI cannot approve its own change',
+      );
+    }
+
     const next = this.applyCommand(def, this.current, proposal.args);
     const entry = this.commit({
       command: proposal.command,
@@ -278,6 +294,7 @@ export class DocumentHost<TState> {
    * `history.undo` entry and is redoable.
    */
   undoLast(actor: Actor): JournalEntry | null {
+    this.assertMachineMayWrite(actor);
     const item = this.undoStack.pop();
     if (!item) return null;
 
@@ -302,6 +319,7 @@ export class DocumentHost<TState> {
 
   /** Re-apply the most recently undone change as a new journaled entry. */
   redo(actor: Actor): JournalEntry | null {
+    this.assertMachineMayWrite(actor);
     const item = this.redoStack.pop();
     if (!item) return null;
 
@@ -315,6 +333,22 @@ export class DocumentHost<TState> {
       next: item.state,
       history: 'redo',
     });
+  }
+
+  /**
+   * HWP non-escalation: in Human-led mode the AI cannot write; its changes
+   * stay proposals until a human accepts them. Other modes let a machine actor
+   * use the same command path as a human.
+   */
+  private assertMachineMayWrite(actor: Actor): void {
+    if (!isMachineActor(actor.kind)) return;
+    const mode = this.getWorkMode();
+    if (!aiMayExecute(mode)) {
+      throw new HiCoreError(
+        'MODE_FORBIDDEN',
+        `The AI cannot run commands in ${mode} mode; it must propose instead`,
+      );
+    }
   }
 
   private applyCommand(

@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ProjectSession, type DocumentSpec } from './projectSession';
-import { loadDocument } from './projectStore';
+import { loadDocument, readJournal } from './projectStore';
 import type { Actor } from './documentHost';
 
 interface SheetState {
@@ -127,5 +127,43 @@ test('an unknown document is refused', async () => {
   await withRoot(async (root) => {
     const session = await ProjectSession.create(root, 'My project', { id: 'p-1', now });
     await assert.rejects(() => session.execute('ghost', { command: 'x', actor: human }));
+  });
+});
+
+test('a session starts Human-led and the AI must propose there', async () => {
+  await withRoot(async (root) => {
+    const session = await ProjectSession.create(root, 'My project', { id: 'p-1', now });
+    const host = await session.attachDocument(sheetSpec);
+    const ai: Actor = { id: 'ai-1', kind: 'ai' };
+
+    assert.equal(session.workMode, 'human-led');
+    assert.throws(
+      () => host.execute({ command: 'sheets.setCell', args: { cell: 'A1', value: '1' }, actor: ai }),
+      /human-led/,
+    );
+    assert.equal(host.state.cells.A1, undefined);
+  });
+});
+
+test('changing the work mode makes AI execution possible and is audited', async () => {
+  await withRoot(async (root) => {
+    const session = await ProjectSession.create(root, 'My project', { id: 'p-1', now });
+    const host = await session.attachDocument(sheetSpec);
+    const ai: Actor = { id: 'ai-1', kind: 'ai' };
+
+    session.setWorkMode('collaborative');
+    await session.execute('sheet-1', {
+      command: 'sheets.setCell',
+      args: { cell: 'A1', value: '9' },
+      actor: ai,
+    });
+    assert.equal(host.state.cells.A1, '9');
+
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const journal = await readJournal(root, 'hwp');
+    const entry = journal.entries.find((item) => item.command === 'hwp.mode.change');
+    assert.ok(entry, 'mode change entry is written');
+    assert.deepEqual(entry!.args, { scope: 'session', previous: 'human-led', next: 'collaborative' });
+    assert.equal(entry!.actor.kind, 'human');
   });
 });

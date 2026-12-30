@@ -58,10 +58,12 @@ export function useProjectDocument<TState>(
     if (!host) return;
     setActiveDocument(host as DocumentHost<unknown>, async (command, args) => {
       if (!session) throw new Error('No project is open');
+      // The human clicks Accept, so the commit is the human's — labelled with
+      // the AI suggestion it came from. An AI actor never commits here.
       await session.execute(spec.id, {
         command,
         args,
-        actor: { id: 'ai-suggestion', kind: 'ai', label: 'AI suggestion' },
+        actor: { ...LOCAL_HUMAN, label: 'You (accepted AI suggestion)' },
       });
       setTick((value) => value + 1);
     });

@@ -8,6 +8,7 @@ import {
   type Actor,
   type CommandDefinition,
 } from './documentHost';
+import type { WorkMode } from './hwp';
 
 interface DocState {
   title: string;
@@ -252,4 +253,58 @@ test('a new commit clears the whole redo branch', () => {
   assert.equal(host.canRedo, false);
   assert.equal(host.redo(human), null);
   assert.equal(host.state.title, 'Two');
+});
+
+function makeHostInMode(mode: WorkMode): DocumentHost<DocState> {
+  return new DocumentHost<DocState>('doc-1', { title: 'Untitled', items: [] }, commands, {
+    workMode: () => mode,
+  });
+}
+
+test('Human-led refuses an AI execute but still accepts its proposals', () => {
+  const host = makeHostInMode('human-led');
+
+  assert.throws(
+    () => host.execute({ command: 'doc.rename', args: { title: 'AI' }, actor: ai }),
+    /cannot run commands in human-led mode/,
+  );
+  assert.equal(host.revision, 0);
+
+  const proposal = host.propose({ command: 'doc.rename', args: { title: 'AI' }, actor: ai });
+  assert.equal(host.state.title, 'Untitled');
+
+  host.acceptProposal(proposal.id, human);
+  assert.equal(host.state.title, 'AI');
+  assert.equal(host.revision, 1);
+});
+
+test('AI-led and Collaborative let the AI write through the same command path', () => {
+  for (const mode of ['ai-led', 'collaborative', 'autopilot-review'] as const) {
+    const host = makeHostInMode(mode);
+    host.execute({ command: 'doc.addItem', args: { item: `in ${mode}` }, actor: ai });
+    assert.deepEqual(host.state.items, [`in ${mode}`]);
+    assert.equal(host.journal()[0].actor.kind, 'ai');
+  }
+});
+
+test('only a human can accept a proposal', () => {
+  const host = makeHostInMode('ai-led');
+  const proposal = host.propose({ command: 'doc.addItem', args: { item: 'x' }, actor: ai });
+
+  assert.throws(() => host.acceptProposal(proposal.id, ai), /only be accepted by a human/);
+  assert.deepEqual(host.state.items, []);
+  assert.equal(host.revision, 0);
+
+  host.acceptProposal(proposal.id, human);
+  assert.deepEqual(host.state.items, ['x']);
+});
+
+test('Human-led refuses AI undo and redo', () => {
+  const host = makeHostInMode('human-led');
+  host.execute({ command: 'doc.rename', args: { title: 'One' }, actor: human });
+  host.undoLast(human);
+
+  assert.throws(() => host.redo(ai), /cannot run commands in human-led mode/);
+  assert.throws(() => host.undoLast(ai), /cannot run commands in human-led mode/);
+  assert.equal(host.revision, 2);
 });

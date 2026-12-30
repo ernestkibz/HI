@@ -16,6 +16,7 @@ import {
   type ExecuteRequest,
   type JournalEntry,
 } from './documentHost';
+import type { WorkMode } from './hwp';
 import { PROJECT_FORMAT_VERSION, ProjectStoreError } from './projectStore';
 import { fsProjectStorage, type ProjectStorage } from './projectStorage';
 import type { ProjectManifest, RecoveryReport, StoredDocument } from './projectStore';
@@ -55,6 +56,8 @@ export class ProjectSession {
   private readonly pending = new Map<string, Promise<void>>();
   private readonly saveErrors: unknown[] = [];
   private readonly now: () => string;
+  /** Resolved HWP work mode for this session; hosts read it on every command. */
+  private workModeValue: WorkMode = 'human-led';
 
   private constructor(
     root: string,
@@ -108,7 +111,11 @@ export class ProjectSession {
       spec.id,
       stored?.state ?? spec.initialState,
       spec.commands,
-      { now: this.now, startRevision: stored?.revision ?? 0 },
+      {
+        now: this.now,
+        startRevision: stored?.revision ?? 0,
+        workMode: () => this.workModeValue,
+      },
     );
     this.hosts.set(spec.id, host as DocumentHost<unknown>);
     this.meta.set(spec.id, { app: spec.app, title: spec.title });
@@ -120,6 +127,32 @@ export class ProjectSession {
     const host = this.hosts.get(documentId);
     if (!host) throw new ProjectStoreError('UNKNOWN_DOCUMENT', `Not attached: ${documentId}`);
     return host as DocumentHost<TState>;
+  }
+
+  /** The resolved HWP work mode for this session (Human-led until changed). */
+  get workMode(): WorkMode {
+    return this.workModeValue;
+  }
+
+  /** A human changes the session's work mode; hosts enforce it from then on. */
+  setWorkMode(mode: WorkMode): void {
+    const previous = this.workModeValue;
+    if (previous === mode) return;
+    this.workModeValue = mode;
+
+    // Audit trail for the change (actor, time, scope, previous and new mode).
+    const entry: JournalEntry = {
+      id: `hwp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      command: 'hwp.mode.change',
+      args: { scope: 'session', previous, next: mode },
+      actor: { id: 'local-human', kind: 'human', label: 'You' },
+      baseRevision: 0,
+      revision: 0,
+      committedAt: this.now(),
+      risk: 'system',
+      reversible: false,
+    };
+    void this.storage.appendJournalEntry(this.root, 'hwp', entry).catch(() => undefined);
   }
 
   hasDocument(documentId: string): boolean {

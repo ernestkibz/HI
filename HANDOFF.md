@@ -42,8 +42,14 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   a reply may end with a ```hi-proposal block of document commands; the panel lists
   them in the Ghost tab as pending suggestions, names are checked against the open
   document's registered commands, and Accept runs the command through the session
-  (journaled, persisted) as actor `ai-suggestion`. Reject discards. Nothing applies
-  without a human click.
+  (journaled, persisted) as the human, labelled `You (accepted AI suggestion)`. Reject
+  discards. Nothing applies without a human click.
+- **HWP mode enforcement** (`src/core/workModePolicy.ts`): the project session's work
+  mode is read by every document host on each command. In Human-led, an AI/automation
+  actor cannot execute, undo or redo (it can still propose and a human can accept);
+  in the other three modes it may execute through the same command path. Only a
+  human can accept a proposal in any mode. A mode change appends an `hwp.mode.change`
+  audit entry to `.hi/journal/hwp.jsonl`.
 - **Hi CAD (real document)** (`src/workspaces/arch/HiCadProjectWorkspace.tsx`):
   line/circle/arc/polyline entities on layers, SVG plan preview, ASCII DXF
   export and import through the original HI-authored codec in
@@ -101,12 +107,15 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
   validated; argument shapes are only checked when the command runs on Accept.
 - Hi CAD has a 2D kernel (lines/circles/arcs/polylines) and an ASCII DXF subset
   codec (AC1009, one ENTITIES section). No DWG, no 3D solids, no dimensions.
+- HWP: the work mode is enforced by the document hosts, but it is not persisted per
+  project (a reopened project is Human-led until the user changes it again), and
+  mode handoff requests, pause/takeover and phase review are not built.
 
 ## Next action
 
 1. Add tool calls to the gateway, then Autopilot with approvals and checkpoints.
 2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
-3. Journal work-mode changes and enforce human-only mode changes in the host.
+3. Persist the project work mode in the manifest and surface the mode history.
 4. Real xlsx import and pptx/docx export; then packaging/installer.
 
 ## Notes

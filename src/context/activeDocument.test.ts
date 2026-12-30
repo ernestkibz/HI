@@ -30,7 +30,7 @@ function makeHost(): DocumentHost<Counter> {
 test('an active document exposes its command names and runs accepted commands', async () => {
   const host = makeHost();
   setActiveDocument(host as unknown as DocumentHost<unknown>, async (command, args) => {
-    host.execute({ command, args, actor: { id: 'ai', kind: 'ai', label: 'AI' } });
+    host.execute({ command, args, actor: { id: 'local-human', kind: 'human', label: 'You' } });
   });
 
   assert.equal(activeDocument(), host as unknown as DocumentHost<unknown>);
@@ -46,7 +46,7 @@ test('an active document exposes its command names and runs accepted commands', 
 test('an unknown command on the active document reports a failure', async () => {
   const host = makeHost();
   setActiveDocument(host as unknown as DocumentHost<unknown>, async (command, args) => {
-    host.execute({ command, args, actor: { id: 'ai', kind: 'ai', label: 'AI' } });
+    host.execute({ command, args, actor: { id: 'local-human', kind: 'human', label: 'You' } });
   });
 
   const result = await executeOnActiveDocument('counter.nope', undefined);

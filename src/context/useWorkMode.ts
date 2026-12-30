@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { resolveWorkMode, type WorkMode } from '../core/hwp';
+import { useProject } from './ProjectContext';
 import { useSettings } from './useSettings';
 
 export const WORK_MODE_LABELS: Record<WorkMode, string> = {
@@ -22,9 +23,16 @@ export interface WorkModeHandle {
 /** Session-level work mode: HWP resolution over the user's saved default. */
 export function useWorkMode(): WorkModeHandle {
   const settings = useSettings();
+  const { session } = useProject();
   const [override, setOverride] = useState<WorkMode | null>(null);
   const globalDefault = settings.settings?.defaultWorkMode;
   const mode = resolveWorkMode({ session: override ?? undefined, global: globalDefault });
+
+  // The open project session enforces the mode in the document hosts.
+  useEffect(() => {
+    session?.setWorkMode(mode);
+  }, [session, mode]);
+
   const setMode = useCallback((next: WorkMode) => setOverride(next), []);
   const reset = useCallback(() => setOverride(null), []);
   return { mode, overridden: override !== null, setMode, reset };

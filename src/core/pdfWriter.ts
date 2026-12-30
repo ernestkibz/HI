@@ -96,7 +96,7 @@ export function pdfString(text: string): string {
 }
 
 /** Convert a JS string to WinAnsi-ish single-byte characters, counting '?' replacements. */
-function toWinAnsi(text: string): { value: string; replaced: number } {
+export function toWinAnsi(text: string): { value: string; replaced: number } {
   let value = '';
   let replaced = 0;
   for (const character of text) {
@@ -229,7 +229,7 @@ class PdfAssembler {
 }
 
 /** Assemble a PDF file from raw page content streams. */
-function assemblePdf(pageStreams: string[], width: number, height: number): Uint8Array {
+export function assemblePdf(pageStreams: string[], width: number, height: number): Uint8Array {
   const objects: string[] = [];
   const add = (body: string): number => {
     objects.push(body);

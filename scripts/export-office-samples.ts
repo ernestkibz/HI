@@ -8,6 +8,7 @@ import { writerToDocx } from '../src/core/docxWriter';
 import { writerToPdf } from '../src/core/pdfWriter';
 import { sheetToXlsx } from '../src/core/xlsxWriter';
 import { slidesToPptx } from '../src/core/pptxWriter';
+import { slidesToPdf } from '../src/core/slidesPdf';
 
 const out = 'validate';
 
@@ -105,23 +106,24 @@ await writeFile(
   }),
 );
 
-await writeFile(
-  `${out}/hi-slides-sample.pptx`,
-  slidesToPptx({
-    title: 'HI validation sample',
-    slides: [
-      {
-        id: 's1',
-        title: 'First slide',
-        body: 'First point\nSecond point',
-        background: '#eef4fd',
-        shapes: [
-          { id: 'box', kind: 'rect', x: 10, y: 60, w: 30, h: 20, fill: '#1d4ed8', text: '' },
-        ],
-      },
-      { id: 's2', title: 'Second slide', body: 'Only line' },
-    ],
-  }),
-);
+const slidesSample = {
+  title: 'HI validation sample',
+  slides: [
+    {
+      id: 's1',
+      title: 'First slide',
+      body: 'First point\nSecond point',
+      layout: 'title-body' as const,
+      background: '#eef4fd',
+      shapes: [
+        { id: 'box', kind: 'rect' as const, x: 10, y: 60, w: 30, h: 20, fill: '#1d4ed8', text: '' },
+      ],
+    },
+    { id: 's2', title: 'Second slide', body: 'Only line', layout: 'title-body' as const },
+  ],
+};
+
+await writeFile(`${out}/hi-slides-sample.pptx`, slidesToPptx(slidesSample));
+await writeFile(`${out}/hi-slides-sample.pdf`, slidesToPdf(slidesSample).bytes);
 
 console.log(`wrote office samples to ${out}/`);

@@ -157,6 +157,22 @@ try:
         "pdf: paragraph text is extractable",
     )
     check("Latency" in page_text and "42" in page_text, "pdf: table cell text is extractable")
+
+    slides_reader = PdfReader(f"{OUT}/hi-slides-sample.pdf")
+    check(len(slides_reader.pages) == 2, "slides pdf: pypdf reads two landscape pages")
+    check(
+        abs(float(slides_reader.pages[0].mediabox.width) - 720) < 0.5
+        and abs(float(slides_reader.pages[0].mediabox.height) - 405) < 0.5,
+        "slides pdf: page is 720x405 points (16:9)",
+    )
+    first_text = slides_reader.pages[0].extract_text()
+    second_text = slides_reader.pages[1].extract_text()
+    check("First slide" in first_text, "slides pdf: first slide title is extractable")
+    check(
+        "First point" in first_text and "Second point" in first_text,
+        "slides pdf: first slide body lines are extractable",
+    )
+    check("Second slide" in second_text, "slides pdf: second slide title is extractable")
 except ImportError:
     check(False, "pdf: pypdf is not installed")
 except Exception as error:  # noqa: BLE001

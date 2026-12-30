@@ -14,6 +14,7 @@ import {
 } from '../../core/slidesRender';
 import { slidesToPptx } from '../../core/pptxWriter';
 import { readPptx } from '../../core/pptxReader';
+import { slidesToPdf } from '../../core/slidesPdf';
 
 const SHAPE_KIND_LABELS: Record<SlideShapeKind, string> = {
   rect: 'Rectangle',
@@ -213,6 +214,15 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
     );
   };
 
+  const exportPdf = () => {
+    const { bytes } = slidesToPdf(doc.state);
+    downloadFile(
+      `${doc.state.title || 'deck'}.pdf`,
+      'application/pdf',
+      bytes as BlobPart,
+    );
+  };
+
   const exportSvg = () => {
     if (!previewSvg || !active) return;
     downloadFile(
@@ -330,6 +340,13 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
           className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
         >
           Export PPTX
+        </button>
+        <button
+          type="button"
+          onClick={exportPdf}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+        >
+          Export PDF
         </button>
         <button
           type="button"

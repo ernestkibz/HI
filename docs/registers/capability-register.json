@@ -15,7 +15,7 @@
       "capability": "Hi Sheets .xlsx export: original ZIP/XLSX writer (no third-party library) with formulas written as <f> plus evaluated cached values, inline strings and numbers",
       "status": "prototype",
       "evidence": "src/core/xlsxWriter.test.ts",
-      "notes": "Single sheet named Sheet1, formulas and evaluated values, no styling or number formats. The generated package's entries and CRCs are validated in tests and it imports back through the HI reader, but it has not been opened in Microsoft Excel."
+      "notes": "Single sheet named Sheet1, formulas and evaluated values, no styling or number formats. The generated package's entries and CRCs are validated in tests and it imports back through the HI reader, but it has not been opened in Microsoft Excel. HI-written output was read back by the independent Python library in the validation script (npm run validate:office, scripts/validate_office_samples.py)."
     },
     {
       "id": "SHEETS-XLSX-IMPORT",
@@ -57,7 +57,7 @@
       "capability": "Hi Writer .docx export: original WordprocessingML package writer (no third-party library) mapping each block to Title, Subtitle, Heading 1-3, Quote or Normal, with XML escaping and line breaks",
       "status": "prototype",
       "evidence": "src/core/docxWriter.test.ts, Writer workspace Export DOCX button",
-      "notes": "Text only: no images, tables, headers/footers, character formatting or fields. The package parts, style references and XML escaping are checked in tests but the file has not yet been opened in Microsoft Word."
+      "notes": "Text only: no images, tables, headers/footers, character formatting or fields. The package parts, style references and XML escaping are checked in tests but the file has not yet been opened in Microsoft Word. HI-written output was read back by the independent Python library in the validation script (npm run validate:office, scripts/validate_office_samples.py)."
     },
     {
       "id": "WRITER-DOCX-IMPORT",
@@ -71,7 +71,7 @@
       "capability": "Hi Slides .pptx export: original PresentationML package writer (no third-party library) with one slide per deck slide, a title and body text box, a blank master/layout and a theme",
       "status": "prototype",
       "evidence": "src/core/pptxWriter.test.ts, Slides workspace Export PPTX button",
-      "notes": "Text only: no images, media, charts, speaker notes, animations or transitions. Package parts, slide ids and content types are checked in tests but the file has not yet been opened in Microsoft PowerPoint."
+      "notes": "Text only: no images, media, charts, speaker notes, animations or transitions. Package parts, slide ids and content types are checked in tests but the file has not yet been opened in Microsoft PowerPoint. HI-written output was read back by the independent Python library in the validation script (npm run validate:office, scripts/validate_office_samples.py)."
     },
     {
       "id": "SLIDES-PPTX-IMPORT",

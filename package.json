@@ -17,7 +17,8 @@
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"src/**/*.test.ts\"",
-    "verify": "tsc --noEmit && tsx --test \"src/**/*.test.ts\""
+    "verify": "tsc --noEmit && tsx --test \"src/**/*.test.ts\"",
+    "validate:office": "tsx scripts/export-office-samples.ts && python scripts/validate_office_samples.py"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

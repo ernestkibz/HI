@@ -1,0 +1,47 @@
+/**
+ * Writes one sample Writer, Sheets and Slides file from HI's own writers into
+ * validate/ so independent tools (python-docx, openpyxl, python-pptx, LibreOffice)
+ * can check the packages HI produces. Run: npx tsx scripts/export-office-samples.ts
+ */
+import { mkdir, writeFile } from 'node:fs/promises';
+import { writerToDocx } from '../src/core/docxWriter';
+import { sheetToXlsx } from '../src/core/xlsxWriter';
+import { slidesToPptx } from '../src/core/pptxWriter';
+
+const out = 'validate';
+
+await mkdir(out, { recursive: true });
+
+await writeFile(
+  `${out}/hi-writer-sample.docx`,
+  writerToDocx({
+    title: 'HI validation sample',
+    blocks: [
+      { id: 'b1', style: 'title', text: 'HI validation sample' },
+      { id: 'b2', style: 'h1', text: 'A heading' },
+      { id: 'b3', style: 'normal', text: 'A normal paragraph with two\nlines and a <tag> & quote "x".' },
+      { id: 'b4', style: 'quote', text: 'A quoted line.' },
+    ],
+  }),
+);
+
+await writeFile(
+  `${out}/hi-sheets-sample.xlsx`,
+  sheetToXlsx({
+    title: 'HI validation sample',
+    grid: { A1: 'Item', B1: 'Cost', A2: 'Tea', B2: '2', A3: 'Sum', B3: '=SUM(B2:B2)*3', B4: '=B2&"x"' },
+  }),
+);
+
+await writeFile(
+  `${out}/hi-slides-sample.pptx`,
+  slidesToPptx({
+    title: 'HI validation sample',
+    slides: [
+      { id: 's1', title: 'First slide', body: 'First point\nSecond point' },
+      { id: 's2', title: 'Second slide', body: 'Only line' },
+    ],
+  }),
+);
+
+console.log(`wrote office samples to ${out}/`);

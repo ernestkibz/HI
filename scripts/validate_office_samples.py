@@ -1,0 +1,90 @@
+"""Validate the Office files HI writes with independent Python libraries.
+
+Run after scripts/export-office-samples.ts:
+    npx tsx scripts/export-office-samples.ts
+    python scripts/validate_office_samples.py
+
+Requires python-docx, openpyxl and python-pptx (development-time only; they are
+not part of the HI application).
+"""
+import sys
+import zipfile
+
+OUT = "validate"
+failures = []
+
+
+def check(condition, message):
+    print(("ok   " if condition else "FAIL ") + message)
+    if not condition:
+        failures.append(message)
+
+
+for name in ["hi-writer-sample.docx", "hi-sheets-sample.xlsx", "hi-slides-sample.pptx"]:
+    try:
+        with zipfile.ZipFile(f"{OUT}/{name}") as archive:
+            bad = archive.testzip()
+            check(bad is None, f"{name}: zip is readable and every CRC matches")
+    except Exception as error:  # noqa: BLE001
+        check(False, f"{name}: could not open as a zip ({error})")
+
+try:
+    import docx
+
+    document = docx.Document(f"{OUT}/hi-writer-sample.docx")
+    styles = [paragraph.style.name for paragraph in document.paragraphs]
+    texts = [paragraph.text for paragraph in document.paragraphs]
+    check(len(document.paragraphs) == 4, "docx: python-docx reads four paragraphs")
+    check(
+        styles == ["Title", "Heading 1", "Normal", "Quote"],
+        "docx: paragraph styles map to Title, Heading 1, Normal, Quote",
+    )
+    check(
+        texts[2] == 'A normal paragraph with two\nlines and a <tag> & quote "x".',
+        "docx: line break and escaped characters survive",
+    )
+except ImportError:
+    check(False, "docx: python-docx is not installed")
+except Exception as error:  # noqa: BLE001
+    check(False, f"docx: python-docx could not read the file ({error})")
+
+try:
+    import openpyxl
+
+    workbook = openpyxl.load_workbook(f"{OUT}/hi-sheets-sample.xlsx", data_only=False)
+    sheet = workbook.active
+    check(sheet.title == "Sheet1", "xlsx: sheet name is Sheet1")
+    check(sheet["A1"].value == "Item", "xlsx: inline string read")
+    check(sheet["B2"].value == 2, "xlsx: number read")
+    check(sheet["B3"].value == "=SUM(B2:B2)*3", "xlsx: formula read")
+    check(sheet["B4"].value == '=B2&"x"', 'xlsx: formula with quoted text read')
+    cached = openpyxl.load_workbook(f"{OUT}/hi-sheets-sample.xlsx", data_only=True).active
+    check(cached["B3"].value == 6, "xlsx: cached value for =SUM(B2:B2)*3 is 6")
+except ImportError:
+    check(False, "xlsx: openpyxl is not installed")
+except Exception as error:  # noqa: BLE001
+    check(False, f"xlsx: openpyxl could not read the file ({error})")
+
+try:
+    from pptx import Presentation
+
+    presentation = Presentation(f"{OUT}/hi-slides-sample.pptx")
+    check(len(presentation.slides) == 2, "pptx: python-pptx reads two slides")
+    texts = [
+        [shape.text_frame.text for shape in slide.shapes if shape.has_text_frame]
+        for slide in presentation.slides
+    ]
+    check(
+        texts[0] == ["First slide", "First point\nSecond point"],
+        "pptx: slide title and multi-line body survive",
+    )
+    check(texts[1] == ["Second slide", "Only line"], "pptx: second slide text read")
+except ImportError:
+    check(False, "pptx: python-pptx is not installed")
+except Exception as error:  # noqa: BLE001
+    check(False, f"pptx: python-pptx could not read the file ({error})")
+
+if failures:
+    print(f"\n{len(failures)} check(s) failed")
+    sys.exit(1)
+print("\nAll independent Office validations passed")

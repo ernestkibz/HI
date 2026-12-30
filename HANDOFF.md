@@ -155,7 +155,12 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
   as `=formula` text, styles and merged cells are ignored). Hi Writer can
   import/export .docx and Hi Slides can import/export .pptx (text-only). No generated Office file has
   been opened in Microsoft Office here; the import has been tested against two
-  real third-party-generated workbooks.
+  real third-party-generated workbooks. Files produced by HI's own writers are
+  validated with independent libraries by `npm run validate:office`
+  (python-docx, openpyxl, python-pptx): all three parsers read the generated
+  .docx/.xlsx/.pptx, including paragraph styles, formula text and cached values.
+  These library validations and the desktop launch smoke test are manual; they
+  are not part of `npm run verify`.
 - AI gateway streams replies (SSE/NDJSON) into the panel and now sends and reads
   OpenAI-style tool calls (`hi_command`), so a model that supports function
   calling can suggest document commands without a fenced block. No model

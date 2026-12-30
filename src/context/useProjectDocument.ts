@@ -71,11 +71,8 @@ export function useProjectDocument<TState>(
 
   const undo = useCallback(async () => {
     if (!session || !host) return;
-    const entries = host.journal();
-    const head = entries[entries.length - 1];
-    if (!head || !head.reversible) return;
     try {
-      await session.undo(spec.id, head.id, LOCAL_HUMAN);
+      await session.undoLast(spec.id, LOCAL_HUMAN);
       refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -99,13 +96,11 @@ export function useProjectDocument<TState>(
 
   if (!session || !host) return null;
 
-  const head = host.journal()[host.journal().length - 1];
-
   return {
     host,
     state: host.state,
     revision: host.revision,
-    canUndo: !!head && head.reversible,
+    canUndo: host.canUndo,
     canRedo: host.canRedo,
     error,
     execute,

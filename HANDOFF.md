@@ -6,8 +6,8 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
 ## What works today (verified)
 
 - **Document core** (`src/core/documentHost.ts`): one serialized command path with
-  base-revision checks, proposals, journal, undo, redo, risk + reversibility flags.
-  Unit tested.
+  base-revision checks, proposals, journal, multi-step undo/redo (stack), risk +
+  reversibility flags. Unit tested.
 - **HWP work modes** (`src/core/hwp.ts`): Human-led default, AI-led, collaborative,
   autopilot-review; mode changes are human-only. Unit tested.
 - **Project folder store** (`src/core/projectStore.ts`): `.hi/project.json`,
@@ -76,23 +76,24 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 - All 11 workspaces now use the project document core (Sheets, Writer, Slides,
   Code, Struct, Clinical, Vector, Raster, Arch, Render, CAD). The remaining
-  gaps are in foundation features, not in mock-state workspaces: multi-step
-  undo, real xlsx/pptx/docx import/export, streaming AI with tool calls, DXF
-  beyond the supported entity subset, and DWG (see
-  `docs/registers/capability-register.json`).
+  gaps are in foundation features: real xlsx/pptx/docx import/export,
+  streaming AI with tool calls, DXF beyond the supported entity subset, and
+  DWG (see `docs/registers/capability-register.json`).
 - No packaging/installer/signing/auto-update yet.
-- Undo is one step per undo (the undo entry itself is not reversible).
+- Undo/redo walks the in-memory stack, but that stack is not persisted: a
+  reopened project starts with no undo history.
 - No xlsx import/export; CSV export only.
 - AI gateway is a single non-streaming request seed; Autopilot and HWP UI are not
   started.
-- CAD geometry engine + DXF/DWG: not started (owner decision: original HI code only).
+- Hi CAD has a 2D kernel (lines/circles/arcs/polylines) and an ASCII DXF subset
+  codec (AC1009, one ENTITIES section). No DWG, no 3D solids, no dimensions.
 
 ## Next action
 
 1. Add streaming + tool calls to the gateway, then Autopilot with approvals.
 2. Replace the floating panel's preview proposals with real Suggest Sketch proposals.
 3. Journal work-mode changes and enforce human-only mode changes in the host.
-4. Bring the remaining seven workspaces onto the project document pattern.
+4. Real xlsx/pptx/docx import/export; then packaging/installer.
 
 ## Notes
 

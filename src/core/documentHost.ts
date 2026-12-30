@@ -128,8 +128,14 @@ export class DocumentHost<TState> {
   private revisionValue = 0;
   private readonly commands = new Map<string, CommandDefinition<TState, unknown>>();
   private readonly entries: JournalEntry[] = [];
-  private readonly priorStates = new Map<string, TState>();
   private readonly proposals = new Map<string, ChangeProposal>();
+  /** Every reversible commit in order; undo walks this stack. */
+  private readonly undoStack: Array<{
+    entryId: string;
+    command: string;
+    args: unknown;
+    prior: TState;
+  }> = [];
   private readonly redoStack: Array<{ command: string; args: unknown; state: TState }> = [];
   private readonly now: () => string;
   private sequence = 0;
@@ -235,6 +241,10 @@ export class DocumentHost<TState> {
     return entry;
   }
 
+  get canUndo(): boolean {
+    return this.undoStack.length > 0;
+  }
+
   /**
    * Undo a committed entry by restoring the state it replaced. Undo is a new
    * journaled entry, not a silent stack pop. It is refused when later changes
@@ -247,29 +257,37 @@ export class DocumentHost<TState> {
       throw new ConflictError(`Entry ${entryId} (${entry.command}) is not reversible`);
     }
 
-    const head = this.entries[this.entries.length - 1];
-    if (!head || head.id !== entryId) {
+    const top = this.undoStack[this.undoStack.length - 1];
+    if (!top || top.entryId !== entryId) {
       throw new ConflictError(
         `Cannot undo ${entryId}: later changes exist. Revert selectively instead.`,
       );
     }
 
-    const prior = this.priorStates.get(entryId);
-    if (prior === undefined) {
-      throw new ConflictError(`No prior state recorded for ${entryId}`);
-    }
+    return this.undoLast(actor)!;
+  }
+
+  /**
+   * Undo the most recent still-undoable change. Repeated calls walk back
+   * through the history one step at a time; every step is a new journaled
+   * `history.undo` entry and is redoable.
+   */
+  undoLast(actor: Actor): JournalEntry | null {
+    const item = this.undoStack.pop();
+    if (!item) return null;
 
     // Remember the state being discarded; redo restores it.
-    this.redoStack.push({ command: entry.command, args: entry.args, state: this.current });
+    this.redoStack.push({ command: item.command, args: item.args, state: this.current });
 
     return this.commit({
       command: 'history.undo',
-      args: { reverts: entryId },
+      args: { reverts: item.entryId },
       actor,
       risk: 'write',
       reversible: false,
-      next: prior,
-      reverts: entryId,
+      next: item.prior,
+      reverts: item.entryId,
+      history: 'undo',
     });
   }
 
@@ -290,6 +308,7 @@ export class DocumentHost<TState> {
       risk: def?.risk ?? 'write',
       reversible: def?.reversible ?? true,
       next: item.state,
+      history: 'redo',
     });
   }
 
@@ -310,6 +329,8 @@ export class DocumentHost<TState> {
     reversible: boolean;
     next: TState;
     reverts?: string;
+    /** `undo`/`redo` keep the redo branch; `normal` starts a new branch. */
+    history?: 'normal' | 'undo' | 'redo';
   }): JournalEntry {
     const baseRevision = this.revisionValue;
     const prior = params.reversible ? this.current : undefined;
@@ -328,10 +349,17 @@ export class DocumentHost<TState> {
 
     this.current = params.next;
     this.revisionValue = entry.revision;
-    if (prior !== undefined) this.priorStates.set(entry.id, prior);
+    if (prior !== undefined) {
+      this.undoStack.push({
+        entryId: entry.id,
+        command: entry.command,
+        args: entry.args,
+        prior,
+      });
+    }
     this.entries.push(entry);
-    // New work discards the redo branch; undo keeps it.
-    if (params.command !== 'history.undo') this.redoStack.length = 0;
+    // New work discards the redo branch; undo and redo keep it.
+    if ((params.history ?? 'normal') === 'normal') this.redoStack.length = 0;
     return entry;
   }
 

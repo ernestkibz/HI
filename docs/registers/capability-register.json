@@ -12,10 +12,10 @@
   "capabilities": [
     {
       "id": "CORE-DOCUMENT-HOST",
-      "capability": "Shared document host, serialized command path, base-revision checks, proposals, journal, undo and redo",
+      "capability": "Shared document host, serialized command path, base-revision checks, proposals, journal, multi-step undo and redo",
       "status": "prototype",
       "evidence": "src/core/documentHost.test.ts",
-      "notes": "M1 foundation service with unit tests. Wired into the Hi Sheets document through ProjectSession; other workspaces still use local state."
+      "notes": "M1 foundation service with unit tests. Multi-step undo/redo (stack) is used by all 11 workspace documents through ProjectSession. Undo history is not yet persisted across a reopen (it restarts from the saved state)."
     },
     {
       "id": "CORE-HWP-MODES",

@@ -158,6 +158,14 @@ export class ProjectSession {
     return entry;
   }
 
+  /** Undo the most recent undoable change on a document. */
+  async undoLast(documentId: string, actor: Actor): Promise<JournalEntry | null> {
+    const host = this.host(documentId);
+    const entry = host.undoLast(actor);
+    if (entry) this.scheduleSave(documentId);
+    return entry;
+  }
+
   async redo(documentId: string, actor: Actor): Promise<JournalEntry | null> {
     const host = this.host(documentId);
     const entry = host.redo(actor);

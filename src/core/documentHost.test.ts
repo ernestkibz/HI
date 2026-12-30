@@ -204,3 +204,52 @@ test('a command precondition failure is refused', () => {
   );
   assert.equal(host.revision, 0);
 });
+
+test('undoLast walks back several commits in order', () => {
+  const host = makeHost();
+  host.execute({ command: 'doc.rename', args: { title: 'One' }, actor: human });
+  host.execute({ command: 'doc.addItem', args: { item: 'A' }, actor: human });
+
+  const firstUndo = host.undoLast(human);
+  assert.equal(firstUndo?.command, 'history.undo');
+  assert.equal(host.state.title, 'One');
+  assert.deepEqual(host.state.items, []);
+
+  host.undoLast(human);
+  assert.equal(host.state.title, 'Untitled');
+  assert.equal(host.canUndo, false);
+  assert.equal(host.undoLast(human), null);
+});
+
+test('redo walks forward through several undone steps and re-enables undo', () => {
+  const host = makeHost();
+  host.execute({ command: 'doc.rename', args: { title: 'One' }, actor: human });
+  host.execute({ command: 'doc.addItem', args: { item: 'A' }, actor: human });
+  host.undoLast(human);
+  host.undoLast(human);
+
+  assert.equal(host.state.title, 'Untitled');
+  assert.equal(host.canRedo, true);
+
+  host.redo(human);
+  assert.equal(host.state.title, 'One');
+  assert.equal(host.canRedo, true);
+  assert.equal(host.canUndo, true);
+
+  host.redo(human);
+  assert.deepEqual(host.state.items, ['A']);
+  assert.equal(host.canRedo, false);
+});
+
+test('a new commit clears the whole redo branch', () => {
+  const host = makeHost();
+  host.execute({ command: 'doc.rename', args: { title: 'One' }, actor: human });
+  host.execute({ command: 'doc.addItem', args: { item: 'A' }, actor: human });
+  host.undoLast(human);
+  host.undoLast(human);
+  host.execute({ command: 'doc.rename', args: { title: 'Two' }, actor: human });
+
+  assert.equal(host.canRedo, false);
+  assert.equal(host.redo(human), null);
+  assert.equal(host.state.title, 'Two');
+});

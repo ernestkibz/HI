@@ -58,7 +58,9 @@ declare global {
         chat(
           providerId: string,
           messages: ChatMessage[],
+          requestId?: string,
         ): Promise<{ ok: true; text: string } | { ok: false; error: string }>;
+        cancel(requestId: string): Promise<void>;
       };
     };
   }

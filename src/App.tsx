@@ -43,6 +43,7 @@ import { HiSlidesProjectWorkspace } from './workspaces/office/HiSlidesProjectWor
 import { ProjectProvider } from './context/ProjectContext';
 import { ProjectBar } from './components/ProjectBar';
 import { SettingsPanel } from './components/SettingsPanel';
+import { JobsPanel } from './components/JobsPanel';
 import { HiSlidesWorkspace } from './workspaces/office/HiSlidesWorkspace';
 import { HiClinicalWorkspace } from './workspaces/medical/HiClinicalWorkspace';
 import { APP_MODULES, type AppModuleId } from './types/workspace';
@@ -66,6 +67,7 @@ function AppShell({
 }) {
   const [quickOpen, setQuickOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [jobsOpen, setJobsOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const { panelOpen, setPanelOpen, telemetry } = useAiWorkspace();
@@ -587,7 +589,10 @@ function AppShell({
         )}
 
         <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-          <ProjectBar onOpenSettings={() => setSettingsOpen(true)} />
+          <ProjectBar
+            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenJobs={() => setJobsOpen(true)}
+          />
           <div className="flex-1 min-h-0 flex flex-col overflow-hidden">{renderWorkbench()}</div>
         </main>
       </div>
@@ -605,6 +610,7 @@ function AppShell({
       />
 
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <JobsPanel open={jobsOpen} onClose={() => setJobsOpen(false)} />
     </div>
   );
 }

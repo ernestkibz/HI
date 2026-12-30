@@ -35,6 +35,8 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
 - **AI gateway seed** (`src/core/aiGateway.ts`, `hi:ai:chat` in main): OpenAI-compatible
   chat against a user-configured endpoint, key decrypted in main only. Settings has a
   Test button. Non-streaming, single request; no tool calls yet.
+- **Jobs center** (`src/core/jobs.ts`, `src/components/JobsPanel.tsx`): tracked jobs
+  with progress, cancel (abort signal) and status; provider tests run as jobs.
 - **Settings** (`src/core/settings.ts`, `src/components/SettingsPanel.tsx`): default
   work mode, model providers (local or cloud), API keys stored through Electron
   safeStorage (write-only from the renderer). Telemetry is hard-off in the model and
@@ -52,15 +54,16 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 - No packaging/installer/signing/auto-update yet.
 - Undo is one step per undo (the undo entry itself is not reversible).
 - No xlsx import/export; CSV export only.
-- AI gateway, Autopilot, HWP UI, jobs center, settings/keychain: not started.
+- AI gateway is a single non-streaming request seed; Autopilot and HWP UI are not
+  started.
 - CAD geometry engine + DXF/DWG: not started (owner decision: original HI code only).
 
 ## Next action
 
-1. Jobs center for long-running work with progress + cancel.
-2. AI gateway with user-supplied local models; Suggest Sketch, then Autopilot.
-3. Wire the saved default work mode into the HWP session on project open.
-4. Bring the remaining workspaces onto the project document pattern.
+1. Wire the floating AI panel (Suggest Sketch entry point) to the real gateway.
+2. Wire the saved default work mode into the HWP session on project open.
+3. Bring Hi Code onto the project document pattern.
+4. Add streaming + tool calls to the gateway, then Autopilot with approvals.
 
 ## Notes
 

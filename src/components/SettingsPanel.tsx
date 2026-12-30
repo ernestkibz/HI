@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSettings } from '../context/useSettings';
+import { useJobs } from '../context/JobsContext';
 import { WORK_MODES, type ProviderConfig } from '../core/settings';
 import type { WorkMode } from '../core/hwp';
 
@@ -15,6 +16,7 @@ interface SettingsPanelProps {
  */
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({ open, onClose }) => {
   const handle = useSettings();
+  const jobs = useJobs();
   const [form, setForm] = useState<Omit<ProviderConfig, 'id'>>({
     label: '',
     kind: 'local',
@@ -23,7 +25,6 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ open, onClose }) =
   });
   const [keyDrafts, setKeyDrafts] = useState<Record<string, string>>({});
   const [testResults, setTestResults] = useState<Record<string, string>>({});
-  const [testing, setTesting] = useState<string | null>(null);
 
   useEffect(() => {
     if (!handle.settings) return;
@@ -133,20 +134,32 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ open, onClose }) =
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  disabled={handle.desktop === false || testing === provider.id}
+                  disabled={handle.desktop === false}
                   className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] disabled:opacity-40"
-                  onClick={async () => {
+                  onClick={() => {
                     if (!window.hi?.ai) return;
-                    setTesting(provider.id);
+                    const requestId = `ai-test-${provider.id}-${Date.now()}`;
                     setTestResults((prev) => ({ ...prev, [provider.id]: 'Testing…' }));
-                    const result = await window.hi.ai.chat(provider.id, [
-                      { role: 'user', content: 'Reply with OK.' },
-                    ]);
-                    setTestResults((prev) => ({
-                      ...prev,
-                      [provider.id]: result.ok ? `Reply: ${result.text.slice(0, 80)}` : `Failed: ${result.error}`,
-                    }));
-                    setTesting(null);
+                    jobs.start(`Test provider: ${provider.label}`, async (ctx) => {
+                      ctx.report(0.2, 'Contacting provider…');
+                      ctx.signal.addEventListener('abort', () => {
+                        void window.hi!.ai.cancel(requestId);
+                      });
+                      const result = await window.hi!.ai.chat(
+                        provider.id,
+                        [{ role: 'user', content: 'Reply with OK.' }],
+                        requestId,
+                      );
+                      if (ctx.signal.aborted) return;
+                      ctx.report(0.9, result.ok ? 'Reply received' : 'Failed');
+                      setTestResults((prev) => ({
+                        ...prev,
+                        [provider.id]: result.ok
+                          ? `Reply: ${result.text.slice(0, 80)}`
+                          : `Failed: ${result.error}`,
+                      }));
+                      if (!result.ok) throw new Error(result.error);
+                    });
                   }}
                 >
                   Test

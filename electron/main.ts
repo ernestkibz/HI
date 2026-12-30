@@ -229,10 +229,19 @@ registerSettingsIpc();
 // API key never enters the renderer.
 // ---------------------------------------------------------------------------
 
+const inFlightAi = new Map<string, AbortController>();
+
 function registerAiIpc(): void {
+  ipcMain.handle('hi:ai:cancel', (_event, requestId: string) => {
+    inFlightAi.get(requestId)?.abort();
+    inFlightAi.delete(requestId);
+  });
+
   ipcMain.handle(
     'hi:ai:chat',
-    async (_event, payload: { providerId: string; messages: ChatMessage[] }) => {
+    async (_event, payload: { providerId: string; messages: ChatMessage[]; requestId?: string }) => {
+      const controller = new AbortController();
+      if (payload.requestId) inFlightAi.set(payload.requestId, controller);
       try {
         const settings = await readSettings();
         const provider = settings.providers.find((item) => item.id === payload.providerId);
@@ -257,13 +266,17 @@ function registerAiIpc(): void {
           method: 'POST',
           headers: request.headers,
           body: request.body,
+          signal: controller.signal,
         });
         if (!response.ok) {
           return { ok: false, error: `Provider answered HTTP ${response.status}` };
         }
         return { ok: true, text: parseChatResponse(await response.json()) };
       } catch (error) {
+        if (controller.signal.aborted) return { ok: false, error: 'Request cancelled' };
         return { ok: false, error: errorMessage(error) };
+      } finally {
+        if (payload.requestId) inFlightAi.delete(payload.requestId);
       }
     },
   );

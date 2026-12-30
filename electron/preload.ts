@@ -73,8 +73,10 @@ const ai = {
   chat: (
     providerId: string,
     messages: ChatMessage[],
+    requestId?: string,
   ): Promise<{ ok: true; text: string } | { ok: false; error: string }> =>
-    ipcRenderer.invoke('hi:ai:chat', { providerId, messages }),
+    ipcRenderer.invoke('hi:ai:chat', { providerId, messages, requestId }),
+  cancel: (requestId: string): Promise<void> => ipcRenderer.invoke('hi:ai:cancel', requestId),
 };
 
 contextBridge.exposeInMainWorld('hi', {

@@ -81,6 +81,13 @@
       "notes": "Third vertical slice on the project core. No pptx import/export and no rendered slide canvas yet."
     },
     {
+      "id": "STRUCT-BEAM-CHECK",
+      "capability": "Hi Struct simply supported beam under UDL: moment, stress, yield utilisation, deflection and L/x check; inputs stored in the project document with report export",
+      "status": "prototype",
+      "evidence": "src/core/structBeam.test.ts, src/workspaces/struct/HiStructProjectWorkspace.tsx",
+      "notes": "Original HI mechanics for one beam case only. No code-standard design factors (partial safety factors are not applied), no load combinations, no other support or load cases."
+    },
+    {
       "id": "CODE-DOCUMENT",
       "capability": "Hi Code real document: one source file (name, language, content) with tab indent, undo/redo, autosave and file export",
       "status": "prototype",

@@ -41,6 +41,7 @@ import { HiSheetsProjectWorkspace } from './workspaces/office/HiSheetsProjectWor
 import { HiWriterProjectWorkspace } from './workspaces/office/HiWriterProjectWorkspace';
 import { HiSlidesProjectWorkspace } from './workspaces/office/HiSlidesProjectWorkspace';
 import { HiCodeProjectWorkspace } from './workspaces/code/HiCodeProjectWorkspace';
+import { HiStructProjectWorkspace } from './workspaces/struct/HiStructProjectWorkspace';
 import { ProjectProvider } from './context/ProjectContext';
 import { ProjectBar } from './components/ProjectBar';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -124,7 +125,7 @@ function AppShell({
       case 'cad':
         return <HiCadWorkspace />;
       case 'struct':
-        return <HiStructWorkspace />;
+        return <HiStructProjectWorkspace />;
       case 'render':
         return <HiRenderWorkspace />;
       case 'writer':

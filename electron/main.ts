@@ -24,6 +24,8 @@ import {
 import {
   buildChatRequest,
   parseChatCompletion,
+  parseModelList,
+  providerModelsUrl,
   streamChatCompletion,
   type ChatMessage,
   type ChatTool,
@@ -291,6 +293,25 @@ function registerAiIpc(): void {
   ipcMain.handle('hi:ai:cancel', (_event, requestId: string) => {
     inFlightAi.get(requestId)?.abort();
     inFlightAi.delete(requestId);
+  });
+
+  // List the models a user-configured endpoint offers, so the user can pick
+  // one for the provider instead of typing an id from memory. The bearer key
+  // stays in the main process.
+  ipcMain.handle('hi:ai:list-models', async (_event, payload: { providerId: string }) => {
+    try {
+      const resolved = await resolveProvider(payload.providerId);
+      if (!resolved.ok) return { ok: false, error: resolved.error };
+      const headers: Record<string, string> = { Accept: 'application/json' };
+      if (resolved.apiKey) headers.Authorization = `Bearer ${resolved.apiKey}`;
+      const response = await fetch(providerModelsUrl(resolved.provider), { headers });
+      if (!response.ok) {
+        return { ok: false, error: `Provider answered HTTP ${response.status}` };
+      }
+      return { ok: true, models: parseModelList(await response.json()) };
+    } catch (error) {
+      return { ok: false, error: errorMessage(error) };
+    }
   });
 
   ipcMain.handle(

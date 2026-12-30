@@ -25,6 +25,9 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ open, onClose }) =
   });
   const [keyDrafts, setKeyDrafts] = useState<Record<string, string>>({});
   const [testResults, setTestResults] = useState<Record<string, string>>({});
+  const [modelLists, setModelLists] = useState<
+    Record<string, { status: 'loading' | 'error' | 'ready'; models: string[]; error?: string }>
+  >({});
 
   useEffect(() => {
     if (!handle.settings) return;
@@ -41,6 +44,26 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ open, onClose }) =
   }
 
   const settings = handle.settings;
+
+  const listModels = async (provider: ProviderConfig) => {
+    if (!window.hi?.ai?.listModels) return;
+    setModelLists((prev) => ({ ...prev, [provider.id]: { status: 'loading', models: [] } }));
+    const result = await window.hi.ai.listModels(provider.id);
+    setModelLists((prev) => ({
+      ...prev,
+      [provider.id]: result.ok
+        ? { status: 'ready', models: result.models }
+        : { status: 'error', models: [], error: result.error },
+    }));
+  };
+
+  const chooseModel = (provider: ProviderConfig, model: string) => {
+    void handle.update({
+      providers: settings.providers.map((item) =>
+        item.id === provider.id ? { ...item, model } : item,
+      ),
+    });
+  };
 
   return (
     <div
@@ -168,6 +191,49 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ open, onClose }) =
                   <span className="opacity-70 truncate">{testResults[provider.id]}</span>
                 )}
               </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  disabled={handle.desktop === false}
+                  className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] disabled:opacity-40"
+                  onClick={() => void listModels(provider)}
+                  title="Ask this endpoint for its model list and pick one"
+                >
+                  List models
+                </button>
+                {modelLists[provider.id]?.status === 'loading' && (
+                  <span className="opacity-70">Contacting endpoint…</span>
+                )}
+                {modelLists[provider.id]?.status === 'error' && (
+                  <span className="text-red-500">Failed: {modelLists[provider.id].error}</span>
+                )}
+                {modelLists[provider.id]?.status === 'ready' && (
+                  <span className="opacity-70">
+                    {modelLists[provider.id].models.length} model(s){' '}
+                    {modelLists[provider.id].models.length === 0 && '— this endpoint listed none'}
+                  </span>
+                )}
+              </div>
+              {modelLists[provider.id]?.status === 'ready' &&
+                modelLists[provider.id].models.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {modelLists[provider.id].models.slice(0, 40).map((model) => (
+                      <button
+                        key={model}
+                        type="button"
+                        onClick={() => chooseModel(provider, model)}
+                        className={`px-1.5 py-0.5 border text-[10px] font-mono ${
+                          provider.model === model
+                            ? 'border-[#1d4ed8] dark:border-[#38bdf8]'
+                            : 'border-[#c9d5e6] dark:border-[#1b2a47]'
+                        }`}
+                        title="Use this model for this provider"
+                      >
+                        {model}
+                      </button>
+                    ))}
+                  </div>
+                )}
               <div className="flex items-center gap-2">
                 <input
                   type="password"

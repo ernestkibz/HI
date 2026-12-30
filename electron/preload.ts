@@ -76,6 +76,7 @@ const settings = {
 };
 
 type AiReply = { ok: true; text: string; toolCalls: ToolCall[] } | { ok: false; error: string };
+type AiModelsReply = { ok: true; models: string[] } | { ok: false; error: string };
 
 const ai = {
   chat: (
@@ -102,6 +103,8 @@ const ai = {
       .finally(() => ipcRenderer.removeListener('hi:ai:delta', handler));
   },
   cancel: (requestId: string): Promise<void> => ipcRenderer.invoke('hi:ai:cancel', requestId),
+  listModels: (providerId: string): Promise<AiModelsReply> =>
+    ipcRenderer.invoke('hi:ai:list-models', { providerId }),
 };
 
 contextBridge.exposeInMainWorld('hi', {

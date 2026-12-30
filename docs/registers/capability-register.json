@@ -257,10 +257,10 @@
     },
     {
       "id": "AI-GATEWAY-MODEL-LIFECYCLE",
-      "capability": "Local/cloud model gateway, user model onboarding, per-model capability certification, orchestration",
-      "status": "not-started",
-      "evidence": null,
-      "notes": "Planned M2."
+      "capability": "AI model lifecycle: discover the models a user-configured endpoint offers and choose one for that provider; model capability certification and routing are planned",
+      "status": "prototype",
+      "evidence": "src/core/aiGateway.ts (providerModelsUrl, parseModelList), electron/main.ts (hi:ai:list-models IPC keeps the API key in main), SettingsPanel List models picker, src/core/aiGateway.test.ts tests",
+      "notes": "Only listing and choosing a model from GET /v1/models is implemented (OpenAI-compatible data[].id or Ollama models[].name); no capability certification, routing, download or model removal exists, and no live endpoint was contacted in this environment (parsing is tested on constructed payloads)."
     },
     {
       "id": "AUTOPILOT-EXECUTION",

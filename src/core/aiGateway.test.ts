@@ -4,7 +4,9 @@ import {
   buildChatRequest,
   parseChatCompletion,
   parseChatResponse,
+  parseModelList,
   parseStreamLine,
+  providerModelsUrl,
   streamChatCompletion,
   streamChatResponse,
 } from './aiGateway';
@@ -241,4 +243,19 @@ test('streamChatResponse throws when there is no body', async () => {
     () => streamChatResponse(new Response(null), () => undefined),
     /no body stream/,
   );
+});
+
+test('providerModelsUrl trims trailing slashes and targets /v1/models', () => {
+  assert.equal(providerModelsUrl({ endpoint: 'http://localhost:11434/' }), 'http://localhost:11434/v1/models');
+  assert.equal(providerModelsUrl({ endpoint: 'http://127.0.0.1:8080' }), 'http://127.0.0.1:8080/v1/models');
+});
+
+test('parseModelList reads OpenAI data[].id and Ollama models[].name, deduplicated and sorted', () => {
+  assert.deepEqual(
+    parseModelList({ object: 'list', data: [{ id: 'qwen2.5:7b' }, { id: 'llama3.2:3b' }, { id: 'qwen2.5:7b' }, { id: 3 }] }),
+    ['llama3.2:3b', 'qwen2.5:7b'],
+  );
+  assert.deepEqual(parseModelList({ models: [{ name: 'phi4' }] }), ['phi4']);
+  assert.deepEqual(parseModelList({}), []);
+  assert.deepEqual(parseModelList(null), []);
 });

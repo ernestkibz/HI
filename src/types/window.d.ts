@@ -76,6 +76,9 @@ declare global {
           { ok: true; text: string; toolCalls: ToolCall[] } | { ok: false; error: string }
         >;
         cancel(requestId: string): Promise<void>;
+        listModels(
+          providerId: string,
+        ): Promise<{ ok: true; models: string[] } | { ok: false; error: string }>;
       };
     };
   }

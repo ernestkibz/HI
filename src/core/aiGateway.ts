@@ -56,6 +56,34 @@ function toWireMessage(message: ChatMessage): Record<string, unknown> {
   return { role: message.role, content: message.content };
 }
 
+/** URL of the OpenAI-compatible model list for a provider. */
+export function providerModelsUrl(provider: Pick<ProviderConfig, 'endpoint'>): string {
+  const base = provider.endpoint.replace(/\/+$/, '');
+  return `${base}/v1/models`;
+}
+
+/**
+ * Read model ids from a `/v1/models` reply. OpenAI-compatible servers return
+ * `{ data: [{ id }] }`; Ollama's native shape is `{ models: [{ name }] }`.
+ */
+export function parseModelList(payload: unknown): string[] {
+  if (typeof payload !== 'object' || payload === null) return [];
+  const record = payload as Record<string, unknown>;
+  const list = Array.isArray(record.data)
+    ? record.data
+    : Array.isArray(record.models)
+      ? record.models
+      : [];
+  const ids = new Set<string>();
+  for (const entry of list) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const item = entry as Record<string, unknown>;
+    const id = typeof item.id === 'string' ? item.id : typeof item.name === 'string' ? item.name : '';
+    if (id.trim()) ids.add(id.trim());
+  }
+  return [...ids].sort();
+}
+
 /** Build the HTTP request for a chat completion against a provider. */
 export function buildChatRequest(
   provider: ProviderConfig,

@@ -1,0 +1,57 @@
+# HI — HANDOFF
+
+Updated: 2026-12-30
+Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
+
+## What works today (verified)
+
+- **Document core** (`src/core/documentHost.ts`): one serialized command path with
+  base-revision checks, proposals, journal, undo, redo, risk + reversibility flags.
+  Unit tested.
+- **HWP work modes** (`src/core/hwp.ts`): Human-led default, AI-led, collaborative,
+  autopilot-review; mode changes are human-only. Unit tested.
+- **Project folder store** (`src/core/projectStore.ts`): `.hi/project.json`,
+  `.hi/documents/<id>.json`, `.hi/journal/<id>.jsonl`; atomic document writes,
+  torn-journal tolerance, recovery inspection, document listing. Unit tested.
+- **Project session** (`src/core/projectSession.ts`): attach a document, execute
+  commands, autosave journal + snapshot, reopen at the saved revision, undo/redo.
+  Unit tested.
+- **Storage boundary** (`src/core/projectStorage.ts`): filesystem (Node), Electron
+  IPC (`src/core/ipcProjectStorage.ts`), browser localStorage fallback
+  (`src/core/localProjectStorage.ts`).
+- **Electron shell** (`electron/main.ts`, `electron/preload.ts`): context isolation,
+  sandboxed renderer, no node integration, denied popups, confined navigation,
+  project IPC channels with native folder dialogs.
+- **Project bar** in the app shell: New project / Open project / Close project,
+  root path, recovery warning.
+- **Hi Sheets (real document)** (`src/workspaces/office/HiSheetsProjectWorkspace.tsx`):
+  editable grid, deterministic formula evaluation, autosave, undo/redo, CSV export,
+  reopen from the project folder.
+
+Run: `bun run dev` (browser preview), `bun run electron:dev` (desktop, dev server),
+`bun run electron:build && bun run electron:start` (desktop, built assets).
+Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
+
+## Known limits / honest state
+
+- Only Hi Sheets uses the project document core. The other ten workspaces are still
+  prototype UI over mock state (see `docs/registers/capability-register.json`).
+- No packaging/installer/signing/auto-update yet.
+- Undo is one step per undo (the undo entry itself is not reversible).
+- No xlsx import/export; CSV export only.
+- AI gateway, Autopilot, HWP UI, jobs center, settings/keychain: not started.
+- CAD geometry engine + DXF/DWG: not started (owner decision: original HI code only).
+
+## Next action
+
+1. Bring Hi Writer (and then Slides) onto the same project document pattern.
+2. Settings + keychain storage (local model endpoints, API keys) with no telemetry.
+3. Jobs center for long-running work with progress + cancel.
+4. AI gateway with user-supplied local models; Suggest Sketch, then Autopilot.
+
+## Notes
+
+- Machine quirk: `ELECTRON_RUN_AS_NODE=1` is set globally; launch scripts delete it
+  before spawning Electron.
+- Pre-commit hook runs `bun run verify`; CI workflow was removed (private repo billing
+  gate blocks Actions).

@@ -1,0 +1,68 @@
+import React from 'react';
+import { useProject } from '../context/ProjectContext';
+
+/**
+ * Project strip shown across the shell: create/open a real HI project folder,
+ * see where it lives, and see recovery warnings reported on open.
+ */
+export const ProjectBar: React.FC = () => {
+  const project = useProject();
+  const session = project.session;
+  const issues = session ? session.recovery.filter((report) => report.issue !== 'ok') : [];
+
+  return (
+    <div className="shrink-0 h-9 px-3 flex items-center gap-2 text-[11px] border-b border-[#c9d5e6] dark:border-[#1b2a47] bg-[#f8fafd] dark:bg-[#070b14]">
+      {session ? (
+        <>
+          <span className="font-bold uppercase tracking-[0.1em] truncate max-w-[220px]">
+            {session.manifest.name}
+          </span>
+          <span className="opacity-50 truncate hidden md:inline max-w-[360px]" title={project.root ?? ''}>
+            {project.root}
+          </span>
+          {issues.length > 0 && (
+            <span
+              className="px-1.5 py-0.5 border border-amber-500 text-amber-600 dark:text-amber-400"
+              title={issues
+                .map((report) => `${report.documentId}: ${report.issue}`)
+                .join('\n')}
+            >
+              Recovered {issues.length}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={project.closeProject}
+            className="ml-auto px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] hover:border-[#1d4ed8] dark:hover:border-[#38bdf8]"
+          >
+            Close project
+          </button>
+        </>
+      ) : (
+        <>
+          <span className="opacity-60">No project open</span>
+          <button
+            type="button"
+            disabled={project.busy}
+            onClick={() => void project.createProject()}
+            className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] hover:border-[#1d4ed8] dark:hover:border-[#38bdf8] disabled:opacity-40"
+          >
+            New project
+          </button>
+          <button
+            type="button"
+            disabled={project.busy}
+            onClick={() => void project.openProject()}
+            className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] hover:border-[#1d4ed8] dark:hover:border-[#38bdf8] disabled:opacity-40"
+          >
+            Open project
+          </button>
+          {!project.canUseDesktopProject && (
+            <span className="opacity-50">Preview mode: projects are stored in this browser</span>
+          )}
+        </>
+      )}
+      {project.error && <span className="text-red-500 truncate">{project.error}</span>}
+    </div>
+  );
+};

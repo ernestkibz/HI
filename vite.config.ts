@@ -6,6 +6,9 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Relative asset URLs so the built app loads from file:// in Electron as
+    // well as from a web server.
+    base: './',
     plugins: [
       react(),
       tailwindcss(),

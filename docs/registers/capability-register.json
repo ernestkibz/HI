@@ -12,10 +12,10 @@
   "capabilities": [
     {
       "id": "CORE-DOCUMENT-HOST",
-      "capability": "Shared document host, serialized command path, base-revision checks, proposals, journal, undo",
+      "capability": "Shared document host, serialized command path, base-revision checks, proposals, journal, undo and redo",
       "status": "prototype",
       "evidence": "src/core/documentHost.test.ts",
-      "notes": "M1 foundation service with unit tests; not yet wired into any workspace UI, project storage, or persistence."
+      "notes": "M1 foundation service with unit tests. Wired into the Hi Sheets document through ProjectSession; other workspaces still use local state."
     },
     {
       "id": "CORE-HWP-MODES",
@@ -33,17 +33,31 @@
     },
     {
       "id": "CORE-PROJECT-STORE",
-      "capability": "Project folder storage: manifest, atomic document save/load, append-only journal, recovery inspection",
+      "capability": "Project folder storage: manifest, atomic document save/load, append-only journal, document listing, recovery inspection",
       "status": "prototype",
       "evidence": "src/core/projectStore.test.ts",
-      "notes": "M1 foundation service with unit tests. Atomic document writes, torn-journal tolerance, and recovery reporting exist. No autosave timer, no UI, no document-host coupling yet."
+      "notes": "M1 foundation service with unit tests. Node filesystem plus browser fallback storage exist behind one ProjectStorage interface."
+    },
+    {
+      "id": "CORE-PROJECT-SESSION",
+      "capability": "Document attach, command execution through the host, autosave of journal + snapshot, reopen at the saved revision, undo/redo",
+      "status": "prototype",
+      "evidence": "src/core/projectSession.test.ts",
+      "notes": "M1. Used by the Hi Sheets workspace in the app shell; recovery issues are reported on open."
     },
     {
       "id": "SHELL-ELECTRON",
-      "capability": "Hardened Electron desktop shell: context isolation, sandboxed renderer, denied popups, confined navigation, one IPC channel",
+      "capability": "Hardened Electron desktop shell: context isolation, sandboxed renderer, denied popups, confined navigation, project IPC bridge with native folder dialogs",
       "status": "prototype",
-      "evidence": "Launch smoke test on Windows: shell stays up and renders the built app; electron/main.ts, electron/preload.ts",
-      "notes": "M1 foundation. No packaging, signing, auto-update, file dialogs, or project open/save UI yet."
+      "evidence": "Launch smoke test on Windows: shell stays up and renders the built app with relative asset URLs; electron/main.ts, electron/preload.ts",
+      "notes": "M1 foundation. No packaging, signing, or auto-update yet."
+    },
+    {
+      "id": "SHEETS-DOCUMENT",
+      "capability": "Hi Sheets real document: editable grid, formulas evaluated deterministically, autosave, undo/redo, CSV export, project open/save",
+      "status": "prototype",
+      "evidence": "src/core/sheetsDocument.ts, src/workspaces/office/HiSheetsProjectWorkspace.tsx; unit tests cover the command path",
+      "notes": "First vertical slice on the project core. No xlsx import/export yet; formatting is limited to the deterministic formatter."
     },
     {
       "id": "AI-GATEWAY-MODEL-LIFECYCLE",
@@ -70,8 +84,8 @@
       "id": "WORKSPACE-UIS",
       "capability": "Hi Code, Vector, Raster, Arch, CAD, Struct, Render, Writer, Sheets, Slides, Clinical professional workspaces",
       "status": "not-started",
-      "evidence": null,
-      "notes": "Current workspaces are prototype UI over mock data and do not meet the Professional Target Profile; they are requirement sources only."
+      "evidence": "Hi Sheets has a working project-backed document; the other workspaces are prototype UI over mock data",
+      "notes": "Remaining workspaces are requirement sources only and do not yet meet the Professional Target Profile."
     }
   ]
 }

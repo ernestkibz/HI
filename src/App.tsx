@@ -37,7 +37,9 @@ import { HiCadWorkspace } from './workspaces/arch/HiCadWorkspace';
 import { HiStructWorkspace } from './workspaces/arch/HiStructWorkspace';
 import { HiRenderWorkspace } from './workspaces/arch/HiRenderWorkspace';
 import { HiWriterWorkspace } from './workspaces/office/HiWriterWorkspace';
-import { HiSheetsWorkspace } from './workspaces/office/HiSheetsWorkspace';
+import { HiSheetsProjectWorkspace } from './workspaces/office/HiSheetsProjectWorkspace';
+import { ProjectProvider } from './context/ProjectContext';
+import { ProjectBar } from './components/ProjectBar';
 import { HiSlidesWorkspace } from './workspaces/office/HiSlidesWorkspace';
 import { HiClinicalWorkspace } from './workspaces/medical/HiClinicalWorkspace';
 import { APP_MODULES, type AppModuleId } from './types/workspace';
@@ -121,7 +123,7 @@ function AppShell({
       case 'writer':
         return <HiWriterWorkspace />;
       case 'sheets':
-        return <HiSheetsWorkspace />;
+        return <HiSheetsProjectWorkspace />;
       case 'slides':
         return <HiSlidesWorkspace />;
       case 'clinical':
@@ -580,8 +582,9 @@ function AppShell({
           </div>
         )}
 
-        <main className="flex-1 min-w-0 min-h-0 overflow-hidden">
-          {renderWorkbench()}
+        <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+          <ProjectBar />
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">{renderWorkbench()}</div>
         </main>
       </div>
 
@@ -619,15 +622,17 @@ export default function App() {
   };
 
   return (
-    <AiWorkspaceProvider activeApp={activeApp}>
-      <AppShell
-        activeApp={activeApp}
-        openApp={openApp}
-        designSubGroup={designSubGroup}
-        setDesignSubGroup={setDesignSubGroup}
-        darkShell={darkShell}
-        setDarkShell={setDarkShell}
-      />
-    </AiWorkspaceProvider>
+    <ProjectProvider>
+      <AiWorkspaceProvider activeApp={activeApp}>
+        <AppShell
+          activeApp={activeApp}
+          openApp={openApp}
+          designSubGroup={designSubGroup}
+          setDesignSubGroup={setDesignSubGroup}
+          darkShell={darkShell}
+          setDarkShell={setDarkShell}
+        />
+      </AiWorkspaceProvider>
+    </ProjectProvider>
   );
 }

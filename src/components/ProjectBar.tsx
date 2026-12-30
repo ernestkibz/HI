@@ -1,6 +1,8 @@
 import React from 'react';
 import { useProject } from '../context/ProjectContext';
 import { useJobs } from '../context/JobsContext';
+import { useWorkMode, WORK_MODE_LABELS } from '../context/useWorkMode';
+import { WORK_MODES, type WorkMode } from '../core/hwp';
 
 /**
  * Project strip shown across the shell: create/open a real HI project folder,
@@ -12,6 +14,7 @@ export const ProjectBar: React.FC<{ onOpenSettings: () => void; onOpenJobs: () =
 }) => {
   const project = useProject();
   const jobs = useJobs();
+  const workMode = useWorkMode();
   const runningJobs = jobs.jobs.filter((job) => job.status === 'running').length;
   const session = project.session;
   const issues = session ? session.recovery.filter((report) => report.issue !== 'ok') : [];
@@ -70,10 +73,30 @@ export const ProjectBar: React.FC<{ onOpenSettings: () => void; onOpenJobs: () =
       )}
       {project.error && <span className="text-red-500 truncate">{project.error}</span>}
 
+      <label className="ml-auto flex items-center gap-1">
+        <span className="opacity-50 uppercase tracking-[0.08em]">Mode</span>
+        <select
+          value={workMode.mode}
+          onChange={(event) => workMode.setMode(event.target.value as WorkMode)}
+          title={
+            workMode.overridden
+              ? 'Session override — resets to your saved default on restart'
+              : 'Saved default from Settings (human can change it)'
+          }
+          aria-label="Work mode"
+          className="px-1 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent"
+        >
+          {WORK_MODES.map((mode) => (
+            <option key={mode} value={mode}>
+              {WORK_MODE_LABELS[mode]}
+            </option>
+          ))}
+        </select>
+      </label>
       <button
         type="button"
         onClick={onOpenJobs}
-        className="ml-auto px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] hover:border-[#1d4ed8] dark:hover:border-[#38bdf8]"
+        className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] hover:border-[#1d4ed8] dark:hover:border-[#38bdf8]"
       >
         Jobs{runningJobs > 0 ? ` (${runningJobs})` : ''}
       </button>

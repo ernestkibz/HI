@@ -81,6 +81,13 @@
       "notes": "Third vertical slice on the project core. No pptx import/export and no rendered slide canvas yet."
     },
     {
+      "id": "HWP-WORK-MODE",
+      "capability": "Hybrid Work Protocol work mode resolved as session override over the saved global default; human changes the mode in the project bar",
+      "status": "prototype",
+      "evidence": "src/core/hwp.test.ts, src/context/useWorkMode.ts, project bar Mode selector",
+      "notes": "Session override lives in memory and resets to the saved default on restart. Mode changes are not yet gated by HWP commands or journaled."
+    },
+    {
       "id": "CORE-JOBS-CENTER",
       "capability": "Tracked jobs with progress reporting, abort signal on cancel, success/failure/cancel states, jobs drawer",
       "status": "prototype",

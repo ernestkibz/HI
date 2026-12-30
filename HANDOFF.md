@@ -36,6 +36,8 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   chat against a user-configured endpoint, key decrypted in main only. Settings has a
   Test button; the floating AI panel uses the first configured provider on desktop
   (offline preview replies otherwise). Non-streaming, single request; no tool calls yet.
+- **Work mode** (project bar, `src/context/useWorkMode.ts`): resolved as session
+  override over the saved global default (HWP resolution order).
 - **Jobs center** (`src/core/jobs.ts`, `src/components/JobsPanel.tsx`): tracked jobs
   with progress, cancel (abort signal) and status; provider tests run as jobs.
 - **Settings** (`src/core/settings.ts`, `src/components/SettingsPanel.tsx`): default
@@ -61,10 +63,10 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 ## Next action
 
-1. Wire the saved default work mode into the HWP session on project open.
-2. Bring Hi Code onto the project document pattern.
-3. Add streaming + tool calls to the gateway, then Autopilot with approvals.
-4. Replace the floating panel's preview proposals with real Suggest Sketch proposals.
+1. Bring Hi Code onto the project document pattern.
+2. Add streaming + tool calls to the gateway, then Autopilot with approvals.
+3. Replace the floating panel's preview proposals with real Suggest Sketch proposals.
+4. Journal work-mode changes and enforce human-only mode changes in the host.
 
 ## Notes
 

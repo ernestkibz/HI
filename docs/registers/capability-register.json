@@ -81,6 +81,13 @@
       "notes": "Third vertical slice on the project core. No pptx import/export and no rendered slide canvas yet."
     },
     {
+      "id": "RENDER-DOCUMENT",
+      "capability": "Hi Render scene document: spheres with one point light, original CPU ray tracer preview, 960x720 PNG export, autosave and undo/redo",
+      "status": "prototype",
+      "evidence": "src/core/renderDocument.test.ts, src/workspaces/arch/HiRenderProjectWorkspace.tsx",
+      "notes": "Original HI-authored software renderer. Spheres only, one light, hard shadows not computed, no meshes/materials/ray bounces. Not a photorealism engine."
+    },
+    {
       "id": "ARCH-PLAN-DOCUMENT",
       "capability": "Hi Arch room schedule: axis-aligned rooms with area/perimeter totals, SVG plan preview and export, CSV area schedule, autosave and undo/redo",
       "status": "prototype",

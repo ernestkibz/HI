@@ -31,7 +31,13 @@ Latest local commit: `8ea4dde` — pushed to origin/main (Writer tables, find/re
   values, no formatting) and
   .xlsx import (original ZIP reader + DEFLATE inflater in `src/core/zipReader.ts`
   and `src/core/inflate.ts`, first sheet as one reversible `sheet.replaceGrid`
-  command), reopen from the project folder.
+  command), reopen from the project folder. New: native Charts (bar/line/pie)
+  bound to a Shift+click cell range, original SVG rendering with SVG download,
+  reversible chart commands (`sheet.addChart`/`updateChart`/`removeChart`),
+  project persistence, native DrawingML chart parts in .xlsx export and an
+  original chart reader on first-sheet import (unsupported chart types skipped
+  with a warning). 5 chart tests plus persistence and round-trip tests;
+  openpyxl reads the exported BarChart, title and series/category references.
 - **Hi Writer (real document)** (`src/workspaces/office/HiWriterProjectWorkspace.tsx`):
   block list with styles, edits through the document host, autosave, undo/redo,
   Markdown export and .docx export (original writer in `src/core/docxWriter.ts`,
@@ -61,16 +67,22 @@ Latest local commit: `8ea4dde` — pushed to origin/main (Writer tables, find/re
   not exported to DOCX yet). Bulleted and numbered list blocks export to
   Markdown, PDF and DOCX (ListBullet/ListNumber with numbering.xml) and import
   back from DOCX; one list level, numbering restarts per block in Markdown/PDF
-  but shares one DOCX numbering id. 294 tests passing;
+  but shares one DOCX numbering id. 317 tests passing;
   external python-docx validation reads HI's paragraphs, table, inline PNG,
   section geometry and header/footer text, and pypdf reads HI's PDF text.
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):
   ordered slides with title/body, add/remove/move, autosave, undo/redo, outline
-  export and .pptx export (original writer in `src/core/pptxWriter.ts`, text only).
-  .pptx import (original reader in `src/core/pptxReader.ts`) follows the
-  presentation slide order, reads title and body shape text in one reversible
-  `slides.replaceDeck` command and reports skipped tables/pictures. Tested
-  against HI's own output and a real python-pptx fixture.
+  export and .pptx export (original writer in `src/core/pptxWriter.ts`). New:
+  layouts (title-body, title-only, section, blank), per-slide background color,
+  and positioned rect/ellipse/text shapes (percent coordinates, fill, text) as
+  reversible commands with undo/redo. Original SVG slide preview
+  (`src/core/slidesRender.ts`) with Export slide SVG. Shapes, background and
+  layout frames export as native PowerPoint XML. .pptx import (original reader
+  in `src/core/pptxReader.ts`) follows the presentation slide order, reads title
+  and body shape text, background color, supported rect/ellipse/text shapes and
+  infers layout, in one reversible `slides.replaceDeck` command; skipped shapes,
+  tables and pictures are reported. 8 new tests; python-pptx validates the
+  exported background and rectangle shape.
 - **AI gateway** (`src/core/aiGateway.ts`, `hi:ai:chat` / `hi:ai:chat-stream` in main):
   OpenAI-compatible chat against a user-configured endpoint, key decrypted in main only,
   streamed deltas rendered in the panel. Settings has a Test button; the floating AI
@@ -166,8 +178,9 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
   gaps: richer Office export/import, HWP concurrency and recovery breadth, DXF
   beyond the supported entity subset, and DWG (see
   `docs/registers/capability-register.json`).
-- Hi Slides is still text-only (title and body per slide) with no layouts, shapes,
-  images or notes; PPTX import/export covers slide order and text only.
+- Hi Slides has no images, speaker notes, charts, animations/transitions,
+  lines/connectors or drag-to-resize on the canvas; PPTX import reads only
+  rect/ellipse/text shapes and infers layout from title/body presence.
 - Windows packaging exists as an unpacked distribution folder plus a per-user
   PowerShell installer: `bun run package:win` builds the renderer and Electron
   bundles and assembles `release/HI-win32-x64/` (Electron runtime renamed to

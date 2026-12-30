@@ -63,3 +63,29 @@ test('content types cover every slide part', () => {
   assert.match(types, /\/ppt\/slides\/slide3\.xml/);
   assert.equal((types.match(/presentationml\.slide\+xml/g) ?? []).length, deck.slides.length);
 });
+
+test('layouts, backgrounds and shapes are written as native PowerPoint XML', () => {
+  const blank = slideToXml('Hidden', 'Hidden', { layout: 'blank' });
+  assert.equal(blank.includes('name="Title"'), false);
+  assert.equal(blank.includes('name="Content"'), false);
+
+  const slide = slideToXml('Cover', 'Intro', {
+    layout: 'title-body',
+    background: '#EEF4FD',
+    shapes: [
+      { id: 'box', kind: 'rect', x: 10, y: 60, w: 30, h: 20, fill: '#1d4ed8', text: '' },
+      { id: 'dot', kind: 'ellipse', x: 50, y: 10, w: 10, h: 10, fill: '#dc2626', text: 'A & B' },
+      { id: 'note', kind: 'text', x: 5, y: 85, w: 80, h: 10, fill: '#111827', text: 'Footnote' },
+    ],
+  });
+  assert.match(slide, /<p:bg><p:bgPr><a:solidFill><a:srgbClr val="EEF4FD"\/><\/a:solidFill>/);
+  assert.match(slide, /name="HI Shape box"/);
+  assert.match(slide, /<a:off x="1219200" y="4114800"\/><a:ext cx="3657600" cy="1371600"\/>/);
+  assert.match(slide, /<a:prstGeom prst="rect">/);
+  assert.match(slide, /<a:srgbClr val="1D4ED8"\/>/);
+  assert.match(slide, /name="HI Shape dot"/);
+  assert.match(slide, /<a:prstGeom prst="ellipse">/);
+  assert.match(slide, /A &amp; B/);
+  assert.match(slide, /name="HI Shape note"/);
+  assert.match(slide, /<a:t>Footnote<\/a:t>/);
+});

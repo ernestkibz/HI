@@ -79,7 +79,15 @@ await writeFile(
   slidesToPptx({
     title: 'HI validation sample',
     slides: [
-      { id: 's1', title: 'First slide', body: 'First point\nSecond point' },
+      {
+        id: 's1',
+        title: 'First slide',
+        body: 'First point\nSecond point',
+        background: '#eef4fd',
+        shapes: [
+          { id: 'box', kind: 'rect', x: 10, y: 60, w: 30, h: 20, fill: '#1d4ed8', text: '' },
+        ],
+      },
       { id: 's2', title: 'Second slide', body: 'Only line' },
     ],
   }),

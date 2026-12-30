@@ -57,3 +57,42 @@ test('a real python-pptx deck imports slide order, titles, bodies and reports ta
 test('a package that is not a PPTX is refused', () => {
   assert.throws(() => readPptx(new Uint8Array([1, 2, 3])), PptxReadError);
 });
+
+test('layouts, background and shapes survive a PPTX round trip', () => {
+  const original: SlidesDocumentState = {
+    title: 'Styled deck',
+    slides: [
+      {
+        id: 's1',
+        title: 'Cover',
+        body: 'Intro',
+        layout: 'title-body',
+        background: '#eef4fd',
+        shapes: [
+          { id: 'box', kind: 'rect', x: 10, y: 60, w: 30, h: 20, fill: '#1d4ed8', text: '' },
+          { id: 'dot', kind: 'ellipse', x: 50, y: 10, w: 10, h: 10, fill: '#dc2626', text: 'Label' },
+          { id: 'note', kind: 'text', x: 5, y: 85, w: 80, h: 10, fill: '#111827', text: 'Footnote' },
+        ],
+      },
+      { id: 's2', title: 'Only title', body: '', layout: 'title-only' },
+      { id: 's3', title: '', body: '', layout: 'blank' },
+    ],
+  };
+  const imported = readPptx(slidesToPptx(original));
+  assert.equal(imported.report.shapes, 3);
+  assert.equal(imported.report.shapesSkipped, 0);
+  assert.deepEqual(
+    imported.state.slides.map((slide) => ({
+      title: slide.title,
+      body: slide.body,
+      layout: slide.layout,
+      background: slide.background,
+    })),
+    [
+      { title: 'Cover', body: 'Intro', layout: 'title-body', background: '#eef4fd' },
+      { title: 'Only title', body: '', layout: 'title-only', background: undefined },
+      { title: '', body: '', layout: 'blank', background: undefined },
+    ],
+  );
+  assert.deepEqual(imported.state.slides[0].shapes, original.slides[0].shapes);
+});

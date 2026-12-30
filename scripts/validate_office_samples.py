@@ -100,7 +100,7 @@ try:
     presentation = Presentation(f"{OUT}/hi-slides-sample.pptx")
     check(len(presentation.slides) == 2, "pptx: python-pptx reads two slides")
     texts = [
-        [shape.text_frame.text for shape in slide.shapes if shape.has_text_frame]
+        [shape.text_frame.text for shape in slide.shapes if shape.has_text_frame and shape.text_frame.text]
         for slide in presentation.slides
     ]
     check(
@@ -108,6 +108,10 @@ try:
         "pptx: slide title and multi-line body survive",
     )
     check(texts[1] == ["Second slide", "Only line"], "pptx: second slide text read")
+    check("EEF4FD" in presentation.slides[0]._element.xml, "pptx: slide background color is present")
+    shapes = [s for s in presentation.slides[0].shapes if s.name == "HI Shape box"]
+    check(len(shapes) == 1, "pptx: native rectangle shape read")
+    check(str(shapes[0].fill.fore_color.rgb) == "1D4ED8", "pptx: shape fill color is 1D4ED8")
 except ImportError:
     check(False, "pptx: python-pptx is not installed")
 except Exception as error:  # noqa: BLE001

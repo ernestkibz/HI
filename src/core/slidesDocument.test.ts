@@ -59,3 +59,103 @@ test('slidesToText numbers slides and includes bodies', () => {
   assert.match(text, /^# 1\. Untitled deck/);
   assert.match(text, /# 2\. Next slide/);
 });
+
+test('layout and background commands validate and are reversible', () => {
+  const host = newHost();
+  host.execute({ command: 'slides.setSlideLayout', args: { slideId: 'slide-1', layout: 'blank' }, actor: human });
+  assert.equal(host.state.slides[0].layout, 'blank');
+  assert.throws(() =>
+    host.execute({ command: 'slides.setSlideLayout', args: { slideId: 'slide-1', layout: 'grid' }, actor: human }),
+  );
+
+  host.execute({
+    command: 'slides.setSlideBackground',
+    args: { slideId: 'slide-1', background: '#EEF4FD' },
+    actor: human,
+  });
+  assert.equal(host.state.slides[0].background, '#eef4fd');
+  assert.throws(() =>
+    host.execute({ command: 'slides.setSlideBackground', args: { slideId: 'slide-1', background: 'blue' }, actor: human }),
+  );
+
+  const cleared = host.execute({
+    command: 'slides.setSlideBackground',
+    args: { slideId: 'slide-1', background: '' },
+    actor: human,
+  });
+  assert.equal(host.state.slides[0].background, undefined);
+  host.undo(cleared.id, human);
+  assert.equal(host.state.slides[0].background, '#eef4fd');
+});
+
+test('shape commands add, update and remove shapes as reversible edits', () => {
+  const host = newHost();
+  host.execute({
+    command: 'slides.addShape',
+    args: {
+      slideId: 'slide-1',
+      shape: { id: 'shape-1', kind: 'rect', x: 10, y: 20, w: 30, h: 15, fill: '#1D4ED8', text: 'Box' },
+    },
+    actor: human,
+  });
+  assert.deepEqual(host.state.slides[0].shapes, [
+    { id: 'shape-1', kind: 'rect', x: 10, y: 20, w: 30, h: 15, fill: '#1d4ed8', text: 'Box' },
+  ]);
+
+  assert.throws(() =>
+    host.execute({
+      command: 'slides.addShape',
+      args: {
+        slideId: 'slide-1',
+        shape: { id: 'shape-1', kind: 'rect', x: 10, y: 20, w: 30, h: 15, fill: '#1d4ed8', text: '' },
+      },
+      actor: human,
+    }),
+  );
+  assert.throws(() =>
+    host.execute({
+      command: 'slides.addShape',
+      args: {
+        slideId: 'slide-1',
+        shape: { id: 'shape-2', kind: 'rect', x: 80, y: 20, w: 30, h: 15, fill: '#1d4ed8', text: '' },
+      },
+      actor: human,
+    }),
+  );
+  assert.throws(() =>
+    host.execute({
+      command: 'slides.addShape',
+      args: {
+        slideId: 'slide-1',
+        shape: { id: 'shape-2', kind: 'star', x: 10, y: 20, w: 30, h: 15, fill: '#1d4ed8', text: '' },
+      },
+      actor: human,
+    }),
+  );
+
+  host.execute({
+    command: 'slides.updateShape',
+    args: { slideId: 'slide-1', shapeId: 'shape-1', patch: { kind: 'text', fill: '#dc2626', text: 'Note' } },
+    actor: human,
+  });
+  assert.deepEqual(host.state.slides[0].shapes?.[0], {
+    id: 'shape-1',
+    kind: 'text',
+    x: 10,
+    y: 20,
+    w: 30,
+    h: 15,
+    fill: '#dc2626',
+    text: 'Note',
+  });
+  assert.throws(() =>
+    host.execute({
+      command: 'slides.updateShape',
+      args: { slideId: 'slide-1', shapeId: 'missing', patch: { text: 'x' } },
+      actor: human,
+    }),
+  );
+
+  host.execute({ command: 'slides.removeShape', args: { slideId: 'slide-1', shapeId: 'shape-1' }, actor: human });
+  assert.deepEqual(host.state.slides[0].shapes, []);
+});

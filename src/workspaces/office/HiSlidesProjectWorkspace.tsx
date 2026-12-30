@@ -1,10 +1,166 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectDocument } from '../../context/useProjectDocument';
-import { slidesDocumentSpec, slidesToText } from '../../core/slidesDocument';
+import {
+  slidesDocumentSpec,
+  slidesToText,
+  type SlideShape,
+  type SlideShapeKind,
+} from '../../core/slidesDocument';
+import {
+  SLIDE_LAYOUTS,
+  SLIDE_LAYOUT_LABELS,
+  slideLayoutOf,
+  slideToSvg,
+} from '../../core/slidesRender';
 import { slidesToPptx } from '../../core/pptxWriter';
 import { readPptx } from '../../core/pptxReader';
 
-/** Hi Slides on the real project document: ordered slides, autosave, undo/redo, outline export. */
+const SHAPE_KIND_LABELS: Record<SlideShapeKind, string> = {
+  rect: 'Rectangle',
+  ellipse: 'Ellipse',
+  text: 'Text',
+};
+
+function nextShapeId(shapes: readonly SlideShape[]): string {
+  const used = new Set(shapes.map((shape) => shape.id));
+  let index = 1;
+  while (used.has(`shape-${index}`)) index += 1;
+  return `shape-${index}`;
+}
+
+function downloadFile(filename: string, type: string, content: BlobPart): void {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+interface ShapeCardProps {
+  shape: SlideShape;
+  onUpdate: (patch: Partial<Omit<SlideShape, 'id'>>) => Promise<void>;
+  onRemove: () => Promise<void>;
+}
+
+const ShapeCard: React.FC<ShapeCardProps> = ({ shape, onUpdate, onRemove }) => {
+  const [kind, setKind] = useState<SlideShapeKind>(shape.kind);
+  const [x, setX] = useState(String(shape.x));
+  const [y, setY] = useState(String(shape.y));
+  const [w, setW] = useState(String(shape.w));
+  const [h, setH] = useState(String(shape.h));
+  const [fill, setFill] = useState(shape.fill);
+  const [text, setText] = useState(shape.text);
+
+  // Keep the editor in step with undo/redo, which replaces the shape object.
+  useEffect(() => {
+    setKind(shape.kind);
+    setX(String(shape.x));
+    setY(String(shape.y));
+    setW(String(shape.w));
+    setH(String(shape.h));
+    setFill(shape.fill);
+    setText(shape.text);
+  }, [shape.id, shape.kind, shape.x, shape.y, shape.w, shape.h, shape.fill, shape.text]);
+
+  const num = (value: string) => Number(value);
+  const frameValid = [x, y, w, h].every((value) => value.trim() !== '' && Number.isFinite(Number(value)));
+
+  return (
+    <div className="border border-[#c9d5e6] dark:border-[#1b2a47] p-2 space-y-1.5">
+      <div className="flex items-center gap-2">
+        <span className="text-[10px] uppercase tracking-wide opacity-60">
+          {SHAPE_KIND_LABELS[shape.kind]}
+        </span>
+        <span className="ml-auto text-[10px] opacity-40 font-mono">{shape.id}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        <label className="text-[10px] uppercase tracking-wide opacity-60">
+          Kind
+          <select
+            value={kind}
+            onChange={(event) => setKind(event.target.value as SlideShapeKind)}
+            className="mt-0.5 w-full px-1.5 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent text-xs normal-case tracking-normal"
+          >
+            {(Object.keys(SHAPE_KIND_LABELS) as SlideShapeKind[]).map((item) => (
+              <option key={item} value={item}>
+                {SHAPE_KIND_LABELS[item]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="text-[10px] uppercase tracking-wide opacity-60">
+          Color
+          <input
+            type="color"
+            value={fill}
+            onChange={(event) => setFill(event.target.value)}
+            aria-label="Shape color"
+            className="mt-0.5 w-full h-7 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent"
+          />
+        </label>
+      </div>
+      <div className="grid grid-cols-4 gap-1">
+        {(
+          [
+            ['X', x, setX],
+            ['Y', y, setY],
+            ['W', w, setW],
+            ['H', h, setH],
+          ] as const
+        ).map(([label, value, setter]) => (
+          <label key={label} className="text-[10px] uppercase tracking-wide opacity-60">
+            {label}%
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={0.5}
+              value={value}
+              onChange={(event) => setter(event.target.value)}
+              className="mt-0.5 w-full px-1 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent text-xs normal-case tracking-normal font-mono"
+            />
+          </label>
+        ))}
+      </div>
+      <label className="block text-[10px] uppercase tracking-wide opacity-60">
+        Text
+        <input
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder={kind === 'text' ? 'Text content' : 'Optional label'}
+          className="mt-0.5 w-full px-1.5 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent text-xs normal-case tracking-normal"
+        />
+      </label>
+      <div className="flex gap-1.5">
+        <button
+          type="button"
+          disabled={!frameValid}
+          onClick={() =>
+            void onUpdate({ kind, x: num(x), y: num(y), w: num(w), h: num(h), fill, text })
+          }
+          className="flex-1 px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] text-xs disabled:opacity-40"
+        >
+          Update shape
+        </button>
+        <button
+          type="button"
+          onClick={() => void onRemove()}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] text-xs text-red-600"
+        >
+          Remove
+        </button>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * Hi Slides on the real project document: ordered slides, autosave, undo/redo,
+ * outline export and PPTX import/export. Slides carry a layout, a background
+ * color and positioned shapes; the preview is rendered by HI's own SVG code.
+ */
 export const HiSlidesProjectWorkspace: React.FC = () => {
   const doc = useProjectDocument(slidesDocumentSpec);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -12,7 +168,18 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
   const [slideTitle, setSlideTitle] = useState<string | null>(null);
   const [slideBody, setSlideBody] = useState<string | null>(null);
   const [importNote, setImportNote] = useState<string | null>(null);
+  const [shapeKind, setShapeKind] = useState<SlideShapeKind>('rect');
+  const [shapeColor, setShapeColor] = useState('#1d4ed8');
+  const [shapeX, setShapeX] = useState('10');
+  const [shapeY, setShapeY] = useState('35');
+  const [shapeW, setShapeW] = useState('30');
+  const [shapeH, setShapeH] = useState('20');
+  const [shapeText, setShapeText] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const slides = doc?.state.slides ?? [];
+  const active = slides.find((slide) => slide.id === selectedId) ?? slides[0];
+  const previewSvg = useMemo(() => (active ? slideToSvg(active) : null), [active]);
 
   if (!doc) {
     return (
@@ -27,9 +194,6 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
     );
   }
 
-  const slides = doc.state.slides;
-  const active = slides.find((slide) => slide.id === selectedId) ?? slides[0];
-
   const selectSlide = (id: string) => {
     setSelectedId(id);
     setSlideTitle(null);
@@ -37,32 +201,33 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
   };
 
   const exportOutline = () => {
-    const blob = new Blob([slidesToText(doc.state)], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${doc.state.title || 'deck'}.txt`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadFile(`${doc.state.title || 'deck'}.txt`, 'text/plain;charset=utf-8', slidesToText(doc.state));
   };
 
   const exportPptx = () => {
     const bytes = slidesToPptx(doc.state);
-    const blob = new Blob([bytes as BlobPart], {
-      type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${doc.state.title || 'deck'}.pptx`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadFile(
+      `${doc.state.title || 'deck'}.pptx`,
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      bytes as BlobPart,
+    );
+  };
+
+  const exportSvg = () => {
+    if (!previewSvg || !active) return;
+    downloadFile(
+      `${doc.state.title || 'deck'} - slide ${slides.findIndex((slide) => slide.id === active.id) + 1}.svg`,
+      'image/svg+xml;charset=utf-8',
+      previewSvg,
+    );
   };
 
   const importPptx = async (file: File) => {
     try {
       const imported = readPptx(new Uint8Array(await file.arrayBuffer()));
       const notes: string[] = [];
+      if (imported.report.shapes > 0) notes.push(`${imported.report.shapes} shape(s) imported`);
+      if (imported.report.shapesSkipped > 0) notes.push(`${imported.report.shapesSkipped} shape(s) skipped`);
       if (imported.report.tables > 0) notes.push(`${imported.report.tables} table(s) skipped`);
       if (imported.report.images > 0) notes.push(`${imported.report.images} picture(s) skipped`);
       await doc.execute('slides.replaceDeck', {
@@ -77,6 +242,28 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
       setImportNote(`Import failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
+
+  const addShape = async () => {
+    if (!active) return;
+    const shape: SlideShape = {
+      id: nextShapeId(active.shapes ?? []),
+      kind: shapeKind,
+      x: Number(shapeX),
+      y: Number(shapeY),
+      w: Number(shapeW),
+      h: Number(shapeH),
+      fill: shapeColor,
+      text: shapeText,
+    };
+    await doc.execute('slides.addShape', { slideId: active.id, shape });
+  };
+
+  const shapeDraftValid = [shapeX, shapeY, shapeW, shapeH].every(
+    (value) => value.trim() !== '' && Number.isFinite(Number(value)),
+  );
+  const shapes = active.shapes ?? [];
+  const layout = slideLayoutOf(active);
+  const layoutFrames = SLIDE_LAYOUT_LABELS[layout];
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -131,6 +318,14 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
         </button>
         <button
           type="button"
+          onClick={exportSvg}
+          disabled={!previewSvg}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] disabled:opacity-40"
+        >
+          Export slide SVG
+        </button>
+        <button
+          type="button"
           onClick={exportPptx}
           className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
         >
@@ -167,7 +362,7 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
           <button
             type="button"
             onClick={() => setImportNote(null)}
-            className="text-[10px] uppercase tracking-[0.08em] underline"
+            className="text-[10px] uppercase tracking-[0.1em] underline"
           >
             Dismiss
           </button>
@@ -206,7 +401,7 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
         </aside>
 
         <div className="flex-1 min-w-0 p-6 overflow-auto">
-          <div className="max-w-2xl mx-auto space-y-3">
+          <div className="max-w-3xl mx-auto space-y-3">
             <div className="flex items-center gap-2 text-xs">
               <button
                 type="button"
@@ -234,6 +429,65 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
               </button>
             </div>
 
+            {previewSvg && (
+              <img
+                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(previewSvg)}`}
+                width={960}
+                height={540}
+                alt={`Slide ${slides.findIndex((slide) => slide.id === active.id) + 1} preview: ${active.title || 'untitled'}`}
+                className="w-full h-auto border border-[#c9d5e6] dark:border-[#1b2a47] bg-white"
+              />
+            )}
+
+            <div className="flex flex-wrap items-end gap-3 text-xs">
+              <label className="text-[10px] uppercase tracking-wide opacity-60">
+                Layout
+                <select
+                  value={layout}
+                  onChange={(event) =>
+                    void doc.execute('slides.setSlideLayout', {
+                      slideId: active.id,
+                      layout: event.target.value,
+                    })
+                  }
+                  className="mt-0.5 block px-1.5 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent text-xs normal-case tracking-normal"
+                >
+                  {SLIDE_LAYOUTS.map((item) => (
+                    <option key={item} value={item}>
+                      {SLIDE_LAYOUT_LABELS[item]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-[10px] uppercase tracking-wide opacity-60">
+                Background
+                <input
+                  type="color"
+                  value={active.background ?? '#ffffff'}
+                  onChange={(event) =>
+                    void doc.execute('slides.setSlideBackground', {
+                      slideId: active.id,
+                      background: event.target.value,
+                    })
+                  }
+                  aria-label="Slide background color"
+                  className="mt-0.5 block w-16 h-7 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent"
+                />
+              </label>
+              {active.background && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void doc.execute('slides.setSlideBackground', { slideId: active.id, background: '' })
+                  }
+                  className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+                >
+                  Reset background
+                </button>
+              )}
+              <span className="text-[11px] opacity-60">Layout: {layoutFrames}</span>
+            </div>
+
             <input
               value={slideTitle ?? active.title}
               onChange={(event) => setSlideTitle(event.target.value)}
@@ -244,6 +498,7 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
                 setSlideTitle(null);
               }}
               placeholder="Slide title"
+              aria-label="Slide title"
               className="w-full px-3 py-2 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent text-2xl font-bold"
             />
             <textarea
@@ -255,10 +510,113 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
                 }
                 setSlideBody(null);
               }}
-              rows={10}
+              rows={6}
               placeholder="Slide body"
+              aria-label="Slide body"
               className="w-full px-3 py-2 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent text-sm"
             />
+
+            <div className="space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wide">Shapes</h3>
+              <p className="text-[11px] opacity-60">
+                Positions and sizes are percent of the slide. A shape placed on the slide stays
+                a native shape in PPTX export.
+              </p>
+              <div className="border border-[#c9d5e6] dark:border-[#1b2a47] p-2 space-y-2">
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <label className="text-[10px] uppercase tracking-wide opacity-60">
+                    Kind
+                    <select
+                      value={shapeKind}
+                      onChange={(event) => setShapeKind(event.target.value as SlideShapeKind)}
+                      className="mt-0.5 w-full px-1.5 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent text-xs normal-case tracking-normal"
+                    >
+                      {(Object.keys(SHAPE_KIND_LABELS) as SlideShapeKind[]).map((item) => (
+                        <option key={item} value={item}>
+                          {SHAPE_KIND_LABELS[item]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="text-[10px] uppercase tracking-wide opacity-60">
+                    Color
+                    <input
+                      type="color"
+                      value={shapeColor}
+                      onChange={(event) => setShapeColor(event.target.value)}
+                      aria-label="New shape color"
+                      className="mt-0.5 w-full h-7 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent"
+                    />
+                  </label>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      ['X', shapeX, setShapeX],
+                      ['Y', shapeY, setShapeY],
+                      ['W', shapeW, setShapeW],
+                      ['H', shapeH, setShapeH],
+                    ] as const
+                  ).map(([label, value, setter]) => (
+                    <label key={label} className="text-[10px] uppercase tracking-wide opacity-60">
+                      {label}%
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={0.5}
+                        value={value}
+                        onChange={(event) => setter(event.target.value)}
+                        className="mt-0.5 w-full px-1 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent text-xs normal-case tracking-normal font-mono"
+                      />
+                    </label>
+                  ))}
+                </div>
+                <label className="block text-[10px] uppercase tracking-wide opacity-60">
+                  Text
+                  <input
+                    value={shapeText}
+                    onChange={(event) => setShapeText(event.target.value)}
+                    placeholder="Optional label"
+                    className="mt-0.5 w-full px-1.5 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] bg-transparent text-xs normal-case tracking-normal"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={!shapeDraftValid}
+                  onClick={() => void addShape()}
+                  className="px-3 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] text-xs font-bold disabled:opacity-40"
+                >
+                  Add shape
+                </button>
+              </div>
+
+              {shapes.length === 0 ? (
+                <p className="text-xs opacity-60">No shapes on this slide.</p>
+              ) : (
+                <div className="space-y-2">
+                  {shapes.map((shape) => (
+                    <ShapeCard
+                      key={`${active.id}:${shape.id}`}
+                      shape={shape}
+                      onUpdate={(patch) =>
+                        doc.execute('slides.updateShape', {
+                          slideId: active.id,
+                          shapeId: shape.id,
+                          patch,
+                        })
+                      }
+                      onRemove={() =>
+                        doc.execute('slides.removeShape', {
+                          slideId: active.id,
+                          shapeId: shape.id,
+                        })
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

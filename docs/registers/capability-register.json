@@ -75,17 +75,17 @@
     },
     {
       "id": "SLIDES-PPTX-EXPORT",
-      "capability": "Hi Slides .pptx export: original PresentationML package writer (no third-party library) with one slide per deck slide, a title and body text box, a blank master/layout and a theme",
+      "capability": "Hi Slides .pptx export: original PresentationML package writer (no third-party library) with one slide per deck slide, title/body text boxes placed by the slide layout, slide background color and native rect/ellipse/text shapes with position, size, fill and text, a blank master/layout and a theme",
       "status": "prototype",
-      "evidence": "src/core/pptxWriter.test.ts, Slides workspace Export PPTX button",
-      "notes": "Text only: no images, media, charts, speaker notes, animations or transitions. Package parts, slide ids and content types are checked in tests but the file has not yet been opened in Microsoft PowerPoint. HI-written output was read back by the independent Python library in the validation script (npm run validate:office, scripts/validate_office_samples.py)."
+      "evidence": "src/core/pptxWriter.test.ts, Slides workspace Export PPTX button, scripts/validate_office_samples.py (python-pptx reads the slide background color and the native rectangle shape with fill 1D4ED8)",
+      "notes": "No images, media, charts, speaker notes, animations, transitions, lines or connectors, and no text color/size control in the UI. Package parts, slide ids and content types are checked in tests but the file has not yet been opened in Microsoft PowerPoint. HI-written output was read back by python-pptx in the validation script (npm run validate:office, scripts/validate_office_samples.py)."
     },
     {
       "id": "SLIDES-PPTX-IMPORT",
-      "capability": "Hi Slides .pptx import: original ZIP/PresentationML reader following the presentation slide-id order and relationship targets, reading title placeholders and other shape text (paragraphs as lines), core deck title when present, reporting skipped tables and pictures, as one reversible slides.replaceDeck command",
+      "capability": "Hi Slides .pptx import: original ZIP/PresentationML reader following the presentation slide-id order and relationship targets, reading title placeholders and other shape text (paragraphs as lines), slide background color, supported rect/ellipse/text shapes with position/size/fill/text, an inferred layout (title-body, title-only or blank), core deck title when present, and reporting skipped shapes, tables and pictures, as one reversible slides.replaceDeck command",
       "status": "prototype",
-      "evidence": "src/core/pptxReader.ts, src/core/pptxReader.test.ts (4 tests, including a real python-pptx-generated fixture in test-fixtures/python-pptx-sample.pptx), src/core/slidesDocument.ts (slides.replaceDeck), Slides workspace Import PPTX button",
-      "notes": "Baseline import: slide text only. Tables, pictures, charts, notes, animations, grouping and layout/theme formatting are not imported (tables and pictures are counted and reported). Slide order follows the presentation list. Round-trip tested against HI's own PPTX output and one python-pptx deck, not against Microsoft PowerPoint."
+      "evidence": "src/core/pptxReader.ts, src/core/pptxReader.test.ts (layout/background/shape round-trip tests, including a real python-pptx-generated fixture in test-fixtures/python-pptx-sample.pptx), src/core/slidesDocument.ts (slides.replaceDeck), Slides workspace Import PPTX button",
+      "notes": "Unsupported preset geometries, tables, pictures, charts, notes, animations, grouping and theme formatting are not imported (shapes/tables/pictures are counted and reported). Layout is inferred from title/body presence, so a section layout imports as title-only; line/connector shapes are not read. Slide order follows the presentation list. Round-trip tested against HI's own PPTX output and one python-pptx deck, not against Microsoft PowerPoint."
     },
     {
       "id": "CORE-DOCUMENT-HOST",
@@ -152,10 +152,10 @@
     },
     {
       "id": "SLIDES-DOCUMENT",
-      "capability": "Hi Slides real document: ordered slides, titles and bodies, add/remove/move, autosave, undo/redo, outline export",
+      "capability": "Hi Slides real document: ordered slides, titles and bodies, add/remove/move, layouts (title-body, title-only, section, blank), per-slide background color, positioned rect/ellipse/text shapes with add/update/remove as reversible commands, original SVG slide preview and SVG export, autosave, undo/redo, outline export",
       "status": "prototype",
-      "evidence": "src/core/slidesDocument.test.ts, src/workspaces/office/HiSlidesProjectWorkspace.tsx",
-      "notes": "Third vertical slice on the project core. Has .pptx import/export (see SLIDES-PPTX-EXPORT / SLIDES-PPTX-IMPORT); no rendered slide canvas yet."
+      "evidence": "src/core/slidesDocument.ts, src/core/slidesDocument.test.ts, src/core/slidesRender.ts, src/core/slidesRender.test.ts, src/workspaces/office/HiSlidesProjectWorkspace.tsx",
+      "notes": "Preview is a static SVG rendering (no drag-to-move, resize handles or slide-show mode). Shapes are placed by numeric percent fields; a fixed small color picker is used. Has .pptx import/export (see SLIDES-PPTX-EXPORT / SLIDES-PPTX-IMPORT)."
     },
     {
       "id": "CAD-DXF-DOCUMENT",

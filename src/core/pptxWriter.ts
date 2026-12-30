@@ -6,7 +6,8 @@
  * no images, media, charts, SmartArt, animations or transitions.
  */
 
-import type { SlidesDocumentState } from './slidesDocument';
+import type { Slide, SlideShape, SlidesDocumentState } from './slidesDocument';
+import { isHexColor, slideLayoutOf, SLIDE_LAYOUT_FRAMES } from './slidesRender';
 import { buildZip, xmlEscape } from './xlsxWriter';
 
 const xml = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -35,13 +36,16 @@ function textBoxXml(
   frame: { x: number; y: number; cx: number; cy: number },
   size: number,
   bold: boolean,
+  anchor: 't' | 'ctr' = 't',
+  align: 'l' | 'ctr' = 'l',
+  fillXml = '<a:noFill/>',
 ): string {
   const paragraphs = (lines.length ? lines : [''])
     .map((line) => {
       const run = line
         ? `<a:r><a:rPr lang="en-US" sz="${size}"${bold ? ' b="1"' : ''}/><a:t>${xmlEscape(line)}</a:t></a:r>`
         : '';
-      return `<a:p>${run}<a:endParaRPr lang="en-US" sz="${size}"/></a:p>`;
+      return `<a:p>${align === 'l' ? '' : `<a:pPr algn="${align}"/>`}${run}<a:endParaRPr lang="en-US" sz="${size}"/></a:p>`;
     })
     .join('');
 
@@ -51,35 +55,95 @@ function textBoxXml(
     '<p:spPr>' +
     `<a:xfrm><a:off x="${frame.x}" y="${frame.y}"/><a:ext cx="${frame.cx}" cy="${frame.cy}"/></a:xfrm>` +
     '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' +
-    '<a:noFill/><a:ln><a:noFill/></a:ln>' +
+    `${fillXml}<a:ln><a:noFill/></a:ln>` +
     '</p:spPr>' +
-    '<p:txBody><a:bodyPr wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="t">' +
+    `<p:txBody><a:bodyPr wrap="square" lIns="91440" tIns="45720" rIns="91440" bIns="45720" anchor="${anchor}">` +
     '<a:normAutofit/></a:bodyPr><a:lstStyle/>' +
     `${paragraphs}</p:txBody></p:sp>`
   );
 }
 
-export function slideToXml(title: string, body: string): string {
-  const titleBox = textBoxXml(
-    2,
-    'Title',
-    title.split('\n'),
-    { x: 838200, y: 365125, cx: 10515600, cy: 1325563 },
-    3600,
-    true,
+/** Convert a percent-of-slide frame into EMU on the 16:9 slide. */
+function frameEmu(frame: { x: number; y: number; w: number; h: number }): {
+  x: number;
+  y: number;
+  cx: number;
+  cy: number;
+} {
+  return {
+    x: Math.round((frame.x / 100) * SLIDE_CX),
+    y: Math.round((frame.y / 100) * SLIDE_CY),
+    cx: Math.round((frame.w / 100) * SLIDE_CX),
+    cy: Math.round((frame.h / 100) * SLIDE_CY),
+  };
+}
+
+function shapeXml(shape: SlideShape, shapeId: number): string {
+  const color = isHexColor(shape.fill) ? shape.fill.slice(1).toUpperCase() : '1D4ED8';
+  const isText = shape.kind === 'text';
+  const prst = shape.kind === 'ellipse' ? 'ellipse' : 'rect';
+  const frame = frameEmu(shape);
+  const fill = isText
+    ? '<a:noFill/>'
+    : `<a:solidFill><a:srgbClr val="${color}"/></a:solidFill>`;
+  if (!shape.text.trim()) {
+    return (
+      '<p:sp>' +
+      `<p:nvSpPr><p:cNvPr id="${shapeId}" name="HI Shape ${xmlEscape(shape.id)}"/><p:cNvSpPr${isText ? ' txBox="1"' : ''}/><p:nvPr/></p:nvSpPr>` +
+      `<p:spPr><a:xfrm><a:off x="${frame.x}" y="${frame.y}"/><a:ext cx="${frame.cx}" cy="${frame.cy}"/></a:xfrm>` +
+      `<a:prstGeom prst="${prst}"><a:avLst/></a:prstGeom>${fill}<a:ln><a:noFill/></a:ln></p:spPr>` +
+      '</p:sp>'
+    );
+  }
+  const paragraphs = shape.text
+    .split('\n')
+    .map((line) => {
+      const run = line
+        ? `<a:r><a:rPr lang="en-US" sz="1800"><a:solidFill><a:srgbClr val="${isText ? color : 'FFFFFF'}"/></a:solidFill></a:rPr><a:t>${xmlEscape(line)}</a:t></a:r>`
+        : '';
+      return `<a:p><a:pPr algn="${isText ? 'l' : 'ctr'}"/>${run}<a:endParaRPr lang="en-US" sz="1800"/></a:p>`;
+    })
+    .join('');
+  return (
+    '<p:sp>' +
+    `<p:nvSpPr><p:cNvPr id="${shapeId}" name="HI Shape ${xmlEscape(shape.id)}"/><p:cNvSpPr${isText ? ' txBox="1"' : ''}/><p:nvPr/></p:nvSpPr>` +
+    `<p:spPr><a:xfrm><a:off x="${frame.x}" y="${frame.y}"/><a:ext cx="${frame.cx}" cy="${frame.cy}"/></a:xfrm>` +
+    `<a:prstGeom prst="${prst}"><a:avLst/></a:prstGeom>${fill}<a:ln><a:noFill/></a:ln></p:spPr>` +
+    `<p:txBody><a:bodyPr wrap="square" lIns="45720" tIns="45720" rIns="45720" bIns="45720" anchor="ctr"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paragraphs}</p:txBody>` +
+    '</p:sp>'
   );
-  const bodyBox = textBoxXml(
-    3,
-    'Content',
-    body.split('\n'),
-    { x: 838200, y: 1825625, cx: 10515600, cy: 4351338 },
-    2000,
-    false,
-  );
+}
+
+export interface SlideXmlOptions {
+  layout?: Slide['layout'];
+  background?: string;
+  shapes?: SlideShape[];
+}
+
+export function slideToXml(title: string, body: string, options: SlideXmlOptions = {}): string {
+  const slide: Pick<Slide, 'layout' | 'background'> = {
+    layout: options.layout,
+    background: options.background,
+  };
+  const layout = slideLayoutOf(slide);
+  const frames = SLIDE_LAYOUT_FRAMES[layout];
+  const center = frames.titleAlign === 'middle';
+  const titleBox = frames.title
+    ? textBoxXml(2, 'Title', title.split('\n'), frameEmu(frames.title), 3600, true, center ? 'ctr' : 't', center ? 'ctr' : 'l')
+    : '';
+  const bodyBox = frames.body
+    ? textBoxXml(3, 'Content', body.split('\n'), frameEmu(frames.body), 2000, false)
+    : '';
+  const shapes = (options.shapes ?? [])
+    .map((shape, index) => shapeXml(shape, 10 + index))
+    .join('');
+  const background = isHexColor(options.background)
+    ? `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${options.background.slice(1).toUpperCase()}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>`
+    : '';
 
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-    `<p:sld ${NS}><p:cSld><p:spTree>${groupShapeXml()}${titleBox}${bodyBox}</p:spTree></p:cSld>` +
+    `<p:sld ${NS}><p:cSld>${background}<p:spTree>${groupShapeXml()}${titleBox}${bodyBox}${shapes}</p:spTree></p:cSld>` +
     '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>'
   );
 }
@@ -245,7 +309,13 @@ export function slidesToPptx(state: SlidesDocumentState): Uint8Array {
   slides.forEach((slide, index) => {
     entries.push({
       name: `ppt/slides/slide${index + 1}.xml`,
-      data: xml(slideToXml(slide.title, slide.body)),
+      data: xml(
+        slideToXml(slide.title, slide.body, {
+          layout: slide.layout,
+          background: slide.background,
+          shapes: slide.shapes,
+        }),
+      ),
     });
     entries.push({
       name: `ppt/slides/_rels/slide${index + 1}.xml.rels`,

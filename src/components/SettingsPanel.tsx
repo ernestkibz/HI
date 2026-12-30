@@ -22,6 +22,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ open, onClose }) =
     model: '',
   });
   const [keyDrafts, setKeyDrafts] = useState<Record<string, string>>({});
+  const [testResults, setTestResults] = useState<Record<string, string>>({});
+  const [testing, setTesting] = useState<string | null>(null);
 
   useEffect(() => {
     if (!handle.settings) return;
@@ -127,6 +129,31 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ open, onClose }) =
               <div className="opacity-70 font-mono break-all">
                 {provider.endpoint}
                 {provider.model ? ` · ${provider.model}` : ''}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={handle.desktop === false || testing === provider.id}
+                  className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] disabled:opacity-40"
+                  onClick={async () => {
+                    if (!window.hi?.ai) return;
+                    setTesting(provider.id);
+                    setTestResults((prev) => ({ ...prev, [provider.id]: 'Testing…' }));
+                    const result = await window.hi.ai.chat(provider.id, [
+                      { role: 'user', content: 'Reply with OK.' },
+                    ]);
+                    setTestResults((prev) => ({
+                      ...prev,
+                      [provider.id]: result.ok ? `Reply: ${result.text.slice(0, 80)}` : `Failed: ${result.error}`,
+                    }));
+                    setTesting(null);
+                  }}
+                >
+                  Test
+                </button>
+                {testResults[provider.id] && (
+                  <span className="opacity-70 truncate">{testResults[provider.id]}</span>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <input

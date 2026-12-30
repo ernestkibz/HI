@@ -32,6 +32,9 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   Markdown export.
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):
   ordered slides with title/body, add/remove/move, autosave, undo/redo, outline export.
+- **AI gateway seed** (`src/core/aiGateway.ts`, `hi:ai:chat` in main): OpenAI-compatible
+  chat against a user-configured endpoint, key decrypted in main only. Settings has a
+  Test button. Non-streaming, single request; no tool calls yet.
 - **Settings** (`src/core/settings.ts`, `src/components/SettingsPanel.tsx`): default
   work mode, model providers (local or cloud), API keys stored through Electron
   safeStorage (write-only from the renderer). Telemetry is hard-off in the model and

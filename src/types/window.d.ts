@@ -6,6 +6,7 @@ import type {
   StoredDocument,
 } from '../core/projectStore';
 import type { HiSettings, SecretStatus } from '../core/settings';
+import type { ChatMessage } from '../core/aiGateway';
 
 interface HiProjectApi {
   pickCreate(): Promise<{
@@ -52,6 +53,12 @@ declare global {
         secretsStatus(ids: string[]): Promise<SecretStatus[]>;
         setSecret(id: string, value: string): Promise<void>;
         deleteSecret(id: string): Promise<void>;
+      };
+      ai: {
+        chat(
+          providerId: string,
+          messages: ChatMessage[],
+        ): Promise<{ ok: true; text: string } | { ok: false; error: string }>;
       };
     };
   }

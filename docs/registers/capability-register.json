@@ -81,6 +81,13 @@
       "notes": "Third vertical slice on the project core. No pptx import/export and no rendered slide canvas yet."
     },
     {
+      "id": "AI-GATEWAY-CHAT",
+      "capability": "OpenAI-compatible chat completions against a user-configured local or cloud endpoint; request made in the Electron main process with the key taken from the OS keychain",
+      "status": "prototype",
+      "evidence": "src/core/aiGateway.test.ts, electron/main.ts (hi:ai:chat), Settings Test button",
+      "notes": "M2 seed: non-streaming single request, no tool calls, no per-model certification, no orchestration. Gateway logic is unit tested with pure functions; a live provider call was not exercised here."
+    },
+    {
       "id": "AI-GATEWAY-MODEL-LIFECYCLE",
       "capability": "Local/cloud model gateway, user model onboarding, per-model capability certification, orchestration",
       "status": "not-started",

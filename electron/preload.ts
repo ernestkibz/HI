@@ -10,6 +10,7 @@ import type { JournalEntry } from '../src/core/documentHost';
 import type { ProjectManifest, RecoveryReport, StoredDocument } from '../src/core/projectStore';
 import type { JournalReadResult } from '../src/core/projectStore';
 import type { HiSettings, SecretStatus } from '../src/core/settings';
+import type { ChatMessage } from '../src/core/aiGateway';
 
 interface HiAppInfo {
   name: string;
@@ -68,9 +69,18 @@ const settings = {
   deleteSecret: (id: string): Promise<void> => ipcRenderer.invoke('hi:secrets:delete', id),
 };
 
+const ai = {
+  chat: (
+    providerId: string,
+    messages: ChatMessage[],
+  ): Promise<{ ok: true; text: string } | { ok: false; error: string }> =>
+    ipcRenderer.invoke('hi:ai:chat', { providerId, messages }),
+};
+
 contextBridge.exposeInMainWorld('hi', {
   appInfo: (): Promise<HiAppInfo> => ipcRenderer.invoke('hi:app-info'),
   isDesktop: true as const,
   project,
   settings,
+  ai,
 });

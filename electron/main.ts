@@ -15,6 +15,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import * as projectStore from '../src/core/projectStore';
 import type { JournalEntry } from '../src/core/documentHost';
 import { mergeSettings, normalizeSettings, type HiSettings } from '../src/core/settings';
+import { buildChatRequest, parseChatResponse, type ChatMessage } from '../src/core/aiGateway';
 
 const devServerUrl = process.env.HI_DEV_SERVER_URL;
 const isDev = !app.isPackaged && !!devServerUrl;
@@ -222,6 +223,53 @@ function registerSettingsIpc(): void {
 }
 
 registerSettingsIpc();
+
+// ---------------------------------------------------------------------------
+// AI gateway (M2 seed): OpenAI-compatible chat, requests made from main so the
+// API key never enters the renderer.
+// ---------------------------------------------------------------------------
+
+function registerAiIpc(): void {
+  ipcMain.handle(
+    'hi:ai:chat',
+    async (_event, payload: { providerId: string; messages: ChatMessage[] }) => {
+      try {
+        const settings = await readSettings();
+        const provider = settings.providers.find((item) => item.id === payload.providerId);
+        if (!provider) return { ok: false, error: 'Unknown provider' };
+        if (!provider.model) return { ok: false, error: 'Provider has no model id configured' };
+
+        let apiKey: string | null = null;
+        const encrypted = (await readSecrets())[provider.id];
+        if (encrypted) {
+          try {
+            apiKey = safeStorage.decryptString(Buffer.from(encrypted, 'base64'));
+          } catch {
+            return { ok: false, error: 'Could not read the saved key for this provider' };
+          }
+        }
+        if (provider.kind === 'cloud' && !apiKey) {
+          return { ok: false, error: 'This cloud provider needs an API key' };
+        }
+
+        const request = buildChatRequest(provider, apiKey, payload.messages);
+        const response = await fetch(request.url, {
+          method: 'POST',
+          headers: request.headers,
+          body: request.body,
+        });
+        if (!response.ok) {
+          return { ok: false, error: `Provider answered HTTP ${response.status}` };
+        }
+        return { ok: true, text: parseChatResponse(await response.json()) };
+      } catch (error) {
+        return { ok: false, error: errorMessage(error) };
+      }
+    },
+  );
+}
+
+registerAiIpc();
 
 ipcMain.handle('hi:app-info', () => ({
   name: app.getName(),

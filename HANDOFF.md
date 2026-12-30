@@ -41,9 +41,11 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   OpenAI-compatible chat against a user-configured endpoint, key decrypted in main only,
   streamed deltas rendered in the panel. Settings has a Test button; the floating AI
   panel uses the first configured provider on desktop (offline preview replies
-  otherwise).
+  otherwise). Tool calls (OpenAI function-calling) are sent when the open document
+  exposes commands and are parsed from both one-shot and streamed replies.
 - **Suggest Sketch proposals** (`src/core/suggestSketch.ts`, `src/context/activeDocument.ts`):
-  a reply may end with a ```hi-proposal block of document commands; the panel lists
+  a reply may end with a ```hi-proposal block of document commands (or the model may
+  call the `hi_command` tool); the panel lists
   them in the Ghost tab as pending suggestions, names are checked against the open
   document's registered commands, and Accept runs the command through the session
   (journaled, persisted) as the human, labelled `You (accepted AI suggestion)`. Reject
@@ -94,8 +96,8 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 - All 11 workspaces now use the project document core (Sheets, Writer, Slides,
   Code, Struct, Clinical, Vector, Raster, Arch, Render, CAD). The remaining
-  gaps are in foundation features: richer Office export/import, streaming AI
-  with tool calls, DXF beyond the supported entity subset, and DWG (see
+  gaps are in foundation features: richer Office export/import, Autopilot and
+  HWP handoff, DXF beyond the supported entity subset, and DWG (see
   `docs/registers/capability-register.json`).
 - Windows packaging exists as an unpacked distribution folder, not an installer:
   `bun run package:win` builds the renderer and Electron bundles and assembles
@@ -111,13 +113,16 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
   .docx and Hi Slides can export .pptx (text-only). No generated Office file has
   been opened in Microsoft Office here; the import has been tested against two
   real third-party-generated workbooks.
-- AI gateway streams replies (SSE/NDJSON) into the panel, but has no tool-call
-  support, model certification or orchestration; Autopilot and HWP UI are not
-  started. A live provider stream has not been exercised in this environment.
-- Suggest Sketch proposals rely on the model returning the fenced block verbatim;
-  it is prompt-driven, not native tool-calling. Suggestions live only in page state
-  (lost on restart) and target the most recently mounted document. Command names are
-  validated; argument shapes are only checked when the command runs on Accept.
+- AI gateway streams replies (SSE/NDJSON) into the panel and now sends and reads
+  OpenAI-style tool calls (`hi_command`), so a model that supports function
+  calling can suggest document commands without a fenced block. No model
+  certification or orchestration; Autopilot and HWP UI are not started. A live
+  provider stream or tool call has not been exercised in this environment —
+  parsing is tested against constructed payloads only.
+- Suggest Sketch proposals come from tool calls or a fenced `hi-proposal` block;
+  suggestions live only in page state (lost on restart) and target the most
+  recently mounted document. Command names are validated; argument shapes are
+  only checked when the command runs on Accept.
 - Hi CAD has a 2D kernel (lines/circles/arcs/polylines) and an ASCII DXF subset
   codec (AC1009, one ENTITIES section). No DWG, no 3D solids, no dimensions.
 - HWP: the work mode is enforced by the document hosts and saved on the project
@@ -127,7 +132,7 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 ## Next action
 
-1. Add tool calls to the gateway, then Autopilot with approvals and checkpoints.
+1. Autopilot with approvals and checkpoints (gateway tool calls are in place).
 2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
 3. Build HWP handoff requests, pause/takeover and phase review checkpoints.
 4. Windows installer (NSIS/WiX), custom icon and code signing on top of the

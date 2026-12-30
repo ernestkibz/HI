@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  SKETCH_TOOL_NAME,
+  actionsFromToolCalls,
   checkSketchActions,
   extractSketchProposal,
   sketchActionLabel,
+  sketchTool,
 } from './suggestSketch';
 
 const reply = [
@@ -65,4 +68,44 @@ test('the sample reply parses into one sheet command', () => {
   assert.ok(block);
   assert.equal(block!.actions.length, 1);
   assert.equal(block!.actions[0].command, 'sheet.setCell');
+});
+
+test('sketchTool describes hi_command and limits it to the open document commands', () => {
+  const tool = sketchTool(['sheet.setCell', 'sheet.rename']);
+  assert.equal(tool.name, SKETCH_TOOL_NAME);
+  const parameters = tool.parameters as {
+    properties: { command: { enum: string[] }; args: { type: string } };
+    required: string[];
+  };
+  assert.deepEqual(parameters.properties.command.enum, ['sheet.setCell', 'sheet.rename']);
+  assert.equal(parameters.properties.args.type, 'object');
+  assert.deepEqual(parameters.required, ['command']);
+});
+
+test('actionsFromToolCalls turns hi_command calls into sketch actions', () => {
+  const result = actionsFromToolCalls([
+    {
+      name: 'hi_command',
+      arguments: JSON.stringify({
+        command: 'sheet.setCell',
+        args: { cell: 'A1', value: 'Total' },
+        summary: 'Set A1 to Total',
+      }),
+    },
+  ]);
+  assert.deepEqual(result.problems, []);
+  assert.deepEqual(result.actions, [
+    { command: 'sheet.setCell', args: { cell: 'A1', value: 'Total' }, summary: 'Set A1 to Total' },
+  ]);
+});
+
+test('actionsFromToolCalls reports unsupported tools and bad arguments', () => {
+  const result = actionsFromToolCalls([
+    { name: 'other_tool', arguments: '{}' },
+    { name: 'hi_command', arguments: 'not json' },
+    { name: 'hi_command', arguments: '{"args":{}}' },
+  ]);
+  assert.equal(result.actions.length, 0);
+  assert.equal(result.problems.length, 3);
+  assert.match(result.problems[0], /other_tool/);
 });

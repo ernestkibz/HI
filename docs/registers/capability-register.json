@@ -25,6 +25,13 @@
       "notes": "First sheet only; formulas are imported as their cached values (a formula cell with no cached value imports empty), and styles, number formats, merged cells, dates and ZIP64/encrypted archives are not supported. Tested against two real third-party-generated workbooks, not against files produced by Microsoft Excel itself."
     },
     {
+      "id": "AI-GATEWAY-TOOL-CALLS",
+      "capability": "AI gateway native tool calls: OpenAI-style function tools sent with a chat request, tool-call parsing and streaming tool-call fragment assembly, and Suggest Sketch proposals built from tool calls (the hi_command tool lists only the open document's commands)",
+      "status": "prototype",
+      "evidence": "src/core/aiGateway.test.ts (request shape, non-streaming and streamed tool-call parsing), src/core/suggestSketch.test.ts (tool definition, tool call to action conversion), electron main/preload IPC passing tools and returning toolCalls",
+      "notes": "A tool call is only ever turned into a pending suggestion the human accepts; nothing runs automatically. Tested with constructed provider payloads, not against a live model that supports function calling. Models without tool support fall back to the fenced hi-proposal block. The tool offers command names only, so argument shapes are checked when the command runs."
+    },
+    {
       "id": "APP-PACKAGING-WINDOWS",
       "capability": "Windows unpacked distribution: `bun run package:win` builds the renderer and Electron bundles and assembles release/HI-win32-x64 with the Electron runtime renamed to HI.exe and the app in resources/app; `package:win:zip` zips the folder",
       "status": "prototype",

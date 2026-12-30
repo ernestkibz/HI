@@ -23,9 +23,10 @@ import {
 } from '../src/core/settings';
 import {
   buildChatRequest,
-  parseChatResponse,
-  streamChatResponse,
+  parseChatCompletion,
+  streamChatCompletion,
   type ChatMessage,
+  type ChatTool,
 } from '../src/core/aiGateway';
 
 const devServerUrl = process.env.HI_DEV_SERVER_URL;
@@ -282,14 +283,24 @@ function registerAiIpc(): void {
 
   ipcMain.handle(
     'hi:ai:chat',
-    async (_event, payload: { providerId: string; messages: ChatMessage[]; requestId?: string }) => {
+    async (
+      _event,
+      payload: {
+        providerId: string;
+        messages: ChatMessage[];
+        requestId?: string;
+        tools?: ChatTool[];
+      },
+    ) => {
       const controller = new AbortController();
       if (payload.requestId) inFlightAi.set(payload.requestId, controller);
       try {
         const resolved = await resolveProvider(payload.providerId);
         if (!resolved.ok) return { ok: false, error: resolved.error };
 
-        const request = buildChatRequest(resolved.provider, resolved.apiKey, payload.messages);
+        const request = buildChatRequest(resolved.provider, resolved.apiKey, payload.messages, {
+          tools: payload.tools,
+        });
         const response = await fetch(request.url, {
           method: 'POST',
           headers: request.headers,
@@ -299,7 +310,8 @@ function registerAiIpc(): void {
         if (!response.ok) {
           return { ok: false, error: `Provider answered HTTP ${response.status}` };
         }
-        return { ok: true, text: parseChatResponse(await response.json()) };
+        const completion = parseChatCompletion(await response.json());
+        return { ok: true, text: completion.text, toolCalls: completion.toolCalls };
       } catch (error) {
         if (controller.signal.aborted) return { ok: false, error: 'Request cancelled' };
         return { ok: false, error: errorMessage(error) };
@@ -314,7 +326,12 @@ function registerAiIpc(): void {
     'hi:ai:chat-stream',
     async (
       event,
-      payload: { providerId: string; messages: ChatMessage[]; requestId: string },
+      payload: {
+        providerId: string;
+        messages: ChatMessage[];
+        requestId: string;
+        tools?: ChatTool[];
+      },
     ) => {
       const controller = new AbortController();
       inFlightAi.set(payload.requestId, controller);
@@ -324,6 +341,7 @@ function registerAiIpc(): void {
 
         const request = buildChatRequest(resolved.provider, resolved.apiKey, payload.messages, {
           stream: true,
+          tools: payload.tools,
         });
         const response = await fetch(request.url, {
           method: 'POST',
@@ -334,12 +352,12 @@ function registerAiIpc(): void {
         if (!response.ok) {
           return { ok: false, error: `Provider answered HTTP ${response.status}` };
         }
-        const text = await streamChatResponse(response, (delta) => {
+        const completion = await streamChatCompletion(response, (delta) => {
           if (!event.sender.isDestroyed()) {
             event.sender.send('hi:ai:delta', { requestId: payload.requestId, delta });
           }
         });
-        return { ok: true, text };
+        return { ok: true, text: completion.text, toolCalls: completion.toolCalls };
       } catch (error) {
         if (controller.signal.aborted) return { ok: false, error: 'Request cancelled' };
         return { ok: false, error: errorMessage(error) };

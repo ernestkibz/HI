@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildChatRequest,
+  parseChatCompletion,
   parseChatResponse,
   parseStreamLine,
+  streamChatCompletion,
   streamChatResponse,
 } from './aiGateway';
 import type { ProviderConfig } from './settings';
@@ -73,6 +75,130 @@ test('parseStreamLine reads OpenAI deltas, Ollama NDJSON and the DONE marker', (
   assert.deepEqual(parseStreamLine('data: [DONE]'), { text: '', done: true });
   assert.deepEqual(parseStreamLine(': keepalive'), { text: '', done: false });
   assert.deepEqual(parseStreamLine('data: not-json'), { text: '', done: false });
+});
+
+test('buildChatRequest sends tool definitions when tools are given', () => {
+  const request = buildChatRequest(local, null, [{ role: 'user', content: 'Hi' }], {
+    tools: [
+      {
+        name: 'hi_command',
+        description: 'Suggest a document command',
+        parameters: { type: 'object', properties: { command: { type: 'string' } } },
+      },
+    ],
+  });
+  const body = JSON.parse(request.body) as {
+    tools?: Array<{ type: string; function: { name: string; parameters: unknown } }>;
+  };
+  assert.equal(body.tools?.length, 1);
+  assert.equal(body.tools?.[0].type, 'function');
+  assert.equal(body.tools?.[0].function.name, 'hi_command');
+  assert.deepEqual(body.tools?.[0].function.parameters, {
+    type: 'object',
+    properties: { command: { type: 'string' } },
+  });
+
+  const withoutTools = JSON.parse(
+    buildChatRequest(local, null, [{ role: 'user', content: 'Hi' }]).body,
+  ) as { tools?: unknown };
+  assert.equal(withoutTools.tools, undefined);
+});
+
+test('buildChatRequest writes assistant tool calls and tool results in OpenAI form', () => {
+  const request = buildChatRequest(local, null, [
+    { role: 'user', content: 'Change A1' },
+    {
+      role: 'assistant',
+      content: '',
+      toolCalls: [{ id: 'call_1', name: 'hi_command', arguments: '{"command":"sheet.setCell"}' }],
+    },
+    { role: 'tool', toolCallId: 'call_1', content: 'Queued as a suggestion' },
+  ]);
+  const body = JSON.parse(request.body) as {
+    messages: Array<Record<string, unknown>>;
+  };
+  assert.deepEqual(body.messages[1], {
+    role: 'assistant',
+    content: '',
+    tool_calls: [
+      {
+        id: 'call_1',
+        type: 'function',
+        function: { name: 'hi_command', arguments: '{"command":"sheet.setCell"}' },
+      },
+    ],
+  });
+  assert.deepEqual(body.messages[2], {
+    role: 'tool',
+    tool_call_id: 'call_1',
+    content: 'Queued as a suggestion',
+  });
+  assert.deepEqual(body.messages[0], { role: 'user', content: 'Change A1' });
+});
+
+test('parseChatCompletion reads OpenAI tool calls next to empty text', () => {
+  const completion = parseChatCompletion({
+    choices: [
+      {
+        message: {
+          content: null,
+          tool_calls: [
+            {
+              id: 'call_abc',
+              type: 'function',
+              function: { name: 'hi_command', arguments: '{"command":"sheet.setCell","args":{}}' },
+            },
+          ],
+        },
+      },
+    ],
+  });
+  assert.equal(completion.text, '');
+  assert.deepEqual(completion.toolCalls, [
+    { id: 'call_abc', name: 'hi_command', arguments: '{"command":"sheet.setCell","args":{}}' },
+  ]);
+});
+
+test('parseChatCompletion accepts Ollama tool calls whose arguments are an object', () => {
+  const completion = parseChatCompletion({
+    message: {
+      content: '',
+      tool_calls: [{ function: { name: 'hi_command', arguments: { command: 'sheet.rename', args: { title: 'Q1' } } } }],
+    },
+  });
+  assert.equal(completion.toolCalls.length, 1);
+  assert.equal(completion.toolCalls[0].id, 'call-0');
+  assert.equal(completion.toolCalls[0].name, 'hi_command');
+  assert.deepEqual(JSON.parse(completion.toolCalls[0].arguments), {
+    command: 'sheet.rename',
+    args: { title: 'Q1' },
+  });
+});
+
+test('parseChatCompletion still throws when there is neither text nor a tool call', () => {
+  assert.throws(() => parseChatCompletion({ choices: [{ message: { content: null } }] }));
+});
+
+test('parseStreamLine reports tool-call deltas', () => {
+  assert.deepEqual(
+    parseStreamLine(
+      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"hi_command","arguments":"{\\"command\\":"}}]}}]}',
+    ),
+    { text: '', done: false, toolCall: { index: 0, id: 'call_1', name: 'hi_command', args: '{"command":' } },
+  );
+});
+
+test('streamChatCompletion assembles a tool call split across chunks', async () => {
+  const response = streamResponse([
+    'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"hi_command","arguments":"{\\"command\\":"}}]}}]}\n',
+    'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"sheet.setCell\\"}"}}]}}]}\n',
+    'data: [DONE]\n',
+  ]);
+  const completion = await streamChatCompletion(response, () => undefined);
+  assert.equal(completion.text, '');
+  assert.deepEqual(completion.toolCalls, [
+    { id: 'call_1', name: 'hi_command', arguments: '{"command":"sheet.setCell"}' },
+  ]);
 });
 
 function streamResponse(chunks: string[]): Response {

@@ -10,7 +10,7 @@ import type { JournalEntry } from '../src/core/documentHost';
 import type { ProjectManifest, RecoveryReport, StoredDocument } from '../src/core/projectStore';
 import type { JournalReadResult } from '../src/core/projectStore';
 import type { HiSettings, SecretStatus } from '../src/core/settings';
-import type { ChatMessage } from '../src/core/aiGateway';
+import type { ChatMessage, ChatTool, ToolCall } from '../src/core/aiGateway';
 
 interface HiAppInfo {
   name: string;
@@ -71,26 +71,30 @@ const settings = {
   deleteSecret: (id: string): Promise<void> => ipcRenderer.invoke('hi:secrets:delete', id),
 };
 
+type AiReply = { ok: true; text: string; toolCalls: ToolCall[] } | { ok: false; error: string };
+
 const ai = {
   chat: (
     providerId: string,
     messages: ChatMessage[],
     requestId?: string,
-  ): Promise<{ ok: true; text: string } | { ok: false; error: string }> =>
-    ipcRenderer.invoke('hi:ai:chat', { providerId, messages, requestId }),
+    tools?: ChatTool[],
+  ): Promise<AiReply> =>
+    ipcRenderer.invoke('hi:ai:chat', { providerId, messages, requestId, tools }),
   /** Chat with streamed deltas. `onDelta` fires for each text fragment. */
   chatStream: (
     providerId: string,
     messages: ChatMessage[],
     requestId: string,
     onDelta: (delta: string) => void,
-  ): Promise<{ ok: true; text: string } | { ok: false; error: string }> => {
+    tools?: ChatTool[],
+  ): Promise<AiReply> => {
     const handler = (_event: unknown, payload: { requestId: string; delta: string }) => {
       if (payload.requestId === requestId) onDelta(payload.delta);
     };
     ipcRenderer.on('hi:ai:delta', handler);
     return ipcRenderer
-      .invoke('hi:ai:chat-stream', { providerId, messages, requestId })
+      .invoke('hi:ai:chat-stream', { providerId, messages, requestId, tools })
       .finally(() => ipcRenderer.removeListener('hi:ai:delta', handler));
   },
   cancel: (requestId: string): Promise<void> => ipcRenderer.invoke('hi:ai:cancel', requestId),

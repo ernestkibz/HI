@@ -6,7 +6,7 @@ import type {
   StoredDocument,
 } from '../core/projectStore';
 import type { HiSettings, SecretStatus } from '../core/settings';
-import type { ChatMessage } from '../core/aiGateway';
+import type { ChatMessage, ChatTool, ToolCall } from '../core/aiGateway';
 
 interface HiProjectApi {
   pickCreate(): Promise<{
@@ -60,13 +60,19 @@ declare global {
           providerId: string,
           messages: ChatMessage[],
           requestId?: string,
-        ): Promise<{ ok: true; text: string } | { ok: false; error: string }>;
+          tools?: ChatTool[],
+        ): Promise<
+          { ok: true; text: string; toolCalls: ToolCall[] } | { ok: false; error: string }
+        >;
         chatStream(
           providerId: string,
           messages: ChatMessage[],
           requestId: string,
           onDelta: (delta: string) => void,
-        ): Promise<{ ok: true; text: string } | { ok: false; error: string }>;
+          tools?: ChatTool[],
+        ): Promise<
+          { ok: true; text: string; toolCalls: ToolCall[] } | { ok: false; error: string }
+        >;
         cancel(requestId: string): Promise<void>;
       };
     };

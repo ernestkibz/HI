@@ -3,9 +3,11 @@ import type { AppModuleId } from '../types/workspace';
 import { useSettings } from './useSettings';
 import { activeDocumentCommandNames, executeOnActiveDocument } from './activeDocument';
 import {
+  actionsFromToolCalls,
   checkSketchActions,
   extractSketchProposal,
   sketchActionLabel,
+  sketchTool,
 } from '../core/suggestSketch';
 import {
   DEFAULT_AI_SETTINGS,
@@ -234,15 +236,18 @@ export const AiWorkspaceProvider: React.FC<{
     let streamedAssistantId: string | null = null;
     try {
       let replyText: string;
+      let replyToolCalls: { name: string; arguments: string }[] = [];
       const provider = hiSettings.settings?.providers?.[0];
 
       if (typeof window !== 'undefined' && window.hi?.ai && provider) {
         // Desktop: the configured provider goes through the main-process
         // gateway, so API keys stay out of the page.
         const commandNames = activeDocumentCommandNames();
+        const tools = commandNames.length > 0 ? [sketchTool(commandNames)] : undefined;
         const proposalHint =
           commandNames.length > 0
-            ? `\n\nTo suggest a change to the open document, end your reply with a fenced block:\n` +
+            ? `\n\nTo suggest a change to the open document, call the ${tools![0].name} tool when the model supports tools; ` +
+              'otherwise end your reply with a fenced block:\n' +
               '```hi-proposal\n{"actions":[{"command":"<name>","args":{...},"summary":"..."}]}\n```\n' +
               `Commands available on the open document: ${commandNames.join(', ')}. ` +
               'Only propose changes the user asked for; the human decides whether to apply them.'
@@ -266,24 +271,32 @@ export const AiWorkspaceProvider: React.FC<{
               { id: assistantId, role: 'assistant', content: '', timestamp: nowTime() },
             ],
           }));
-          const result = await window.hi.ai.chatStream(provider.id, conversation, requestId, (delta) => {
-            setThreads((prev) => ({
-              ...prev,
-              [activeApp]: (prev[activeApp] ?? []).map((message) =>
-                message.id === assistantId
-                  ? { ...message, content: message.content + delta }
-                  : message,
-              ),
-            }));
-          });
+          const result = await window.hi.ai.chatStream(
+            provider.id,
+            conversation,
+            requestId,
+            (delta) => {
+              setThreads((prev) => ({
+                ...prev,
+                [activeApp]: (prev[activeApp] ?? []).map((message) =>
+                  message.id === assistantId
+                    ? { ...message, content: message.content + delta }
+                    : message,
+                ),
+              }));
+            },
+            tools,
+          );
           if (!result.ok) throw new Error(result.error);
           placeholderId = null;
           streamedAssistantId = assistantId;
           replyText = result.text;
+          replyToolCalls = result.toolCalls;
         } else {
-          const result = await window.hi.ai.chat(provider.id, conversation);
+          const result = await window.hi.ai.chat(provider.id, conversation, undefined, tools);
           if (!result.ok) throw new Error(result.error);
           replyText = result.text;
+          replyToolCalls = result.toolCalls;
         }
       } else {
       const isLiveCustomEndpoint =
@@ -319,12 +332,15 @@ export const AiWorkspaceProvider: React.FC<{
       }
       }
 
-      // A reply may carry a ```hi-proposal block of document actions. Those
-      // become reviewable suggestions — never applied until a human accepts.
+      // A reply may carry document actions: native tool calls from models that
+      // support them, or a ```hi-proposal block in the text. Both become
+      // reviewable suggestions — never applied until a human accepts.
       const sketch = extractSketchProposal(replyText);
+      const toolActions = actionsFromToolCalls(replyToolCalls);
+      const actions = [...toolActions.actions, ...(sketch?.actions ?? [])];
       const displayText = sketch && sketch.text ? sketch.text : replyText;
-      if (sketch) {
-        const checks = checkSketchActions(sketch.actions, activeDocumentCommandNames());
+      if (actions.length > 0) {
+        const checks = checkSketchActions(actions, activeDocumentCommandNames());
         setSketchProposals((prev) => [
           ...prev,
           ...checks.map((check) => ({
@@ -339,6 +355,9 @@ export const AiWorkspaceProvider: React.FC<{
         setLastActionNote(
           `${checks.length} suggestion${checks.length === 1 ? '' : 's'} ready in the Ghost tab`,
         );
+      }
+      if (toolActions.problems.length > 0) {
+        setLastActionNote(toolActions.problems.join(' '));
       }
 
       if (streamedAssistantId) {

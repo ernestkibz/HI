@@ -78,3 +78,78 @@ export function sketchActionLabel(action: SketchAction): string {
   if (action.summary && action.summary.trim()) return action.summary.trim();
   return action.command;
 }
+
+/** Name of the function the model may call to suggest a document command. */
+export const SKETCH_TOOL_NAME = 'hi_command';
+
+/**
+ * Tool definition offered to models that support native function calling.
+ * Calling it does not change the document: the call is turned into a proposal
+ * that the human still has to accept.
+ */
+export function sketchTool(commandNames: readonly string[]): {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    name: SKETCH_TOOL_NAME,
+    description:
+      'Suggest one change to the open document. It becomes a proposal the human must accept; ' +
+      'it is not applied automatically. Only use command names from the allowed list.',
+    parameters: {
+      type: 'object',
+      properties: {
+        command: { type: 'string', enum: [...commandNames], description: 'Command name to run.' },
+        args: { type: 'object', description: 'Arguments for the command.' },
+        summary: { type: 'string', description: 'One short sentence describing the change.' },
+      },
+      required: ['command'],
+      additionalProperties: false,
+    },
+  };
+}
+
+export interface SketchToolCall {
+  name: string;
+  arguments: string;
+}
+
+/** Turn model tool calls into sketch actions, reporting the ones that did not parse. */
+export function actionsFromToolCalls(calls: readonly SketchToolCall[]): {
+  actions: SketchAction[];
+  problems: string[];
+} {
+  const actions: SketchAction[] = [];
+  const problems: string[] = [];
+
+  for (const call of calls) {
+    if (call.name !== SKETCH_TOOL_NAME) {
+      problems.push(`Ignored an unsupported tool call: ${call.name}`);
+      continue;
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(call.arguments || '{}');
+    } catch {
+      problems.push('A suggested command arrived with arguments that were not valid JSON');
+      continue;
+    }
+    if (typeof parsed !== 'object' || parsed === null) {
+      problems.push('A suggested command had no argument object');
+      continue;
+    }
+    const record = parsed as Record<string, unknown>;
+    if (typeof record.command !== 'string' || !record.command.trim()) {
+      problems.push('A suggested command was missing its command name');
+      continue;
+    }
+    actions.push({
+      command: record.command.trim(),
+      args: record.args,
+      summary: typeof record.summary === 'string' ? record.summary : undefined,
+    });
+  }
+
+  return { actions, problems };
+}

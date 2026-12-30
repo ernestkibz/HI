@@ -2,7 +2,7 @@
 
 Updated: 2026-12-30
 Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
-Pushed session commits on `main`: `1a484b1` (Sheets charts), `2045f23` (Slides layouts/backgrounds/shapes), `72041dd` (Writer DOCX comments), `0df718d` (CAD 3D solids slice), `496072a` (Code import, find/replace, highlight view), `e5445d5` (Code docs), `3dd4a71` (Sheets multi-sheet workbooks, cross-sheet formulas, multi-sheet xlsx), `a461847` (Sheets docs), `197939d` (Slides PDF export), `3270ff5` (Slides docs), `7a8a8da` (Sheets cell formatting with xlsx styles export/import), `a6ce808` (Sheets formatting docs), `e75ddb3` (Sheets row/column insert/delete with formula adjustment), followed by this docs commit. Verified at HEAD `e75ddb3`: `bun run verify` 361/361 tests, `bun run validate:office` all checks (including pypdf on the two-page slides PDF and openpyxl style checks on the styled workbook sample), `bun run build` succeeds. Earlier browser preview smoke of Hi Sheets drove the sheet tabs (added Sheet2, entered `=Sheet1!A1*2` and saw 20, renamed the tab to Calc, screenshot checked). Browser preview smoke of Sheets formatting entered 1234.5 in A1, applied Bold and Currency, and saw the bold cell class with $1,234.50. Browser preview smoke of Sheets row insert entered 5 in A1, 7 in A2 and =SUM(A1:A2) in B1, clicked + Row at A1 and saw A1 empty, A2=5, A3=7, B2=12; the Slides Export PDF button was not clicked in a browser.
+Pushed session commits on `main`: `1a484b1` (Sheets charts), `2045f23` (Slides layouts/backgrounds/shapes), `72041dd` (Writer DOCX comments), `0df718d` (CAD 3D solids slice), `496072a` (Code import, find/replace, highlight view), `e5445d5` (Code docs), `3dd4a71` (Sheets multi-sheet workbooks, cross-sheet formulas, multi-sheet xlsx), `a461847` (Sheets docs), `197939d` (Slides PDF export), `3270ff5` (Slides docs), `7a8a8da` (Sheets cell formatting with xlsx styles export/import), `a6ce808` (Sheets formatting docs), `e75ddb3` (Sheets row/column insert/delete with formula adjustment), `f0f4b65` (Sheets row/column docs), `b7c08bd` (Writer table/image DOCX comments and PDF comments section), followed by this docs commit. Verified at HEAD `b7c08bd`: `bun run verify` 363/363 tests, `bun run validate:office` all checks (including pypdf on the two-page slides PDF and Writer PDF comments, openpyxl style checks on the styled workbook sample, and docx comments on paragraph/table/image anchors), `bun run build` succeeds. Earlier browser preview smoke of Hi Sheets drove the sheet tabs (added Sheet2, entered `=Sheet1!A1*2` and saw 20, renamed the tab to Calc, screenshot checked). Browser preview smoke of Sheets formatting entered 1234.5 in A1, applied Bold and Currency, and saw the bold cell class with $1,234.50. Browser preview smoke of Sheets row insert entered 5 in A1, 7 in A2 and =SUM(A1:A2) in B1, clicked + Row at A1 and saw A1 empty, A2=5, A3=7, B2=12; the Slides Export PDF button was not clicked in a browser.
 
 ## What works today (verified)
 
@@ -87,10 +87,13 @@ Pushed session commits on `main`: `1a484b1` (Sheets charts), `2045f23` (Slides l
   an original tokenizer with a small built-in word list, a user-loaded
   dictionary file and edit-distance suggestions; issues in paragraphs and table
   cells are listed in the Spellcheck panel. Review comments can be added to a
-  block, resolved/reopened and deleted as reversible commands (Comments panel;
-  exported to DOCX as comments.xml with range anchors and the w15:done resolved
+  block (paragraph, table or image), resolved/reopened and deleted as
+  reversible commands (Comments panel; exported to DOCX as comments.xml with
+  range anchors on paragraph, table and image blocks and the w15:done resolved
   flag, imported back from DOCX onto the anchored block, reported in the import
-  note). Bulleted and numbered list blocks export to
+  note; listed in a Comments section at the end of PDF exports with number,
+  author, resolved state, target label and text, and counted in the PDF
+  report). Bulleted and numbered list blocks export to
   Markdown, PDF and DOCX (ListBullet/ListNumber with numbering.xml) and import
   back from DOCX; one list level, numbering restarts per block in Markdown/PDF
   but shares one DOCX numbering id. 330 tests passing;
@@ -260,7 +263,12 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
   (python-docx, openpyxl, python-pptx): all three parsers read the generated
   .docx/.xlsx/.pptx, including paragraph styles, formula text and cached values.
   These library validations and the desktop launch smoke test are manual; they
-  are not part of `npm run verify`.
+  are not part of `npm run verify`. Writer review comments on table and image
+  blocks export to .docx (table range start before the table and a closing
+  reference paragraph after it; image range inside its paragraph) and are
+  validated with python-docx and zipfile, not opened in Microsoft Word. Writer
+  PDF comments are a text appendix at the end of the PDF, not interactive PDF
+  annotations; comments are not included in Markdown export.
 - AI gateway streams replies (SSE/NDJSON) into the panel and now sends and reads
   OpenAI-style tool calls (`hi_command`), so a model that supports function
   calling can suggest document commands without a fenced block. No model
@@ -305,7 +313,7 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
    (the Settings "List models" picker can fill the model id once a local
    OpenAI-compatible endpoint is running; it has not been tried against one here).
 2. Continue the next PCG gaps: Code/Design workspaces, CAD booleans/fillets and
-   more 3D modelling tools, Writer table/image comment export and PDF comments.
+   more 3D modelling tools.
 3. Windows installer (NSIS/WiX), custom icon and code signing on top of the
    packaged folder.
 

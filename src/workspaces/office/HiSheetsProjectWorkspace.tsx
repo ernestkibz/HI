@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useProjectDocument } from '../../context/useProjectDocument';
 import { SHEET_COLS, SHEET_ROWS, sheetDocumentSpec } from '../../core/sheetsDocument';
 import { sheetToXlsx } from '../../core/xlsxWriter';
+import { readXlsx } from '../../core/xlsxReader';
 import {
   colIndexToLetter,
   evaluateCell,
@@ -23,6 +24,8 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
   const [editing, setEditing] = useState<string | null>(null);
   const [editValue, setEditValue] = useState('');
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const grid = doc?.state.grid ?? {};
   const evaluated = useMemo(() => {
@@ -92,6 +95,21 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  /** Import the first worksheet of a .xlsx file as one reversible command. */
+  const importXlsxFile = async (file: File) => {
+    setImporting(true);
+    setImportError(null);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const { state } = readXlsx(bytes);
+      await doc.execute('sheet.replaceGrid', { grid: state.grid });
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <div className="flex items-center gap-2 px-3 py-2 border-b border-[#c9d5e6] dark:border-[#1b2a47] text-xs">
@@ -150,8 +168,26 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
         >
           Export XLSX
         </button>
+        <label
+          className={`px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] cursor-pointer ${
+            importing ? 'opacity-40 pointer-events-none' : ''
+          }`}
+        >
+          {importing ? 'Importing…' : 'Import XLSX'}
+          <input
+            type="file"
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void importXlsxFile(file);
+            }}
+          />
+        </label>
         <span className="ml-auto opacity-60">rev {doc.revision}</span>
         {doc.error && <span className="text-red-500">{doc.error}</span>}
+        {importError && <span className="text-red-500">{importError}</span>}
       </div>
 
       <div className="flex items-center gap-2 px-3 py-1.5 border-b border-[#c9d5e6] dark:border-[#1b2a47] text-xs">

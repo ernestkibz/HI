@@ -25,9 +25,11 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
 - **Project bar** in the app shell: New project / Open project / Close project,
   root path, recovery warning.
 - **Hi Sheets (real document)** (`src/workspaces/office/HiSheetsProjectWorkspace.tsx`):
-  editable grid, deterministic formula evaluation, autosave, undo/redo, CSV export
-  and .xlsx export (original writer in `src/core/xlsxWriter.ts`, values only),
-  reopen from the project folder.
+  editable grid, deterministic formula evaluation, autosave, undo/redo, CSV export,
+  .xlsx export (original writer in `src/core/xlsxWriter.ts`, values only) and
+  .xlsx import (original ZIP reader + DEFLATE inflater in `src/core/zipReader.ts`
+  and `src/core/inflate.ts`, first sheet as one reversible `sheet.replaceGrid`
+  command), reopen from the project folder.
 - **Hi Writer (real document)** (`src/workspaces/office/HiWriterProjectWorkspace.tsx`):
   block list with styles, edits through the document host, autosave, undo/redo,
   Markdown export and .docx export (original writer in `src/core/docxWriter.ts`,
@@ -92,17 +94,19 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 - All 11 workspaces now use the project document core (Sheets, Writer, Slides,
   Code, Struct, Clinical, Vector, Raster, Arch, Render, CAD). The remaining
-  gaps are in foundation features: real xlsx import and richer Office export,
-  streaming AI with tool calls, DXF beyond the supported entity subset, and
-  DWG (see `docs/registers/capability-register.json`).
+  gaps are in foundation features: richer Office export/import, streaming AI
+  with tool calls, DXF beyond the supported entity subset, and DWG (see
+  `docs/registers/capability-register.json`).
 - No packaging/installer/signing/auto-update yet.
 - Undo/redo walks the in-memory stack, but that stack is not persisted: a
   reopened project starts with no undo history.
 - Hi Sheets can export .xlsx (one sheet, evaluated values, no formatting or
-  formulas). Hi Writer can export .docx and Hi Slides can export .pptx (both
-  text-only: no images, tables, charts, notes or character formatting). There
-  is no .xlsx import yet, and none of the generated files has been opened in
-  Microsoft Office here.
+  formulas) and import the first sheet of an .xlsx (original ZIP reader and
+  DEFLATE inflater in `src/core/zipReader.ts` / `inflate.ts`; formulas import as
+  their cached values, styles and merged cells are ignored). Hi Writer can export
+  .docx and Hi Slides can export .pptx (text-only). No generated Office file has
+  been opened in Microsoft Office here; the import has been tested against two
+  real third-party-generated workbooks.
 - AI gateway streams replies (SSE/NDJSON) into the panel, but has no tool-call
   support, model certification or orchestration; Autopilot and HWP UI are not
   started. A live provider stream has not been exercised in this environment.
@@ -122,7 +126,7 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 1. Add tool calls to the gateway, then Autopilot with approvals and checkpoints.
 2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
 3. Build HWP handoff requests, pause/takeover and phase review checkpoints.
-4. Real xlsx import; then packaging/installer.
+4. Packaging/installer for Windows (electron-builder); then richer Office import/export.
 
 ## Notes
 

@@ -53,6 +53,24 @@ export const sheetCommands: CommandDefinition<SheetDocumentState, any>[] = [
     },
   },
   {
+    name: 'sheet.replaceGrid',
+    risk: 'write',
+    reversible: true,
+    validate: (_state, args: { grid: Record<string, string> }) => {
+      if (!args || typeof args.grid !== 'object' || args.grid === null) {
+        throw new Error('A grid object is required');
+      }
+      for (const [ref, value] of Object.entries(args.grid)) {
+        if (!CELL_REF.test(ref)) throw new Error(`Invalid cell reference: ${ref}`);
+        if (typeof value !== 'string') throw new Error(`Cell ${ref} must be text`);
+      }
+    },
+    apply: (state, args: { grid: Record<string, string> }) => ({
+      ...state,
+      grid: { ...args.grid },
+    }),
+  },
+  {
     name: 'sheet.rename',
     risk: 'write',
     reversible: true,

@@ -15,7 +15,14 @@
       "capability": "Hi Sheets .xlsx export: original ZIP/XLSX writer (no third-party library) with evaluated cell values, inline strings and numbers",
       "status": "prototype",
       "evidence": "src/core/xlsxWriter.test.ts",
-      "notes": "Export only, single sheet named Sheet1, values (not formulas or formatting). No xlsx import yet; the generated package's entries and CRCs are validated in tests but it has not been opened in Microsoft Excel."
+      "notes": "Export only, single sheet named Sheet1, values (not formulas or formatting). The generated package's entries and CRCs are validated in tests and it imports back through the HI reader, but it has not been opened in Microsoft Excel."
+    },
+    {
+      "id": "SHEETS-XLSX-IMPORT",
+      "capability": "Hi Sheets .xlsx import: original ZIP reader (central directory, stored and deflate members) with an original raw-DEFLATE inflater, first-worksheet import of shared strings, inline strings, cached formula results, booleans and numbers into the grid as one reversible command",
+      "status": "prototype",
+      "evidence": "src/core/inflate.test.ts, src/core/zipReader.test.ts, src/core/xlsxReader.test.ts (real openpyxl and xlsxwriter workbooks in test-fixtures/), Sheets workspace Import XLSX control",
+      "notes": "First sheet only; formulas are imported as their cached values (a formula cell with no cached value imports empty), and styles, number formats, merged cells, dates and ZIP64/encrypted archives are not supported. Tested against two real third-party-generated workbooks, not against files produced by Microsoft Excel itself."
     },
     {
       "id": "WRITER-DOCX-EXPORT",

@@ -127,6 +127,10 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
 Run: `bun run dev` (browser preview), `bun run electron:dev` (desktop, dev server),
 `bun run electron:build && bun run electron:start` (desktop, built assets).
 Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
+Desktop smoke (2026-12-30): renderer build, Electron bundle and
+`node scripts/package-windows.mjs` completed, and `release/HI-win32-x64/HI.exe`
+was launched, stayed alive for 8 seconds and closed cleanly on CloseMainWindow.
+That is a launch smoke test only; no workspace interaction was driven in that run.
 
 ## Known limits / honest state
 
@@ -186,10 +190,9 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 ## Next action
 
 2. Exercise Suggest Sketch against a live local model and tighten the proposal prompt.
-   Then: Slides .pptx import, DOCX tables/images, and the next PCG gaps.
-3. Give a human→AI handoff an AI-side accept path (or a "Delegated" button).
-4. Windows installer (NSIS/WiX), custom icon and code signing on top of the
-   packaged folder; then richer Office import/export.
+3. Windows installer (NSIS/WiX), custom icon and code signing on top of the
+   packaged folder; then richer Office import/export (DOCX tables/images,
+   XLSX styles/multiple sheets) and the next PCG gaps.
 
 ## Notes
 

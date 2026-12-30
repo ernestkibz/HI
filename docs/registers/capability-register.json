@@ -258,23 +258,23 @@
     {
       "id": "AUTOPILOT-EXECUTION",
       "capability": "Opt-in Autopilot workflow execution, approval gates, checkpoints, review pauses",
-      "status": "not-started",
-      "evidence": null,
-      "notes": "Planned M2+; protected by owner decisions OWN-011 and OWN-012."
+      "status": "prototype",
+      "evidence": "src/core/autopilot.ts, src/core/autopilot.test.ts (20 tests), src/context/AiWorkspaceContext.tsx (multi-phase plans from proposals), src/components/FloatingAiPanel.tsx (Autopilot card with phase approval and high-risk action approval)",
+      "notes": "Executes plan actions through the document host, pauses for human approval of every phase, pauses again on each high-risk action, records checkpoints that must be acknowledged and saves the run snapshot to .hi/autopilot.json. The verify hook exists in the core (a failed verification blocks the phase and emits verification-failed) but no UI control triggers verification yet. Only a human can approve; the AI cannot escalate a work mode. No live end-to-end run against a local model has been recorded."
     },
     {
       "id": "CAD-OWNED-ENGINE",
       "capability": "Original HI-authored 2D/3D CAD geometry engine, viewport, DXF codec, DWG codec",
-      "status": "not-started",
-      "evidence": "src/utils/cadParser.ts (prototype seed only)",
-      "notes": "Planned M5/S13. No third-party CAD engine or codec is integrated."
+      "status": "prototype",
+      "evidence": "src/core/cadDocument.ts, src/core/dxfCodec.ts and their tests (2D entities + DXF import/export), CAD project workspace and 2D kernel",
+      "notes": "Only the 2D entity kernel with the original DXF codec is implemented; the 3D solid/modelling kernel and the original DWG codec are not started. No third-party CAD engine or codec is integrated."
     },
     {
       "id": "WORKSPACE-UIS",
       "capability": "Hi Code, Vector, Raster, Arch, CAD, Struct, Render, Writer, Sheets, Slides, Clinical professional workspaces",
-      "status": "not-started",
-      "evidence": "Hi Sheets has a working project-backed document; the other workspaces are prototype UI over mock data",
-      "notes": "Remaining workspaces are requirement sources only and do not yet meet the Professional Target Profile."
+      "status": "prototype",
+      "evidence": "Project-document workspaces exist for all eleven products under src/workspaces: Code, Vector, Raster, Arch, CAD, Struct, Render, Writer, Sheets, Slides and Clinical; each has a src/core/*Document.ts model with tested commands",
+      "notes": "Each workspace is backed by a real, saved project document with undo/redo and autosave, but none yet meets the Professional Target Profile (wave-level features, benchmarks and cross-workspace workflows)."
     }
   ]
 }

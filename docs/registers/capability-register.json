@@ -316,7 +316,14 @@
       "capability": "Hi Writer page setup and running header/footer: page size (A4/Letter), orientation, margins in millimetres, header and footer text as reversible commands; DOCX export writes the section properties and header/footer parts, DOCX import reads them back; Page setup panel in the Writer workspace",
       "status": "prototype",
       "evidence": "src/core/writerDocument.ts (writer.setPageSetup, writer.setHeaderFooter, writerPageSetup, validateWriterPageSetup), src/core/writerDocument.test.ts, src/core/docxWriter.ts (writerSectionXml, header/footer parts) and tests, src/core/docxReader.ts (parsePageSetup, readHeaderFooter) and round-trip tests, scripts/validate_office_samples.py (python-docx reads Letter landscape, 12 mm margin and header/footer text), Page setup panel in HiWriterProjectWorkspace.tsx",
-      "notes": "One default header and one default footer (no first-page/even-page variants, no images or fields in them). Margins apply to all sides equally. DOCX import falls back to A4 portrait and 20 mm when the section is missing or unrecognised. The PDF writer does not apply page setup yet."
+      "notes": "One default header and one default footer (no first-page/even-page variants, no images or fields in them). Margins apply to all sides equally. DOCX import falls back to A4 portrait and 20 mm when the section is missing or unrecognised. The PDF writer applies the page setup."
+    },
+    {
+      "id": "WRITER-SPELLCHECK",
+      "capability": "Hi Writer spellcheck: original word tokenizer, built-in common-word list, user-loaded dictionary files (one word per line), case-insensitive matching with simple plural/inflection forms, edit-distance suggestions, issues in paragraphs and table cells, Spellcheck panel with Add word (session only)",
+      "status": "prototype",
+      "evidence": "src/core/spellcheck.ts, src/core/spellcheck.test.ts (6 tests: tokenizing with positions, built-in dictionary, word list parsing, plurals, paragraph/table issues, suggestions), Spellcheck panel in HiWriterProjectWorkspace.tsx",
+      "notes": "The built-in word list is small (about 430 common English words) so many valid words will be flagged until the user loads a dictionary; no language packs, morphology, autocorrect, or per-project saved dictionary yet. Suggestions are edit distance over the loaded dictionary."
     }
   ]
 }

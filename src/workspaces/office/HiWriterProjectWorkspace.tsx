@@ -3,6 +3,12 @@ import { useProjectDocument } from '../../context/useProjectDocument';
 import { writerToDocx } from '../../core/docxWriter';
 import { writerToPdf } from '../../core/pdfWriter';
 import { readDocx } from '../../core/docxReader';
+import {
+  BUILTIN_DICTIONARY,
+  createDictionary,
+  findSpellingIssues,
+  parseWordList,
+} from '../../core/spellcheck';
 import { bytesToBase64, imageDimensions } from '../../core/imageData';
 import {
   WRITER_BLOCK_STYLES,
@@ -43,6 +49,11 @@ export const HiWriterProjectWorkspace: React.FC = () => {
   const [pageOpen, setPageOpen] = useState(false);
   const [headerDraft, setHeaderDraft] = useState<string | null>(null);
   const [footerDraft, setFooterDraft] = useState<string | null>(null);
+  const [spellOpen, setSpellOpen] = useState(false);
+  const [spellWords, setSpellWords] = useState<string[]>([]);
+  const [ignoredWords, setIgnoredWords] = useState<string[]>([]);
+  const [spellNote, setSpellNote] = useState<string | null>(null);
+  const dictInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -56,6 +67,14 @@ export const HiWriterProjectWorkspace: React.FC = () => {
   }, []);
 
   const markdown = useMemo(() => (doc ? writerToMarkdown(doc.state) : ''), [doc]);
+  const spellDictionary = useMemo(
+    () => createDictionary([...BUILTIN_DICTIONARY, ...spellWords, ...ignoredWords]),
+    [spellWords, ignoredWords],
+  );
+  const spellingIssues = useMemo(
+    () => (doc && spellOpen ? findSpellingIssues(doc.state, spellDictionary) : []),
+    [doc, spellOpen, spellDictionary],
+  );
 
   if (!doc) {
     return (
@@ -372,6 +391,28 @@ export const HiWriterProjectWorkspace: React.FC = () => {
         >
           Page setup
         </button>
+        <button
+          type="button"
+          onClick={() => setSpellOpen((open) => !open)}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+          title="Check spelling against the built-in word list and a dictionary file"
+        >
+          Spellcheck
+        </button>
+        <input
+          ref={dictInputRef}
+          type="file"
+          accept=".txt,.dic,text/plain"
+          className="hidden"
+          onChange={async (event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (!file) return;
+            const words = parseWordList(await file.text());
+            setSpellWords((previous) => [...new Set([...previous, ...words.map((w) => w.toLowerCase())])]);
+            setSpellNote(`Loaded ${words.length} dictionary word(s) from ${file.name}`);
+          }}
+        />
         <span className="ml-auto opacity-60">rev {doc.revision}</span>
         {doc.error && <span className="text-red-500">{doc.error}</span>}
       </div>
@@ -551,6 +592,59 @@ export const HiWriterProjectWorkspace: React.FC = () => {
           </div>
         );
       })()}
+
+      {spellOpen && (
+        <div
+          role="group"
+          aria-label="Spellcheck"
+          className="flex flex-wrap items-center gap-2 px-3 py-1.5 text-xs border-b border-[#c9d5e6] dark:border-[#1b2a47]"
+        >
+          <span>
+            {spellingIssues.length === 0
+              ? 'No spelling issues found'
+              : `${spellingIssues.length} possible spelling issue${spellingIssues.length === 1 ? '' : 's'}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => dictInputRef.current?.click()}
+            className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+            title="Load a word list (one word per line) for this session"
+          >
+            Load dictionary…
+          </button>
+          <button
+            type="button"
+            onClick={() => setSpellOpen(false)}
+            className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+          >
+            Close
+          </button>
+          {spellNote && <span className="opacity-70">{spellNote}</span>}
+          {spellingIssues.length > 0 && (
+            <div className="w-full max-h-40 overflow-auto space-y-1">
+              {spellingIssues.slice(0, 100).map((issue) => (
+                <div key={`${issue.blockId}:${issue.start}:${issue.word}`} className="flex items-center gap-2">
+                  <span className="font-semibold">{issue.word}</span>
+                  <span className="opacity-70">
+                    {issue.suggestions.length > 0 ? issue.suggestions.join(', ') : 'no suggestions'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIgnoredWords((previous) => [
+                        ...new Set([...previous, issue.word.toLowerCase()]),
+                      ])
+                    }
+                    className="px-1.5 py-0.5 border border-[#c9d5e6] dark:border-[#1b2a47]"
+                  >
+                    Add word
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {importNote && (
         <div

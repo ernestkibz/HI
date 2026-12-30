@@ -53,7 +53,10 @@ Latest local commit: `8ea4dde` — pushed to origin/main (Writer tables, find/re
   skipped images reported (no embedded images/fonts yet). Page setup and
   running header/footer: A4/Letter, orientation, margin in mm, one default
   header and one footer (reversible commands, DOCX round-trip, Page setup
-  panel; PDF export applies the page setup and header/footer). 285 tests passing;
+  panel; PDF export applies the page setup and header/footer). Spellcheck uses
+  an original tokenizer with a small built-in word list, a user-loaded
+  dictionary file and edit-distance suggestions; issues in paragraphs and table
+  cells are listed in the Spellcheck panel. 291 tests passing;
   external python-docx validation reads HI's paragraphs, table, inline PNG,
   section geometry and header/footer text, and pypdf reads HI's PDF text.
 - **Hi Slides (real document)** (`src/workspaces/office/HiSlidesProjectWorkspace.tsx`):

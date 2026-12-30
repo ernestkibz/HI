@@ -81,6 +81,13 @@
       "notes": "Third vertical slice on the project core. No pptx import/export and no rendered slide canvas yet."
     },
     {
+      "id": "CODE-DOCUMENT",
+      "capability": "Hi Code real document: one source file (name, language, content) with tab indent, undo/redo, autosave and file export",
+      "status": "prototype",
+      "evidence": "src/core/codeDocument.test.ts, src/workspaces/code/HiCodeProjectWorkspace.tsx",
+      "notes": "Fourth vertical slice on the project core. No multi-file tree, no syntax diagnostics, no run/debug yet."
+    },
+    {
       "id": "HWP-WORK-MODE",
       "capability": "Hybrid Work Protocol work mode resolved as session override over the saved global default; human changes the mode in the project bar",
       "status": "prototype",

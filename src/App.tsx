@@ -40,6 +40,7 @@ import { HiWriterWorkspace } from './workspaces/office/HiWriterWorkspace';
 import { HiSheetsProjectWorkspace } from './workspaces/office/HiSheetsProjectWorkspace';
 import { HiWriterProjectWorkspace } from './workspaces/office/HiWriterProjectWorkspace';
 import { HiSlidesProjectWorkspace } from './workspaces/office/HiSlidesProjectWorkspace';
+import { HiCodeProjectWorkspace } from './workspaces/code/HiCodeProjectWorkspace';
 import { ProjectProvider } from './context/ProjectContext';
 import { ProjectBar } from './components/ProjectBar';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -113,7 +114,7 @@ function AppShell({
   const renderWorkbench = () => {
     switch (activeApp) {
       case 'code':
-        return <HiCodeWorkspace />;
+        return <HiCodeProjectWorkspace />;
       case 'vector':
         return <HiVectorWorkspace />;
       case 'raster':

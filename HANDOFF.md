@@ -36,6 +36,9 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   chat against a user-configured endpoint, key decrypted in main only. Settings has a
   Test button; the floating AI panel uses the first configured provider on desktop
   (offline preview replies otherwise). Non-streaming, single request; no tool calls yet.
+- **Hi Code (real document)** (`src/workspaces/code/HiCodeProjectWorkspace.tsx`):
+  one source file with name, language and content; tab indent, undo/redo,
+  autosave, file export.
 - **Work mode** (project bar, `src/context/useWorkMode.ts`): resolved as session
   override over the saved global default (HWP resolution order).
 - **Jobs center** (`src/core/jobs.ts`, `src/components/JobsPanel.tsx`): tracked jobs
@@ -51,8 +54,8 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 ## Known limits / honest state
 
-- Only Hi Sheets, Hi Writer and Hi Slides use the project document core. The other
-  eight workspaces are still prototype UI over mock state (see
+- Only Hi Sheets, Hi Writer, Hi Slides and Hi Code use the project document core.
+  The other seven workspaces are still prototype UI over mock state (see
   `docs/registers/capability-register.json`).
 - No packaging/installer/signing/auto-update yet.
 - Undo is one step per undo (the undo entry itself is not reversible).
@@ -63,10 +66,10 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 ## Next action
 
-1. Bring Hi Code onto the project document pattern.
-2. Add streaming + tool calls to the gateway, then Autopilot with approvals.
-3. Replace the floating panel's preview proposals with real Suggest Sketch proposals.
-4. Journal work-mode changes and enforce human-only mode changes in the host.
+1. Add streaming + tool calls to the gateway, then Autopilot with approvals.
+2. Replace the floating panel's preview proposals with real Suggest Sketch proposals.
+3. Journal work-mode changes and enforce human-only mode changes in the host.
+4. Bring the remaining seven workspaces onto the project document pattern.
 
 ## Notes
 

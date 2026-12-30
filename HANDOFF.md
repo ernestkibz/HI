@@ -2,7 +2,7 @@
 
 Updated: 2026-12-30
 Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
-Pushed session commits on `main`: `1a484b1` (Sheets charts), `2045f23` (Slides layouts/backgrounds/shapes), `72041dd` (Writer DOCX comments), `0df718d` (CAD 3D solids slice), `496072a` (Code import, find/replace, highlight view), `e5445d5` (Code docs), `3dd4a71` (Sheets multi-sheet workbooks, cross-sheet formulas, multi-sheet xlsx), `a461847` (Sheets docs), followed by the Slides PDF export commit and this HANDOFF header update. Verified at this point: `bun run verify` 348/348 tests, `bun run validate:office` all checks (including pypdf on the two-page slides PDF), `bun run build` succeeds. Earlier browser preview smoke of Hi Sheets drove the sheet tabs (added Sheet2, entered `=Sheet1!A1*2` and saw 20, renamed the tab to Calc, screenshot checked); the Slides Export PDF button was not clicked in a browser.
+Pushed session commits on `main`: `1a484b1` (Sheets charts), `2045f23` (Slides layouts/backgrounds/shapes), `72041dd` (Writer DOCX comments), `0df718d` (CAD 3D solids slice), `496072a` (Code import, find/replace, highlight view), `e5445d5` (Code docs), `3dd4a71` (Sheets multi-sheet workbooks, cross-sheet formulas, multi-sheet xlsx), `a461847` (Sheets docs), `197939d` (Slides PDF export), `3270ff5` (Slides docs), `7a8a8da` (Sheets cell formatting with xlsx styles export/import), followed by this docs commit. Verified at HEAD `7a8a8da`: `bun run verify` 354/354 tests, `bun run validate:office` all checks (including pypdf on the two-page slides PDF and openpyxl style checks on the styled workbook sample), `bun run build` succeeds. Earlier browser preview smoke of Hi Sheets drove the sheet tabs (added Sheet2, entered `=Sheet1!A1*2` and saw 20, renamed the tab to Calc, screenshot checked). Browser preview smoke of Sheets formatting entered 1234.5 in A1, applied Bold and Currency, and saw the bold cell class with $1,234.50; the Slides Export PDF button was not clicked in a browser.
 
 ## What works today (verified)
 
@@ -29,10 +29,17 @@ Pushed session commits on `main`: `1a484b1` (Sheets charts), `2045f23` (Slides l
   editable grid, deterministic formula evaluation, autosave, undo/redo, CSV export
   of the current sheet, .xlsx export (original writer in `src/core/xlsxWriter.ts`,
   one worksheet per sheet, formulas + evaluated cached values including
-  cross-sheet formulas, workbook title, no formatting) and .xlsx import (original
-  ZIP reader + DEFLATE inflater in `src/core/zipReader.ts` and `src/core/inflate.ts`,
-  every worksheet in order with per-sheet supported charts, as one reversible
-  `sheet.replaceContent` command), reopen from the project folder. New:
+  cross-sheet formulas, workbook title, cell formats in `xl/styles.xml`) and
+  .xlsx import (original ZIP reader + DEFLATE inflater in `src/core/zipReader.ts`
+  and `src/core/inflate.ts`, every worksheet in order with per-sheet supported
+  charts and supported cell styles, as one reversible `sheet.replaceContent`
+  command), reopen from the project folder. Cell formatting: bold, italic and
+  a display number format (general, number, currency, percent) per cell,
+  stored per sheet (`formats`, omitted when empty) through reversible
+  `sheet.formatCells` / `sheet.clearCellFormat` commands over a cell or range,
+  with a formatting toolbar (Bold, Italic, Number format, Clear format) that
+  reflects the selected cell; formatted values are shown in the grid and bold/
+  italic cells render bold/italic. New:
   multi-sheet workbooks with sheet tabs (add, rename, move, duplicate, remove as
   reversible commands with name validation), per-sheet grids and charts, and
   cross-sheet formulas such as `=Sheet2!A1`, `SUM(Sheet2!A1:B3)` and
@@ -45,7 +52,8 @@ Pushed session commits on `main`: `1a484b1` (Sheets charts), `2045f23` (Slides l
   exported as native DrawingML chart parts (global chart numbering, per-sheet
   drawings) and read back from every sheet by the original chart reader, which
   now also accepts prefix-less ChartML (openpyxl). Tested with a real
-  two-sheet openpyxl fixture (`test-fixtures/openpyxl-multisheet.xlsx`);
+  two-sheet openpyxl fixture (`test-fixtures/openpyxl-multisheet.xlsx`) and a
+  styled openpyxl fixture (`test-fixtures/openpyxl-styled.xlsx`);
   openpyxl reads both sheets, the workbook title, cross-sheet formulas and their
   cached values, and the BarChart/LineChart on each sheet.
 - **Hi Writer (real document)** (`src/workspaces/office/HiWriterProjectWorkspace.tsx`):
@@ -223,10 +231,15 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
 - Undo/redo walks the in-memory stack, but that stack is not persisted: a
   reopened project starts with no undo history.
 - Hi Sheets exports all workbook sheets to .xlsx (formulas + evaluated cached
-  values, workbook title, per-sheet charts, no formatting) and imports every
+  values, workbook title, per-sheet charts, and cell formats in `xl/styles.xml`:
+  bold, italic and number formats currency/percent/number) and imports every
   worksheet (original ZIP reader and DEFLATE inflater in `src/core/zipReader.ts` /
-  `inflate.ts`; formulas are kept as `=formula` text, styles, number formats,
-  merged cells, column widths and dates are ignored). Multi-sheet limits: the
+  `inflate.ts`; formulas are kept as `=formula` text; bold, italic and number
+  formats are read from `xl/styles.xml` when present; fills, borders, alignment,
+  fonts beyond bold/italic, merged cells, column widths and dates are ignored).
+  Cell formatting covers bold, italic and four display number formats only (no
+  colors, font size/family, borders, alignment, wrapped text or per-part rich
+  text). Multi-sheet limits: the
   active tab is UI state only (not saved; reopen shows the first sheet), no
   row/column insert/delete, no defined names, no cross-sheet chart ranges, and
   removing a sheet leaves formulas that referenced it as `#REF!`. Hi Writer can
@@ -283,7 +296,7 @@ That is a launch smoke test only; no workspace interaction was driven in that ru
    OpenAI-compatible endpoint is running; it has not been tried against one here).
 2. Continue the next PCG gaps: Code/Design workspaces, CAD booleans/fillets and
    more 3D modelling tools, Writer table/image comment export and PDF comments,
-   Sheets formatting and row/column operations.
+   Sheets row/column operations.
 3. Windows installer (NSIS/WiX), custom icon and code signing on top of the
    packaged folder.
 

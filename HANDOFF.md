@@ -36,6 +36,9 @@ Branch: `main` (remote `https://github.com/ernestkibz/HI.git`)
   chat against a user-configured endpoint, key decrypted in main only. Settings has a
   Test button; the floating AI panel uses the first configured provider on desktop
   (offline preview replies otherwise). Non-streaming, single request; no tool calls yet.
+- **Hi Clinical (real document)** (`src/workspaces/medical/HiClinicalProjectWorkspace.tsx`):
+  S/O/A/P note with non-identifying case label, evidence sources, Markdown
+  export, autosave and undo/redo. Documentation only — no EHR, no ordering.
 - **Hi Struct (real document)** (`src/workspaces/struct/HiStructProjectWorkspace.tsx`):
   simply supported beam under UDL — moment, stress, utilisation, deflection, L/x
   and pass/fail, inputs saved in the project, report export. No safety factors.
@@ -57,9 +60,9 @@ Verify: `bun run verify` (tsc + node tests, also the pre-commit hook).
 
 ## Known limits / honest state
 
-- Only Hi Sheets, Hi Writer, Hi Slides, Hi Code and Hi Struct use the project
-  document core. The other six workspaces are still prototype UI over mock state
-  (see `docs/registers/capability-register.json`).
+- Only Hi Sheets, Hi Writer, Hi Slides, Hi Code, Hi Struct and Hi Clinical use the
+  project document core. The other five workspaces are still prototype UI over mock
+  state (see `docs/registers/capability-register.json`).
 - No packaging/installer/signing/auto-update yet.
 - Undo is one step per undo (the undo entry itself is not reversible).
 - No xlsx import/export; CSV export only.

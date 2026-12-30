@@ -42,6 +42,7 @@ import { HiWriterProjectWorkspace } from './workspaces/office/HiWriterProjectWor
 import { HiSlidesProjectWorkspace } from './workspaces/office/HiSlidesProjectWorkspace';
 import { HiCodeProjectWorkspace } from './workspaces/code/HiCodeProjectWorkspace';
 import { HiStructProjectWorkspace } from './workspaces/struct/HiStructProjectWorkspace';
+import { HiClinicalProjectWorkspace } from './workspaces/medical/HiClinicalProjectWorkspace';
 import { ProjectProvider } from './context/ProjectContext';
 import { ProjectBar } from './components/ProjectBar';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -135,7 +136,7 @@ function AppShell({
       case 'slides':
         return <HiSlidesProjectWorkspace />;
       case 'clinical':
-        return <HiClinicalWorkspace />;
+        return <HiClinicalProjectWorkspace />;
       default:
         return <OverviewHub onOpenApp={handleOpen} />;
     }

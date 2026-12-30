@@ -81,6 +81,13 @@
       "notes": "Third vertical slice on the project core. No pptx import/export and no rendered slide canvas yet."
     },
     {
+      "id": "CLINICAL-NOTE-DOCUMENT",
+      "capability": "Hi Clinical documentation note: S/O/A/P text sections, non-identifying case label, evidence source list, Markdown export, autosave and undo/redo",
+      "status": "prototype",
+      "evidence": "src/core/clinicalDocument.test.ts, src/workspaces/medical/HiClinicalProjectWorkspace.tsx",
+      "notes": "Documentation/research notes only (owner decision): no EHR, no ordering, no identifiable patient records, no clinical decision support."
+    },
+    {
       "id": "STRUCT-BEAM-CHECK",
       "capability": "Hi Struct simply supported beam under UDL: moment, stress, yield utilisation, deflection and L/x check; inputs stored in the project document with report export",
       "status": "prototype",

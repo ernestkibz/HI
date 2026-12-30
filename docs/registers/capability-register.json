@@ -28,7 +28,7 @@
       "id": "APP-PACKAGING-WINDOWS",
       "capability": "Windows unpacked distribution: `bun run package:win` builds the renderer and Electron bundles and assembles release/HI-win32-x64 with the Electron runtime renamed to HI.exe and the app in resources/app; `package:win:zip` zips the folder",
       "status": "prototype",
-      "evidence": "scripts/package-windows.mjs, package.json scripts, a launch smoke test of the packaged HI.exe (window opened with the HI title and stayed up)",
+      "evidence": "scripts/package-windows.mjs, package.json scripts, a launch smoke test of the packaged HI.exe (window opened with the HI title and stayed up), package:win:zip produced a 157 MB zip",
       "notes": "Unpacked folder only: no installer, no code signing, no auto-update, no custom icon and no uninstall entry. Uses the locally installed Electron runtime, not a downloaded packager."
     },
     {

@@ -15,6 +15,8 @@ import {
 import { slidesToPptx } from '../../core/pptxWriter';
 import { readPptx } from '../../core/pptxReader';
 import { slidesToPdf } from '../../core/slidesPdf';
+import { useGhostSketch } from '../../hooks/useGhostSketch';
+import { GhostHintBar } from '../../components/GhostHintBar';
 
 const SHAPE_KIND_LABELS: Record<SlideShapeKind, string> = {
   rect: 'Rectangle',
@@ -176,11 +178,40 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
   const [shapeW, setShapeW] = useState('30');
   const [shapeH, setShapeH] = useState('20');
   const [shapeText, setShapeText] = useState('');
+  const [selectedShapeId, setSelectedShapeId] = useState<string | null>(null);
+  const [dragPreview, setDragPreview] = useState<{ id: string; dx: number; dy: number } | null>(null);
+  const [presenting, setPresenting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ shape: SlideShape; startX: number; startY: number; rect: DOMRect } | null>(null);
+  const dragOffsetRef = useRef({ dx: 0, dy: 0 });
 
   const slides = doc?.state.slides ?? [];
   const active = slides.find((slide) => slide.id === selectedId) ?? slides[0];
   const previewSvg = useMemo(() => (active ? slideToSvg(active) : null), [active]);
+  const activeIndex = slides.findIndex((slide) => slide.id === active?.id);
+
+  const ghost = useGhostSketch({
+    workspace: 'slides',
+    prompt: `Continue the current slide with one short title and 1-3 concise bullets. Current title: ${active?.title ?? ''}.`,
+    context: {
+      title: active?.title ?? '',
+      body: active?.body ?? '',
+      slideNumber: activeIndex + 1,
+      slideCount: slides.length,
+    },
+    enabled: !!doc && !!active,
+    onAccept: async (suggestion) => {
+      if (!doc || !active || suggestion.workspace !== 'slides') return;
+      const bullets = Array.isArray(suggestion.data.bullets)
+        ? suggestion.data.bullets.filter((item): item is string => typeof item === 'string')
+        : [];
+      if (bullets.length === 0) return;
+      const body = [active.body, ...bullets.map((item) => `• ${item}`)].filter(Boolean).join('\n');
+      await doc.execute('slides.setSlideBody', { slideId: active.id, body });
+      setSlideBody(null);
+    },
+  });
 
   if (!doc) {
     return (
@@ -194,6 +225,48 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
       </div>
     );
   }
+
+  const beginShapeDrag = (event: React.PointerEvent<HTMLDivElement>, shape: SlideShape) => {
+    if (!stageRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setSelectedShapeId(shape.id);
+    dragOffsetRef.current = { dx: 0, dy: 0 };
+    dragRef.current = {
+      shape,
+      startX: event.clientX,
+      startY: event.clientY,
+      rect: stageRef.current.getBoundingClientRect(),
+    };
+    setDragPreview({ id: shape.id, dx: 0, dy: 0 });
+  };
+
+  const moveShapeDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const dx = ((event.clientX - drag.startX) / drag.rect.width) * 100;
+    const dy = ((event.clientY - drag.startY) / drag.rect.height) * 100;
+    dragOffsetRef.current = { dx, dy };
+    setDragPreview({ id: drag.shape.id, dx, dy });
+  };
+
+  const endShapeDrag = async () => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const { dx, dy } = dragOffsetRef.current;
+    dragRef.current = null;
+    setDragPreview(null);
+    if (Math.abs(dx) < 0.2 && Math.abs(dy) < 0.2) return;
+    await doc.execute('slides.updateShape', {
+      slideId: active.id,
+      shapeId: drag.shape.id,
+      patch: {
+        x: Math.max(0, Math.min(100 - drag.shape.w, drag.shape.x + dx)),
+        y: Math.max(0, Math.min(100 - drag.shape.h, drag.shape.y + dy)),
+      },
+    });
+  };
 
   const selectSlide = (id: string) => {
     setSelectedId(id);
@@ -350,6 +423,13 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
         </button>
         <button
           type="button"
+          onClick={() => setPresenting(true)}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
+        >
+          Present
+        </button>
+        <button
+          type="button"
           onClick={() => fileInputRef.current?.click()}
           className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47]"
         >
@@ -393,14 +473,24 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
               key={slide.id}
               type="button"
               onClick={() => selectSlide(slide.id)}
-              className={`w-full text-left px-2 py-1.5 border text-xs truncate ${
+              className={`w-full text-left p-1.5 border text-xs ${
                 active.id === slide.id
                   ? 'border-[#1d4ed8] dark:border-[#38bdf8]'
                   : 'border-[#c9d5e6] dark:border-[#1b2a47]'
               }`}
+              aria-label={`Slide ${index + 1}: ${slide.title || 'untitled'}`}
             >
-              <span className="opacity-50 mr-1">{index + 1}</span>
-              {slide.title || '(untitled)'}
+              <img
+                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(slideToSvg(slide, 240, 135))}`}
+                width={240}
+                height={135}
+                alt=""
+                className="mb-1 aspect-video w-full border border-[#dbe4f0] bg-white object-cover dark:border-[#263a5d]"
+              />
+              <span className="block truncate">
+                <span className="mr-1 opacity-50">{index + 1}</span>
+                {slide.title || '(untitled)'}
+              </span>
             </button>
           ))}
           <button
@@ -447,14 +537,66 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
             </div>
 
             {previewSvg && (
-              <img
-                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(previewSvg)}`}
-                width={960}
-                height={540}
-                alt={`Slide ${slides.findIndex((slide) => slide.id === active.id) + 1} preview: ${active.title || 'untitled'}`}
-                className="w-full h-auto border border-[#c9d5e6] dark:border-[#1b2a47] bg-white"
-              />
+              <div ref={stageRef} className="relative aspect-video w-full overflow-hidden border border-[#c9d5e6] bg-white dark:border-[#1b2a47]">
+                <img
+                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(previewSvg)}`}
+                  width={960}
+                  height={540}
+                  alt={`Slide ${activeIndex + 1} preview: ${active.title || 'untitled'}`}
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                  draggable={false}
+                />
+                {(active.shapes ?? []).map((shape) => {
+                  const drag = dragPreview?.id === shape.id ? dragPreview : { dx: 0, dy: 0 };
+                  const selectedShape = selectedShapeId === shape.id;
+                  return (
+                    <div
+                      key={shape.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Select ${shape.kind} shape: ${shape.text || 'no text'}`}
+                      onPointerDown={(event) => beginShapeDrag(event, shape)}
+                      onPointerMove={moveShapeDrag}
+                      onPointerUp={() => void endShapeDrag()}
+                      onPointerCancel={() => void endShapeDrag()}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Delete' || event.key === 'Backspace') {
+                          void doc.execute('slides.removeShape', { slideId: active.id, shapeId: shape.id });
+                        }
+                      }}
+                      style={{
+                        left: `${shape.x + drag.dx}%`,
+                        top: `${shape.y + drag.dy}%`,
+                        width: `${shape.w}%`,
+                        height: `${shape.h}%`,
+                      }}
+                      className={`absolute cursor-move border ${
+                        selectedShape ? 'border-[#38bdf8] shadow-[0_0_0_1px_#38bdf8]' : 'border-transparent'
+                      } ${shape.kind === 'ellipse' ? 'rounded-full' : ''}`}
+                    />
+                  );
+                })}
+              </div>
             )}
+            {ghost.suggestion?.workspace === 'slides' && Array.isArray(ghost.suggestion.data.bullets) && (
+              <div className="space-y-1 border-l border-dashed border-[var(--hi-navy-accent)]/50 pl-3 text-sm italic text-[var(--hi-text-muted)]">
+                {(ghost.suggestion.data.bullets as unknown[])
+                  .filter((item): item is string => typeof item === 'string')
+                  .map((item, index) => (
+                    <div key={`${index}-${item}`}>• {item}</div>
+                  ))}
+              </div>
+            )}
+            <div className="flex justify-end">
+              <GhostHintBar
+                suggestion={ghost.suggestion}
+                status={ghost.status}
+                isLocal={ghost.isLocal}
+                onAccept={() => void ghost.accept()}
+                onRefresh={ghost.refresh}
+                onDismiss={ghost.dismiss}
+              />
+            </div>
 
             <div className="flex flex-wrap items-end gap-3 text-xs">
               <label className="text-[10px] uppercase tracking-wide opacity-60">
@@ -637,6 +779,50 @@ export const HiSlidesProjectWorkspace: React.FC = () => {
           </div>
         </div>
       </div>
+      {presenting && active && previewSvg && (
+        <div
+          role="dialog"
+          aria-label="Presenter preview"
+          className="fixed inset-0 z-50 flex flex-col bg-[#0b1220] p-4 text-white"
+        >
+          <div className="mb-3 flex items-center gap-2 text-xs">
+            <span className="font-semibold">Presenter · Slide {activeIndex + 1} of {slides.length}</span>
+            <button
+              type="button"
+              disabled={activeIndex <= 0}
+              onClick={() => selectSlide(slides[activeIndex - 1].id)}
+              className="border border-white/25 px-2 py-1 disabled:opacity-30"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={activeIndex >= slides.length - 1}
+              onClick={() => selectSlide(slides[activeIndex + 1].id)}
+              className="border border-white/25 px-2 py-1 disabled:opacity-30"
+            >
+              Next
+            </button>
+            <button type="button" onClick={() => setPresenting(false)} className="ml-auto border border-white/25 px-2 py-1">
+              Exit presenter
+            </button>
+          </div>
+          <div className="flex min-h-0 flex-1 gap-4">
+            <div className="flex min-w-0 flex-1 items-center justify-center">
+              <img
+                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(previewSvg)}`}
+                alt={`Presenting ${active.title || 'untitled'}`}
+                className="max-h-full max-w-full border border-white/15 bg-white object-contain"
+              />
+            </div>
+            <aside className="w-64 shrink-0 overflow-auto rounded-sm border border-white/15 bg-white/5 p-3 text-xs leading-relaxed">
+              <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/50">Speaker notes</div>
+              <div className="whitespace-pre-wrap text-white/80">{active.body || 'No speaker notes on this slide.'}</div>
+              <div className="mt-4 text-[10px] text-white/40">Next: {slides[activeIndex + 1]?.title || 'End of deck'}</div>
+            </aside>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

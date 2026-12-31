@@ -24,17 +24,49 @@ export const CODE_LANGUAGES = [
 
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
 
-export interface CodeDocumentState {
+export interface CodeFile {
+  id: string;
   fileName: string;
   language: CodeLanguage;
   content: string;
 }
 
+export interface CodeDocumentState {
+  fileName: string;
+  language: CodeLanguage;
+  content: string;
+  /** Inactive tabs are snapshotted here; the top-level fields are always the open file. */
+  files?: CodeFile[];
+  activeFileId?: string;
+}
+
+const INITIAL_CONTENT = '// New HI source file\nexport function main(): void {\n  \n}\n';
+const INITIAL_FILE_ID = 'file-1';
+
 export const initialCodeState: CodeDocumentState = {
   fileName: 'main.ts',
   language: 'typescript',
-  content: '// New HI source file\nexport function main(): void {\n  \n}\n',
+  content: INITIAL_CONTENT,
+  activeFileId: INITIAL_FILE_ID,
+  files: [
+    { id: INITIAL_FILE_ID, fileName: 'main.ts', language: 'typescript', content: INITIAL_CONTENT },
+  ],
 };
+
+function syncActiveFile(state: CodeDocumentState): CodeFile[] {
+  const files = [...(state.files ?? [])];
+  const activeId = state.activeFileId ?? files.find((file) => file.fileName === state.fileName)?.id ?? INITIAL_FILE_ID;
+  const entry: CodeFile = {
+    id: activeId,
+    fileName: state.fileName,
+    language: state.language,
+    content: state.content,
+  };
+  const index = files.findIndex((file) => file.id === activeId);
+  if (index >= 0) files[index] = entry;
+  else files.push(entry);
+  return files;
+}
 
 function isLanguage(value: unknown): value is CodeLanguage {
   return (CODE_LANGUAGES as readonly string[]).includes(value as string);
@@ -187,6 +219,78 @@ export const codeCommands: CommandDefinition<CodeDocumentState, any>[] = [
       language: args.language,
       content: args.content,
     }),
+  },
+  {
+    name: 'code.createFile',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { id: string; fileName: string; language: CodeLanguage; content?: string }) => {
+      validateFileName(args.fileName);
+      if (!args.id?.trim()) throw new Error('A file id is required');
+      if (!isLanguage(args.language)) throw new Error(`Unknown language: ${String(args.language)}`);
+      if (args.content !== undefined && typeof args.content !== 'string') throw new Error('Content must be a string');
+      const files = syncActiveFile(state);
+      if (files.some((file) => file.id === args.id)) throw new Error(`Duplicate file id: ${args.id}`);
+      if (files.some((file) => file.fileName === args.fileName.trim())) throw new Error(`A file named ${args.fileName.trim()} is already open`);
+    },
+    apply: (state, args: { id: string; fileName: string; language: CodeLanguage; content?: string }) => {
+      const files = syncActiveFile(state);
+      const content = args.content ?? `// ${args.fileName.trim()}\n`;
+      return {
+        ...state,
+        files: [...files, { id: args.id, fileName: args.fileName.trim(), language: args.language, content }],
+        activeFileId: args.id,
+        fileName: args.fileName.trim(),
+        language: args.language,
+        content,
+      };
+    },
+  },
+  {
+    name: 'code.selectFile',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { id: string }) => {
+      const files = syncActiveFile(state);
+      if (!files.some((file) => file.id === args.id)) throw new Error(`Unknown file: ${args.id}`);
+    },
+    apply: (state, args: { id: string }) => {
+      const files = syncActiveFile(state);
+      const target = files.find((file) => file.id === args.id)!;
+      return {
+        ...state,
+        files,
+        activeFileId: target.id,
+        fileName: target.fileName,
+        language: target.language,
+        content: target.content,
+      };
+    },
+  },
+  {
+    name: 'code.removeFile',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { id: string }) => {
+      const files = syncActiveFile(state);
+      if (!files.some((file) => file.id === args.id)) throw new Error(`Unknown file: ${args.id}`);
+      if (files.length <= 1) throw new Error('A code project must keep at least one file');
+    },
+    apply: (state, args: { id: string }) => {
+      const files = syncActiveFile(state);
+      const remaining = files.filter((file) => file.id !== args.id);
+      const wasActive = state.activeFileId === args.id || (state.activeFileId === undefined && files.find((file) => file.id === args.id)?.fileName === state.fileName);
+      if (!wasActive) return { ...state, files: remaining };
+      const next = remaining[0];
+      return {
+        ...state,
+        files: remaining,
+        activeFileId: next.id,
+        fileName: next.fileName,
+        language: next.language,
+        content: next.content,
+      };
+    },
   },
 ];
 

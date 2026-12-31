@@ -301,7 +301,7 @@ function registerAiIpc(): void {
   ipcMain.handle('hi:ai:list-models', async (_event, payload: { providerId: string }) => {
     try {
       const resolved = await resolveProvider(payload.providerId);
-      if (!resolved.ok) return { ok: false, error: resolved.error };
+      if (resolved.ok === false) return { ok: false, error: (resolved as { ok: false; error: string }).error };
       const headers: Record<string, string> = { Accept: 'application/json' };
       if (resolved.apiKey) headers.Authorization = `Bearer ${resolved.apiKey}`;
       const response = await fetch(providerModelsUrl(resolved.provider), { headers });
@@ -329,7 +329,7 @@ function registerAiIpc(): void {
       if (payload.requestId) inFlightAi.set(payload.requestId, controller);
       try {
         const resolved = await resolveProvider(payload.providerId);
-        if (!resolved.ok) return { ok: false, error: resolved.error };
+        if (resolved.ok === false) return { ok: false, error: (resolved as { ok: false; error: string }).error };
 
         const request = buildChatRequest(resolved.provider, resolved.apiKey, payload.messages, {
           tools: payload.tools,
@@ -370,7 +370,7 @@ function registerAiIpc(): void {
       inFlightAi.set(payload.requestId, controller);
       try {
         const resolved = await resolveProvider(payload.providerId);
-        if (!resolved.ok) return { ok: false, error: resolved.error };
+        if (resolved.ok === false) return { ok: false, error: (resolved as { ok: false; error: string }).error };
 
         const request = buildChatRequest(resolved.provider, resolved.apiKey, payload.messages, {
           stream: true,

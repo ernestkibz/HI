@@ -84,6 +84,8 @@ export class ProjectSession {
   private readonly pending = new Map<string, Promise<void>>();
   /** Work-mode audit and manifest writes queued by setWorkMode. */
   private readonly pendingWorkModeWrites: Promise<unknown>[] = [];
+  /** Handoff audits must land in decision order when two writes overlap. */
+  private handoffWrite: Promise<void> = Promise.resolve();
   private readonly saveErrors: unknown[] = [];
   private readonly now: () => string;
   /** Resolved HWP work mode for this session; hosts read it on every command. */
@@ -348,9 +350,10 @@ export class ProjectSession {
       risk: 'system',
       reversible: false,
     };
-    this.pendingWorkModeWrites.push(
-      this.storage.appendJournalEntry(this.root, 'hwp', entry).catch(() => undefined),
-    );
+    this.handoffWrite = this.handoffWrite
+      .then(() => this.storage.appendJournalEntry(this.root, 'hwp', entry))
+      .catch(() => undefined);
+    this.pendingWorkModeWrites.push(this.handoffWrite);
   }
 
   hasDocument(documentId: string): boolean {

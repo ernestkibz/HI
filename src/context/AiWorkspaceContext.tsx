@@ -435,14 +435,14 @@ export const AiWorkspaceProvider: React.FC<{
             },
             tools,
           );
-          if (!result.ok) throw new Error(result.error);
+          if (result.ok === false) throw new Error((result as { ok: false; error: string }).error);
           placeholderId = null;
           streamedAssistantId = assistantId;
           replyText = result.text;
           replyToolCalls = result.toolCalls;
         } else {
           const result = await window.hi.ai.chat(provider.id, conversation, undefined, tools);
-          if (!result.ok) throw new Error(result.error);
+          if (result.ok === false) throw new Error((result as { ok: false; error: string }).error);
           replyText = result.text;
           replyToolCalls = result.toolCalls;
         }

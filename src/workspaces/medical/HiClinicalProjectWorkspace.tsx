@@ -7,6 +7,7 @@ import {
   clinicalToMarkdown,
   type ClinicalSection,
 } from '../../core/clinicalDocument';
+import { LiteratureFeedModule } from './LiteratureFeedModule';
 
 /** Hi Clinical note on the real project document: documentation, research and evidence notes only. */
 export const HiClinicalProjectWorkspace: React.FC = () => {
@@ -16,6 +17,7 @@ export const HiClinicalProjectWorkspace: React.FC = () => {
   const [caseDraft, setCaseDraft] = useState<string | null>(null);
   const [sourceLabel, setSourceLabel] = useState('');
   const [sourceCitation, setSourceCitation] = useState('');
+  const [mode, setMode] = useState<'note' | 'literature'>('note');
 
   if (!doc) {
     return (
@@ -91,6 +93,22 @@ export const HiClinicalProjectWorkspace: React.FC = () => {
         )}
         <button
           type="button"
+          onClick={() => setMode('note')}
+          aria-pressed={mode === 'note'}
+          className={`px-2 py-1 border ${mode === 'note' ? 'border-[var(--hi-navy-accent)] text-[var(--hi-navy-accent)]' : 'border-transparent'}`}
+        >
+          Research Notebook
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('literature')}
+          aria-pressed={mode === 'literature'}
+          className={`px-2 py-1 border ${mode === 'literature' ? 'border-[var(--hi-navy-accent)] text-[var(--hi-navy-accent)]' : 'border-transparent'}`}
+        >
+          Literature Feed
+        </button>
+        <button
+          type="button"
           onClick={() => void doc.undo()}
           disabled={!doc.canUndo}
           className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] disabled:opacity-40"
@@ -116,6 +134,17 @@ export const HiClinicalProjectWorkspace: React.FC = () => {
         {doc.error && <span className="text-red-500">{doc.error}</span>}
       </div>
 
+      {mode === 'literature' ? (
+        <LiteratureFeedModule
+          onCite={async (label, citation) => {
+            await doc.execute('clinical.addSource', {
+              id: `src-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+              label,
+              citation,
+            });
+          }}
+        />
+      ) : (
       <div className="flex-1 overflow-auto px-4 py-5">
         <div className="max-w-3xl mx-auto space-y-4 text-sm">
           <div className="p-2 border border-amber-500/60 text-[11px] opacity-80">
@@ -200,6 +229,7 @@ export const HiClinicalProjectWorkspace: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };

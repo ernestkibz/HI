@@ -16,6 +16,47 @@ function newHost() {
 
 const human = { id: 'u1', kind: 'human' as const };
 
+test('code.createFile creates a persisted tab and links the top-level buffer', () => {
+  const host = newHost();
+  host.execute({ command: 'code.createFile', args: { id: 'file-2', fileName: 'util.py', language: 'python' }, actor: human });
+  assert.equal(host.state.fileName, 'util.py');
+  assert.equal(host.state.language, 'python');
+  assert.equal(host.state.files?.length, 2);
+  assert.equal(host.state.files?.[1].id, 'file-2');
+});
+
+test('code.selectFile saves the active buffer before switching tabs', () => {
+  const host = newHost();
+  host.execute({ command: 'code.createFile', args: { id: 'file-2', fileName: 'util.py', language: 'python' }, actor: human });
+  host.execute({ command: 'code.setContent', args: { content: 'print("tab two")' }, actor: human });
+  host.execute({ command: 'code.selectFile', args: { id: 'file-1' }, actor: human });
+  assert.equal(host.state.fileName, 'main.ts');
+  assert.equal(host.state.files?.find((file) => file.id === 'file-2')?.content, 'print("tab two")');
+  host.execute({ command: 'code.selectFile', args: { id: 'file-2' }, actor: human });
+  assert.equal(host.state.content, 'print("tab two")');
+});
+
+test('code.removeFile keeps at least one tab and activates a survivor', () => {
+  const host = newHost();
+  host.execute({ command: 'code.createFile', args: { id: 'file-2', fileName: 'util.py', language: 'python' }, actor: human });
+  host.execute({ command: 'code.removeFile', args: { id: 'file-2' }, actor: human });
+  assert.equal(host.state.files?.length, 1);
+  assert.equal(host.state.fileName, 'main.ts');
+  assert.throws(
+    () => host.execute({ command: 'code.removeFile', args: { id: 'file-1' }, actor: human }),
+    /at least one file/,
+  );
+});
+
+test('file tab commands are reversible with the document history', () => {
+  const host = newHost();
+  const entry = host.execute({ command: 'code.createFile', args: { id: 'file-2', fileName: 'util.py', language: 'python' }, actor: human });
+  assert.equal(host.state.files?.length, 2);
+  host.undo(entry.id, human);
+  assert.equal(host.state.files?.length, 1);
+  assert.equal(host.state.fileName, 'main.ts');
+});
+
 test('code.setContent replaces the buffer and is undoable', () => {
   const host = newHost();
   const entry = host.execute({ command: 'code.setContent', args: { content: 'const x = 1;' }, actor: human });

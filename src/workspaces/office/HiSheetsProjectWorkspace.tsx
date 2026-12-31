@@ -21,6 +21,8 @@ import {
   type SheetChart,
   type SheetChartKind,
 } from '../../core/sheetCharts';
+import { useGhostSketch } from '../../hooks/useGhostSketch';
+import { GhostHintBar } from '../../components/GhostHintBar';
 import { sheetToXlsx } from '../../core/xlsxWriter';
 import { readXlsx } from '../../core/xlsxReader';
 import {
@@ -217,6 +219,8 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
   const [chartKind, setChartKind] = useState<SheetChartKind>('bar');
   const [chartTitle, setChartTitle] = useState('Chart');
   const [chartRange, setChartRange] = useState('A1:B5');
+  const [filterText, setFilterText] = useState('');
+  const [filterCol, setFilterCol] = useState('A');
 
   const workbook = useMemo(
     () => normalizeSheetState(doc?.state ?? initialSheetState),
@@ -246,6 +250,30 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
     return new Set(expandRange(start, end));
   }, [selectionRange, selected]);
 
+  const ghost = useGhostSketch({
+    workspace: 'sheets',
+    prompt:
+      'Suggest the next useful spreadsheet formula for the selected cell or range. Use real sheet names and cell references only.',
+    context: {
+      sheet: activeSheet.name,
+      selection: selectionRange,
+      selected,
+      headers: Object.keys(grid).slice(0, 12),
+      rows: ROWS.filter((row) => grid[`A${row}`] || grid[`B${row}`]).slice(0, 8).map((row) => ({
+        row,
+        values: COLS.slice(0, 4).map((col) => grid[`${col}${row}`] ?? ''),
+      })),
+    },
+    enabled: !!doc,
+    onAccept: async (suggestion) => {
+      if (suggestion.workspace !== 'sheets') return;
+      const formula = typeof suggestion.data.formula === 'string' ? suggestion.data.formula.trim() : '';
+      if (!doc || !formula) return;
+      await doc.execute('sheet.setCell', { sheet: activeSheet.id, ref: selected, value: formula });
+      setDraft(formula);
+    },
+  });
+
   if (!doc) {
     return (
       <div className="flex-1 flex items-center justify-center p-8 text-center">
@@ -269,6 +297,54 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
   const clearFormat = async () => {
     await doc.execute('sheet.clearCellFormat', { sheet: sheetRef, range: selectionRange });
   };
+
+  const sortSelection = async (descending: boolean) => {
+    const [start, end] = (selectionRange.includes(':') ? selectionRange.split(':') : [selected, selected]) as [string, string];
+    const a = parseCellRef(start);
+    const b = parseCellRef(end);
+    if (!a || !b) return;
+    const c0 = Math.min(a.col, b.col);
+    const c1 = Math.max(a.col, b.col);
+    let r0 = Math.min(a.row, b.row);
+    let r1 = Math.max(a.row, b.row);
+    if (!selectionRange.includes(':')) {
+      const used = Object.keys(grid)
+        .map((ref) => parseCellRef(ref))
+        .filter((cell): cell is NonNullable<typeof cell> => !!cell && cell.col === c0)
+        .map((cell) => cell.row);
+      r0 = 0;
+      r1 = used.length ? Math.max(...used) : r1;
+    }
+    const rows = Array.from({ length: r1 - r0 + 1 }, (_, index) => r0 + index);
+    const keyCol = colIndexToLetter(c0);
+    const compare = (rowA: number, rowB: number): number => {
+      const aRaw = grid[`${keyCol}${rowA + 1}`] ?? '';
+      const bRaw = grid[`${keyCol}${rowB + 1}`] ?? '';
+      const aNumber = Number(evaluated[`${keyCol}${rowA + 1}`] ?? aRaw);
+      const bNumber = Number(evaluated[`${keyCol}${rowB + 1}`] ?? bRaw);
+      const result =
+        Number.isFinite(aNumber) && Number.isFinite(bNumber)
+          ? aNumber - bNumber
+          : String(aRaw).localeCompare(String(bRaw), undefined, { numeric: true, sensitivity: 'base' });
+      return descending ? -result : result;
+    };
+    rows.sort(compare);
+    const nextGrid = { ...grid };
+    for (let c = c0; c <= c1; c += 1) {
+      const col = colIndexToLetter(c);
+      rows.forEach((sourceRow, index) => {
+        const targetRow = r0 + index + 1;
+        nextGrid[`${col}${targetRow}`] = grid[`${col}${sourceRow + 1}`] ?? '';
+      });
+    }
+    await doc.execute('sheet.replaceGrid', { sheet: sheetRef, grid: nextGrid });
+  };
+
+  const filteredRows = ROWS.filter((row) => {
+    const needle = filterText.trim().toLowerCase();
+    if (!needle) return true;
+    return String(grid[`${filterCol}${row}`] ?? '').toLowerCase().includes(needle);
+  });
 
   const selectedPosition = parseCellRef(selected);
   const selectedRow = (selectedPosition?.row ?? 0) + 1;
@@ -705,6 +781,45 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
             <span className="font-mono">{selectionRange}</span> · Shift+click to select a range for
             a chart · Formula example: <span className="font-mono">=Sheet2!A1</span>
           </div>
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-[#c9d5e6] px-3 py-1 text-[10px] dark:border-[#1b2a47]">
+            <button type="button" onClick={() => void sortSelection(false)} className={TAB_BUTTON} title="Sort selected rows ascending by the first selected column">
+              Sort ↑
+            </button>
+            <button type="button" onClick={() => void sortSelection(true)} className={TAB_BUTTON} title="Sort selected rows descending by the first selected column">
+              Sort ↓
+            </button>
+            <span className="mx-1 h-3 w-px bg-[var(--hi-border)]" />
+            <label className="flex items-center gap-1">
+              Filter rows
+              <select value={filterCol} onChange={(event) => setFilterCol(event.target.value)} className="border border-[#c9d5e6] bg-transparent px-1 py-0.5 dark:border-[#1b2a47]" aria-label="Filter column">
+                {COLS.map((col) => <option key={col} value={col}>{col}</option>)}
+              </select>
+              <input
+                value={filterText}
+                onChange={(event) => setFilterText(event.target.value)}
+                placeholder="text…"
+                aria-label="Filter rows by text"
+                className="w-28 border border-[#c9d5e6] bg-transparent px-1 py-0.5 dark:border-[#1b2a47]"
+              />
+            </label>
+            {filterText && <span className="text-[var(--hi-text-muted)]">{filteredRows.length} of {ROWS.length} rows</span>}
+            <button type="button" onClick={() => setFilterText('')} className={TAB_BUTTON} disabled={!filterText}>Clear</button>
+          </div>
+          {ghost.suggestion && (
+            <div className="flex items-center gap-2 border-b border-[var(--hi-border)] px-3 py-1">
+              <GhostHintBar
+                suggestion={ghost.suggestion}
+                status={ghost.status}
+                isLocal={ghost.isLocal}
+                onAccept={() => void ghost.accept()}
+                onRefresh={ghost.refresh}
+                onDismiss={ghost.dismiss}
+              />
+              <span className="font-mono text-[10px] text-[var(--hi-text-muted)]">
+                {typeof ghost.suggestion.data.formula === 'string' ? ghost.suggestion.data.formula : ''}
+              </span>
+            </div>
+          )}
           <div className="flex-1 overflow-auto">
             <table className="border-collapse text-xs font-mono select-none">
               <thead>
@@ -721,7 +836,7 @@ export const HiSheetsProjectWorkspace: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {ROWS.map((row) => (
+                {filteredRows.map((row) => (
                   <tr key={row}>
                     <td className="sticky left-0 z-10 bg-[#eef3fb] dark:bg-[#0b1324] border border-[#c9d5e6] dark:border-[#1b2a47] text-center w-10">
                       {row}

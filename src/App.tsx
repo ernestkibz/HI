@@ -27,7 +27,6 @@ import { HiCenterEmblem, HiLogo } from './components/HiLogo';
 import { OverviewHub } from './components/OverviewHub';
 import { QuickOpenModal } from './components/QuickOpenModal';
 import { FloatingAiPanel } from './components/FloatingAiPanel';
-import { JarvisHudOverlay } from './components/JarvisHudFrame';
 import { AiWorkspaceProvider, useAiWorkspace } from './context/AiWorkspaceContext';
 import { HiCodeWorkspace } from './workspaces/developers/HiCodeWorkspace';
 import { HiVectorWorkspace } from './workspaces/design/HiVectorWorkspace';
@@ -607,9 +606,6 @@ function AppShell({
 
       {/* Hovering AI Assistant + Settings Drawer available across EVERY workspace */}
       <FloatingAiPanel />
-
-      {/* Adaptive JARVIS predictive guide lines & ghost review strip (active workbenches only) */}
-      {!isOverview && <JarvisHudOverlay />}
 
       <QuickOpenModal
         open={quickOpen}

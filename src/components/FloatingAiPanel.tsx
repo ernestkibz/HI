@@ -170,11 +170,11 @@ export const FloatingAiPanel: React.FC = () => {
           onClick={() => setPanelOpen(true)}
           aria-label="Open assistant drawer"
           data-testid="floating-ai-trigger"
-          className="fixed bottom-11 right-3 z-40 h-9 px-3 flex items-center gap-2 bg-[#071022]/95 text-[#edf2fa] border border-[#1d4ed8]/70 hover:bg-[#0f2c59] shadow-xl backdrop-blur-md transition-colors cursor-pointer"
+          className="fixed bottom-9 right-4 z-40 h-8 px-3 flex items-center gap-2 bg-[#071022]/95 text-[#edf2fa] border border-[#1d4ed8]/70 hover:bg-[#0f2c59] shadow-xl backdrop-blur-md transition-colors cursor-pointer"
         >
           <MessageSquare className="h-3.5 w-3.5 text-[#38bdf8] shrink-0" />
-          <span className="text-[10px] font-bold uppercase tracking-[0.14em] whitespace-nowrap tabular-nums">
-            Assistant · {telemetry.progressPct}%
+          <span className="text-[10px] font-bold uppercase tracking-[0.14em] whitespace-nowrap">
+            Hi
           </span>
           <ChevronLeft className="h-3.5 w-3.5 text-[#38bdf8] shrink-0" />
         </button>
@@ -196,8 +196,8 @@ export const FloatingAiPanel: React.FC = () => {
               <span className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#081224] dark:text-[#edf2fa] truncate">
                 Hi Assistant
               </span>
-              <span className="text-[10px] font-mono text-[#465a78] dark:text-[#8ea4c6] tabular-nums">
-                {telemetry.phase}
+              <span className="text-[10px] font-mono text-[#465a78] dark:text-[#8ea4c6] uppercase">
+                {activeApp}
               </span>
             </div>
             <div className="text-[10.5px] font-mono text-[#465a78] dark:text-[#8ea4c6] truncate mt-0.5">
@@ -233,48 +233,16 @@ export const FloatingAiPanel: React.FC = () => {
           </div>
         </div>
 
-        {/* Adaptive progress rail */}
-        <div className="px-4 py-2 border-b border-[#c9d5e6] dark:border-[#1b2a47] bg-white/70 dark:bg-[#060b16]">
-          <div className="flex items-center justify-between text-[10px] font-mono text-[#465a78] dark:text-[#8ea4c6] mb-1.5">
-            <span>
-              Phase: <strong className="text-[#0f2c59] dark:text-[#38bdf8]">{telemetry.phase}</strong>
-            </span>
-            <span className="tabular-nums">
-              {telemetry.acceptedCount} accepted · {telemetry.rejectedCount} rejected · {telemetry.pendingCount} open
-            </span>
-          </div>
-          <div className="h-1.5 w-full bg-[#dce5f2] dark:bg-[#162238] overflow-hidden">
-            <div
-              className="h-full bg-[#1d4ed8] dark:bg-[#38bdf8] transition-all duration-300"
-              style={{ width: `${telemetry.progressPct}%` }}
-            />
-          </div>
-          <div className="mt-1.5 flex items-center justify-between text-[9.5px] font-mono text-[#465a78] dark:text-[#8ea4c6]">
-            <span className="inline-flex items-center gap-1">
-              <ShieldCheck className="h-3 w-3 text-[#1d4ed8] dark:text-[#38bdf8]" />
-              Context: {privacySummary.summary}
-            </span>
-            <button
-              type="button"
-              onClick={() => setPanelTab('settings')}
-              className="text-[#1d4ed8] dark:text-[#38bdf8] hover:underline cursor-pointer"
-            >
-              Privacy
-            </button>
-          </div>
-        </div>
-
-        {/* Tab switcher */}
-        <div className="grid grid-cols-4 border-b border-[#c9d5e6] dark:border-[#1b2a47] text-[10.5px] font-bold uppercase tracking-[0.12em]">
+        {/* Compact three-tab drawer: Chat · Tools · Config */}
+        <div className="grid grid-cols-3 border-b border-[#c9d5e6] dark:border-[#1b2a47] text-[10.5px] font-bold uppercase tracking-[0.12em]">
           {(
             [
-              { id: 'chat', label: 'Chat', icon: MessageSquare },
-              { id: 'proposals', label: `Ghost (${telemetry.pendingCount})`, icon: SlidersHorizontal },
-              { id: 'audit', label: 'Audit', icon: History },
-              { id: 'settings', label: 'Settings', icon: Settings2 },
+              { id: 'chat', label: 'Chat', icon: MessageSquare, tabs: ['chat'] },
+              { id: 'proposals', label: 'Tools', icon: SlidersHorizontal, tabs: ['proposals', 'audit'] },
+              { id: 'settings', label: 'Config', icon: Settings2, tabs: ['settings'] },
             ] as const
-          ).map(({ id, label, icon: Icon }) => {
-            const active = panelTab === id;
+          ).map(({ id, label, icon: Icon, tabs }) => {
+            const active = (tabs as readonly string[]).includes(panelTab);
             return (
               <button
                 key={id}
@@ -292,6 +260,33 @@ export const FloatingAiPanel: React.FC = () => {
             );
           })}
         </div>
+
+        {(panelTab === 'proposals' || panelTab === 'audit') && (
+          <div className="flex items-center gap-1 px-3 py-2 border-b border-[#c9d5e6] dark:border-[#1b2a47] bg-white/60 dark:bg-[#060b16] text-[10px] font-bold uppercase tracking-[0.1em]">
+            {(
+              [
+                { id: 'proposals', label: 'Ghost' },
+                { id: 'audit', label: 'Audit' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setPanelTab(item.id)}
+                className={`px-2 py-1 border cursor-pointer ${
+                  panelTab === item.id
+                    ? 'border-[#1d4ed8] dark:border-[#38bdf8] text-[#0f2c59] dark:text-[#edf2fa]'
+                    : 'border-transparent text-[#465a78] dark:text-[#8ea4c6] hover:text-[#081224] dark:hover:text-[#edf2fa]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+            <span className="ml-auto font-mono font-normal normal-case tracking-normal text-[#465a78] dark:text-[#8ea4c6]">
+              {privacySummary.summary}
+            </span>
+          </div>
+        )}
 
         {/* Tab Body */}
         {panelTab === 'chat' && (
@@ -675,7 +670,7 @@ export const FloatingAiPanel: React.FC = () => {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#465a78] dark:text-[#8ea4c6]">
-                        {item.category} · {item.anchorLabel} · {item.confidence}%
+                        {item.category} · {item.anchorLabel}
                       </div>
                       <h4 className="text-[12.5px] font-bold text-[#081224] dark:text-[#edf2fa] mt-0.5">
                         {item.title}

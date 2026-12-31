@@ -127,13 +127,15 @@ export const ProjectBar: React.FC<{ onOpenSettings: () => void; onOpenJobs: () =
           Audit
         </button>
       )}
-      <button
-        type="button"
-        onClick={onOpenJobs}
-        className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] hover:border-[#1d4ed8] dark:hover:border-[#38bdf8]"
-      >
-        Jobs{runningJobs > 0 ? ` (${runningJobs})` : ''}
-      </button>
+      {runningJobs > 0 && (
+        <button
+          type="button"
+          onClick={onOpenJobs}
+          className="px-2 py-1 border border-[#c9d5e6] dark:border-[#1b2a47] hover:border-[#1d4ed8] dark:hover:border-[#38bdf8]"
+        >
+          Jobs ({runningJobs})
+        </button>
+      )}
       <button
         type="button"
         onClick={onOpenSettings}

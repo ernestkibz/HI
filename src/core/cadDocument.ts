@@ -233,6 +233,26 @@ export const cadCommands: CommandDefinition<CadDocumentState, any>[] = [
     }),
   },
   {
+    name: 'cad.addEntities',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { entities: CadEntity[] }) => {
+      if (!Array.isArray(args.entities) || args.entities.length === 0) {
+        throw new Error('At least one entity is required');
+      }
+      const ids = new Set(state.entities.map((entity) => entity.id));
+      for (const entity of args.entities) {
+        if (ids.has(entity.id)) throw new Error(`Duplicate entity id: ${entity.id}`);
+        ids.add(entity.id);
+        validateEntity(entity);
+      }
+    },
+    apply: (state, args: { entities: CadEntity[] }) => ({
+      ...state,
+      entities: [...state.entities, ...args.entities],
+    }),
+  },
+  {
     name: 'cad.removeEntity',
     risk: 'write',
     reversible: true,
@@ -242,6 +262,19 @@ export const cadCommands: CommandDefinition<CadDocumentState, any>[] = [
     apply: (state, args: { id: string }) => ({
       ...state,
       entities: state.entities.filter((entity) => entity.id !== args.id),
+    }),
+  },
+  {
+    name: 'cad.updateEntity',
+    risk: 'write',
+    reversible: true,
+    validate: (state, args: { entity: CadEntity }) => {
+      findEntity(state, args.entity.id);
+      validateEntity(args.entity);
+    },
+    apply: (state, args: { entity: CadEntity }) => ({
+      ...state,
+      entities: state.entities.map((entity) => (entity.id === args.entity.id ? args.entity : entity)),
     }),
   },
   {

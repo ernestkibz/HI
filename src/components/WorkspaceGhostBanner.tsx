@@ -86,7 +86,7 @@ export const WorkspaceGhostBanner: React.FC<WorkspaceGhostBannerProps> = ({
             {activeProposal.title}
           </span>
           <span className="text-[10px] font-mono text-[#64748b] dark:text-[#8ea4c6] tabular-nums hidden sm:inline">
-            {activeProposal.confidence}% conf.{isEdited ? ' · edited' : ''}
+            {isEdited ? 'edited' : ''}
           </span>
         </div>
 

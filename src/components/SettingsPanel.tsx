@@ -49,11 +49,12 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ open, onClose }) =
     if (!window.hi?.ai?.listModels) return;
     setModelLists((prev) => ({ ...prev, [provider.id]: { status: 'loading', models: [] } }));
     const result = await window.hi.ai.listModels(provider.id);
+    const failure = result.ok === false ? (result as { ok: false; error: string }).error : null;
     setModelLists((prev) => ({
       ...prev,
       [provider.id]: result.ok
         ? { status: 'ready', models: result.models }
-        : { status: 'error', models: [], error: result.error },
+        : { status: 'error', models: [], error: failure ?? 'Provider failed' },
     }));
   };
 
@@ -175,13 +176,14 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({ open, onClose }) =
                       );
                       if (ctx.signal.aborted) return;
                       ctx.report(0.9, result.ok ? 'Reply received' : 'Failed');
+                      const failure = result.ok === false ? (result as { ok: false; error: string }).error : null;
                       setTestResults((prev) => ({
                         ...prev,
                         [provider.id]: result.ok
                           ? `Reply: ${result.text.slice(0, 80)}`
-                          : `Failed: ${result.error}`,
+                          : `Failed: ${failure ?? 'Provider failed'}`,
                       }));
-                      if (!result.ok) throw new Error(result.error);
+                      if (failure !== null) throw new Error(failure);
                     });
                   }}
                 >

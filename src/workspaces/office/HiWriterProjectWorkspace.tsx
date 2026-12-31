@@ -10,6 +10,9 @@ import {
   parseWordList,
 } from '../../core/spellcheck';
 import { bytesToBase64, imageDimensions } from '../../core/imageData';
+import { useGhostSketch } from '../../hooks/useGhostSketch';
+import { GhostHintBar } from '../../components/GhostHintBar';
+import { PdfStudioModule } from './PdfStudioModule';
 import {
   WRITER_BLOCK_STYLES,
   findWriterMatches,
@@ -37,6 +40,8 @@ const STYLE_CLASS: Record<WriterBlockStyle, string> = {
 /** Hi Writer on the real project document: blocks, styles, autosave, undo/redo, Markdown export. */
 export const HiWriterProjectWorkspace: React.FC = () => {
   const doc = useProjectDocument(writerDocumentSpec);
+  const [mode, setMode] = useState<'document' | 'pdf'>('document');
+  const [ribbonTab, setRibbonTab] = useState<'home' | 'insert' | 'layout' | 'review'>('home');
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [cellDrafts, setCellDrafts] = useState<Record<string, string>>({});
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
@@ -80,6 +85,47 @@ export const HiWriterProjectWorkspace: React.FC = () => {
     () => (doc && spellOpen ? findSpellingIssues(doc.state, spellDictionary) : []),
     [doc, spellOpen, spellDictionary],
   );
+  const outline = useMemo(
+    () =>
+      (doc?.state.blocks ?? [])
+        .filter((block) => block.style === 'title' || block.style === 'h1' || block.style === 'h2')
+        .map((block) => ({ id: block.id, level: block.style, label: block.text.trim() || 'Untitled heading' })),
+    [doc],
+  );
+  const stats = useMemo(() => {
+    const blocks = doc?.state.blocks ?? [];
+    const text = blocks
+      .map((block) => (block.table ? block.table.rows.flat().join(' ') : block.text ?? ''))
+      .join(' ');
+    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    return { words, chars: text.length, blocks: blocks.length, minutes: Math.max(1, Math.ceil(words / 220)) };
+  }, [doc]);
+
+  const ghost = useGhostSketch({
+    workspace: 'writer',
+    prompt:
+      'Continue the current prose for 1-2 sentences, matching the voice and the last visible block. Return the continuation only, not a heading.',
+    context: doc
+      ? {
+          title: doc.state.title,
+          blockCount: doc.state.blocks.length,
+          last: doc.state.blocks.slice(-3).map((block) => block.text).filter(Boolean),
+        }
+      : {},
+    enabled: mode === 'document' && !!doc,
+    onAccept: async (suggestion) => {
+      if (!doc || suggestion.workspace !== 'writer') return;
+      const text = typeof suggestion.data.text === 'string' ? suggestion.data.text : '';
+      if (!text.trim()) return;
+      const last = doc.state.blocks[doc.state.blocks.length - 1];
+      await doc.execute('writer.addBlock', {
+        id: `block-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        afterId: last?.id,
+        style: 'normal',
+        text,
+      });
+    },
+  });
 
   if (!doc) {
     return (
@@ -276,6 +322,49 @@ export const HiWriterProjectWorkspace: React.FC = () => {
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
+      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-[var(--hi-border)] px-3">
+        <button
+          type="button"
+          onClick={() => setMode('document')}
+          aria-pressed={mode === 'document'}
+          className={`h-7 border px-2 text-[10px] font-semibold ${mode === 'document' ? 'border-[var(--hi-navy-accent)] text-[var(--hi-navy-accent)]' : 'border-transparent text-[var(--hi-text-muted)]'}`}
+        >
+          Document
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('pdf')}
+          aria-pressed={mode === 'pdf'}
+          className={`h-7 border px-2 text-[10px] font-semibold ${mode === 'pdf' ? 'border-[var(--hi-navy-accent)] text-[var(--hi-navy-accent)]' : 'border-transparent text-[var(--hi-text-muted)]'}`}
+        >
+          PDF Studio
+        </button>
+      </div>
+      {mode === 'pdf' ? (
+        <PdfStudioModule />
+      ) : (
+      <div className="flex-1 flex flex-col min-h-0">
+      <div className="flex shrink-0 items-center gap-1 border-b border-[var(--hi-border)] px-3 py-1" role="tablist" aria-label="Writer ribbon">
+        {(['home', 'insert', 'layout', 'review'] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={ribbonTab === tab}
+            onClick={() => {
+              setRibbonTab(tab);
+              if (tab === 'home') { setPageOpen(false); setCommentsOpen(false); setSpellOpen(false); setFindOpen(false); }
+              if (tab === 'layout') setPageOpen(true);
+              if (tab === 'review') setCommentsOpen(true);
+              if (tab === 'insert') imageInputRef.current?.click();
+            }}
+            className={`px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] ${ribbonTab === tab ? 'border-b-2 border-[var(--hi-navy-accent)] text-[var(--hi-navy-accent)]' : 'text-[var(--hi-text-muted)]'}`}
+          >
+            {tab === 'home' ? 'Home' : tab === 'insert' ? 'Insert' : tab === 'layout' ? 'Layout' : 'Review'}
+          </button>
+        ))}
+        <span className="ml-auto text-[10px] text-[var(--hi-text-muted)]">Document · {doc.state.blocks.length} blocks</span>
+      </div>
       <div className="flex items-center gap-2 px-3 py-2 border-b border-[#c9d5e6] dark:border-[#1b2a47] text-xs">
         {titleDraft === null ? (
           <button
@@ -778,10 +867,31 @@ export const HiWriterProjectWorkspace: React.FC = () => {
         </div>
       )}
 
-      <div className="flex-1 overflow-auto px-4 py-6">
-        <div className="max-w-3xl mx-auto space-y-3">
+      <div className="flex min-h-0 flex-1">
+        <aside className="w-48 shrink-0 overflow-y-auto border-r border-[var(--hi-border)] px-3 py-3" aria-label="Document outline">
+          <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--hi-text-muted)]">Outline</div>
+          {outline.length === 0 ? (
+            <p className="text-[10px] leading-relaxed text-[var(--hi-text-muted)]">Mark a block as Title, H1 or H2 to build the table of contents.</p>
+          ) : (
+            <ul className="space-y-1 text-[11px]">
+              {outline.map((item) => (
+                <li key={item.id} className={item.level === 'title' ? 'font-semibold' : item.level === 'h2' ? 'pl-3 text-[var(--hi-text-muted)]' : 'pl-1.5'}>
+                  <a href={`#writer-${item.id}`} className="block truncate hover:underline">{item.label}</a>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-4 border-t border-[var(--hi-border)] pt-2 text-[10px] text-[var(--hi-text-muted)]">
+            <div>{stats.words.toLocaleString()} words</div>
+            <div>{stats.chars.toLocaleString()} characters</div>
+            <div>{stats.blocks} blocks</div>
+            <div>~{stats.minutes} min read at 220 wpm</div>
+          </div>
+        </aside>
+        <div className="flex-1 overflow-auto px-4 py-6">
+          <div className="max-w-3xl mx-auto space-y-3">
           {doc.state.blocks.map((block) => (
-            <div key={block.id} className="group relative">
+            <div key={block.id} id={`writer-${block.id}`} className="group relative">
               {block.image ? (
                 <figure className="space-y-1">
                   <img
@@ -933,8 +1043,28 @@ export const HiWriterProjectWorkspace: React.FC = () => {
               </div>
             </div>
           ))}
+          {ghost.suggestion?.workspace === 'writer' && typeof ghost.suggestion.data.text === 'string' && (
+            <div className="ml-16 border-l border-dashed border-[var(--hi-navy-accent)]/50 pl-3 text-sm italic leading-relaxed text-[var(--hi-text-muted)]">
+              {ghost.suggestion.data.text}
+            </div>
+          )}
         </div>
       </div>
+      </div>
+      {ghost.suggestion || ghost.status === 'thinking' ? (
+        <div className="flex shrink-0 justify-end border-t border-[var(--hi-border)] px-4 py-1.5">
+          <GhostHintBar
+            suggestion={ghost.suggestion}
+            status={ghost.status}
+            isLocal={ghost.isLocal}
+            onAccept={() => void ghost.accept()}
+            onRefresh={ghost.refresh}
+            onDismiss={ghost.dismiss}
+          />
+        </div>
+      ) : null}
+      </div>
+      )}
     </div>
   );
 };

@@ -16,6 +16,9 @@ export interface RenderSphere {
   z: number;
   r: number;
   color: string;
+  /** Optional look-dev controls; absent means the default matte finish. */
+  roughness?: number;
+  metalness?: number;
 }
 
 export interface RenderDocumentState {
@@ -95,6 +98,12 @@ export const renderCommands: CommandDefinition<RenderDocumentState, any>[] = [
         }
       }
       if (!(next.r > 0)) throw new Error('Radius must be greater than 0');
+      for (const key of ['roughness', 'metalness'] as const) {
+        const value = next[key];
+        if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1)) {
+          throw new Error(`${key} must be between 0 and 1`);
+        }
+      }
     },
     apply: (state, args: { id: string; patch: Partial<RenderSphere> }) => ({
       ...state,
@@ -234,7 +243,10 @@ export function renderScene(
       const normal = normalize(sub(hit, { x: hitSphere.x, y: hitSphere.y, z: hitSphere.z }));
       const toLight = normalize(sub(light, hit));
       const diffuse = Math.max(0, dot(normal, toLight));
-      const shade = Math.min(1, 0.18 + 0.85 * diffuse);
+      const roughness = Math.max(0, Math.min(1, hitSphere.roughness ?? 0.45));
+      const metalness = Math.max(0, Math.min(1, hitSphere.metalness ?? 0.05));
+      const highlight = Math.pow(diffuse, Math.max(2, 32 * (1 - roughness))) * metalness * 0.65;
+      const shade = Math.min(1, 0.18 + 0.85 * diffuse * (1 - metalness * 0.2) + highlight);
       const base = hexToRgb(hitSphere.color);
       pixels[index] = base[0] * shade;
       pixels[index + 1] = base[1] * shade;
